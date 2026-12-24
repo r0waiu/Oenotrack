@@ -62,9 +62,8 @@ function appellationEchelleSet(db, appId, hierId, uid) {
 const appellationNiveaux = (db, appId) => { const e = appellationEchelle(db, appId); return e && e.hierarchie ? e.hierarchie.items : []; };
 // appellations et niveaux d'un lot, au prorata de ses parcelles (parcelle sans appellation ou inconnue : « ? »)
 function lotAppellations(db, R, lotId) {
-  const comp = composition(db, R, lotId); const P = comp.parcelles || {}; const out = {};
-  Object.keys(P).forEach((pid) => { const p = (db.parcelles || []).find((x) => x.id === pid); const k = p && p.appellationId ? `${p.appellationId}|${p.niveau || ''}` : '?'; out[k] = (out[k] || 0) + P[pid]; });
-  return Object.keys(out).map((k) => { if (k === '?') return { appId: '', niveau: '', part: out[k], label: '' };
+  const out = appellationsRepliees(db, R, lotId) || appellationsParcelles(db, R, lotId); // 0.176.0-alpha.1 : appellation de repli d'un lot de la lignée (13j)
+  return Object.keys(out).map((k) => { if (k === '~sans') return { appId: '', niveau: '', part: out[k], label: REPLI_SANS_IG_LABEL, sansIg: true }; if (k === '?') return { appId: '', niveau: '', part: out[k], label: '' };
     const [appId, niveau] = k.split('|'); const ap = (db.lists.appellations || []).find((x) => x.id === appId) || {}; const it = appellationNiveaux(db, appId).find((i) => i.id === niveau);
     return { appId, niveau, part: out[k], label: ap.label || appId, niveauLabel: it ? it.un : '' }; }).sort((a, b) => b.part - a.part);
 }

@@ -56,7 +56,7 @@ const codifStadeDef = (id) => CODIF_STADES.find((s) => s.id === id) || (String(i
 // stade d'une opération (type de base, nature, catalogue personnalisé) : une règle propre à une opération du catalogue (« op:<id> ») passe d'abord
 function codifStadePourOp(db, type, o) {
   o = o || {}; let s = '';
-  if (type === 'pressurage') s = 'marc'; else if (type === 'entree_mout') s = 'mout'; else if (type === 'assemblage') s = o.sousType === 'lot_cuve' ? 'cuve' : 'assemblage'; else if (type === 'tirage') s = 'tirage';
+  if (type === 'pressurage') s = 'marc'; else if (type === 'entree_mout') s = 'mout'; else if (type === 'assemblage') s = ['lot_cuve', 'repli_revendication' /* 0.176.0-alpha.1 : sous-lot replié */].includes(o.sousType) ? 'cuve' : 'assemblage'; else if (type === 'tirage') s = 'tirage';
   else if (type === 'degorgement') s = 'degorgement'; else if (type === 'etape') s = 'vinification';
   else if (type === 'preparation') s = `prep_${o.ptype || 'liqueur_tirage'}`;
   else if (type === 'reprise') s = o.kind === 'bouteilles' || num(o.nbBouteilles) > 0 || (Array.isArray(o.flacons) && o.flacons.length) ? 'lattes_achat' : 'vin';

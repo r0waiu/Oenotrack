@@ -10,14 +10,15 @@ function AuditResumeChips({ a }) {
 }
 // nouvel audit : type, période, auditeur
 function AuditForm({ modeleId, onClose, onCree }) {
-  const { db, act } = useApp(); const P = auditPeriodeDefaut(db);
-  const [f, set] = useDraft({ modeleId, debut: P.debut, fin: P.fin, date: todayISO(), auditeur: '', organisme: '' });
-  const save = () => { const r = act((d) => auditSave(d, null, f), 'Audit préparé.'); if (r && r.ok) onCree(r.id); };
+  const { db, act, R, uid } = useApp(); const P = auditPeriodeDefaut(db);
+  const [f, set] = useDraft({ modeleId, debut: P.debut, fin: P.fin, date: todayISO(), auditeur: '', organisme: '', rapport: true });
+  const save = () => { const r = act((d) => { const x = auditSave(d, null, f); if (!x.ok || !f.rapport) return x; const y = auditRapportOffice(d, x.id, uid, R); return y.ok ? x : y; }, 'Audit préparé.'); if (r && r.ok) onCree(r.id); };
   return (
     <FormSheet title="Préparer un audit" onClose={onClose} onSave={save} saveLabel="Ouvrir le mode audit">
       <Field label="Type d’audit"><SI plain value={f.modeleId} onChange={(v) => set('modeleId', v)} options={auditModeles(db).map((m) => ({ value: m.id, label: m.nom }))} aria-label="Type d’audit" /></Field>
       <G n={3}><Field label="Période du"><DI value={f.debut} onChange={(v) => set('debut', v)} /></Field><Field label="au"><DI value={f.fin} onChange={(v) => set('fin', v)} /></Field><Field label="Date de l’audit"><DI value={f.date} onChange={(v) => set('date', v)} /></Field></G>
       <G><Field label="Auditeur"><TI value={f.auditeur} onChange={(v) => set('auditeur', v)} aria-label="Auditeur" /></Field><Field label="Organisme"><TI value={f.organisme} onChange={(v) => set('organisme', v)} placeholder="ex. organisme certificateur, douane, DDPP, ODG…" aria-label="Organisme" /></Field></G>
+      <div data-audit-rapport-office=""><Check checked={f.rapport} onChange={(v) => set('rapport', v)} label="Préparer aussi le rapport de traçabilité de la période" /><p className="help">Il est rangé avec les pièces de l’audit : rien n’est communiqué à l’auditeur sans votre geste.</p></div>
     </FormSheet>
   );
 }
@@ -190,6 +191,7 @@ function ModeAudit({ id, onClose }) {
         <div className="min-w-0 flex-1">
           <h3 className="mb-2 text-lg font-semibold">{(chaps.find((x) => x[0] === chap) || chaps[0])[1]}</h3>
           {chap === 'partage' ? <AuditPartageSec a={a} m={m} regs={regs} /> : chap === 'synthese' ? <div className="space-y-2">{m.points.map((p, i) => <AuditPoint key={p.id} a={a} p={p} i={i} />)}{!m.points.length ? <p className="help">Aucun point de contrôle : personnalisez le type d’audit.</p> : null}
+            <AuditRapportsSec a={a} />
             {!clos ? <AuditPreparer a={a} m={m} regs={regs} /> : null}
             {!clos ? <Field label={<span className="inline-flex items-center gap-2"><span>Notes générales de l’audit</span><IaTrace ia={a.ia} /></span>}><TAD value={a.notes || ''} onChange={(v) => act((d) => auditSave(d, a.id, { notes: v }))} rows={3} aria-label="Notes de l’audit" /></Field> : a.notes ? <p className="text-sm" style={{ whiteSpace: 'pre-wrap' }}>{a.notes}</p> : null}</div>
             : <>{m.points.filter((p) => (p.pieces || []).includes(chap)).length ? <div className="mb-3 space-y-2">{m.points.map((p, i) => ((p.pieces || []).includes(chap) ? <AuditPoint key={p.id} a={a} p={p} i={i} /> : null))}</div> : null}

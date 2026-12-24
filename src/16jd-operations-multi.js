@@ -59,26 +59,29 @@ const opMultiVol = (Rd, portionId) => { const p = portionId && Rd && Rd.portions
 const opMultiUnite = (db, produitId) => { const p = produitId ? (db.produits || []).find((x) => x && x.id === produitId) : null; return p ? p.unite || '' : ''; };
 
 // état du formulaire d'un autre contenant (valeurs du premier, mesures vides, quantités calculées, valeurs propres par-dessus)
-function opMultiLigneForm(db, type, f, a, Rd, sansPropres) {
+// RdA (0.173.0-alpha.1) : état rejoué à la date propre de cette ligne (volume du contenant ce jour-là) ; absent = celui de la première
+function opMultiLigneForm(db, type, f, a, Rd, sansPropres, RdA) {
   const g = { ...f }; delete g.multi; delete g.repart; delete g.ia;
   const x = a || {}; g.portionId = x.portionId || '';
   (OPS_MULTI_MESURES[type] || []).forEach((k) => { g[k] = ''; });
   g.jauges = [];
-  const v0 = opMultiVol(Rd, f.portionId); const v = opMultiVol(Rd, g.portionId);
+  const v0 = opMultiVol(Rd, f.portionId); const v = opMultiVol(RdA || Rd, g.portionId);
   if (Array.isArray(f.lignes)) g.lignes = f.lignes.map((l, k) => { const cle = opMultiCleLigne(f.lignes, k); const q = !sansPropres && x.qtes && x.qtes[cle] !== undefined ? x.qtes[cle] : opMultiQte(opMultiRepart(f, cle), l.qty, v0, v, opMultiUnite(db, l.produitId)); return { ...l, qty: q }; });
   if (Array.isArray(f.prepUses)) g.prepUses = f.prepUses.map((u) => ({ ...u, volL: hasNum(u.volL) && v0 > 0 && v > 0 ? opMultiNombre(Math.round(((num(u.volL) * v) / v0) * 100) / 100) : '' }));
   if (Array.isArray(f.pertes)) g.pertes = f.pertes.map((p, k) => ({ ...p, volL: !sansPropres && x.pertes && x.pertes[k] !== undefined ? x.pertes[k] : '' }));
   g.champs = { ...(f.champs || {}) };
-  if (!sansPropres && x.ov) { Object.keys(x.ov).forEach((k) => { if (k === 'champs') Object.assign(g.champs, x.ov.champs || {}); else g[k] = x.ov[k]; }); }
+  if (!sansPropres && x.ov) { Object.keys(x.ov).forEach((k) => { if (k === 'champs') Object.assign(g.champs, x.ov.champs || {}); else g[k] = x.ov[k]; });
+    // 0.173.0-alpha.1 : l'heure du premier contenant ne vaut que pour le même jour
+    if (isoOK(x.ov.date) && x.ov.date !== f.date && !x.ov.heure) g.heure = ''; }
   return g;
 }
 const opMultiEgal = (a, b) => JSON.stringify(a === undefined ? null : a) === JSON.stringify(b === undefined ? null : b);
 // valeurs propres d'un contenant d'après son formulaire complet g2 (détail du contenant, opération ou opération à réaliser existante) ;
 // `explicite` : toutes les quantités et pertes sont gardées telles quelles (opération déjà enregistrée : rien n'est recalculé)
-function opMultiDepuisForm(db, type, f, a, g2, Rd, explicite) {
+function opMultiDepuisForm(db, type, f, a, g2, Rd, explicite, RdA) {
   const out = { cle: (a && a.cle) || '', portionId: g2.portionId || '', ov: {}, qtes: {}, pertes: {} };
   if (a && a.editId) out.editId = a.editId; if (a && a.prevId) out.prevId = a.prevId;
-  const base = opMultiLigneForm(db, type, f, { portionId: out.portionId }, Rd, true);
+  const base = opMultiLigneForm(db, type, f, { portionId: out.portionId }, Rd, true, RdA);
   // intrants : mêmes produits et mêmes lots fournisseurs que le premier → quantités ; sinon la liste entière devient propre à ce contenant
   const L0 = Array.isArray(f.lignes) ? f.lignes : null; const L2 = Array.isArray(g2.lignes) ? g2.lignes : null;
   if (L0 && L2) {
@@ -98,6 +101,8 @@ function opMultiDepuisForm(db, type, f, a, g2, Rd, explicite) {
   uniq([...Object.keys(C0), ...Object.keys(C2)]).forEach((k) => { if (!opMultiEgal(C0[k] === '' ? undefined : C0[k], C2[k] === '' ? undefined : C2[k])) ch[k] = C2[k] === undefined ? '' : C2[k]; });
   if (Object.keys(ch).length) out.ov.champs = ch;
   Object.keys(g2).forEach((k) => { if (OPS_MULTI_HORS.includes(k)) return; if (!opMultiEgal(g2[k], base[k])) out.ov[k] = g2[k]; });
+  // 0.173.0-alpha.1 : heure vide d'un contenant daté d'un autre jour = pas une valeur propre
+  if (out.ov.heure === '' && isoOK(out.ov.date)) delete out.ov.heure;
   return out;
 }
 // valeurs propres d'un contenant, hors mesures et hors colonnes du tableau (pour la pastille « n valeur(s) propre(s) »)

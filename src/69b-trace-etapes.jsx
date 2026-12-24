@@ -25,7 +25,7 @@ function TraceEtapeCarte({ x, onChoisir }) {
     </div>); }
   const o = x.o; const ap = (db.apporteurs || []).find((a) => a.id === o.apporteurId); const cru = (db.crus || []).find((c) => c.id === o.cruId);
   const titre = o.type === 'apport' && o.pesee ? `Pesée n° ${o.pesee.num}` : o.type === 'pressurage' && o.marc ? `Marc n° ${o.marc.num}` : o.type === 'sortie' ? (o.ref || opNom(o)) : opNom(o);
-  const sous = o.type === 'apport' ? [ap && ap.nom, cru && `${cru.nom} (${cruEchUn(db, o.cruId)})`, apportCepageTexte(db, o), `${fmt(o.kg)} kg`] : o.type === 'pressurage' ? [(o.parentSpec || {}).code, `${fmt(sum(o.charges || [], (c) => c.kg))} kg chargés`] : o.type === 'sortie' ? [o.destinataire, fmtL(o.volL), o.motif] : o.type === 'entree_mout' ? [ap && ap.nom, o.ref] : [];
+  const sous = x.envoi ? liesEnvoisDirects(o).flatMap((d) => [d.envoiDist.destinataire, fmtL(d.volL), 'envoi direct en distillerie', d.envoiDist.ref]) /* 0.170.0-alpha.1 */ : o.type === 'apport' ? [ap && ap.nom, cru && `${cru.nom} (${cruEchUn(db, o.cruId)})`, apportCepageTexte(db, o), `${fmt(o.kg)} kg`] : o.type === 'pressurage' ? [(o.parentSpec || {}).code, `${fmt(sum(o.charges || [], (c) => c.kg))} kg chargés`] : o.type === 'sortie' ? [o.destinataire, fmtL(o.volL), o.motif] : o.type === 'entree_mout' ? [ap && ap.nom, o.ref] : [];
   return (
     <div className="card p-2.5" style={x.cible ? { boxShadow: '0 0 0 2px var(--accent)' } : null} data-chaine-op={o.id}>
       <div className="flex flex-wrap items-center gap-1.5"><b>{titre}</b><span className="text-xs text-ink2">{fmtDate(o.date)}</span>{x.cible ? <Chip tone="info">recherché</Chip> : null}</div>
@@ -38,19 +38,21 @@ function TraceEtapes({ onCible, qInit }) {
   const { db, R } = useApp(); const [q, setQ] = useState(qInit || ''); const [cible, setCible0] = useState(null); const ref = useRef(null);
   const setCible = (c) => { setCible0(c); if (onCible) onCible({ ...c, titre: nomCible(c) }); }; // titre lisible (test de traçabilité d'un audit)
   const res = useMemo(() => (q.trim() ? traceChercher(db, R, q) : []), [db, R, q]);
+  const lotsP = useMemo(() => lotsProduitsChercher(db, q), [db, q]); // 0.172.0-alpha.1 : lots des produits d'hygiène et de maintenance
   const ch = useMemo(() => (cible ? traceChaine(db, R, cible) : null), [db, R, cible]);
   const out = useReportOutput(ref, 'tracabilite-chaine');
   const nomCible = (c) => { const x = res.find((y) => y.type === c.type && y.id === c.id); if (x) return `${x.titre}${x.date ? ` (${fmtDate(x.date)})` : ''}`; if (c.type === 'lot') return lotCode(db, R, c.id); if (c.type === 'fini') { const f = (db.lotsFinis || []).find((y) => y.id === c.id); return f ? f.code : c.id; } if (c.type === 'hab') { const h = (db.habillages || []).find((y) => y.id === c.id); return h ? h.code || h.ref || c.id : c.id; } const o = (db.ops || []).find((y) => y.id === c.id); return o ? `${o.type === 'apport' && o.pesee ? `Pesée n° ${o.pesee.num}` : o.type === 'pressurage' && o.marc ? `Marc n° ${o.marc.num}` : o.ref || opNom(o)} (${fmtDate(o.date)})` : c.id; };
   return (
     <div data-trace-etapes="">
       <div className="card mb-3 p-3">
-        <Field label="Chercher à n’importe quelle étape, du raisin au dégorgé" help="N° de pesée (« pesée 12 ») ou de marc (« marc 3 »), code de lot, lot fini, cuve, apporteur, cru ou lieu-dit, n° de bon ou de DAE, n° de lot d’un produit, date (21/09/2026)…">
+        <Field label="Chercher à n’importe quelle étape, du raisin au dégorgé" help="N° de pesée (« pesée 12 ») ou de marc (« marc 3 »), code de lot, lot fini, cuve, apporteur, cru ou lieu-dit, n° de bon ou de DAE, n° de lot d’un intrant, d’un produit d’hygiène ou de maintenance, date (21/09/2026)…">
           <input className="inp" value={q} onChange={(e) => { setQ(e.target.value); }} placeholder="ex. pesée 12, P26-03, LF-26-001, Cuve 07, DAE 26FR…" aria-label="Rechercher une étape" autoFocus />
         </Field>
-        {q.trim() && !res.length ? <p className="help mt-2">Rien trouvé : essayez un autre repère.</p> : null}
+        {q.trim() && !res.length && !lotsP.length ? <p className="help mt-2">Rien trouvé : essayez un autre repère.</p> : null}
         {res.length ? <div className="mt-3 space-y-2" data-trace-resultats="">{ETAPES_TRACE.filter(([e]) => res.some((x) => x.etape === e)).map(([e, el]) => (
           <div key={e}><div className="lbl mb-1">{ETAPE_ICONES[e]} {el}</div>
             <div className="flex flex-wrap gap-1.5">{res.filter((x) => x.etape === e).map((x) => <button key={`${x.type}${x.id}`} type="button" className={cx('chip', cible && cible.type === x.type && cible.id === x.id && 'chip-info')} onClick={() => setCible({ type: x.type, id: x.id })} data-resultat={x.id} title={x.sous || ''}><b>{x.titre}</b>{x.date ? <span className="ml-1 text-ink2">{fmtDate(x.date)}</span> : null}</button>)}</div></div>))}</div> : null}
+        <LotsProduitsResultats L={lotsP} />
       </div>
       {ch ? <Sec title={`Chaîne de traçabilité — ${nomCible(cible)}`} right={<BoutonsSortie out={out} />}>
         <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,210px),1fr))' }} data-chaine="">

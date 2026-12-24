@@ -93,6 +93,7 @@ function CaissesVue({ onForm }) {
         { h: '', r: (x) => (lect ? null : <LigneActions titre={x.chemin} onModifier={() => ouvrirEmp({ id: x.e.id })} />) }]} />
       {pup.sansPlace ? <p className="help" data-pupitres-sans-place={pup.sansPlace}>{`${fmt(pup.sansPlace)} flacon(s) sur pupitre sans emplacement précisé.`}</p> : null}
     </Sec>
+    <PalettesSec onForm={onForm} ouvrirEmp={ouvrirEmp} />{/* 0.175.0-alpha.1 */}
     <Sec title="Suivi des caisses" data-caisses-suivi={suivi ? 'actif' : 'inactif'} right={lect ? null : <span data-caisses-actif=""><Check checked={suivi} onChange={(v) => act((d) => caissesActiver(d, v, uid), v ? 'Suivi des caisses activé.' : 'Suivi des caisses désactivé.')} label="Suivre les caisses (références, stock, inventaire)" /></span>}>
       {!suivi ? <p className="help">Facultatif : activez le suivi pour décrire vos références de caisses (type, matière, flacons par caisse selon le format), connaître les caisses possédées, occupées et libres, et faire l’inventaire.</p> : <>
         {manque.length ? <Notice tone="bad"><span data-caisses-manque={manque.length}>{`Plus de caisses occupées que de caisses possédées : ${manque.map((x) => x.ref.nom).join(', ')}. Enregistrez une entrée ou un inventaire.`}</span></Notice> : null}

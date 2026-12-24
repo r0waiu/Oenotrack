@@ -119,7 +119,7 @@ function hygUsagesMateriel(db, R) {
   const U = {}; const add = (eid, op, qs) => { if (!eid) return; (U[eid] = U[eid] || []).push({ date: op.date, opId: op.id, type: op.type, cat: hygOpCat(op), qualifs: uniq(qs.filter(Boolean)) }); };
   [...(db.ops || [])].sort(byDate).forEach((op) => {
     if (op.type === 'pressurage') add(op.equipementId, op, [(op.parentSpec || {}).qualifId || minQualif((op.charges || []).map((c) => ((db.ops || []).find((a) => a.id === c.apportId) || {}).qualifId).filter(Boolean))]);
-    (Array.isArray(op.equipementIds) ? op.equipementIds : []).forEach((eid) => add(eid, op, (R.opsByLot ? Object.keys(R.opsByLot).filter((l) => R.opsByLot[l].includes(op.id)).map((l) => (R.lots[l] || {}).qualif) : [])));
+    opEquipIds(op).filter((eid) => !(op.type === 'pressurage' && eid === op.equipementId)).forEach((eid) => add(eid, op, (R.opsByLot ? Object.keys(R.opsByLot).filter((l) => R.opsByLot[l].includes(op.id)).map((l) => (R.lots[l] || {}).qualif) : [])));
   });
   return U;
 }
@@ -153,7 +153,7 @@ function hygTaches(db, today, E) {
   // 0.78.0-alpha.2 : opérations qui touchent chaque contenant (index calculé une fois), transferts successifs (locaux et matériel)
   let opsCont = null; const opsDeCont = (cid) => { if (!opsCont) { opsCont = new Map(); [...(db.ops || [])].filter((o) => o && isoOK(o.date)).sort(byDate).forEach((o) => hygOpConts(o, ev.R).forEach((id) => { const L = opsCont.get(id); if (L) L.push(o); else opsCont.set(id, [o]); })); } return opsCont.get(cid) || []; };
   let trf = null; const lotsOp = () => { const M = {}; Object.keys(ev.R.opsByLot || {}).forEach((l) => (ev.R.opsByLot[l] || []).forEach((id) => { (M[id] = M[id] || []).push(l); })); return M; };
-  const transferts = () => { if (!trf) { const M = lotsOp(); trf = [...(db.ops || [])].filter((o) => o && isoOK(o.date) && o.date <= t && (HYG_TRANSFERTS.includes(o.type) || HYG_TRANSFERTS.includes(hygOpCat(o))) && !o.cuveAuto).sort(byDate).map((o) => { const lots = M[o.id] || []; return { opId: o.id, date: o.date, lots, qualifs: uniq(lots.map((l) => (ev.R.lots[l] || {}).qualif).filter(Boolean)) }; }); } return trf; };
+  const transferts = () => { if (!trf) { const M = lotsOp(); trf = [...(db.ops || [])].filter((o) => o && isoOK(o.date) && o.date <= t && (HYG_TRANSFERTS.includes(o.type) || HYG_TRANSFERTS.includes(hygOpCat(o))) && !o.cuveAuto && !estRepliCuve(o)).sort(byDate).map((o) => { const lots = M[o.id] || []; return { opId: o.id, date: o.date, lots, qualifs: uniq(lots.map((l) => (ev.R.lots[l] || {}).qualif).filter(Boolean)) }; }); } return trf; };
   const qOp = new Map(); const qualiteOp = (u) => { if (!qOp.has(u.opId)) qOp.set(u.opId, hygQualiteLots(db, ev.R, u.lots)); return qOp.get(u.opId); };
   // 0.80.0-alpha.1 : lots de chaque opération (allergènes, couleur des utilisations du matériel) ; périodes de fermeture
   let lotsM = null; const lotsDeOp = (id) => { if (!lotsM) lotsM = lotsOp(); return lotsM[id] || []; };
@@ -338,7 +338,7 @@ function hygControlesSaisie(db, spec, editId, today, pre) {
     if (lignes.length) {
       const inv = (RR) => { const M = {}; Object.keys(RR.opsByLot || {}).forEach((l) => (RR.opsByLot[l] || []).forEach((o) => { (M[o] = M[o] || []).push(l); })); return M; };
       const lotsCe = inv(R)[id] || []; const R0 = getR(db); const M0 = inv(R0);
-      const prec = [...(db.ops || [])].filter((o) => o && o.id !== editId && isoOK(o.date) && o.date <= spec.date && !o.cuveAuto && (HYG_TRANSFERTS.includes(o.type) || HYG_TRANSFERTS.includes(hygOpCat(o))) && (M0[o.id] || []).length).sort(byDate).pop();
+      const prec = [...(db.ops || [])].filter((o) => o && o.id !== editId && isoOK(o.date) && o.date <= spec.date && !o.cuveAuto && !estRepliCuve(o) && (HYG_TRANSFERTS.includes(o.type) || HYG_TRANSFERTS.includes(hygOpCat(o))) && (M0[o.id] || []).length).sort(byDate).pop();
       if (prec && lotsCe.length) {
         const qA = uniq((M0[prec.id] || []).map((l) => (R0.lots[l] || {}).qualif).filter(Boolean)); const qB = uniq(lotsCe.map((l) => (R.lots[l] || {}).qualif).filter(Boolean));
         const chQ = hygQualiteChange(hygQualiteLots(db, R0, M0[prec.id]), hygQualiteLots(db, R, lotsCe));

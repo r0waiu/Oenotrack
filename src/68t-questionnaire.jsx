@@ -45,11 +45,11 @@ function QuestionChamp({ q, v, set, err, r }) {
 // cet appareil comme dans Paramètres › Assistant IA) ; sans clé, le questionnaire se remplit à la main
 function PersoIaCle({ onPret }) {
   const [c, setC] = useState(() => iaConfigLire()); const [guide, setGuide] = useState(false); /* 0.58.0-alpha.2 : guide du modèle installé sur l'ordinateur (68kb) */ const P = iaActivePerso(c); const F = iaFournisseur(P.fournisseur); const [cle, setCle] = useState(''); const [err, setErr] = useState('');
-  const enregistrer = () => { const k = cle.trim(); if (!k && F.id !== 'perso') { setErr('Collez la clé API du service choisi.'); return; } const n = { ...iaConfigLire(), fournisseur: F.id, cles: { ...(iaConfigLire().cles || {}), [F.id]: k } }; if (!iaConfigEcrire(n)) { setErr('Impossible d’enregistrer la clé dans ce navigateur.'); return; } setC(iaConfigLire()); setCle(''); setErr(''); onPret(); };
+  const enregistrer = () => { const k = cle.trim(); if (!k && F.id !== 'perso') { setErr('Collez la clé API du service choisi.'); return; } const n0 = iaConfigLire(); const la = iaAssistants(n0).find((a) => a.id === iaAssistantPlace(F.id)); const r = iaAssistantEnregistrer(n0, { nom: la ? la.nom : '', fournisseur: F.id, modele: la ? la.modele : '', url: la ? la.url : '', cle: k }, la ? la.id : ''); /* 0.169.0-alpha.1 : un assistant de l'appareil, par défaut */ const rd = r.ok ? iaAssistantDefautSet(r.config, r.id) : r; if (!rd.ok) { setErr(rd.msg); return; } const n = ['configuration', 'configurationParcours'].reduce((x, u) => iaChoixRetenir(x, u, ''), rd.config); if (!iaConfigEcrire(n)) { setErr('Impossible d’enregistrer la clé dans ce navigateur.'); return; } setC(iaConfigLire()); setCle(''); setErr(''); onPret(); };
   return (<div className="grid gap-2" data-perso-ia-cle="">
     <p className="text-sm"><b>Préremplir avec l’IA (facultatif)</b>{' '}<span>Œnotrack ne fournit pas d’IA : avec votre propre compte (Claude, ChatGPT, Gemini, Mistral…), collez sa clé API pour décrire votre exploitation en quelques phrases. Sinon, répondez simplement aux questions.</span></p>
     <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))' }}>
-      <Field label="Service d’IA"><SI plain value={F.id} onChange={(id) => { const n = { ...iaConfigLire(), fournisseur: id }; iaConfigEcrire(n); setC(iaConfigLire()); }} options={IA_FOURNISSEURS.filter((x) => x.id !== 'perso').map((x) => ({ value: x.id, label: x.nom }))} aria-label="Service d’IA" /></Field>
+      <Field label="Service d’IA"><SI plain value={F.id} onChange={(id) => setC({ ...c, fournisseur: id, defaut: '' })} options={IA_FOURNISSEURS.filter((x) => x.id !== 'perso').map((x) => ({ value: x.id, label: x.nom }))} aria-label="Service d’IA" /></Field>
       <Field label={`Clé API ${F.court}`} help={F.aide}><input className="inp" type="password" autoComplete="off" spellCheck={false} value={cle} onChange={(e) => setCle(e.target.value)} placeholder={F.id === 'anthropic' ? 'sk-ant-…' : 'clé API'} aria-label="Clé API" data-perso-ia-cle-champ="" /></Field>
     </div>
     <div className="flex flex-wrap items-center gap-2"><Btn size="sm" onClick={enregistrer} data-perso-ia-cle-ok="">Enregistrer la clé sur cet appareil</Btn>{F.console ? <a className="linkish text-sm" href={F.console} target="_blank" rel="noopener noreferrer">Créer une clé ↗</a> : null}<span className="text-xs text-ink2">Chiffrée dans le coffre de cet appareil, jamais dans la base ; modifiable dans Paramètres › Assistant IA.</span></div>
@@ -59,8 +59,8 @@ function PersoIaCle({ onPret }) {
   </div>);
 }
 function PersoDescription({ onReponses }) {
-  const ia = useIaUsage(); const [txt, setTxt] = useState(''); const [busy, setBusy] = useState(false); const [res, setRes] = useState(null); const [pret, setPret] = useState(() => iaActive().pret);
-  if (!pret) return <PersoIaCle onPret={() => setPret(iaActive().pret)} />;
+  const ia = useIaUsage(); const [txt, setTxt] = useState(''); const [busy, setBusy] = useState(false); const [res, setRes] = useState(null); const [pret, setPret] = useState(() => iaPour('configuration').pret);
+  if (!pret) return <PersoIaCle onPret={() => setPret(iaPour('configuration').pret)} />;
   const preremplir = async () => {
     if (busy || !txt.trim()) return; setBusy(true);
     try { const r = await ia.demander('configuration', iaPersoPrompt(txt)); if (!r) return; const x = iaPersoReponses(r.valeur); onReponses(x.reponses); setRes({ n: Object.keys(x.reponses).length, refusees: x.refusees }); }

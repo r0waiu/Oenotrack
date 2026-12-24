@@ -25,7 +25,7 @@ const JOURNAL_COLS = ['Date', 'Opération', 'Lots', 'Contenants', 'Détail', 'Vo
 function journalTexte(db, R, r, k) {
   if (k === 'Date') return fmtDate(r.op.date); if (k === 'Opération') return opNom(r.op);
   if (k === 'Lots') return r.lots.map((l) => lotCode(db, R, l)).join(' '); if (k === 'Contenants') return r.conts.map((c) => contName(db, c)).join(' ');
-  if (k === 'Détail') return `${r.text || ''}${r.op.notes ? ` ${r.op.notes}` : ''}`; if (k === 'Volume') return r.vol != null ? fmtL(r.vol) : '';
+  if (k === 'Détail') return `${r.text || ''}${r.op.notes && !r.op.repli ? ` ${r.op.notes}` : ''}`; if (k === 'Volume') return r.vol != null ? fmtL(r.vol) : '';
   if (k === 'Opérateur(s)') return operateursNoms(db, r.op.operateurs) || ''; if (k === 'Contrôle') return r.warns.length ? (r.op.verifie ? 'vérifié' : 'à vérifier') : '';
   return '';
 }
@@ -181,17 +181,18 @@ function NouvelleOpChoix({ groupes, versBouteilles, onChoisir, onChoisirPreset, 
 function OpActions({ r, onEdit, onDel }) {
   const { db, openDocs, openTrace, openFiche } = useApp(); const op = r.op;
   const titre = `${opNom(op)} du ${fmtDate(op.date)}`; const nDocs = docsOf(db, 'op', op.id).filter((d) => !d.archive).length;
-  const fiche = op.type !== 'declassement'; const liee = lieEst(op); const suppr = !r.locked && !liee; // 0.102.0-alpha.1 : une opération liée se corrige et se supprime avec son opération d'origine
+  const fiche = op.type !== 'declassement' && !estRepliCuve(op); const liee = lieEst(op); const suppr = !r.locked && !liee; // 0.102.0-alpha.1 : une opération liée se corrige et se supprime avec son opération d'origine
   return (
     <div className="op-acts flex flex-wrap items-center gap-1" data-op-actions={op.id}>
       {traceOpOk(op) ? <Btn size="sm" kind="ghost" onClick={() => openTrace({ k: 'export', opId: op.id })} title="Fichier de traçabilité pour le destinataire" aria-label="Fichier de traçabilité pour le destinataire" data-trace-export-btn={op.id}>📤{(op.traceExports || []).length ? ' ✓' : ''}</Btn> : null}
       {(op.amont || []).length ? <Btn size="sm" kind="ghost" onClick={() => openTrace({ k: 'amont', opId: op.id })} title="Traçabilité amont (fichier de l’expéditeur)" aria-label="Traçabilité amont" data-trace-amont-btn={op.id}>📥</Btn> : null}
       {nDocs ? <DocsButton cible={{ type: 'op', id: op.id }} kind="op" title={titre} /> : null}
-      {r.locked ? <Chip title="Campagne figée">🔒 figée</Chip> : op.type !== 'declassement' ? <Btn size="sm" onClick={onEdit}>{liee ? 'Voir' : 'Modifier'}</Btn> : null}
+      {r.locked ? <Chip title="Campagne figée">🔒 figée</Chip> : op.type !== 'declassement' || estRepli(op) ? <Btn size="sm" onClick={onEdit}>{liee ? 'Voir' : 'Modifier'}</Btn> : null}
       {!nDocs || fiche || suppr ? <MenuDeroulant label="⋯" title="Autres actions" menuLabel={`Actions — ${titre}`} aria-label={`Autres actions — ${titre}`} data-op-menu={op.id}>{(fermer) => (<>
         {!nDocs ? <MenuItem ic="📎" onClick={() => { fermer(); openDocs({ type: 'op', id: op.id }, 'op', titre); }} aria-label={`Documents — ${titre}`}>Joindre des documents</MenuItem> : null}
         {fiche ? <MenuItem ic="🖨" onClick={() => { fermer(); openFiche([{ kind: 'op', id: op.id }]); }} aria-label="Fiche d’enregistrement" title="Fiche d’enregistrement à imprimer">Fiche d’enregistrement</MenuItem> : null}
         <TitreMenuOp op={op} fermer={fermer} />
+        <DistBonMenuItem op={op} fermer={fermer} />{/* 0.170.0-alpha.1 */}
         {suppr ? <MenuItem ic="🗑" tone="bad" onClick={() => { fermer(); onDel(); }} aria-label="Supprimer l’opération">Supprimer…</MenuItem> : null}
       </>)}</MenuDeroulant> : null}
     </div>
@@ -208,7 +209,7 @@ function TabOps() {
   // 0.39.0-alpha.1 : catalogue des opérations (avant : Paramètres › Opérations), avec les droits des paramètres
   const voirCatalogue = !secu || niveauModule(db, uid, 'params') !== 'aucun';
   // 0.48.0-alpha.1 : le sous-onglet du journal s'appelle « Journal » (identifiant « journal » inchangé)
-  const sousItems = [{ id: 'journal', label: 'Journal' }, { id: 'pieds', label: '🧫 Pieds de cuve' }, { id: 'liqueurs', label: 'Liqueurs de chaptalisation' }, ...(voirDeclass ? [{ id: 'declass', label: 'Déclassements', badge: nDeclass || null }] : []), ...(voirCatalogue ? [{ id: 'catalogue', label: '⚙ Catalogue des opérations' }] : [])];
+  const sousItems = [{ id: 'journal', label: 'Journal' }, { id: 'pieds', label: '🧫 Pieds de cuve' }, { id: 'liqueurs', label: 'Liqueurs de chaptalisation' }, ...(voirDeclass ? [{ id: 'declass', label: 'Déclassements', badge: nDeclass || null }] : []), ...(reservesPageVisible(db) ? [{ id: 'reserves', label: 'Réserves', badge: reservesBadge(db, R) }] : []) /* 0.176.0-alpha.1 */, ...(voirCatalogue ? [{ id: 'catalogue', label: '⚙ Catalogue des opérations' }] : [])];
   // préparations, mixtions, remuage et dégorgement : saisis dans leur onglet (Tirages, Cave, Dégorgement) quand il est affiché
   const ailleurs = (x) => { const m = opModuleSaisie(db, x); return m !== 'ops' && moduleActif(db, m) && moduleAutorise(db, uid, m); };
   const [sousOnglet, setSousOnglet] = useSousOnglet(sousItems, 'journal');
@@ -239,6 +240,7 @@ function TabOps() {
   // 0.53.0-alpha.1 : écoulage / pressurage des marcs avec leur recalage ; 0.58.0-alpha.2 : éléments rattachés aux lots listés et confirmés (44d)
   const del = (op) => opSupprimerDemander({ db, confirm, act }, op, { corps: `${opNom(op)} du ${fmtDate(op.date)} — ${opSummary(db, R, op)}. Les stocks seront recalculés.`, fn: (d, o) => (op.recalageId ? rougeOpSupprimer(d, op.id, o) : opDelete(d, op.id, o)), msg: 'Opération supprimée.' });
   const acts = (r) => <OpActions r={r} onEdit={() => setForm({ editId: r.op.id })} onDel={() => del(r.op)} />;
+  if (sousOnglet === 'reserves') return <div><SubNav value={sousOnglet} onChange={setSousOnglet} items={sousItems} /><ReservesVue /></div>; // 0.176.0-alpha.1
   if (sousOnglet === 'liqueurs') return <div><SubNav value={sousOnglet} onChange={setSousOnglet} items={sousItems} /><LiqueursChaptalVue /></div>; // 0.110.0-alpha.1
   if (sousOnglet === 'pieds') return <div><SubNav value={sousOnglet} onChange={setSousOnglet} items={sousItems} /><PiedsCuveVue /></div>; // 0.69.0-alpha.1
   if (sousOnglet === 'declass') return <div><SubNav value={sousOnglet} onChange={setSousOnglet} items={sousItems} /><TabDeclass /></div>;
@@ -249,16 +251,16 @@ function TabOps() {
   // 0.74.0-alpha.5 : ligne d'une opération (gid = groupe déplié : en retrait, sans pastille « groupe ») et ligne d'un groupe
   // 0.143.0-alpha.1 : cellules par colonne (colonnes affichées et ordre choisis par la personne)
   const visJ = Tj.C.visibles; const vj = (k) => visJ.includes(k); // 0.145.0-alpha.1 : colonnes masquées aussi dans les cartes du téléphone (l'opération reste le titre de la carte)
-  const celluleOp = (r, gid, k) => (k === 'Date' ? <td key={k} className="num whitespace-nowrap">{fmtDate(r.op.date)}</td>
+  const celluleOp = (r, gid, k) => (k === 'Date' ? <td key={k} className="num whitespace-nowrap">{fmtDate(r.op.date)}{opHeureTexte(r.op) ? <div className="text-xs text-ink2" data-op-heure="">{opHeureTexte(r.op)}</div> : null}</td>
     : k === 'Opération' ? <td key={k} className={gid ? 'journal-retrait' : undefined}><Chip tone={OP_TONE[r.op.type]}>{opNom(r.op)}</Chip>{(r.op.groupe && !gid) || r.op.schema || r.op.ia || r.op.lie || (r.op.depassement && r.op.depassement.motif) ? <div className="mt-1 flex flex-wrap gap-1">{gid ? null : <GroupeChip x={r.op} />}<LieeChip op={r.op} /><DepassementChip op={r.op} /><SchemaChip x={r.op} /><IaTrace ia={r.op.ia} /></div> : null}</td>
       : k === 'Lots' ? <td key={k}>{lotsOf(r)}</td> : k === 'Contenants' ? <td key={k}>{contsOf(r)}</td>
-        : k === 'Détail' ? <td key={k} className="max-w-md">{r.text}{r.op.notes ? <div className="text-xs text-ink2">{r.op.notes}</div> : null}</td>
+        : k === 'Détail' ? <td key={k} className="max-w-md">{r.text}{r.op.notes && !r.op.repli ? <div className="text-xs text-ink2">{r.op.notes}</div> : null}</td>
           : k === 'Volume' ? <td key={k} className="r num whitespace-nowrap">{r.vol != null ? `${fmtL(r.vol)}` : ''}</td>
             : k === 'Opérateur(s)' ? <td key={k}><OperateursChips ids={r.op.operateurs} />{r.op.saisiPar ? <div className="mt-0.5 text-xs text-ink2" title={r.op.modifiePar ? `corrigée par ${utilisateurNom(db, r.op.modifiePar)}` : undefined}>saisie : {utilisateurNom(db, r.op.saisiPar)}{r.op.modifiePar ? ' · corrigée' : ''}</div> : null}</td>
               : <td key={k}><OpWarns r={r} open={!!openW[r.id]} setOpen={(v) => setOpenW((s2) => ({ ...s2, [r.id]: v }))} /></td>);
   const ligneOp = (r, gid) => (<tr key={r.id} className={gid ? 'journal-membre' : undefined} data-groupe-membre={gid || undefined}>{visJ.map((k) => celluleOp(r, gid, k))}<td className="op-acts-td">{acts(r)}</td></tr>);
-  const carteOp = (r, gid) => (<div key={r.id} className={cx('card p-3', gid && 'journal-carte-membre')} data-groupe-membre={gid || undefined}><div className="flex flex-wrap items-center gap-2"><Chip tone={OP_TONE[r.op.type]}>{opNom(r.op)}</Chip>{gid ? null : <GroupeChip x={r.op} />}<LieeChip op={r.op} /><DepassementChip op={r.op} /><SchemaChip x={r.op} /><IaTrace ia={r.op.ia} />{vj('Date') ? <span className="num text-sm" data-carte-col="Date">{fmtDate(r.op.date)}</span> : null}{r.vol != null && vj('Volume') ? <span className="num ml-auto text-sm" data-carte-col="Volume">{fmtL(r.vol)}</span> : null}</div>
-            {vj('Détail') ? <div className="mt-1 text-sm" data-carte-col="Détail">{r.text}{r.op.notes ? <div className="text-xs text-ink2">{r.op.notes}</div> : null}</div> : null}{vj('Lots') || vj('Contenants') ? <div className="mt-1 flex flex-wrap gap-x-3 text-sm">{vj('Lots') ? <span data-carte-col="Lots">{lotsOf(r)}</span> : null}{vj('Contenants') ? <span data-carte-col="Contenants">{contsOf(r)}</span> : null}</div> : null}
+  const carteOp = (r, gid) => (<div key={r.id} className={cx('card p-3', gid && 'journal-carte-membre')} data-groupe-membre={gid || undefined}><div className="flex flex-wrap items-center gap-2"><Chip tone={OP_TONE[r.op.type]}>{opNom(r.op)}</Chip>{gid ? null : <GroupeChip x={r.op} />}<LieeChip op={r.op} /><DepassementChip op={r.op} /><SchemaChip x={r.op} /><IaTrace ia={r.op.ia} />{vj('Date') ? <span className="num text-sm" data-carte-col="Date">{fmtDate(r.op.date)}{opHeureTexte(r.op) ? ` ${opHeureTexte(r.op)}` : ''}</span> : null}{r.vol != null && vj('Volume') ? <span className="num ml-auto text-sm" data-carte-col="Volume">{fmtL(r.vol)}</span> : null}</div>
+            {vj('Détail') ? <div className="mt-1 text-sm" data-carte-col="Détail">{r.text}{r.op.notes && !r.op.repli ? <div className="text-xs text-ink2">{r.op.notes}</div> : null}</div> : null}{vj('Lots') || vj('Contenants') ? <div className="mt-1 flex flex-wrap gap-x-3 text-sm">{vj('Lots') ? <span data-carte-col="Lots">{lotsOf(r)}</span> : null}{vj('Contenants') ? <span data-carte-col="Contenants">{contsOf(r)}</span> : null}</div> : null}
             {r.op.saisiPar && vj('Opérateur(s)') ? <div className="mt-1 text-xs text-ink2">saisie : {utilisateurNom(db, r.op.saisiPar)}{r.op.modifiePar ? ` · corrigée par ${utilisateurNom(db, r.op.modifiePar)}` : ''}</div> : null}
             {r.warns.length && vj('Contrôle') ? <div className="mt-2" data-carte-col="Contrôle"><OpWarns r={r} open={!!openW[r.id]} setOpen={(v) => setOpenW((s) => ({ ...s, [r.id]: v }))} /></div> : null}
             <div className="journal-carte-pied mt-2 flex flex-wrap items-center gap-2">{vj('Opérateur(s)') && operateursValides(db, r.op.operateurs).length ? <OperateursChips ids={r.op.operateurs} /> : null}<div className="ml-auto">{acts(r)}</div></div></div>);

@@ -7,7 +7,7 @@
    une opération corrigée sans toucher à ses volumes (notes, opérateurs…) n'est jamais refusée, même si une saisie d'avant était fausse. */
 const VOL_TOLERANCE_L = 0.5;
 // champs d'une opération qui décident de ses volumes (comparés avant / après une correction)
-const VOL_CHAMPS = ['type', 'sousType', 'date', 'portionId', 'volL', 'sources', 'pertes', 'nb', 'sourceLotId', 'sourcePortionId', 'sourceVolL', 'format', 'prepUses', 'finiId', 'habId', 'destId', 'envoi', 'repartition', 'deStade', 'dePlace', 'deRang', 'deRef'];
+const VOL_CHAMPS = ['type', 'sousType', 'date', 'portionId', 'volL', 'sources', 'pertes', 'nb', 'sourceLotId', 'sourcePortionId', 'sourceVolL', 'format', 'prepUses', 'finiId', 'habId', 'destId', 'envoi', 'repartition', 'depot', 'deStade', 'dePlace', 'deRang', 'deRef'];
 const volEmpreinte = (o) => JSON.stringify(VOL_CHAMPS.map((k) => (o && o[k] !== undefined ? o[k] : null)));
 // état rejoué juste avant l'opération ; seq : place prévue dans la journée
 function volEtatAvant(db, spec, old, seq) {
@@ -26,7 +26,7 @@ function opVolumesControle(db, spec, old, seq) {
   if (t === 'etape' || t === 'tirage') { // 0.146.0-alpha.1 : rangement des flacons (pupitre, caisses × flacons = flacons concernés)
     const rk = (o) => JSON.stringify((o && o.rangement) || null); if (!old || rk(old) !== rk(spec) || (spec.rangement && JSON.stringify(old.nb) !== JSON.stringify(spec.nb))) {
       const rn = btRangementNorm(db, spec.rangement); if (rn.msg) return { msg: rn.msg, champ: rn.champ };
-      const rc = btRangementControle(db, rn.rangement, t === 'tirage' ? spec.nbBouteilles : spec.nb, t === 'etape' ? spec.sousType : ''); if (rc) return rc; }
+      const rc = btRangementControle(db, rn.rangement, t === 'tirage' ? spec.nbBouteilles : spec.nb, t === 'etape' ? spec.sousType : '', t === 'tirage' ? spec.formats : null); if (rc) return rc; }
   }
   if (t === 'etape') {
     const E = ['date', 'lotId', 'nb', 'format', 'deStade', 'dePlace', 'versPlace', 'newStade', 'deRang', 'deRef']; const v = (o, k) => JSON.stringify(o && o[k] !== undefined && o[k] !== '' ? o[k] : null);
@@ -52,6 +52,7 @@ function opVolumesControle(db, spec, old, seq) {
     const par = {}; S.forEach(({ s, i }) => { const p = volPortion(R, s.portionId); if (!p) return; const k = p.id; (par[k] = par[k] || { p, v: 0, i }).v += Math.max(0, num(s.volL)); });
     for (const k of Object.keys(par)) { const x = par[k]; if (x.v > x.p.vol + T) return { msg: `Volume pris dans cette cuve supérieur à son stock à cette date (${fmtL(x.v)} demandés, ${fmtL(x.p.vol)} disponibles).`, champ: `sources.${x.i}.volL` }; }
     const tot = sum(Object.values(par), (x) => x.v) + sum((Array.isArray(spec.prepUses) ? spec.prepUses : []).filter((u) => u && typeof u === 'object'), (u) => Math.max(0, num(u.volL)));
+    { const fb = t === 'assemblage' ? filtrBourbesControle(R, spec) : null; if (fb) return fb; } // 0.170.0-alpha.1 : filtration des bourbes
     if (t === 'assemblage' && pertes(spec.pertes) > tot + T) return { msg: `Les pertes (${fmtL(pertes(spec.pertes))}) dépassent le volume assemblé (${fmtL(tot)}).`, champ: 'pertes' };
     return null;
   }
@@ -62,7 +63,7 @@ function opVolumesControle(db, spec, old, seq) {
   }
   if (t === 'casse' && spec.finiId) return typeof finiSortieControle === 'function' ? finiSortieControle(db, spec, old && old.id) : null; // 0.105.0-alpha.1 : sortie d'un lot fini
   if (t === 'degorgement' || t === 'casse') {
-    const tr = (R.tir || {})[spec.sourceLotId]; if (!tr) return null; const ecN = t === 'degorgement' ? btEcartTotal(spec) : 0; const n = num(spec.nb) + ecN; // 0.104.0-alpha.1 : bouteilles écartées comptées avec les dégorgées
+    const tr = (R.tir || {})[spec.sourceLotId]; if (!tr) return null; { const dp = depotControle(R, spec); if (dp) return dp; } /* 0.170.0-alpha.1 : dépôt récupéré */ const ecN = t === 'degorgement' ? btEcartTotal(spec) : 0; const n = num(spec.nb) + ecN; // 0.104.0-alpha.1 : bouteilles écartées comptées avec les dégorgées
     if (n > tr.nb + 1e-9) return { msg: t === 'casse' ? `Flacons cassés plus nombreux que ceux sur lattes à cette date (${fmt(tr.nb)}).` : ecN > 0 ? `Flacons dégorgés et écartés plus nombreux que ceux sur lattes à cette date (${fmt(tr.nb)}).` : `Flacons dégorgés plus nombreux que ceux sur lattes à cette date (${fmt(tr.nb)}).`, champ: 'nb' };
     const fm = spec.format; if (fm && tr.restants && hasNum(tr.restants[fm]) && n > num(tr.restants[fm]) + 1e-9) return { msg: `Seulement ${fmt(tr.restants[fm])} flacons « ${tirFormatNom(fm)} » sur lattes à cette date.`, champ: 'nb' };
     if (fm && tr.restants && Object.keys(tr.restants).length && !hasNum(tr.restants[fm])) return { msg: 'Ce lot n’a pas été tiré dans ce format.', champ: 'format' };

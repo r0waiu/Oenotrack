@@ -71,7 +71,7 @@ const traceFinisTitre = (L) => { const m = (L || []).filter((f) => f.fini.mise).
 const DOCS_IMPRIMABLES = [
   ['Traçabilité', [
     { id: 'lots', titre: '🧾 Rapport de traçabilité', txt: 'Depuis des lots, un lot fini ou habillé, une période ou un intrant : l’essentiel (dose et n° de lot des intrants), le rapport complet, l’hygiène, l’audit bio ou Demeter, ou vos blocs. Impression, PDF, tableur, pièce d’audit.', rapport: 'lot' }, // 0.129.0-alpha.1
-    { id: 'conts', titre: '🛢 Rapport de contenants', txt: 'Un ou plusieurs contenants : contenu, historique, hygiène.', rapport: 'cont' },
+    { id: 'conts', titre: '🛢 Rapport de contenants', txt: 'Une ou plusieurs cuves : contenu, origine du vin, lots passés, opérations, analyses, hygiène.', rapport: 'cont' },
     { id: 'trace', titre: '🔎 Recherche de traçabilité', txt: 'Rappel de lot d’intrant, recherche par cru, parcelle ou partenaire, chaîne complète d’un lot : « 🖨 Rapport imprimable » après la recherche.', recherche: true },
   ]],
   ['Vinification', [
@@ -90,6 +90,7 @@ const DOCS_IMPRIMABLES = [
   ]],
   ['Tirage, cave et dégorgement', [
     { id: 'levain', titre: '🧫 Plan du levain', txt: 'Préparation et propagation d’un levain (fiche du levain).', tab: 'tirage', sub: 'preparer' },
+    { id: 'bon-distillerie', titre: '⚗ Bon d’envoi en distillerie', txt: 'Lies et bourbes envoyées : destinataire, document, volume et TAV de chaque lot, origine et signatures. Journal des opérations › « ⋯ » d’un envoi, ou fiche du lot de lies.', tab: 'ops', sub: 'journal' }, // 0.170.0-alpha.1
     { id: 'fiche-fonte', titre: '🖨 Fiche de fonte', txt: 'Recette et quantités, lots des ingrédients et signatures d’une liqueur (« 🖨 Fiche » dans la liste des liqueurs de tirage, d’expédition ou de chaptalisation).', tab: 'tirage', sub: 'preparer' }, // 0.111.0-alpha.1
     { id: 'ordre', titre: '🍾 Ordre de tirage', txt: 'Lots, vin, liqueur, levain, formats et fournitures d’un chantier (fiche du chantier).', tab: 'tirage', sub: 'tirer' },
     { id: 'releve-compte', titre: '🤝 Relevé du compte d’un client', txt: 'Vins confiés par un partenaire : mouvements et soldes par catégorie, pertes convenues, opérations et intrants des lots attribués (document préparatoire).', tab: 'registres', sub: 'comptes', si: (db) => pcActif(db) }, // 0.134.0-alpha.1
@@ -131,7 +132,7 @@ function RapportsPanel({ onRecherche }) {
   const nLots = Object.keys(R.lotVol).filter((l) => R.lotVol[l] > 0.5).length + Object.values(R.tir).filter((t) => t.nb > 0).length;
   const lien = (x) => {
     if (x.rapport === 'lot') return <Btn kind="primary" onClick={() => openRapportTrace({})} data-rapport-trace-ouvrir="">Composer un rapport…</Btn>;
-    if (x.rapport) return <Btn kind="primary" onClick={() => openReport({ kind: x.rapport, ids: [] })}>Choisir les contenants…</Btn>;
+    if (x.rapport) return <Btn kind="primary" onClick={() => openReport({ kind: x.rapport, ids: [] })} data-rapport-conts-ouvrir="">Choisir les contenants…</Btn>;
     if (x.recherche) return <Btn onClick={onRecherche}>Ouvrir la recherche…</Btn>;
     const eq = x.maintenance ? maintDansEquipements(db, uid) : false; const tab = x.maintenance ? (eq ? 'equipements' : 'hygiene') : x.tab; const sub = x.maintenance ? 'maintenance' : x.sub;
     if (!moduleActif(db, tab)) return <span className="help">{`module ${moduleNom(tab)} désactivé`}</span>;

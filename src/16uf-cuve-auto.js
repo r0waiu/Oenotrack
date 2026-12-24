@@ -53,7 +53,7 @@ function cuveAutoDests(db, op) {
   if (op.type === 'reprise') return op.contenantId && num(op.volL) > 0 ? [op.contenantId] : [];
   if (op.type === 'pressurage') { if (op.sousType === 'encuvage') return []; return uniq((op.fractions || []).filter((f) => f && f.contenantId && num(f.volL) > 0 && ['cuvee', 'taille'].includes(fracRole(db, f.fractionId))).map((f) => f.contenantId)); }
   if (op.type === 'entree_mout') return uniq((op.lots || []).map((l) => l && l.contenantId).filter(Boolean));
-  if (op.type === 'assemblage') { if (op.mixtion || ['lot_cuve', 'ecoulage', 'pressurage_marcs'].includes(op.sousType)) return []; return op.destId ? [op.destId] : []; }
+  if (op.type === 'assemblage') { if (op.mixtion || ['lot_cuve', 'ecoulage', 'pressurage_marcs', REPLI_SOUS_TYPE].includes(op.sousType)) return []; return op.destId ? [op.destId] : []; }
   return op.destId ? [op.destId] : [];
 }
 // état juste après l'opération (sans ses mélanges automatiques ni les opérations placées après elle)

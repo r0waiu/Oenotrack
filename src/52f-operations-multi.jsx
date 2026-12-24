@@ -15,19 +15,22 @@ function opMultiColonnes(type, f) {
   return [];
 }
 
-function OpAutres({ db, Rd, type, f, setF, lignesB, sim, perso, onDetail, lecture, titre, principalKo }) {
+function OpAutres({ db, Rd, type, f, setF, lignesB, sim, perso, onDetail, lecture, titre, principalKo, RdDe }) {
   const L = Array.isArray(f.multi) ? f.multi : [];
   const setL = (fn) => setF((x) => ({ ...x, multi: fn(Array.isArray(x.multi) ? x.multi : []) }));
   const updA = (cle, patch) => setL((M) => M.map((a) => (a.cle === cle ? { ...a, ...patch } : a)));
   const setOv = (a, k, v) => { const ov = { ...(a.ov || {}) }; if (v === '' || v === undefined) delete ov[k]; else ov[k] = v; updA(a.cle, { ov }); };
   const setOvMesure = (a, k, v) => updA(a.cle, { ov: { ...(a.ov || {}), [k]: v } });
+  const setDates = (a, patch) => { const ov = { ...(a.ov || {}) }; ['date', 'heure'].forEach((k) => { if (patch[k] === undefined) return; if (patch[k]) ov[k] = patch[k]; else delete ov[k]; }); updA(a.cle, { ov }); };
   const setChamp = (a, id, v) => { const ch = { ...((a.ov || {}).champs || {}) }; if (v === '' || v === undefined) delete ch[id]; else ch[id] = v; const ov = { ...(a.ov || {}) }; if (Object.keys(ch).length) ov.champs = ch; else delete ov.champs; updA(a.cle, { ov }); };
   const prises = [f.portionId, ...L.map((a) => a.portionId)].filter(Boolean);
   const memeLot = useMemo(() => opMultiMemeLot(db, Rd, f.portionId, prises), [db, Rd, f.portionId, prises.join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
   const produits = (Array.isArray(f.lignes) ? f.lignes : []).map((l, k) => ({ l, k, cle: opMultiCleLigne(f.lignes, k), pr: l.produitId ? prodOf(db, l.produitId) : null })).filter((x) => x.pr);
   const pertesCols = (Array.isArray(f.pertes) ? f.pertes : []).map((p, k) => ({ p, k })).filter((x) => x.p.typeId);
   const cols = opMultiColonnes(type, f); const mesures = OPS_MULTI_MESURES[type] || []; const nums = opMultiPersoCols(perso);
-  const colonnesCles = [...cols.map((c) => c[0]), ...nums.map((p) => `champs.${p.id}`)];
+  // 0.173.0-alpha.1 : date et heure propres à chaque contenant (colonnes à la demande) ; état de la cuve à la date de la ligne
+  const TD = useLignesDatees(f, L, multiDates); const RdL = (a) => (RdDe ? RdDe(ligneDate(f, multiDates(a))) : Rd);
+  const colonnesCles = [...cols.map((c) => c[0]), ...nums.map((p) => `champs.${p.id}`), ...(TD.actif ? ['date', 'heure'] : [])];
   const v0 = opMultiVol(Rd, f.portionId);
   const ajouter = (ids) => setL((M) => [...M, ...(ids && ids.length ? ids.map((id) => opMultiLigneVide(id)) : [opMultiLigneVide('')])].slice(0, OPS_MULTI_MAX));
   const perteNom = (id) => ((db.lists.typesPerte || []).find((x) => x.id === id) || {}).label || 'Pertes';
@@ -48,20 +51,22 @@ function OpAutres({ db, Rd, type, f, setF, lignesB, sim, perso, onDetail, lectur
             onChange={(e) => setF((y) => ({ ...y, repart: { ...(y.repart || {}), [x.cle]: e.target.value } }))}>
             <option value="dose">même dose</option><option value="qte">même quantité</option></ListeSelect></label>))}
       </div> : null}
+      {L.length ? <DatesLignesChoix T={TD} f={f} setF={setF} lecture={lecture} premier="Heure du premier contenant" onEffacer={() => setL((M) => M.map((a) => { const ov = { ...(a.ov || {}) }; delete ov.date; delete ov.heure; return { ...a, ov }; }))} /> : null}
       {L.length ? <div className="tblwrap tbl-cartes"><table className="tbl" data-op-autres-table="">
-        <thead><tr><th>Contenant · lot</th><th className="r">Volume</th>
+        <thead><tr><th>Contenant · lot</th>{TD.actif ? <><th>Date</th><th>Heure</th></> : null}<th className="r">Volume</th>
           {produits.map((x) => <th key={x.cle} className="r th-unite"><span translate="no">{x.pr.nom}</span>{x.pr.unite ? <span translate="no"> ({x.pr.unite})</span> : null}</th>)}
           {cols.map((c) => <th key={c[0]}>{c[1]}</th>)}
           {pertesCols.map((x) => <th key={`p${x.k}`}><span translate="no">{perteNom(x.p.typeId)}</span> (hL)</th>)}
           {nums.map((p) => <th key={p.id} className="th-unite"><span translate="no">{p.label}</span>{p.unite ? <span translate="no"> ({p.unite})</span> : null}</th>)}
           <th /></tr></thead>
         <tbody>{L.map((a, i) => {
-          const y = lignesB.find((z) => z.a.cle === a.cle) || null; const g = y ? y.g : null; const p = a.portionId ? Rd.portions[a.portionId] : null; const lot = p ? Rd.lots[p.lotId] || {} : {};
+          const y = lignesB.find((z) => z.a.cle === a.cle) || null; const g = y ? y.g : null; const RL = RdL(a); const p = a.portionId ? RL.portions[a.portionId] : null; const lot = p ? RL.lots[p.lotId] || {} : {};
           const nom = p ? contName(db, p.contenantId) : `ligne ${i + 1}`; const propres = opMultiPropres(type, a, colonnesCles);
           const rg = y ? lignesB.indexOf(y) + 1 : -1; const dep = sim && sim.ok && rg > 0 ? sim.parOp[rg] || [] : [];
           const lignesPropres = !!(a.ov && a.ov.lignes);
           return (<tr key={a.cle} data-op-autre={i} data-champ={`multi.${i}`}>
-            <td className="tc-titre" style={{ minWidth: 220 }}><PortionSelect db={db} Rd={Rd} value={a.portionId} onChange={(v) => updA(a.cle, { portionId: v })} filter={(q) => q.id === a.portionId || !prises.includes(q.id)} placeholder="Contenant · lot…" /></td>
+            <td className="tc-titre" style={{ minWidth: 220 }}><PortionSelect db={db} Rd={RL} value={a.portionId} onChange={(v) => updA(a.cle, { portionId: v })} filter={(q) => q.id === a.portionId || !prises.includes(q.id)} placeholder="Contenant · lot…" /></td>
+            {TD.actif ? <DateLigneCellules f={f} x={multiDates(a)} onChange={(v) => setDates(a, v)} lecture={lecture} nom={nom} i={i} absent={!!a.portionId && !p} /> : null}
             <td className="r num"><span className="tc-l">Volume</span>{p ? fmtL(p.vol) : '—'}</td>
             {produits.map((x) => { const q = g && !lignesPropres ? ((g.lignes || [])[x.k] || {}).qty : ''; const de = p && hasNum(q) ? doseHL(num(q), x.pr.unite, p.vol) : null; const rule = x.pr.categorie !== 'sec' ? ruleFor(db, x.pr.id, lot.qualif) : null;
               const nonAut = !!(p && x.pr.categorie && x.pr.categorie !== 'sec' && !(rule && rule.autorise)); const trop = !!(rule && rule.autorise && rule.doseMax != null && rule.doseMax !== '' && de != null && de > num(rule.doseMax) + 1e-9);
@@ -84,7 +89,7 @@ function OpAutres({ db, Rd, type, f, setF, lignesB, sim, perso, onDetail, lectur
                 <Btn size="sm" kind="ghost" onClick={() => setL((M) => M.filter((z) => z.cle !== a.cle))} aria-label={`Retirer ${nom}`} title="Retirer ce contenant de la saisie" data-op-autre-retirer={i}>✕</Btn></>}
             </span></td>
           </tr>); })}</tbody>
-        {totaux.length ? <tfoot><tr><td colSpan={2} className="r"><b>Total</b></td>{totaux.map((t) => <td key={t.x.cle} className="r num" data-op-autres-total={t.x.cle}><b>{fmt(t.q, t.x.pr.unite === 'kg' || t.x.pr.unite === 'L' ? 3 : 1)} <span translate="no">{t.x.pr.unite}</span></b></td>)}<td colSpan={cols.length + pertesCols.length + nums.length + 1} /></tr></tfoot> : null}
+        {totaux.length ? <tfoot><tr><td colSpan={TD.actif ? 4 : 2} className="r"><b>Total</b></td>{totaux.map((t) => <td key={t.x.cle} className="r num" data-op-autres-total={t.x.cle}><b>{fmt(t.q, t.x.pr.unite === 'kg' || t.x.pr.unite === 'L' ? 3 : 1)} <span translate="no">{t.x.pr.unite}</span></b></td>)}<td colSpan={cols.length + pertesCols.length + nums.length + 1} /></tr></tfoot> : null}
       </table></div> : null}
       {L.length && v0 <= 0 && produits.length ? <p className="help">Choisissez d’abord le premier contenant et sa quantité : les quantités des autres en sont déduites.</p> : null}
       {L.length ? <p className="help">Une opération est enregistrée par contenant, avec les mêmes contrôles qu’une saisie contenant par contenant ; elles restent reliées (correction, annulation et fiche à imprimer en une fois). Les documents sont joints à l’opération du premier contenant.</p> : null}

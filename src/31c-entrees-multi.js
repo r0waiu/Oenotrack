@@ -121,7 +121,7 @@ function repriseLotsReparer(db) {
    « suivi » (bâtonnage, ouillage, remontage, pigeage…) : action `op:<id du catalogue>`. Une version antérieure retrouve l'action par
    le type de l'opération (intrant ou relevé). */
 // opérations à formulaire propre (calcul, jaugeage lié, relevés de pression) : jamais en saisie groupée
-const GROUPE_EXCLUS = ['enrichissement', 'mutage', 'prise_mousse_cuve', 'suivi_cuve_close', 'arret_cuve_close'];
+const GROUPE_EXCLUS = ['enrichissement', 'mutage', 'prise_mousse_cuve', 'suivi_cuve_close', 'arret_cuve_close', 'blocage_reserve', 'deblocage_reserve', 'report_reserve' /* 0.176.0-alpha.1 */];
 function groupeActionDef(db, id) {
   if (GROUPE_ACTIONS[id]) return GROUPE_ACTIONS[id];
   const m = /^op:(.+)$/.exec(String(id || '')); if (!m || GROUPE_EXCLUS.includes(m[1])) return null;

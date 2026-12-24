@@ -14,7 +14,7 @@ const AUDIT_PIECES = [
   ['intrants', 'Intrants utilisés et traitements'], ['arrivages', 'Achats d’intrants (lots des fournisseurs)'], ['intrants_fiches', 'Fiches techniques, FDS et certificats des intrants'],
   ['analyses', 'Analyses'], ['so2', 'Teneurs en SO₂ total'], ['declassements', 'Déclassements et changements de revendication'],
   ['lotsfinis', 'Lots finis (dégorgements)'], ['lattes', 'Durée sur lattes'], ['tracabilite', 'Test de traçabilité (amont, aval)'],
-  ['hygiene', 'Journal d’hygiène'], ['plan_hygiene', 'Plan de nettoyage et non-conformités'], ['produits_hygiene', 'Produits d’hygiène (FDS)'], ['produits_maintenance', 'Produits de maintenance et consommables (certificats NSF)'],
+  ['hygiene', 'Journal d’hygiène'], ['plan_hygiene', 'Plan de nettoyage et non-conformités'], ['produits_hygiene', 'Produits d’hygiène (FDS)'], ['stock_hygiene', 'Réceptions et stock des produits d’hygiène'], ['fiches', 'Fiches d’enregistrement imprimées'], ['produits_maintenance', 'Produits de maintenance et consommables (certificats NSF)'],
   ['equipements', 'Équipements : maintenance et vérifications périodiques'], ['operateurs', 'Opérateurs et activité'],
 ];
 const AUDIT_ETATS = [['conforme', 'Conforme'], ['obs', 'Observation'], ['nc', 'Non-conformité'], ['na', 'Sans objet']];
@@ -39,7 +39,7 @@ const AUDIT_MODELES = [
       ['Manipulations inscrites : enrichissement, édulcoration, tirage, dégorgement…', ['operations', 'lotsfinis']], ['Identifiants (n° d’accise, CVI) et habilitations à jour', ['identite']]].map(([texte, pieces], i) => ({ id: `p${i + 1}`, texte, pieces })),
     reglages: {} },
   { id: 'haccp', nom: 'Hygiène (bonnes pratiques, plan de maîtrise sanitaire)', icone: '🧽', desc: 'Contrôle sanitaire : bonnes pratiques d’hygiène, plan de nettoyage, maîtrise des dangers, traçabilité et procédure de retrait-rappel (règlements (CE) n° 852/2004 et 178/2002).',
-    pieces: ['plan_hygiene', 'hygiene', 'produits_hygiene', 'produits_maintenance', 'equipements', 'intrants', 'arrivages', 'intrants_fiches', 'tracabilite', 'operateurs'],
+    pieces: ['plan_hygiene', 'hygiene', 'produits_hygiene', 'stock_hygiene', 'fiches', 'produits_maintenance', 'equipements', 'intrants', 'arrivages', 'intrants_fiches', 'tracabilite', 'operateurs'],
     points: [['Plan de maîtrise sanitaire à jour (bonnes pratiques d’hygiène, plan de nettoyage, traçabilité, non-conformités)', ['plan_hygiene']], ['Plan de nettoyage appliqué ; contrôles après rinçage enregistrés', ['plan_hygiene', 'hygiene']],
       ['Non-conformités traitées et justifiées', ['plan_hygiene']], ['Fiches de données de sécurité des produits d’hygiène disponibles', ['produits_hygiene']],
       ['Intrants aptes au contact alimentaire ; allergènes (œuf, lait) maîtrisés et étiquetés', ['intrants', 'intrants_fiches']], ['Matériel entretenu, instruments vérifiés', ['equipements', 'produits_maintenance']],

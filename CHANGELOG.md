@@ -2,6 +2,62 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.176.0-alpha.1 — 24/12/2026
+
+- « Repli ou déclassement » : vous repliez vous-même un lot vers une revendication plus basse, une autre appellation ou un vin sans indication géographique, avec le motif — tout le lot, ou une seule cuve d’un lot réparti, qui devient un sous-lot dans la même saisie. Le vin ne bouge pas et ce qui en est assemblé ensuite suit.
+- Champagne : « Réserves » suit le volume bloqué par lot et par année de récolte, avec le déblocage, le report sur un autre lot et un rappel quand une opération entame du vin bloqué.
+- Réserves perpétuelles et soleras : une cuve (ou plusieurs étages) rechargée chaque année, avec la part de chaque année, l’âge moyen et l’historique des recharges et des prélèvements.
+
+## 0.175.0-alpha.1 — 24/12/2026
+
+- Cave › Emplacements › « Plan » : vos emplacements dessinés avec leurs flacons, colorés selon le remplissage, l’état ou le lot. « Où est le lot » le met en évidence, aussi depuis la fiche d’un lot ; le plan s’imprime. Un emplacement posé se partage en travées en un geste.
+- Palettes de caisses : chaque emplacement compte ses caisses, avec une capacité et un avertissement si elle est dépassée. « Ranger ailleurs… » déplace une palette avec tout son contenu ; ses déplacements sont gardés sur sa fiche.
+- Lot de plusieurs formats : la mise en caisse et le tirage se saisissent format par format, chacun avec ses caisses et sa contenance.
+
+## 0.174.0-alpha.1 — 24/12/2026
+
+- Lot ou préparation bio : les intrants des liqueurs et des levains sont contrôlés aussi. Une alerte dit quand le certificat bio de leur fournisseur était expiré ou absent le jour de leur ajout, à la saisie, dans la conformité réglementaire et dans le rapport de traçabilité.
+- Bulletin d’analyses sans le code de l’échantillon : l’échantillon prélevé le même jour dans la même cuve est retrouvé par la date (détachable) ; les autres cas sont proposés, à vous de choisir.
+- Le scanner lit les étiquettes des échantillons : fiche de l’échantillon (cuve, date, statut, résultats), ou plusieurs à la suite pour les marquer envoyés. Bouton « 📷 Scanner » dans Analyses › Échantillons ; le scanner de la Cuverie les lit aussi.
+
+## 0.173.0-alpha.1 — 24/12/2026
+
+- Tous les registres se consultent à une date passée : « Situation au » montre les lignes jusqu’au jour choisi, et les volumes, les stades, les restants et les stocks de ce jour ; les exports en CSV et en Excel suivent, et leur nom porte la date.
+- L’état des stocks compte aussi les flacons finis, habillés et en cartons, et les produits de maintenance suivis ; le journal des opérations exporté donne l’heure ; le bilan matière peut être arrêté à une date de la campagne.
+- Dans une saisie de plusieurs mouvements ou de plusieurs contenants, chaque ligne peut avoir sa date et son heure : les volumes disponibles sont ceux de cette date, et les opérations s’enregistrent dans l’ordre des dates et des heures.
+
+## 0.172.0-alpha.1 — 24/12/2026
+
+- Produits d’hygiène : « ＋ Réception… » enregistre une livraison (bon, lots, dates « à utiliser avant le »). Le stock baisse avec les quantités du journal d’hygiène et se recale par un inventaire ; stock minimal, stock négatif et lots périmés sont signalés.
+- Rappel d’un lot : le n° de lot d’un produit d’hygiène ou de maintenance se cherche dans Traçabilité et dans la recherche de l’en-tête. Sa page donne les réceptions, les cuves, le matériel et les lieux concernés, et le vin passé ensuite.
+- Mode audit : les fiches d’enregistrement imprimées pendant la période font partie des pièces à communiquer, avec les réceptions et le stock des produits d’hygiène.
+- Ajouts d’intrants et relevés : « Équipements utilisés » (replié). Un champ ajouté à un formulaire peut être de type « Équipement (parc) ».
+
+## 0.171.0-alpha.1 — 24/12/2026
+
+- Le « Rapport de contenants » rejoint le rapport de traçabilité : ce que contient une cuve, d’où vient ce vin, les lots qui y sont passés, ses opérations, ses analyses et son hygiène, avec impression, PDF, tableur et pièce d’audit.
+- Rapport de traçabilité : un lot (ou un lot fini, un contenant) par page, graphiques de composition, colonnes à imprimer choisies bloc par bloc et gardées avec le modèle pour toute l’équipe.
+- Mode audit : le rapport de traçabilité de la période est préparé d’office à la création de l’audit ; les rapports préparés s’ouvrent depuis les points de contrôle.
+- La recherche de l’en-tête trouve aussi les documents joints par leur nom et les ouvre directement.
+- Deux lots qui portent le même numéro à deux étapes différentes : l’étape s’affiche à côté du numéro, et un avis apparaît sous le code de chaque fraction et de chaque lot de moût.
+
+## 0.170.0-alpha.1 — 24/12/2026
+
+- Lies et bourbes : les bourbes d’un marc (carnet de pressoir) et le dépôt d’un dégorgement peuvent être gardés dans une cuve à lies, comme les pertes d’un soutirage. Ou envoyés directement en distillerie, sans passer par une cuve. Sans choix, rien ne change.
+- Nouvelle opération « Filtration des bourbes » : le jus clair d’une cuve à lies rejoint une cuve de moût en gardant son origine (cépages, crus, revendication), le reste devient lies ou perte.
+- « Envoyer en distillerie » sur une cuve à lies : tout le volume et la dernière distillerie sont proposés. Plusieurs cuves partent en un seul envoi, avec un bon imprimable qui donne le détail et l’origine de chaque lot.
+
+## 0.169.0-alpha.1 — 24/12/2026
+
+- Assistant IA : enregistrez plusieurs assistants sur votre appareil, chacun avec son nom, son service, son modèle et sa clé — un même service peut y figurer plusieurs fois. L’assistant commun de l’équipe est dans la même liste.
+- À côté de chaque bouton de l’IA et des dépôts de documents, une petite liste : l’assistant à employer, ou « Sans IA » quand Œnotrack sait aussi lire seul. Votre dernier choix est retenu pour chaque usage.
+- Confidentialité : votre accord pour envoyer des données de l’exploitation ne vaut que pour le service montré ; il est redemandé si vous changez de service. Une clé ne suit jamais un autre service ni une autre adresse.
+
+## 0.168.0-alpha.2 — 24/12/2026
+
+- Téléphone et tablette : la page ne dépasse plus de l’écran. La pastille des changements de sécurité à décider est rangée derrière « ⋯ », avec leur nombre sur le bouton ; tableaux, boutons et pastilles trop larges restent dans l’écran, et la barre du bas est toujours visible.
+- Quitter l’application sur le téléphone, ou la balayer, n’est plus signalé comme une fermeture inattendue. Le message reste pour une mémoire qui grimpe et, sur ordinateur, pour une fermeture brutale.
+
 ## 0.168.0-alpha.1 — 23/12/2026
 
 - Listes de produits, fiches de sécurité et plan de nettoyage : les produits peuvent être imprimés en couleur, selon leur nature, leur lieu d’emploi, leur danger, une revendication, le contact alimentaire, la classe NSF ou une couleur choisie par produit.

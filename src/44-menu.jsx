@@ -83,7 +83,7 @@ function MenuDeroulant({ label, title, children, className, kind, size = 'sm', m
 }
 
 function CtxMenu({ m, onClose }) {
-  const { db, R, camp, act, showCont, showLot, openOp, openAnalyse, openDeg, niveau, secu, uid, openHyg, openReport, editCont, rangerZone, openMenu } = useApp();
+  const { db, R, camp, act, showCont, showLot, openOp, openAnalyse, openDeg, niveau, secu, uid, openHyg, openReport, editCont, rangerZone, openMenu, openEnvoiDist } = useApp();
   const c = db.contenants.find((x) => x.id === m.cid);
   const ps = c ? contParts(R, c.id).sort((a, b) => (a.since < b.since ? -1 : 1)) : [];
   const [sel, setSel] = useState(() => { const voulu = m.portionId || (Date.now() - CTX_PORTION.t < 1500 ? CTX_PORTION.id : null); return ps.some((q) => q.portionId === voulu) ? voulu : ps[0] ? ps[0].portionId : null; });
@@ -158,6 +158,8 @@ function CtxMenu({ m, onClose }) {
       <MenuItem ic="🖨" onClick={go(() => openReport({ kind: 'cont', ids: [c.id] }))}>Rapport imprimable…</MenuItem>
       {p ? (<>
         <div className="ms">Opérations sur {lot ? lot.code : 'le lot'} · {fmtL(p.vol)}{lock ? ' (campagne figée)' : ''}</div>
+        {lotEstLies(lot) ? <><MenuItem ic="⚗" disabled={lock} onClick={go(() => openEnvoiDist({ contIds: [c.id] }))} data-menu-distillerie="">Envoyer en distillerie</MenuItem>
+          {(opDef(db, FILTR_BOURBES) || { masque: true }).masque ? null : <MenuItem ic={opIcone(db, FILTR_BOURBES)} disabled={lock} onClick={op(FILTR_BOURBES, { sources: [{ portionId: p.portionId, volL: String(r2(p.vol)) }] })} data-menu-filtr-bourbes="">Filtration des bourbes</MenuItem>}</> : null}{/* 0.170.0-alpha.1 */}
         {OPS.map((x) => <MenuItem key={x.id} ic={opIcone(db, x.id)} disabled={lock} onClick={op(x.id, { portionId: p.portionId })}>{x.label}</MenuItem>)}
         {autres.length ? (tout ? OP_GROUPES.concat(uniq(autres.map((x) => x.groupe)).filter((g) => !OP_GROUPES.includes(g))).map((g) => { const L = autres.filter((x) => x.groupe === g); return L.length ? <Fragment key={g}><div className="ms" style={{ fontSize: 11, color: 'var(--ink2)' }}>{g}</div>{L.map((x) => <MenuItem key={x.id} ic={opIcone(db, x.id)} disabled={lock} onClick={op(x.id, { portionId: p.portionId })}>{x.label}</MenuItem>)}</Fragment> : null; })
           : <MenuItem ic="⋯" onClick={() => setTout(true)}>Autres opérations ({autres.length})…</MenuItem>) : null}
