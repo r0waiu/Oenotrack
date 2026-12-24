@@ -13,7 +13,7 @@ const canonJ = (v) => (v === null || typeof v !== 'object' ? JSON.stringify(v ==
 // 0.88.0-alpha.1 : l'opération d'origine « Casse sur lattes » est ajoutée au catalogue à l'ouverture d'une base antérieure ; rien n'est retiré
 // 0.102.0-alpha.1 : de même l'opération interne « Lies et bourbes récupérées »
 // 0.103.0-alpha.1 : de même les opérations de cave sur des bouteilles, les sorties sur lattes et la remise en cercle
-const OPS_103 = ['mise_lattes', 'poignettage', 'mise_pointes', 'deplacement_bouteilles', 'controle_mousse', 'prelevement_bouteilles', 'vente_lattes', 'remise_cercle', 'transvasage', 'inventaire_bouteilles', 'mise_pupitre', 'mise_caisse', 'mise_gyropalette']; // 0.104.0-alpha.1 : transvasage, inventaire des bouteilles (interne) ; 0.146.0-alpha.1 : caisses et pupitres
+const OPS_103 = ['mise_lattes', 'poignettage', 'mise_pointes', 'deplacement_bouteilles', 'controle_mousse', 'prelevement_bouteilles', 'vente_lattes', 'remise_cercle', 'transvasage', 'inventaire_bouteilles', 'mise_pupitre', 'mise_caisse', 'mise_gyropalette', 'repli_revendication', 'recharge_solera', 'blocage_reserve', 'deblocage_reserve', 'report_reserve' /* 0.176.0-alpha.1 */]; // 0.104.0-alpha.1 : transvasage, inventaire des bouteilles (interne) ; 0.146.0-alpha.1 : caisses et pupitres
 // 0.113.0-alpha.1 (lot 5 de l'audit des opérations) : 27 opérations d'origine ajoutées au catalogue à l'ouverture d'une base antérieure,
 // pertes « Eau retirée » et « Alcool retiré » ajoutées à la liste, trace settings.ops113 — comparaisons faites hors de ces ajouts
 const OPS_113_T = ['tri_vendange', 'mac_pelliculaire', 'stabulation', 'hyperoxygenation', 'mac_blancs', 'cryoextraction', 'concentration_mout', 'aeration_fa', 'refroidissement', 'reprise_fermentation', 'co_inoculation', 'elevage_lies', 'cliquage', 'elevage_oxydatif', 'ajustement_co2', 'charbon', 'traitement_cuivre', 'stab_microbio', 'flash_pasteurisation', 'tanisage', 'gomme_arabique', 'reduction_av', 'desalcoolisation', 'destruction', 'vinaigrerie', 'consommation_interne', 'envoi_prestation'];
@@ -45,13 +45,13 @@ const L = new Function('React', bodyGenere)({});
 // 0.146.0-alpha.1 : trois opérations d'origine ajoutées au catalogue (mise sur pupitre, mise en caisse, mise en gyropalette) — une base de test
 // écrite avant les reçoit à l'ouverture (normalizeDb). Elles y sont posées dès la lecture du fichier, à la place où normalizeDb les met, pour que
 // les comparaisons « normalisation sans perte » et « rouverte ici : identique » des versions d'avant restent exactes (rien d'autre ne change).
-const OPS_146 = ['mise_pupitre', 'mise_caisse', 'mise_gyropalette'];
+const OPS_146 = ['mise_pupitre', 'mise_caisse', 'mise_gyropalette', 'repli_revendication', 'recharge_solera', 'blocage_reserve', 'deblocage_reserve', 'report_reserve']; // 0.176.0-alpha.1 : cinq opérations de plus (repli, réserves)
 { const lire0 = fs.readFileSync; const D146 = L.DEFAULT_OPERATIONS();
   const avec146 = (ops) => { const cur = ops.slice(); D146.forEach((x, i) => { if (!OPS_146.includes(x.id) || cur.some((y) => y && y.id === x.id)) return; let pos = -1; for (let j = i - 1; j >= 0 && pos < 0; j -= 1) pos = cur.findIndex((y) => y && y.id === D146[j].id); cur.splice(pos + 1, 0, { ...x }); }); return cur; };
   fs.readFileSync = function (f, ...a) { const r = lire0.call(fs, f, ...a); const m = typeof f === 'string' && /[\\/]fixtures[\\/]base-(\d+\.\d+\.\d+-[a-z]+\.\d+)/.exec(f);
-    if (!m || typeof r !== 'string' || L.versionNum(m[1]) >= L.versionNum('0.147.0-alpha.1')) return r; let o; try { o = JSON.parse(r); } catch (e) { return r; }
+    if (!m || typeof r !== 'string' || L.versionNum(m[1]) >= L.versionNum('0.176.0-alpha.1')) return r; let o; try { o = JSON.parse(r); } catch (e) { return r; }
     if (L.versionNum(m[1]) < L.versionNum('0.147.0-alpha.1') && o) L.fdListesAssurer(o); // 0.147.0-alpha.1 : fournisseurs tapés sur les produits d'hygiène et de maintenance repris dans leur liste à l'ouverture
-    if (!o || !o.lists || !Array.isArray(o.lists.operations) || L.versionNum(m[1]) >= L.versionNum('0.146.0-alpha.1') || OPS_146.every((k) => o.lists.operations.some((y) => y && y.id === k))) return JSON.stringify(o); o.lists.operations = avec146(o.lists.operations); return JSON.stringify(o); }; }
+    if (!o || !o.lists || !Array.isArray(o.lists.operations) || L.versionNum(m[1]) >= L.versionNum('0.176.0-alpha.1') || OPS_146.every((k) => o.lists.operations.some((y) => y && y.id === k))) return JSON.stringify(o); o.lists.operations = avec146(o.lists.operations); return JSON.stringify(o); }; }
 const OPS095 = [...new Set([...L.OPS_095_ORIGINE.map((x) => x[0]), 'reprise', 'copeaux', 'intrant', 'soutirage', 'transfert', 'entonnage', 'ouillage', 'entree_mout', 'inertage', 'collage', 'assemblage', 'distillerie', ...L.TERMES_105_ORIGINE.filter((x) => x[0] === 'operations').map((x) => x[1]), ...L.DEFAULT_OPERATIONS().filter((o) => o.groupe === 'Tirage & flacons').map((o) => o.id)])]; // opérations touchées par la 0.95.0-alpha.2 (et, 0.105.0-alpha.1, par « flacons »)
 
 L.IA_RETRY.base = 1; // 0.90.0-alpha.1 : les nouvelles tentatives de l'IA n'attendent pas pendant les tests

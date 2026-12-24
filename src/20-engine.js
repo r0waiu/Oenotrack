@@ -303,7 +303,7 @@ function replay(db, upTo, opts) {
             setStade(op, op.lotId, btStadeLot(tb, btR) || op.newStade, op.couleur);
           } else setStade(op, op.lotId, op.newStade, op.couleur); }
         touch(op, op.lotId); R.etapeConts[op.id] = Object.values(R.portions).filter((p) => p.lotId === op.lotId && p.vol > 0.5).sort((a, b) => (a.since < b.since ? -1 : a.since > b.since ? 1 : 0)).map((p) => p.contenantId); } break; // 0.75.0-alpha.1 : contenants du lot à cette date (état rejoué, jamais gardé)
-      case 'declassement': if (R.lots[op.lotId]) { R.lots[op.lotId].qualif = op.qualifId; touch(op, op.lotId); } break;
+      case 'declassement': if (R.lots[op.lotId]) { R.lots[op.lotId].qualif = op.qualifId || R.lots[op.lotId].qualif; if (op.repli) repliRejouer(R, op); /* 0.176.0-alpha.1 : appellation de repli */ touch(op, op.lotId); } break;
       case 'preparation': {
         let srcLot = null;
         let srcConc = null; if (op.sourcePortionId && num(op.sourceVolL) > 0) { const t = take(op, op.sourcePortionId, op.sourceVolL); if (t) { flow(op, 'prelevement', -t.vol, { lotId: t.lotId }); srcLot = t.lotId; srcConc = t.conc; } }

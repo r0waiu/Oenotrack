@@ -187,7 +187,7 @@ function OpActions({ r, onEdit, onDel }) {
       {traceOpOk(op) ? <Btn size="sm" kind="ghost" onClick={() => openTrace({ k: 'export', opId: op.id })} title="Fichier de traçabilité pour le destinataire" aria-label="Fichier de traçabilité pour le destinataire" data-trace-export-btn={op.id}>📤{(op.traceExports || []).length ? ' ✓' : ''}</Btn> : null}
       {(op.amont || []).length ? <Btn size="sm" kind="ghost" onClick={() => openTrace({ k: 'amont', opId: op.id })} title="Traçabilité amont (fichier de l’expéditeur)" aria-label="Traçabilité amont" data-trace-amont-btn={op.id}>📥</Btn> : null}
       {nDocs ? <DocsButton cible={{ type: 'op', id: op.id }} kind="op" title={titre} /> : null}
-      {r.locked ? <Chip title="Campagne figée">🔒 figée</Chip> : op.type !== 'declassement' ? <Btn size="sm" onClick={onEdit}>{liee ? 'Voir' : 'Modifier'}</Btn> : null}
+      {r.locked ? <Chip title="Campagne figée">🔒 figée</Chip> : op.type !== 'declassement' || estRepli(op) ? <Btn size="sm" onClick={onEdit}>{liee ? 'Voir' : 'Modifier'}</Btn> : null}
       {!nDocs || fiche || suppr ? <MenuDeroulant label="⋯" title="Autres actions" menuLabel={`Actions — ${titre}`} aria-label={`Autres actions — ${titre}`} data-op-menu={op.id}>{(fermer) => (<>
         {!nDocs ? <MenuItem ic="📎" onClick={() => { fermer(); openDocs({ type: 'op', id: op.id }, 'op', titre); }} aria-label={`Documents — ${titre}`}>Joindre des documents</MenuItem> : null}
         {fiche ? <MenuItem ic="🖨" onClick={() => { fermer(); openFiche([{ kind: 'op', id: op.id }]); }} aria-label="Fiche d’enregistrement" title="Fiche d’enregistrement à imprimer">Fiche d’enregistrement</MenuItem> : null}
@@ -208,7 +208,7 @@ function TabOps() {
   // 0.39.0-alpha.1 : catalogue des opérations (avant : Paramètres › Opérations), avec les droits des paramètres
   const voirCatalogue = !secu || niveauModule(db, uid, 'params') !== 'aucun';
   // 0.48.0-alpha.1 : le sous-onglet du journal s'appelle « Journal » (identifiant « journal » inchangé)
-  const sousItems = [{ id: 'journal', label: 'Journal' }, { id: 'pieds', label: '🧫 Pieds de cuve' }, { id: 'liqueurs', label: 'Liqueurs de chaptalisation' }, ...(voirDeclass ? [{ id: 'declass', label: 'Déclassements', badge: nDeclass || null }] : []), ...(voirCatalogue ? [{ id: 'catalogue', label: '⚙ Catalogue des opérations' }] : [])];
+  const sousItems = [{ id: 'journal', label: 'Journal' }, { id: 'pieds', label: '🧫 Pieds de cuve' }, { id: 'liqueurs', label: 'Liqueurs de chaptalisation' }, ...(voirDeclass ? [{ id: 'declass', label: 'Déclassements', badge: nDeclass || null }] : []), ...(reservesPageVisible(db) ? [{ id: 'reserves', label: 'Réserves', badge: reservesBadge(db, R) }] : []) /* 0.176.0-alpha.1 */, ...(voirCatalogue ? [{ id: 'catalogue', label: '⚙ Catalogue des opérations' }] : [])];
   // préparations, mixtions, remuage et dégorgement : saisis dans leur onglet (Tirages, Cave, Dégorgement) quand il est affiché
   const ailleurs = (x) => { const m = opModuleSaisie(db, x); return m !== 'ops' && moduleActif(db, m) && moduleAutorise(db, uid, m); };
   const [sousOnglet, setSousOnglet] = useSousOnglet(sousItems, 'journal');
@@ -239,6 +239,7 @@ function TabOps() {
   // 0.53.0-alpha.1 : écoulage / pressurage des marcs avec leur recalage ; 0.58.0-alpha.2 : éléments rattachés aux lots listés et confirmés (44d)
   const del = (op) => opSupprimerDemander({ db, confirm, act }, op, { corps: `${opNom(op)} du ${fmtDate(op.date)} — ${opSummary(db, R, op)}. Les stocks seront recalculés.`, fn: (d, o) => (op.recalageId ? rougeOpSupprimer(d, op.id, o) : opDelete(d, op.id, o)), msg: 'Opération supprimée.' });
   const acts = (r) => <OpActions r={r} onEdit={() => setForm({ editId: r.op.id })} onDel={() => del(r.op)} />;
+  if (sousOnglet === 'reserves') return <div><SubNav value={sousOnglet} onChange={setSousOnglet} items={sousItems} /><ReservesVue /></div>; // 0.176.0-alpha.1
   if (sousOnglet === 'liqueurs') return <div><SubNav value={sousOnglet} onChange={setSousOnglet} items={sousItems} /><LiqueursChaptalVue /></div>; // 0.110.0-alpha.1
   if (sousOnglet === 'pieds') return <div><SubNav value={sousOnglet} onChange={setSousOnglet} items={sousItems} /><PiedsCuveVue /></div>; // 0.69.0-alpha.1
   if (sousOnglet === 'declass') return <div><SubNav value={sousOnglet} onChange={setSousOnglet} items={sousItems} /><TabDeclass /></div>;
