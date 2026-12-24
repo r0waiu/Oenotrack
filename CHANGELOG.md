@@ -2,6 +2,12 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.176.0-alpha.1 — 24/12/2026
+
+- « Repli ou déclassement » : vous repliez vous-même un lot vers une revendication plus basse, une autre appellation ou un vin sans indication géographique, avec le motif — tout le lot, ou une seule cuve d’un lot réparti, qui devient un sous-lot dans la même saisie. Le vin ne bouge pas et ce qui en est assemblé ensuite suit.
+- Champagne : « Réserves » suit le volume bloqué par lot et par année de récolte, avec le déblocage, le report sur un autre lot et un rappel quand une opération entame du vin bloqué.
+- Réserves perpétuelles et soleras : une cuve (ou plusieurs étages) rechargée chaque année, avec la part de chaque année, l’âge moyen et l’historique des recharges et des prélèvements.
+
 ## 0.175.0-alpha.1 — 24/12/2026
 
 - Cave › Emplacements › « Plan » : vos emplacements dessinés avec leurs flacons, colorés selon le remplissage, l’état ou le lot. « Où est le lot » le met en évidence, aussi depuis la fiche d’un lot ; le plan s’imprime. Un emplacement posé se partage en travées en un geste.
