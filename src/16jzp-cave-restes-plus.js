@@ -132,3 +132,23 @@ function contDepuisReservoirs(db, s) {
   const r = contSave(db, { nom: String(s.nom || '').trim(), type: s.type, matiere: m.id, annee: '', volMax: sum(L, vol), statut: 'actif', notes: '', siteId: s.siteId, fabricant: co, compartiments: L.map((l) => ({ nom: String(l.nom || '').trim(), volMax: vol(l) })) }, null); if (!r.ok) return r;
   return okr({ id: r.id, ids: compDe(db, r.id).map((c) => c.id) });
 }
+
+/* ---------- 8. la même opération dans plusieurs contenants : ajout par zone, stade ou type, destination commune, documents ---------- */
+// cuves à ajouter, par zone, stade ou type de contenant (même site que le premier contenant ; jamais un lot de lies ni une cuve déjà prise) : [{ genre, id, label, donnee, ids }]
+function opMultiGroupes(db, Rd, portionId, prises) {
+  const deja = new Set([portionId, ...(prises || [])].filter(Boolean)); const cDe = (id) => (db.contenants || []).find((c) => c && c.id === id); const p0 = portionId ? (Rd.portions || {})[portionId] : null; const site = p0 ? (cDe(p0.contenantId) || {}).siteId : ''; const G = {};
+  const add = (genre, id, label, donnee, pid) => { if (!id || !label) return; const k = `${genre}|${id}`; (G[k] = G[k] || { genre, id, label, donnee, ids: [] }).ids.push(pid); };
+  const P = Object.values(Rd.portions || {}).filter((p) => p && p.vol > 0.5 && !deja.has(p.id)).map((p) => ({ p, c: cDe(p.contenantId), l: (Rd.lots || {})[p.lotId] || {} })).filter((x) => x.c && (!site || x.c.siteId === site) && !lotEstLies(x.l)).sort((a, b) => frCompareNum(contName(db, a.c.id), contName(db, b.c.id)));
+  P.forEach(({ p, c, l }) => { const s = siteDe(db, c.siteId) || {}; const zid = contZoneId(db, c); const z = zid ? (s.zones || []).find((q) => q && q.id === zid) : null; if (z) add('zone', zid, z.label || '', true, p.id); add('stade', l.stade, stadeLabel(db, l.stade), false, p.id); add('type', c.type, lbl(db, 'typesContenant', c.type), false, p.id); });
+  const rg = { zone: 0, stade: 1, type: 2 }; const O = stadeList(db).map((s) => s.id); return Object.values(G).sort((a, b) => rg[a.genre] - rg[b.genre] || (a.genre === 'stade' ? O.indexOf(a.id) - O.indexOf(b.id) : frCompareNum(a.label, b.label)));
+}
+// plusieurs cuves filtrées (ou passées au froid) vers la même destination : une seule réunion, à la dernière
+function envoiReunionSpecs(specs) {
+  const L = (specs || []).slice(); const D = (s) => (s && s.envoi && s.envoi.destId) || ''; const dernier = {}; const n = {}; L.forEach((s) => { if (D(s)) n[D(s)] = (n[D(s)] || 0) + 1; }); lignesOrdre(L).forEach((i) => { if (D(L[i])) dernier[D(L[i])] = i; });
+  return L.map((s, i) => { const d = D(s); if (!d || n[d] < 2 || dernier[d] === i) return s; return { ...s, reunion: { cuves: { [d]: { reunir: false } } } }; });
+}
+// documents en attente : ceux d'un contenant (ligneCle) vont à son opération, les autres à la première (jamais en correction)
+function docsJoindreLignes(db, pieces, type, ids, cles, sansPremier) {
+  const P = (pieces || []).filter(Boolean); const rang = (x) => { const i = x.ligneCle ? cles.indexOf(x.ligneCle) : -1; return i >= 0 ? i + 1 : 0; };
+  P.forEach((x) => { const i = rang(x); if (!i && sansPremier) return; docsJoindre(db, [x], { type, id: ids[i] || ids[0] }); }); return okr();
+}
