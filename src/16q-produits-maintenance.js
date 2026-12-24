@@ -11,10 +11,13 @@ const PMAINT_MOUV_TYPES = [['entree', 'Entrée (réception)'], ['sortie', 'Sorti
 const produitsMaint = (db) => (Array.isArray(db && db.produitsMaintenance) ? db.produitsMaintenance.filter((p) => p && p.id) : []);
 const maintProdDef = (db, id) => produitsMaint(db).find((p) => p.id === id) || null;
 const mouvementsMaint = (db, pid) => (Array.isArray(db && db.mouvementsMaintenance) ? db.mouvementsMaintenance.filter((m) => m && m.id && (!pid || m.produitId === pid)) : []);
-const maintMouvSigne = (m) => (m.type === 'sortie' ? -Math.abs(num(m.qty)) : m.type === 'entree' ? Math.abs(num(m.qty)) : num(m.qty));
-function maintStock(db, pid, date) { return r2(sum(mouvementsMaint(db, pid).filter((m) => !date || m.date <= date), maintMouvSigne)); }
+const maintMouvSigne = (m) => (m.type === 'sortie' || m.type === 'conso' ? -Math.abs(num(m.qty)) : m.type === 'entree' ? Math.abs(num(m.qty)) : num(m.qty));
+// 0.182.0-alpha.1 : consommables employés par un tirage, une mise, un habillage ou une mise en carton déduits (16qf), depuis le premier mouvement de stock
+const maintConsoDepuis = (db, pid) => { const M = mouvementsMaint(db, pid); if (!M.length) return []; const d = M.reduce((a, m) => (!a || m.date < a ? m.date : a), ''); return consoUsages(db, pid).filter((u) => u.date >= d && num(u.l.qty) > 0); };
+const maintConsoMouv = (u) => ({ id: `conso:${u.kind}:${u.id}:${hygLotCle(u.l.numLot || '')}`, produitId: u.l.produitId, date: u.date, type: 'conso', qty: num(u.l.qty), numLot: u.l.numLot || '', notes: `${u.nom} ${u.code}`.trim(), conso: { kind: u.kind, id: u.id }, le: '~' });
+function maintStock(db, pid, date) { return r2(sum(mouvementsMaint(db, pid).filter((m) => !date || m.date <= date), maintMouvSigne) - sum(maintConsoDepuis(db, pid).filter((u) => !date || u.date <= date), (u) => num(u.l.qty))); }
 function maintMouvHistorique(db, pid) {
-  const M = mouvementsMaint(db, pid).slice().sort(maintMouvOrdre);
+  const M = [...mouvementsMaint(db, pid), ...maintConsoDepuis(db, pid).map(maintConsoMouv)].sort(maintMouvOrdre);
   let s = 0; return M.map((m) => { s += maintMouvSigne(m); return { ...m, signe: maintMouvSigne(m), solde: r2(s) }; });
 }
 const maintStockBas = (db, p) => !!(p && p.suiviStock && p.actif !== false && hasNum(p.seuil) && maintStock(db, p.id) <= num(p.seuil) + 1e-9);
@@ -52,6 +55,7 @@ function maintProduitDelete(db, id) {
   if (!maintProdDef(db, id)) return fail('Produit de maintenance introuvable.');
   const nI = maintProduitUsages(db, id).length; if (nI) return fail(`Ce produit est cité par ${nI} intervention(s) de maintenance : désactivez-le plutôt que de le supprimer.`);
   const nL = maintProduitLignes(db, id).length; if (nL) return fail(`Ce produit est prévu sur ${nL} ligne(s) du plan de maintenance : retirez-le de ces lignes, ou désactivez-le.`); // 0.160.0-alpha.1
+  { const nC = consoUsages(db, id).length; if (nC) return fail(`Ce produit est cité par ${nC} tirage(s), mise(s) ou habillage(s) : désactivez-le plutôt que de le supprimer.`); } // 0.182.0-alpha.1
   if (mouvementsMaint(db, id).length) return fail('Ce produit a des mouvements de stock : désactivez-le plutôt que de le supprimer.');
   const docs = (db.docs || []).filter((x) => x && x.cible && x.cible.type === 'produitMaintenance' && x.cible.id === id).map((x) => x.id);
   db.produitsMaintenance = db.produitsMaintenance.filter((p) => !(p && p.id === id)); if (docs.length) db.docs = db.docs.filter((x) => !docs.includes(x.id)); return okr({ docs });
@@ -122,6 +126,11 @@ function maintInterventionAlertes(db, s, R) {
 }
 // ordre des mouvements : date, puis moment de la saisie (0.38.0-alpha.3 : le même partout ; une modification garde sa place)
 const maintMouvOrdre = (a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : String(a.le || '').localeCompare(String(b.le || '')));
+// première date où le mouvement saisi creuse un stock négatif, consommables compris ; un manque déjà là (consommable noté sans réception) ne bloque rien
+function maintStockManque(avant, apres, C) {
+  const fil = (L) => { const M = {}; let s = 0; [...L, ...C].sort(maintMouvOrdre).forEach((m) => { s += maintMouvSigne(m); M[m.date] = s; }); return M; }; const a = fil(avant); const b = fil(apres);
+  let sa = 0; let sb = 0; for (const d of uniq([...Object.keys(a), ...Object.keys(b)]).sort()) { const pb = sb; if (a[d] !== undefined) sa = a[d]; if (b[d] !== undefined) sb = b[d]; if (sb < -1e-6 && sb < sa - 1e-6) return { date: d, avant: Math.max(0, pb) }; } return null;
+}
 function maintMouvementSave(db, s, id, uid, o) {
   s = s || {}; const p = maintProdDef(db, s.produitId); if (!p) return fail('Produit de maintenance introuvable.');
   if (!p.suiviStock) return fail('Le suivi du stock n’est pas activé pour ce produit.');
@@ -132,7 +141,7 @@ function maintMouvementSave(db, s, id, uid, o) {
   // 0.91.0-alpha.1 : la sortie de stock d'une intervention se corrige dans l'intervention (o.intervention = son identifiant)
   if (old && maintMouvIntervention(db, old) && !(o && o.intervention === old.interventionId)) return fail('Cette sortie vient d’une intervention de maintenance : corrigez la quantité dans l’intervention.');
   let qty;
-  if (s.type === 'regul' && s.mode === 'compte') { if (!hasNum(s.compte) || num(s.compte) < 0) return fail('Quantité comptée : valeur positive ou nulle requise.'); const st = r2(sum(mouvementsMaint(db, p.id).filter((m) => m.id !== id && m.date <= s.date), maintMouvSigne)); qty = r2(num(s.compte) - st); if (Math.abs(qty) < 1e-9) return fail('Le stock compté est égal au stock calculé : rien à régulariser.'); }
+  if (s.type === 'regul' && s.mode === 'compte') { if (!hasNum(s.compte) || num(s.compte) < 0) return fail('Quantité comptée : valeur positive ou nulle requise.'); const st = r2(sum(mouvementsMaint(db, p.id).filter((m) => m.id !== id && m.date <= s.date), maintMouvSigne) - sum(maintConsoDepuis(db, p.id).filter((u) => u.date <= s.date), (u) => num(u.l.qty))); qty = r2(num(s.compte) - st); if (Math.abs(qty) < 1e-9) return fail('Le stock compté est égal au stock calculé : rien à régulariser.'); }
   else { if (!hasNum(s.qty) || Math.abs(num(s.qty)) < 1e-9) return fail('Quantité : valeur non nulle requise.'); qty = s.type === 'regul' ? r2(num(s.qty)) : r2(Math.abs(num(s.qty))); }
   const notes = String(s.notes || '').trim().slice(0, 300); const motif = s.type === 'regul' ? (REGUL_MOTIFS.some((m) => m[0] === s.motif) ? s.motif : 'autre') : '';
   if (s.type === 'regul' && s.mode !== 'compte' && ['casse', 'perte', 'peremption', 'echantillon', 'retour'].includes(motif) && qty > 0) qty = -qty; // un comptage donne le signe de lui-même
@@ -140,6 +149,7 @@ function maintMouvementSave(db, s, id, uid, o) {
   const x = { produitId: p.id, date: s.date, type: s.type, qty, motif, numLot: String(s.numLot || '').trim().slice(0, 60), notes, ...(s.type === 'entree' && isoOK(s.peremption) ? { peremption: s.peremption } : {}), ...(s.type === 'regul' && s.mode === 'compte' ? { compte: r2(num(s.compte)) } : {}), ...(o && o.intervention ? { interventionId: o.intervention } : {}), par: uid || '', le: new Date().toISOString() };
   // stock jamais négatif après le mouvement (à sa date et ensuite)
   const tous = mouvementsMaint(db, p.id); const L = (old ? tous.map((m) => (m.id === id ? { ...x, id, le: old.le || x.le } : m)) : [...tous, { ...x, id: '_' }]).sort(maintMouvOrdre); // tri stable : à égalité, l'ordre de saisie
+  { const C = consoUsages(db, p.id).filter((u) => num(u.l.qty) > 0 && L.length && u.date >= L[0].date).map(maintConsoMouv); if (C.length) { const k = maintStockManque(tous, L, C); if (k) return fail(`Stock insuffisant au ${fmtDate(k.date)} (${fmt(k.avant, 2)} ${p.unite}).`); } } // 0.182.0-alpha.1 : consommables des flacons compris
   let st = 0; for (const m of L) { st += maintMouvSigne(m); if (st < -1e-6) return fail(`Stock insuffisant au ${fmtDate(m.date)} (${fmt(st - maintMouvSigne(m), 2)} ${p.unite}).`); }
   if (!Array.isArray(db.mouvementsMaintenance)) db.mouvementsMaintenance = [];
   if (old) { delete old.compte; delete old.peremption; Object.assign(old, x, { le: old.le || x.le, modifLe: x.le }); return okr({ id: old.id }); }

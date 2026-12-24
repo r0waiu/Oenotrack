@@ -552,6 +552,7 @@ function habillageSave(db, h, id, ctx) {
   // 0.165.0-alpha.1 : expéditions saisies à part gardées ; leur destinataire et leur référence restent ceux de la mise en carton
   if (type === 'carton' && old && Array.isArray(old.expeditions) && old.expeditions.length) { x.expeditions = old.expeditions; x.destinataire = old.destinataire || ''; x.ref = old.ref || ''; } else delete x.expeditions;
   if (h.compte !== undefined && typeof pcCompteNormOp === 'function') { const c = type === 'carton' ? pcCompteNormOp(h.compte) : null; if (c) x.compte = c; else delete x.compte; } // 0.138.0-alpha.1 : client de la mise en carton
+  if (h.consommables !== undefined) { const c = consoNorm(db, h.consommables, old && old.consommables); if (c.msg) return fail(c.msg, { champ: c.champ }); if (c.lignes.length) x.consommables = c.lignes; else delete x.consommables; } // 0.182.0-alpha.1
   const sauveH = db.habillages.slice(); const sauveC = { cm: db.comptesMouvements, ca: db.comptesAttributions };
   if (old) db.habillages[db.habillages.indexOf(db.habillages.find((y) => y && y.id === old.id))] = x; else db.habillages.push(x);
   if (typeof pcLieConcerne === 'function' && pcLieConcerne(db, 'hab', x, old)) { const rc = pcLieAppliquer(db, 'hab', x, { nouveau: !old, uid: ctx.par || '' }); if (!rc.ok) { db.habillages = sauveH; db.comptesMouvements = sauveC.cm; db.comptesAttributions = sauveC.ca; return rc; } }

@@ -112,12 +112,14 @@ function maintLotsDuProduit(db, pid) {
   const M = new Map(); const de = (n) => { const k = hygLotCle(n); if (!k) return null; if (!M.has(k)) M.set(k, { numLot: String(n).trim(), peremption: '', recuLe: '', recu: 0, n: 0, qty: 0, derniere: '', materiels: [] }); return M.get(k); };
   mouvementsMaint(db, pid).filter((m) => m.type === 'entree' && m.numLot).sort(maintMouvOrdre).forEach((m) => { const x = de(m.numLot); if (!x) return; x.recu += num(m.qty); if (!x.recuLe) x.recuLe = m.date; if (isoOK(m.peremption)) x.peremption = m.peremption; });
   maintProduitUsages(db, pid).filter((u) => u.l.numLot).forEach((u) => { const x = de(u.l.numLot); if (!x) return; x.n += 1; x.qty += num(u.l.qty); if (u.m.date > x.derniere) x.derniere = u.m.date; if (!x.peremption && isoOK(u.l.peremption)) x.peremption = u.l.peremption; if (u.materiel && !x.materiels.includes(u.materiel)) x.materiels.push(u.materiel); });
+  consoUsages(db, pid).filter((u) => u.l.numLot).forEach((u) => { const x = de(u.l.numLot); if (!x) return; x.n += 1; x.qty += num(u.l.qty); if (u.date > x.derniere) x.derniere = u.date; if (!x.peremption && isoOK(u.l.peremption)) x.peremption = u.l.peremption; const f = `${u.nom} ${u.code}`.trim(); if (!x.materiels.includes(f)) x.materiels.push(f); }); // 0.182.0-alpha.1 : flacons
   return [...M.values()].map((x) => ({ ...x, recu: r2(x.recu), qty: r2(x.qty) })).sort((a, b) => String(b.recuLe || b.derniere).localeCompare(String(a.recuLe || a.derniere)));
 }
 // lot proposé dans une intervention : le dernier utilisé ou reçu
 function maintDernierLot(db, pid) {
   const E = mouvementsMaint(db, pid).filter((m) => m.type === 'entree' && m.numLot).map((m) => ({ date: m.date, numLot: m.numLot, peremption: isoOK(m.peremption) ? m.peremption : '' }));
   const U = maintProduitUsages(db, pid).filter((u) => u.l.numLot).map((u) => ({ date: u.m.date, numLot: u.l.numLot, peremption: isoOK(u.l.peremption) ? u.l.peremption : '' }));
+  consoUsages(db, pid).filter((u) => u.l.numLot).forEach((u) => U.push({ date: u.date, numLot: u.l.numLot, peremption: isoOK(u.l.peremption) ? u.l.peremption : '' })); // 0.182.0-alpha.1
   const L = [...E, ...U].sort((a, b) => String(b.date).localeCompare(String(a.date))); if (!L.length) return null;
   const x = L[0]; const avec = x.peremption ? x : L.find((y) => hygLotCle(y.numLot) === hygLotCle(x.numLot) && y.peremption) || x; return { numLot: x.numLot, peremption: avec.peremption };
 }

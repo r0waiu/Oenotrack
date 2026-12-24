@@ -17,7 +17,7 @@ const habSourceNom = (db, s) => { const x = habillageSource(db, s); return x ? x
 function HabillageForm({ type, editId, preset, onClose, source }) {
   const { db, R, act, defaultDate, moi, uid } = useApp(); const old = editId ? habillages(db).find((h) => h.id === editId) : null; const T = old ? old.type : type;
   const stade = T === 'carton' ? 'expedition' : 'habillage';
-  const [f, setF] = useState(() => (old ? { ...old, codifChoix: { ...((old.codif || {}).choix || {}) }, codifAuto: null } : { type: T, date: defaultDate, heure: '', source: null, nb: '', code: '', designation: '', notes: '', operateurs: moi ? [moi] : [], nbCartons: '', parCarton: T === 'carton' ? '6' : '', destinataire: '', ref: '', codifChoix: {}, ...(preset || {}) }));
+  const [f, setF] = useState(() => (old ? { ...old, consommables: consoVersForm(old.consommables), codifChoix: { ...((old.codif || {}).choix || {}) }, codifAuto: null } : { type: T, date: defaultDate, heure: '', source: null, nb: '', code: '', designation: '', notes: '', operateurs: moi ? [moi] : [], nbCartons: '', parCarton: T === 'carton' ? '6' : '', destinataire: '', ref: '', codifChoix: {}, ...(preset || {}) }));
   const upd = (p) => setF((x) => ({ ...x, ...p }));
   const sources = useMemo(() => {
     const L = []; const libre = (s) => habillageRestant(db, s, T, old && old.id, f.date);
@@ -60,6 +60,7 @@ function HabillageForm({ type, editId, preset, onClose, source }) {
       <Field label="Désignation"><TI value={f.designation} onChange={(v) => upd({ designation: v })} placeholder="ex. Brut — étiquette export" /></Field>
     </div>
     <CodifCode db={db} Rd={R} type={stade} f={f} upd={upd} old={old} stadeFixe={stade} ctxFixe={ctx} />
+    <ConsoChamps f={f} upd={upd} genre={T} sauf={old && old.id} />
     <OperateursPicker value={f.operateurs} onChange={(v) => upd({ operateurs: v })} />
     <Field label="Notes"><TA value={f.notes} onChange={(v) => upd({ notes: v })} rows={2} /></Field>
   </FormSheet>);

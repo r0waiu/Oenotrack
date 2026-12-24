@@ -474,7 +474,7 @@ function opSave(db, spec, editingId, opts) {
   const neuf = old && num(old.av) > APP_NUM;
   // qui a saisi (et corrigé) l'opération : gardé quand on la modifie (la garde des droits ajoute « corrigée par »)
   // saisie groupée (0.29.0-alpha.1) : une opération corrigée seule reste dans son groupe
-  const marques = {}; if (old) ['saisiPar', 'saisiLe', 'modifiePar', 'modifieLe', 'groupe', 'depassement', 'schema', 'ia', 'cuveAuto', 'reunion', 'complantation', 'lotPartage', 'inventaire', 'lie', 'envoi', 'repartition', 'titreId', 'compte'].forEach((k) => { if (old[k] !== undefined && spec[k] === undefined) marques[k] = old[k]; });
+  const marques = {}; if (old) ['saisiPar', 'saisiLe', 'modifiePar', 'modifieLe', 'groupe', 'depassement', 'schema', 'ia', 'cuveAuto', 'reunion', 'complantation', 'lotPartage', 'inventaire', 'lie', 'envoi', 'repartition', 'titreId', 'compte', 'consommables'].forEach((k) => { if (old[k] !== undefined && spec[k] === undefined) marques[k] = old[k]; });
   const seqH = opSeqPour(db, spec, old); // 0.58.0-alpha.2 : place dans la journée selon l'heure (sinon : celle d'avant, ou à la fin)
   // 0.88.0-alpha.1 (audit M-M2, choix validé « refuser ») : volume au-delà du stock d'une cuve, pertes plus grandes que le volume repris,
   // bouteilles dégorgées ou cassées au-delà de celles sur lattes → refus sous le champ (tolérance 0,5 L) ; pas pour un aperçu
@@ -482,6 +482,7 @@ function opSave(db, spec, editingId, opts) {
   const op = { ...(neuf ? old : {}), ...marques, ...spec, ...(old && old.ficheOrdre ? { ficheOrdre: old.ficheOrdre } : {}), id: old ? old.id : nid(db, 'op'), seq: old ? seqH : (seqH === num(db.meta.opSeq) + 1 ? ++db.meta.opSeq : seqH), av: neuf ? num(old.av) : APP_NUM };
   if (Array.isArray(op.complantation) && !op.complantation.length) delete op.complantation; // 0.71.0-alpha.1 : complantation retirée par le formulaire de pesée
   { const dc = !op.lie && typeof distControle === 'function' ? distControle(db, op) : null; if (dc) return fail(dc.msg, { champ: dc.champ }); distSpecNorm(op); } // 0.170.0-alpha.1 : dépôts envoyés directement en distillerie
+  if (spec.consommables !== undefined) { const c = consoNorm(db, consoPossible(op.type) ? spec.consommables : [], old && old.consommables); if (c.msg) return fail(c.msg, { champ: c.champ }); if (c.lignes.length) op.consommables = c.lignes; else delete op.consommables; } // 0.182.0-alpha.1 : colles, encres… d'un tirage ou d'une mise
   // 0.102.0-alpha.1 : destination d'une filtration ou d'un froid, autres cuves d'un assemblage — normalisées (null ou liste vide = retirées)
   if (typeof lieEnvoiNorm === 'function') { if (op.envoi !== undefined) { const e = lieEnvoiNorm(op.envoi); if (e) op.envoi = e; else delete op.envoi; } if (op.repartition !== undefined) { const L = Array.isArray(op.repartition) && op.repartition.length > LIE_REPARTITION_MAX ? op.repartition : lieRepartitionNorm(op.repartition); if (L.length) op.repartition = L; else delete op.repartition; } }
   if (spec.ia !== undefined) { const t = typeof iaTraceNorm === 'function' ? iaTraceNorm(spec.ia) : null; if (t) op.ia = t; else delete op.ia; } // 0.49.0-alpha.1 : proposé par l'IA, relu et validé
