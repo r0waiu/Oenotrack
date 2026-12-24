@@ -578,6 +578,9 @@ details>summary{cursor:pointer;font-weight:600}
 .report table.rt-table{font-size:10.5px}
 .report table.rt-table tr{break-inside:avoid}
 .report .muted{color:#555}
+.report .rt-partie-t{font-size:20px;margin:18px 0 2px;break-after:avoid}
+.report .rt-partie.rpt-item{break-inside:auto}
+.report .rt-graphe{break-inside:avoid;margin:0 0 10px}
 .report .cbar{display:flex;height:11px;border-radius:2px;overflow:hidden;border:1px solid #bbb;margin:2px 0}
 .report .cbar i{display:block}
 .report .rcols{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px 18px;font-size:11.5px}
@@ -1476,6 +1479,19 @@ html:has(.login-voile[data-verrou]) #fatal,html:has(.login-voile[data-verrou]) .
 .hdr-actions .hdr-status{justify-content:flex-end}
 @media (min-width:1025px){.topbar>.wrap.hdr-ligne{flex-wrap:nowrap;padding-top:10px;padding-bottom:10px}.hdr-camp{flex-wrap:nowrap}.hdr-camp .recherche-g input{width:clamp(160px,18vw,280px)}}
 .hdr-vif{flex:0 1 auto;min-width:0}
+.hdr-plus{position:relative}.hdr-plus-n{position:absolute;top:-7px;right:-5px;min-width:18px;height:18px;padding:0 4px;border-radius:9px;background:var(--warn);color:var(--surface);font-size:11px;line-height:18px;font-weight:700;text-align:center}
+/* 0.168.0-alpha.2 — rien ne pousse la page hors de l'écran : une colonne de grille ne dépasse plus sa place (le tableau défile dans son
+   cadre), une longue pastille passe à la ligne */
+@media (max-width:1024px){
+  main .grid>*,.sheet .grid>*,.overlay .grid>*{min-width:0}
+  main .flex-wrap>.chip,.sheet .flex-wrap>.chip{white-space:normal;text-align:left}
+  main .flex-wrap>.btn,.sheet .flex-wrap>.btn,main :not(.flex):not(td):not(th)>.btn,.sheet :not(.flex):not(td):not(th)>.btn{white-space:normal;max-width:100%}
+}
+/* au toucher, les bandes d'onglets et de sites défilent sans barre grise dessous (elle doublait le trait de l'onglet ouvert) */
+@media (max-width:1024px) and (pointer:coarse){
+  .navtabs,.sitebar,.subtabs{scrollbar-width:none}
+  .navtabs::-webkit-scrollbar,.sitebar::-webkit-scrollbar,.subtabs::-webkit-scrollbar{display:none}
+}
 .hdr-aide,.hdr-params{flex:0 0 auto;gap:6px}
 .hdr-aide>span[aria-hidden],.hdr-params>span[aria-hidden]{font-weight:700}
 .hdr-params.actif{border-color:var(--accent);box-shadow:inset 0 -2px 0 var(--accent)}
@@ -1687,6 +1703,7 @@ html:has(.login-voile[data-verrou]) #fatal,html:has(.login-voile[data-verrou]) .
 .menu-lat-journee{margin-top:4px}
 /* 0.129.0-alpha.1 — rapport de traçabilité : modèle choisi */
 .rt-modele{border-width:2px}
+.lot-etape{display:inline-block;margin-left:6px;padding:0 6px;border:1px solid var(--line);border-radius:999px;font-size:11px;font-weight:500;color:var(--ink2);vertical-align:middle}
 .rt-modele.actif{border-color:var(--accent)}
 .rt-report{min-width:0}
 /* 0.143.0-alpha.1 — tableaux personnalisables : titre de colonne cliquable, menu, barre (période, filtres), fiche des colonnes */
@@ -1740,6 +1757,14 @@ html:has(.login-voile[data-verrou]) #fatal,html:has(.login-voile[data-verrou]) .
 .plan-flacons-lieu{fill:none;stroke:var(--line);stroke-width:1.5}
 .plan-forme-nom{text-anchor:middle;fill:var(--ink);font-weight:600;stroke:var(--surface);stroke-width:4px;paint-order:stroke;pointer-events:none}
 .plan-el{cursor:move;outline:none}
+/* 0.169.0-alpha.1 — assistant de l'IA choisi à côté d'un bouton ; liste des assistants de l'appareil */
+.ia-bouton{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px;max-width:100%}
+.ia-choix{display:inline-flex;max-width:100%;min-width:0}
+.ia-choix .liste-champ.inp{width:auto;max-width:min(220px,100%);min-height:30px;padding:3px 24px 3px 8px;font-size:12.5px}
+.ia-choix .liste-champ .liste-sub{display:none}
+@media (pointer:coarse){.ia-choix .liste-champ.inp{min-height:40px}}
+.ia-assistant{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-width:0}
+.ia-assistant-nom{flex:1 1 220px;min-width:0;overflow-wrap:anywhere}
 /* 0.166.0-alpha.1 — éléments à nettoyer au-dessus des lieux : repère numéroté ou contour en tirets */
 .plan-element{cursor:move;outline:none;--e:var(--c,var(--ink))}
 .plan-element .prise{fill:transparent;stroke:transparent;stroke-width:16}

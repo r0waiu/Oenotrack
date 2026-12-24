@@ -310,11 +310,17 @@ function FdDocsProduitBloc({ domaine, produitId }) {
   return (<div className="mt-3" data-fd-docs-produit={produitId}><div className="lbl mb-1">{L.some((r) => r.marque) ? `Documents du fournisseur et de la marque (${L.length})` : `Documents du fournisseur (${L.length})`}</div>
     <ul className="space-y-1">{L.map((r) => <li key={r.x.id} className="text-sm" data-fd-doc-produit={r.x.id}>{fdTypeNom(r.x.type)}{r.marque ? <span className="text-xs text-ink2" data-fd-doc-produit-marque={r.marque}>{' · '}<span>via la marque</span>{' '}<span translate="no">{r.marque}</span></span> : null}{r.x.numero ? <span translate="no">{` · ${r.x.numero}`}</span> : null}{' '}<FdEtatChip x={r.x} date={today} /></li>)}</ul></div>);
 }
-// alerte à la saisie d'un intrant dans un lot bio
-function FdAlerteBio({ lotIds, lignes, date }) {
-  const { db } = useApp(); const A = useMemo(() => fdAlertesBio(db, lotIds, lignes, date || todayISO()), [db, (lotIds || []).join(','), JSON.stringify((lignes || []).map((g) => [g && g.produitId, g && g.arrivageId])), date]);
-  if (!A.length) return null;
-  return <div data-fd-alerte-bio={A.length}><Notice tone="warn" title="Certificat bio du fournisseur">{A.map((a, i) => <div key={i}>{`${fdProduitNom(db, 'intrants', a.produitId)} : ${a.msg}`}</div>)}<div className="help">{`Lot bio : ${A[0].lots.join(', ')}. Enregistrement possible.`}</div></Notice></div>;
+// 0.174.0-alpha.1 : certificat bio du fournisseur, à la saisie — intrants ajoutés à un lot ou à une préparation bio, et ceux des liqueurs et levains versés
+function BioAlerteSaisie({ Rd, f }) {
+  const { db } = useApp(); const date = isoOK(f.date) ? f.date : todayISO();
+  const x = useMemo(() => bioAlertesSaisie(db, Rd, f, date), [db, Rd, date, f.portionId, f.lotId, f.sourceLotId, f.sourcePortionId, f.prepId, f.ptype, f.qualifId, f.code, JSON.stringify([(f.sources || []).map((s) => s && s.portionId), (f.lignes || []).map((g) => [g && g.produitId, g && g.arrivageId]), (f.prepUses || []).map((u) => u && u.prepId), f.fonte && [f.fonte.sucreProduitId, f.fonte.sucreArrivageId]])]);
+  if (!x.alertes.length) return null; const D = x.alertes.filter((a) => !a.prepId); const P = x.alertes.filter((a) => a.prepId);
+  return (
+    <div data-fd-alerte-bio={x.alertes.length} data-bio-preparations={P.length}><Notice tone="warn" title="Certificat bio du fournisseur">
+      {D.map((a, i) => <div key={i}>{`${fdProduitNom(db, 'intrants', a.produitId)} : ${a.msg}`}</div>)}
+      {P.length ? <div className={D.length ? 'mt-1' : ''}><div className="font-medium">Dans les préparations versées, au jour de leur ajout :</div>{P.map((a, i) => <div key={i} data-bio-prep={a.prep}><span translate="no">{`${a.prep} · ${fmtDate(a.date)} · `}</span><span>{`${fdProduitNom(db, 'intrants', a.produitId)} : ${a.msg}`}</span></div>)}</div> : null}
+      <div className="help">{x.cibles.lots.length ? `Lot bio : ${x.cibles.lots.join(', ')}. Enregistrement possible.` : `Préparation bio : ${x.cibles.prep}. Enregistrement possible.`}</div></Notice></div>
+  );
 }
 // lecture seule : module de la liste (maintenance : aussi l'Hygiène, où elle se range quand l'onglet Équipements n'est pas affiché)
 const useFdLecture = (domaine) => { const a = useLectureSeule(fdModule(domaine)); const b = useLectureSeule('hygiene'); return domaine === 'maintenance' ? a && b : a; };

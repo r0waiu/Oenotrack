@@ -136,6 +136,7 @@ function AlimentationForm({ prepId: prepId0, editId, preset, onClose }) {
       <div className="grid2"><CF k="eauL" label="Eau déchlorée (hL)"><VI value={f.eauL} onChange={(v) => upd({ eauL: v })} aria-label="Eau ajoutée" /></CF><CF k="autreL" label="Autres ajouts (hL)" help="Levures réhydratées, activateur… s’ils changent le volume."><VI value={f.autreL} onChange={(v) => upd({ autreL: v })} aria-label="Autres ajouts" /></CF></div>
       <CF k="lignes" label="Levures, activateur, phosphates…" bare><LignesEditor db={db} Rd={Rd} lignes={f.lignes} onChange={(l) => upd({ lignes: l })} qualif={lev.qualif} vol={num(lev.remaining)} cats={['oeno', 'aux']} hideDose addLabel="＋ Levures, activateur, phosphates…" /></CF>
     </div></Group>
+    <BioAlerteSaisie Rd={Rd} f={{ date: f.date, prepId: f.prepId, sourcePortionId: f.sourcePortionId, lignes: f.lignes, prepUses: f.liqueurId ? [{ prepId: f.liqueurId }] : [] }} />{/* 0.174.0-alpha.1 */}
     <Group label="Relevés"><div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(140px,1fr))' }}>
       <CF k="m.tempCible" label="Température visée (°C)"><NI value={f.m.tempCible ?? ''} onChange={(v) => setM({ tempCible: v })} /></CF><CF k="m.tempReleve" label="Température relevée (°C)"><NI value={f.m.tempReleve ?? ''} onChange={(v) => setM({ tempReleve: v })} aria-label="Température relevée" /></CF>
       <CF k="m.densite" label="Densité (mustimètre)"><NI value={f.m.densite ?? ''} onChange={(v) => setM({ densite: v })} aria-label="Densité du levain" /></CF>

@@ -136,7 +136,7 @@ const MARC_SOUS = ['num', 'heureDebut', 'heureFin', 'tavp', 'bourbesL', 'sousCha
 function resumeRegistre(o) {
   if (!o) return null;
   if (o.type === 'apport') { const r = {}; PESEE_CLES.forEach((k) => { if (o[k] !== undefined && o[k] !== '') r[k] = o[k]; }); const p = o.pesee || {}; PESEE_SOUS.forEach((k) => { if (p[k] !== undefined && p[k] !== '') r[k] = p[k]; }); return r; }
-  if (o.type === 'pressurage') { const m = o.marc || {}; const r = { date: o.date, equipementId: o.equipementId || '', charges: (o.charges || []).map((c) => ({ apportId: c.apportId, kg: num(c.kg) })), fractions: (o.fractions || []).map((f) => ({ fractionId: f.fractionId, volL: num(f.volL), contenantId: f.contenantId || '' })) }; MARC_SOUS.forEach((k) => { if (m[k] !== undefined && m[k] !== '') r[k] = m[k]; }); return r; }
+  if (o.type === 'pressurage') { const m = o.marc || {}; const r = { date: o.date, equipementId: o.equipementId || '', charges: (o.charges || []).map((c) => ({ apportId: c.apportId, kg: num(c.kg) })), fractions: (o.fractions || []).map((f) => ({ fractionId: f.fractionId, volL: num(f.volL), contenantId: f.contenantId || '' })) }; MARC_SOUS.forEach((k) => { if (m[k] !== undefined && m[k] !== '') r[k] = m[k]; }); if (m.bourbesRecup) r.bourbesRecup = clone(m.bourbesRecup); /* 0.170.0-alpha.1 : cuve à lies ou envoi direct */ return r; }
   return null;
 }
 const sha256Hex = (s) => Array.from(sha256(new TextEncoder().encode(String(s)))).map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -358,6 +358,7 @@ function marcSpec(db, f, old) {
   if (f.bourbesL !== '' && f.bourbesL !== undefined && f.bourbesL !== null && (!hasNum(f.bourbesL) || num(f.bourbesL) < 0)) return fail('Volume de bourbes invalide.');
   const marc = { heureDebut: f.heureDebut, enCours: !fractions.length };
   if (f.heureFin) marc.heureFin = f.heureFin; if (hasNum(f.tavp)) marc.tavp = r2(num(f.tavp)); if (hasNum(f.bourbesL)) marc.bourbesL = r2(num(f.bourbesL));
+  if (f.bourbesRecup) { const r = depotNorm(f.bourbesRecup); if (r) marc.bourbesRecup = r; } // 0.170.0-alpha.1 : bourbes gardées dans une cuve à lies ou envoyées en distillerie
   if (String(f.sousCharge || '').trim()) marc.sousCharge = String(f.sousCharge).trim();
   const qualifs = charges.map((c) => (db.ops.find((x) => x.id === c.apportId) || {}).qualifId).filter(Boolean);
   const q = quiSaisit(db, f.operateurs, !old); if (q.msg) return fail(q.msg);
@@ -372,7 +373,7 @@ function marcSpec(db, f, old) {
 function marcSave(db, f, id, ctx) {
   ctx = ctx || {}; const old = id ? db.ops.find((o) => o.id === id) : null; if (id && !old) return fail('Marc introuvable.');
   const r = marcSpec(db, f, old); if (!r.ok) return r; const spec = r.spec;
-  if (old && old.marc) spec.marc = { ...old.marc, ...spec.marc, ...(spec.marc.heureFin ? {} : { heureFin: undefined }), ...(hasNum(f.tavp) ? {} : { tavp: undefined }), ...(hasNum(f.bourbesL) ? {} : { bourbesL: undefined }), ...(String(f.sousCharge || '').trim() ? {} : { sousCharge: undefined }) };
+  if (old && old.marc) spec.marc = { ...old.marc, ...spec.marc, ...(spec.marc.heureFin ? {} : { heureFin: undefined }), ...(hasNum(f.tavp) ? {} : { tavp: undefined }), ...(hasNum(f.bourbesL) ? {} : { bourbesL: undefined }), ...(f.bourbesRecup === undefined || spec.marc.bourbesRecup ? {} : { bourbesRecup: undefined }), ...(String(f.sousCharge || '').trim() ? {} : { sousCharge: undefined }) };
   if (spec.marc) Object.keys(spec.marc).forEach((k) => { if (spec.marc[k] === undefined) delete spec.marc[k]; });
   // champs personnalisés du formulaire « Pressurage » (0.25.0-alpha.2) : saisis dans le carnet de pressoir
   if (f.champs && typeof f.champs === 'object') { const perso = formulaireDe(db, 'pressurage').perso; const pb = champsPersoErreurs(perso, 'pressurage', f, !old); if (pb) return fail(pb);

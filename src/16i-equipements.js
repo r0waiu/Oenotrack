@@ -107,7 +107,7 @@ function equipHistorique(db, id) {
     interventions: equipInterventions(db, id),
     hygiene: (db.hygiene || []).filter((h) => h && hygVise(h, 'equipement', id)).sort((a, b) => String(b.date).localeCompare(String(a.date))),
     produits: typeof equipProduitsMaint === 'function' ? equipProduitsMaint(db, id) : [], // 0.91.0-alpha.1 : produits de maintenance utilisés sur ce matériel
-    ops: (db.ops || []).filter((o) => o && (o.equipementId === id || (o.equipementIds || []).includes(id))).sort((a, b) => String(b.date).localeCompare(String(a.date))),
+    ops: (db.ops || []).filter((o) => o && opUtiliseEquip(o, id)).sort((a, b) => String(b.date).localeCompare(String(a.date))),
     docs: (db.docs || []).filter((d) => d && d.cible && ((d.cible.type === 'equipement' && d.cible.id === id) || (d.cible.type === 'maintenance' && equipInterventions(db, id).some((m) => m.id === d.cible.id)))),
   };
 }

@@ -30,7 +30,7 @@ function SelectionBar({ sel, setSel, conts, onAction, onEtiquettes, onZone, onPl
 // (un seul lot réparti, ou un lot par contenant), entrée de moûts (une ligne par contenant), hygiène (une entrée, plusieurs cuves),
 // rapport imprimable, et en saisie groupée toute opération du catalogue à base « ajout d'intrant » ou « relevé »
 function SelectionAutres({ sel, autresOps, onAction }) {
-  const { db, camp, openOp, openHyg, openReport, openEch } = useApp(); const lock = camp.figee; const n = sel.length;
+  const { db, camp, openOp, openHyg, openReport, openEch, openEnvoiDist, R } = useApp(); const lock = camp.figee; const n = sel.length; const nLies = liesCuves(db, R).filter((x) => sel.includes(x.contenantId)).length; // 0.170.0-alpha.1
   const remplir = (cat) => openOp(cat, { kind: 'vin', contenantId: sel[0] || '', autres: sel.slice(1).map((cid) => ({ contenantId: cid, volL: '', code: '' })) });
   return (
     <MenuDeroulant label="⋯ Autres opérations" menuLabel="Autres opérations sur les cuves sélectionnées" disabled={!n} data-selbar-autres="">
@@ -41,6 +41,7 @@ function SelectionAutres({ sel, autresOps, onAction }) {
       <MenuItem ic="⇊" disabled={lock || n < 2} onClick={go(() => onAction('mouv:vers'))} data-selbar-op="mouv-vers">Transfert vers ces contenants (mise en fût, relogement)</MenuItem>
       <div className="ms">Vider ces contenants{lock ? ' (campagne figée)' : ''}</div>
       <MenuItem ic="⤓" disabled={lock || n < 2} onClick={go(() => onAction('mouv:depuis'))} data-selbar-op="mouv-depuis">Soutirage de ces contenants vers une cuve</MenuItem>
+      <MenuItem ic="⚗" disabled={lock || !nLies} onClick={go(() => openEnvoiDist({ contIds: sel.slice() }))} data-selbar-op="distillerie-lies">{`Envoyer en distillerie : cuves à lies (${nLies})`}</MenuItem>
       <div className="ms">Ces contenants</div>
       <MenuItem ic="🧽" onClick={go(() => openHyg({ cibleType: 'contenant', cibleId: sel[0], cibles: sel.slice(1).map((id) => ({ type: 'contenant', id })) }))} data-selbar-op="hygiene">Hygiène (une entrée pour toutes)</MenuItem>
       <MenuItem ic="🧪" disabled={lock} onClick={go(() => openEch({ lignes: sel.map((cid) => ({ contenantId: cid })) }))} data-selbar-op="echantillons">Prélever des échantillons</MenuItem>{/* 0.108.0-alpha.1 */}

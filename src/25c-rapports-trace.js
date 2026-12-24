@@ -25,6 +25,7 @@ const RT_BLOCS = [
   { id: 'sorties', label: 'Lots finis, habillages et sorties', court: 'Sorties', aide: 'Lots finis, habillages et mises en carton, sorties de cave et leurs destinataires.' },
   { id: 'documents', label: 'Documents joints', court: 'Documents', aide: 'Fiches techniques, FDS et certificats des intrants utilisés, documents des opérations.' },
 ];
+RT_BLOCS.splice(1, 0, { id: 'contenants', label: 'Contenants : caractéristiques, lots présents et lots passés', court: 'Contenants', aide: 'Chaque cuve ou fût : site, capacité, barème, ce qu’il contient, tous les lots qui y sont passés.' }); // 0.171.0-alpha.1
 const RT_BLOCS_IDS = RT_BLOCS.map((b) => b.id);
 const rtBloc = (id) => RT_BLOCS.find((b) => b.id === id) || null;
 
@@ -34,6 +35,8 @@ const RT_MODELES = [
   { id: 'complet', nom: 'Complet', icone: '📚', desc: 'Tous les blocs : du raisin aux sorties, opérations complètes, analyses, hygiène, documents.', blocs: RT_BLOCS_IDS.slice(), amont: true, aval: false },
   { id: 'haccp', nom: 'Hygiène et sécurité des aliments', icone: '🧽', desc: 'Retrait et rappel, maîtrise des dangers : lots, intrants et allergènes, opérations, hygiène, analyses, sorties (règlements (CE) n° 852/2004 et 178/2002).', blocs: ['identite', 'raisins', 'lots', 'essentiel', 'cumul', 'operations', 'hygiene', 'analyses', 'sorties', 'documents'], amont: true, aval: true },
   { id: 'bio', nom: 'Audit bio / Demeter', icone: '🌿', desc: 'Origine des raisins, intrants autorisés et leurs lots, doses cumulées, SO₂, séparation des revendications, sorties.', blocs: ['identite', 'composition', 'raisins', 'lots', 'essentiel', 'cumul', 'conformite', 'analyses', 'sorties', 'documents'], amont: true, aval: false },
+  // 0.171.0-alpha.1 : l'ancien « Rapport de contenants » (une cuve par page)
+  { id: 'contenant', nom: 'Contenants', icone: '🛢', desc: 'Ce que contient chaque cuve ou fût, d’où vient ce vin, et tout ce qui s’y est fait : opérations, analyses, hygiène.', blocs: ['contenants', 'composition', 'essentiel', 'operations', 'analyses', 'hygiene'], amont: true, aval: false, parLot: true },
 ];
 const RT_MODELES_MAX = 40; const RT_NOM_MAX = 60; const RT_DESC_MAX = 200;
 const RT_DEPARTS = [
@@ -41,6 +44,7 @@ const RT_DEPARTS = [
   { id: 'finis', label: 'Un lot fini ou habillé', icone: '🍾', aide: 'Lot dégorgé, mis en flacons, habillage ou mise en carton : tout ce qui est en amont.' },
   { id: 'periode', label: 'Une période ou une campagne', icone: '📅', aide: 'Tous les lots travaillés entre deux dates.' },
   { id: 'intrant', label: 'Un intrant (n° de lot du fournisseur)', icone: '🧪', aide: 'Rappel de lot : où est passé ce lot du fournisseur.' },
+  { id: 'conts', label: 'Un ou plusieurs contenants', icone: '🛢', aide: 'Cuves, fûts, belons : leur contenu, son origine et tout ce qui s’y est fait.' }, // 0.171.0-alpha.1
 ];
 const RT_ROLES = { cible: 'lot du rapport', amont: 'lot d’origine', aval: 'lot dérivé' };
 
@@ -48,8 +52,11 @@ const RT_ROLES = { cible: 'lot du rapport', amont: 'lot d’origine', aval: 'lot
 const rtBlocsNorm = (L) => { const vus = new Set(); return (Array.isArray(L) ? L : []).filter((id) => RT_BLOCS_IDS.includes(id) && !vus.has(id) && vus.add(id)); };
 function rtModeleNorm(m) {
   const x = m && typeof m === 'object' ? m : {};
-  return { id: x.id || '', nom: String(x.nom || '').trim(), desc: String(x.desc || '').trim(), icone: x.icone || '', blocs: rtBlocsNorm(x.blocs), amont: x.amont !== false, aval: !!x.aval };
+  return { id: x.id || '', nom: String(x.nom || '').trim(), desc: String(x.desc || '').trim(), icone: x.icone || '', blocs: rtBlocsNorm(x.blocs), amont: x.amont !== false, aval: !!x.aval,
+    parLot: !!x.parLot, sansGraphes: !!x.sansGraphes, colonnesOff: rtColonnesOffNorm(x.colonnesOff) }; // 0.171.0-alpha.1
 }
+// réglages gardés seulement quand ils servent (un modèle ou un rapport d'avant reste tel quel)
+const rtModelePlus = (m) => ({ ...(m.parLot ? { parLot: true } : {}), ...(m.sansGraphes ? { sansGraphes: true } : {}), ...(m.colonnesOff && Object.keys(m.colonnesOff).length ? { colonnesOff: m.colonnesOff } : {}) });
 const rtModelesExpl = (db) => ((db && Array.isArray(db.rapportsTrace) ? db.rapportsTrace : []).filter((m) => m && m.id));
 // modèles proposés : les quatre prêts, puis ceux de l'exploitation
 function rtModeles(db) {
@@ -71,8 +78,9 @@ function rtModeleSave(db, s, id, uid, maintenant) {
   if (!av && db.rapportsTrace.length >= RT_MODELES_MAX) return fail(`Au plus ${RT_MODELES_MAX} modèles de rapport.`);
   // une version plus récente peut avoir enregistré des blocs inconnus ici : ils sont gardés à leur place, en fin de liste
   const inconnus = av && Array.isArray(av.blocs) ? av.blocs.filter((b) => typeof b === 'string' && !RT_BLOCS_IDS.includes(b)) : [];
-  const item = { nom, desc, blocs: [...blocs, ...inconnus], amont: s.amont !== false, aval: !!s.aval, maj: le, majPar: uid || '' };
-  if (av) { Object.assign(av, item); return okr({ id: av.id }); }
+  const plus = rtModelePlus({ parLot: !!s.parLot, sansGraphes: !!s.sansGraphes, colonnesOff: rtColonnesOffNorm(s.colonnesOff) });
+  const item = { nom, desc, blocs: [...blocs, ...inconnus], amont: s.amont !== false, aval: !!s.aval, ...plus, maj: le, majPar: uid || '' };
+  if (av) { delete av.parLot; delete av.sansGraphes; delete av.colonnesOff; Object.assign(av, item); return okr({ id: av.id }); }
   const nid_ = nid(db, 'rt'); db.rapportsTrace.push({ id: nid_, ...item, par: uid || '', le });
   return okr({ id: nid_ });
 }
@@ -88,7 +96,7 @@ const rtFini = (db, id) => (db.lotsFinis || []).find((f) => f && f.id === id) ||
 const rtHab = (db, id) => (db.habillages || []).find((h) => h && h.id === id) || null;
 function rtPerimetre(db, R, depart, opt) {
   const d = depart && typeof depart === 'object' ? depart : {}; const o = { amont: !(opt && opt.amont === false), aval: !!(opt && opt.aval) };
-  let cibles = []; let finis = []; let habs = []; let du = ''; let au = ''; let intrant = null; let titre = ''; let sous = '';
+  let cibles = []; let finis = []; let habs = []; let du = ''; let au = ''; let intrant = null; let conts = []; let titre = ''; let sous = '';
   const avalForce = new Set(); const habSuite = (src, vus) => (db.habillages || []).filter((h) => h && h.source && h.source.type === src.type && h.source.id === src.id).forEach((h) => { if (vus.has(h.id)) return; vus.add(h.id); habs.push(h); habSuite({ type: 'habillage', id: h.id }, vus); });
   if (d.type === 'lots') {
     cibles = uniq((Array.isArray(d.ids) ? d.ids : []).filter((id) => rtLot(db, R, id)));
@@ -122,6 +130,12 @@ function rtPerimetre(db, R, depart, opt) {
     intrant = { produitId: p.id, arrIds: new Set(res.arrs.map((x) => x.a.id)), res };
     const nums = res.arrs.map((x) => x.a.numLot).filter(Boolean);
     titre = `Rappel de lot : ${p.nom || ''}`; sous = arrIds.length ? nums.join(', ') : '';
+  } else if (d.type === 'conts') { // 0.171.0-alpha.1 : le vin présent aujourd'hui dans ces contenants
+    conts = rtContsDe(db, d.ids); if (!conts.length) return fail('Choisissez au moins un contenant.', { champ: 'ids' });
+    cibles = uniq(conts.flatMap((id) => contParts(R, id).map((p) => p.lotId))).filter((id) => rtLot(db, R, id));
+    const c0 = (db.contenants || []).find((c) => c && c.id === conts[0]) || {};
+    titre = conts.length === 1 ? `Contenant ${contName(db, conts[0])}` : `Rapport de ${conts.length} contenants`;
+    sous = conts.length === 1 ? [lbl(db, 'typesContenant', c0.type), siteName(db, c0.siteId)].filter(Boolean).join(' · ') : conts.map((id) => contName(db, id)).join(', ');
   } else return fail('Choisissez le point de départ du rapport.', { champ: 'type' });
   const amont = new Set(); const aval = new Set(avalForce);
   if (o.amont && d.type !== 'intrant') {
@@ -132,7 +146,7 @@ function rtPerimetre(db, R, depart, opt) {
   if (o.aval && d.type !== 'intrant') cibles.forEach((id) => descendants(db, id, aval));
   cibles.forEach((id) => { amont.delete(id); aval.delete(id); }); [...amont].forEach((id) => aval.delete(id));
   const enAval = [...cibles, ...aval];
-  if (d.type === 'lots' || d.type === 'periode') {
+  if (d.type === 'lots' || d.type === 'periode' || d.type === 'conts') {
     const F = new Map(); enAval.forEach((id) => (o.aval ? finisAval(db, id) : finisOf(db, id)).forEach((f) => { if (f && (d.type !== 'periode' || (f.date >= du && f.date <= au))) F.set(f.id, f); }));
     finis = [...F.values()]; const vus = new Set(); finis.forEach((f) => habSuite({ type: 'fini', id: f.id }, vus));
     if (d.type === 'periode') habs = habs.filter((h) => h.date >= du && h.date <= au);
@@ -140,7 +154,7 @@ function rtPerimetre(db, R, depart, opt) {
   const role = {}; cibles.forEach((id) => { role[id] = 'cible'; }); amont.forEach((id) => { role[id] = 'amont'; }); aval.forEach((id) => { role[id] = 'aval'; });
   const rang = (l) => { const r = etapeRang(etapeLot(l)); return r < 0 ? 99 : r; };
   const lots = Object.keys(role).map((id) => rtLot(db, R, id)).filter(Boolean).sort((a, b) => rang(a) - rang(b) || String(a.date || '').localeCompare(String(b.date || '')) || frCompareNum(a.code || '', b.code || ''));
-  return okr({ depart: d, type: d.type, titre, sous, cibles, amont: [...amont], aval: [...aval], lots, role, finis, habs, du, au, intrant, opt: o });
+  return okr({ depart: d, type: d.type, titre, sous, cibles, amont: [...amont], aval: [...aval], lots, role, finis, habs, conts, du, au, intrant, opt: o });
 }
 
 // ---------- éléments communs aux blocs : opérations, ajouts d'intrants, contenants des lots du périmètre
@@ -150,6 +164,8 @@ function rtCommun(db, R, P, opts) {
   const dans = (date) => !P.du || (date >= P.du && date <= P.au);
   const opIds = new Set(); P.lots.forEach((l) => ((R.opsByLot || {})[l.id] || []).forEach((id) => opIds.add(id)));
   P.finis.forEach((f) => { if (f.opId) opIds.add(f.opId); });
+  // 0.171.0-alpha.1 : contenants — tout ce qui s'est fait sur eux, quel que soit le lot
+  const K = P.type === 'conts' ? new Set(P.conts) : null; if (K) { opIds.clear(); (db.ops || []).forEach((o) => { if (o && o.id && opConts(o, R).some((id) => K.has(id))) opIds.add(o.id); }); }
   const ops = [...opIds].map((id) => opDe[id]).filter((o) => o && dans(o.date)).sort(byDate);
   // préparations (liqueurs, levains) versées dans les lots du périmètre ou reçues par ses lots finis : leurs intrants comptent aussi
   const prepLots = {}; (R.prepUse || []).forEach((u) => { if (u && u.prepId && u.lotId && set.has(u.lotId)) (prepLots[u.prepId] = prepLots[u.prepId] || new Set()).add(u.lotId); });
@@ -159,7 +175,7 @@ function rtCommun(db, R, P, opts) {
     && ((a.lotId && set.has(a.lotId)) || (a.finiId && finisSet.has(a.finiId)) || (a.kind === 'prep' && a.prepId && (prepLots[a.prepId] || prepFinis[a.prepId])))
     && (!I || (a.produitId === I.produitId && a.arrivageId && I.arrIds.has(a.arrivageId))))
     .sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : (num((opDe[x.opId] || {}).seq) - num((opDe[y.opId] || {}).seq))));
-  const conts = uniq(Object.values(R.pinfo || {}).filter((p) => p && set.has(p.lotId)).map((p) => p.contenantId).filter(Boolean));
+  const conts = K ? P.conts.slice() : uniq(Object.values(R.pinfo || {}).filter((p) => p && set.has(p.lotId)).map((p) => p.contenantId).filter(Boolean));
   const code = (id) => (rtLot(db, R, id) || {}).code || '';
   return { set, finisSet, opDe, dans, ops, apps, conts, code, prepLots, prepFinis, opts: opts || {} };
 }
@@ -265,7 +281,7 @@ function rtBlocOperations(db, R, P, C) {
   return [{ cols: [['Date', 'd'], ['Heure'], ['Opération'], ['Lots'], ['Contenants'], ['Détail'], ['Opérateur(s)'], ['Notes']], rows, vide: 'Aucune opération.' }];
 }
 function rtBlocAnalyses(db, R, P, C) {
-  const A = (db.analyses || []).filter((a) => a && a.lotId && C.set.has(a.lotId) && C.dans(a.date)).sort(byDate);
+  const A = (db.analyses || []).filter((a) => a && (P.type === 'conts' ? C.conts.includes(a.contenantId) : a.lotId && C.set.has(a.lotId)) && C.dans(a.date)).sort(byDate);
   const params = (db.analysesParams || []).filter((p) => p && A.some((a) => a.valeurs && a.valeurs[p.id] != null && a.valeurs[p.id] !== ''));
   return [{ cols: [['Date', 'd'], ['N° de lot'], ['Contenant'], ...params.map((p) => [`${p.nom}${p.unite ? ` (${p.unite})` : ''}`, 'n', hasNum(p.dec) ? num(p.dec) : 2]), ['N° du laboratoire'], ['Notes']],
     rows: A.map((a) => [a.date || '', C.code(a.lotId), a.contenantId ? contName(db, a.contenantId) : '', ...params.map((p) => (a.valeurs && hasNum(a.valeurs[p.id]) ? num(a.valeurs[p.id]) : (a.valeurs && a.valeurs[p.id]) || '')), a.numeroLabo || '', a.notes || '']), vide: 'Aucune analyse.' }];
@@ -280,12 +296,18 @@ function rtBlocComposition(db, R, P, C) {
   const rows = [];
   P.cibles.forEach((id) => { const comp = composition(db, R, id) || {}; RT_COMP.forEach(([k, titre]) => Object.keys(comp[k] || {}).filter((x) => comp[k][x] > 0.0005).sort((a, b) => comp[k][b] - comp[k][a]).forEach((x) => rows.push([C.code(id), titre, rtCompNom(db, k, x), comp[k][x]])));
     if (comp.complantation && Object.keys(comp.complantation).length) rows.push([C.code(id), 'Cépages', 'dont en complantation (proportions non connues)', sum(Object.values(comp.complantation))]); });
+  if (P.type === 'conts') { // contenu de chaque contenant (mélange de ses lots)
+    const L = []; P.conts.forEach((id) => { const comp = contentComp(db, R, id); if (!comp) return; RT_COMP.forEach(([k, titre]) => Object.keys(comp[k] || {}).filter((x) => comp[k][x] > 0.0005).sort((a, b) => comp[k][b] - comp[k][a]).forEach((x) => L.push([contName(db, id), titre, rtCompNom(db, k, x), comp[k][x]]))); });
+    const T = [{ titre: 'Composition du contenu', cols: [['Contenant'], ['Rubrique'], ['Élément'], ['Part', 'p']], rows: L, vide: 'Contenant vide.' }];
+    if (!P.conts.some((id) => contParts(R, id).length > 1)) return T; // un seul lot par cuve : son contenu est ce lot
+    return [...T, { titre: 'Composition de chaque lot présent', cols: [['N° de lot'], ['Rubrique'], ['Élément'], ['Part', 'p']], rows, vide: 'Contenant vide.' }];
+  }
   return [{ cols: [['N° de lot'], ['Rubrique'], ['Élément'], ['Part', 'p']], rows, vide: 'Composition non connue.' }];
 }
 const RT_ECARTS = { interdit: 'intrant non autorisé', cumul: 'dose cumulée dépassée', teneur: 'teneur maximale dépassée', so2t: 'SO₂ total au-delà du plafond', traitement: 'dose d’un traitement dépassée', fournisseurBio: 'certificat bio du fournisseur non valable' }; // 0.148.0-alpha.1 : traitement (0.142) et certificat bio
 function rtBlocConformite(db, R, P, C) {
   const ecarts = []; const nb = {};
-  P.lots.forEach((l) => lotConformite(db, R, l.id).forEach((x) => { nb[l.id] = (nb[l.id] || 0) + 1; ecarts.push([l.code || '', RT_ECARTS[x.type] || x.type, x.p ? x.p.nom || '' : x.libelle || (x.type === 'so2t' ? 'SO₂ total' : ''), hasNum(x.valeur) ? num(x.valeur) : '', hasNum(x.max) ? num(x.max) : '', x.unite || '', x.label ? refLabelNom(x.label) : '', x.justifie ? 'justifié' : 'non justifié', x.type === 'fournisseurBio' ? `fournisseur : ${x.fournisseur}${x.fin ? `, certificat expiré le ${fmtDate(x.fin)}` : ''}` : x.aVerifier ? 'règle à vérifier' : '']); }));
+  P.lots.forEach((l) => lotConformite(db, R, l.id).forEach((x) => { nb[l.id] = (nb[l.id] || 0) + 1; ecarts.push([l.code || '', RT_ECARTS[x.type] || x.type, x.p ? x.p.nom || '' : x.libelle || (x.type === 'so2t' ? 'SO₂ total' : ''), hasNum(x.valeur) ? num(x.valeur) : '', hasNum(x.max) ? num(x.max) : '', x.unite || '', x.label ? refLabelNom(x.label) : '', x.justifie ? 'justifié' : 'non justifié', x.type === 'fournisseurBio' ? `fournisseur : ${x.fournisseur}${x.fin ? `, certificat expiré le ${fmtDate(x.fin)}` : ''}${bioPrepTexte(x)}` : x.aVerifier ? 'règle à vérifier' : '']); }));
   const T = [{ titre: 'Revendications et labels', cols: [['N° de lot'], ['Rôle'], ['Revendication'], ['Labels visés'], ['Appellations'], ['SO₂ total estimé (mg/L)', 'n', 0], ['Plafond de SO₂ total (mg/L)', 'n', 0], ['Écarts', 'n', 0]],
     rows: P.lots.map((l) => { const e = P.role[l.id] === 'cible' ? so2TotalEstime(db, R, l.id) || {} : {}; const ap = P.role[l.id] === 'cible' ? lotAppellations(db, R, l.id).filter((x) => x.label).map((x) => `${x.label}${x.niveauLabel ? ` ${x.niveauLabel}` : ''}`).join(', ') : '';
       return [l.code || '', RT_ROLES[P.role[l.id]] || '', l.qualif ? qLabel(l.qualif) : '', (Array.isArray(l.labelsVises) ? l.labelsVises : []).map(refLabelNom).join(', '), ap, hasNum(e.estime) ? num(e.estime) : '', e.plafond && hasNum(e.plafond.valeur) ? num(e.plafond.valeur) : '', nb[l.id] || 0]; }), vide: 'Aucun lot.' }];
@@ -298,7 +320,7 @@ function rtBlocHygiene(db, R, P, C) {
   if (!C.conts.length) return [{ cols: [['Date', 'd'], ['Cible'], ['Action'], ['Produit'], ['Lots des produits'], ['Contrôle'], ['Opérateur(s)'], ['Repère']], rows: [], vide: 'Aucune entrée d’hygiène.' }];
   // fenêtre : la période demandée, sinon de la première à la dernière opération des lots (jusqu'à aujourd'hui s'ils sont encore en cave)
   const dates = C.ops.map((o) => o.date).filter(Boolean).sort(); const enCave = P.lots.some((l) => ((R.lotVol || {})[l.id] || 0) > 0.5 || (((R.tir || {})[l.id] || {}).nb || 0) > 0);
-  const du = P.du || dates[0] || ''; const au = P.au || (enCave ? '9999-12-31' : dates[dates.length - 1] || '9999-12-31');
+  const du = P.type === 'conts' ? '' : P.du || dates[0] || ''; const au = P.type === 'conts' ? '9999-12-31' : P.au || (enCave ? '9999-12-31' : dates[dates.length - 1] || '9999-12-31');
   const H = (db.hygiene || []).filter((h) => h && hygVise(h, 'contenant', C.conts)).sort(byDate);
   const dedans = H.filter((h) => (!du || h.date >= du) && h.date <= au);
   // dernier passage de chaque contenant avant la fenêtre : l'état de la cuve à son premier remplissage
@@ -312,9 +334,10 @@ function rtBlocSorties(db, R, P, C) {
     rows: P.habs.slice().sort(byDate).map((h) => { const f = habillageFini(db, h); return [h.date || '', h.type === 'carton' ? 'mise en carton' : 'habillage', h.code || '', f ? f.code || '' : '', num(h.nb), num(h.nbCartons), h.destinataire || '', h.ref || '', h.designation || '', habStock(db, { type: 'habillage', id: h.id })]; }), vide: 'Aucun habillage.' });
   const rows = [];
   C.ops.forEach((o) => {
-    if (o.type === 'sortie') rows.push([o.date || '', C.code(((R.pinfo || {})[o.portionId] || {}).lotId), 'vin en vrac', num(o.volL), '', o.motif || '', o.destinataire || '', o.ref || '']);
+    if (o.type === 'sortie') rows.push([o.date || '', C.code(((R.pinfo || {})[o.portionId] || {}).lotId), lotEstLies(R.lots[((R.pinfo || {})[o.portionId] || {}).lotId]) ? 'lies et bourbes' : 'vin en vrac', num(o.volL), '', o.motif || '', o.destinataire || '', o.ref || '']);
     else if (o.type === 'casse' && !btInventaireAjout(o)) { const nat = btSortieNature(db, o); if (nat !== 'casse' && nat !== 'inventaire') rows.push([o.date || '', o.finiId ? [(rtFini(db, o.finiId) || {}).code || '', o.habId ? (rtHab(db, o.habId) || {}).code || '' : ''].filter(Boolean).join(' · ') : C.code(o.sourceLotId || o.lotId), ({ prelevement: 'flacons prélevés', vente: 'flacons vendus ou cédés', destruction: 'flacons détruits', ecart: 'flacons écartés' })[nat] || 'flacons', '', num(o.nb), o.motif || '', o.sortie && o.sortie.destinataireId ? rtNomDe(db.apporteurs, o.sortie.destinataireId) : '', (o.sortie && o.sortie.ref) || '']); }
   });
+  distDirects(db, R, (o) => C.ops.includes(o)).forEach((x) => x.lots.forEach((s) => rows.push([x.op.date || '', C.code(s.lotId), x.d.typeId === 'bourbes' ? 'bourbes (envoi direct)' : 'lies (envoi direct)', s.volL, '', 'Prestations viniques', x.d.envoiDist.destinataire || '', x.d.envoiDist.ref || '']))); // 0.170.0-alpha.1
   T.push({ titre: 'Sorties de cave', cols: [['Date', 'd'], ['N° de lot'], ['Nature'], ['Volume', 'L'], ['Flacons', 'n', 0], ['Motif'], ['Destinataire'], ['Document']], rows, vide: 'Aucune sortie.' });
   // 0.165.0-alpha.1 : expéditions des cartons (une ligne par expédition : date, flacons, destinataire, référence)
   { const X = P.habs.flatMap((h) => { const f = habillageFini(db, h); return habExpeditions(h).map((e) => [e.date || h.date || '', h.code || '', f ? f.code || '' : '', num(e.nb), e.nbCartons != null ? num(e.nbCartons) : '', e.destinataire || '', e.ref || '']); }).sort((a, b) => String(a[0]).localeCompare(String(b[0])));
@@ -331,11 +354,12 @@ function rtBlocDocuments(db, R, P, C) {
     else if (c.type === 'op' && ops.has(c.id)) { const o = C.opDe[c.id] || {}; t = 'opération'; a = `${opNom(o)} — ${fmtDate(o.date)}`; }
     else if (c.type === 'lot' && C.set.has(c.id)) { t = 'lot'; a = C.code(c.id); }
     else if (c.type === 'fini' && C.finisSet.has(c.id)) { t = 'lot fini'; a = (rtFini(db, c.id) || {}).code || ''; }
+    else if (c.type === 'contenant' && P.type === 'conts' && C.conts.includes(c.id)) { t = 'contenant'; a = contName(db, c.id); }
     if (t) rows.push([t, a, docNom(d), cat(c.type, d.cat) || '', d.date || '', d.garde && d.garde.statut === 'suspect' ? 'signalé à l’import' : '']); });
   rows.sort((x, y) => frCompareNum(x[0], y[0]) || frCompareNum(x[1], y[1]) || frCompareNum(x[2], y[2]));
   return [{ cols: [['Type'], ['Rattaché à'], ['Document'], ['Catégorie'], ['Date', 'd'], ['Remarque']], rows, vide: 'Aucun document joint.' }];
 }
-const RT_FABRIQUES = { identite: rtBlocIdentite, essentiel: rtBlocEssentiel, cumul: rtBlocCumul, raisins: rtBlocRaisins, lots: rtBlocLots, operations: rtBlocOperations, analyses: rtBlocAnalyses, composition: rtBlocComposition, conformite: rtBlocConformite, hygiene: rtBlocHygiene, sorties: rtBlocSorties, documents: rtBlocDocuments };
+const RT_FABRIQUES = { identite: rtBlocIdentite, contenants: rtBlocContenants, essentiel: rtBlocEssentiel, cumul: rtBlocCumul, raisins: rtBlocRaisins, lots: rtBlocLots, operations: rtBlocOperations, analyses: rtBlocAnalyses, composition: rtBlocComposition, conformite: rtBlocConformite, hygiene: rtBlocHygiene, sorties: rtBlocSorties, documents: rtBlocDocuments };
 
 // ---------- le rapport : { titre, sous, perimetre, contexte [tables], blocs [{ id, titre, tables }] }
 // opts : { resume(op) → détail d'une opération (interface), docCat(type, id) → nom d'une catégorie de document }
@@ -344,13 +368,16 @@ function rtConstruire(db, R, depart, modele, opts) {
   const P = rtPerimetre(db, R, depart, m); if (!P.ok) return P;
   P.opt.identite = m.blocs.includes('identite');
   const C = rtCommun(db, R, P, opts);
-  const blocs = m.blocs.map((id) => ({ id, titre: rtBloc(id).label, court: rtBloc(id).court, tables: RT_FABRIQUES[id](db, R, P, C) }));
-  return okr({ titre: P.titre, sous: P.sous, type: P.type, modele: { id: m.id, nom: m.nom, blocs: m.blocs, amont: P.opt.amont, aval: P.opt.aval }, depart: P.depart,
+  // 0.171.0-alpha.1 : un élément par page — une partie par lot, lot fini ou contenant ; les blocs sont alors dans les parties
+  const D = m.parLot ? rtParties(db, R, P.depart) : [];
+  const parties = D.length > 1 ? D.map((x) => rtConstruire(db, R, x, { ...m, parLot: false }, opts)).filter((x) => x.ok) : [];
+  const blocs = parties.length ? [] : m.blocs.map((id) => ({ id, titre: rtBloc(id).label, court: rtBloc(id).court, tables: RT_FABRIQUES[id](db, R, P, C).map((t) => rtColonnesAppliquer(id, t, m.colonnesOff)), ...(id === 'composition' && !m.sansGraphes ? { graphes: rtGraphes(db, R, P, C) } : {}) }));
+  return okr({ titre: P.titre, sous: P.sous, type: P.type, modele: { id: m.id, nom: m.nom, blocs: m.blocs, amont: P.opt.amont, aval: P.opt.aval, ...rtModelePlus(m) }, depart: P.depart, ...(parties.length ? { parties } : {}),
     perimetre: { cibles: P.cibles.length, amont: P.amont.length, aval: P.aval.length, finis: P.finis.length, habs: P.habs.length, ops: C.ops.length, ajouts: C.apps.length, du: P.du, au: P.au },
     contexte: rtContexte(db, R, P, C), blocs });
 }
 // nombre de lignes d'un rapport (tous blocs)
-const rtNbLignes = (rap) => sum([...(rap.contexte || []), ...(rap.blocs || []).flatMap((b) => b.tables)], (t) => t.rows.length);
+const rtNbLignes = (rap) => sum(rap.parties || [], rtNbLignes) + sum([...(rap.contexte || []), ...(rap.blocs || []).flatMap((b) => b.tables)], (t) => t.rows.length);
 // valeur affichée d'une cellule (écran, impression) ; le tableur garde les nombres
 function rtCellule(v, col) {
   if (v === '' || v == null) return ''; const t = col && col[1];
@@ -373,6 +400,9 @@ function rtFeuilles(rap, info) {
   if (p.du) tete.push(['Période', `${fmtDate(p.du)} – ${fmtDate(p.au)}`]);
   (rap.contexte || []).forEach((t) => { tete.push([], [t.titre || ''], ...rtTableLignes(t)); });
   const F = [{ nom: rtFeuilleNom('Rapport', pris), lignes: tete }];
+  if ((rap.parties || []).length) { // 0.171.0-alpha.1 : une feuille par bloc, chaque lot ou contenant l'un sous l'autre
+    rap.parties[0].blocs.forEach((b0, i) => { const L = []; rap.parties.forEach((p1, n) => { const b = p1.blocs[i]; if (n) L.push([]); L.push([p1.titre || '']); b.tables.forEach((t) => { if (t.titre) L.push([t.titre]); rtTableLignes(t).forEach((r) => L.push(r)); }); }); F.push({ nom: rtFeuilleNom(b0.court || b0.titre, pris), lignes: L }); });
+  }
   (rap.blocs || []).forEach((b) => { const L = []; b.tables.forEach((t, k) => { if (k) L.push([]); if (t.titre) L.push([t.titre]); rtTableLignes(t).forEach((r) => L.push(r)); }); F.push({ nom: rtFeuilleNom(b.court || b.titre, pris), lignes: L }); });
   return F;
 }
@@ -380,11 +410,11 @@ function rtFeuilles(rap, info) {
 function rtChoixLots(db, R, garder) {
   const g = new Set(garder || []);
   return Object.values(R.lots || {}).filter((l) => l && l.code && (((R.lotVol || {})[l.id] || 0) > 0.5 || (((R.tir || {})[l.id] || {}).nb || 0) > 0 || g.has(l.id)))
-    .sort((a, b) => frCompareNum(a.code, b.code)).map((l) => ({ id: l.id, label: l.code, sub: [l.designation || '', l.qualif ? qDef(l.qualif).court : ''].filter(Boolean).join(' · '), enCave: true }));
+    .sort((a, b) => frCompareNum(a.code, b.code)).map((l) => ({ id: l.id, label: l.code, sub: [codeEtapeCote(db, l.id), l.designation || '', l.qualif ? qDef(l.qualif).court : ''].filter(Boolean).join(' · '), enCave: true }));
 }
 // tous les lots, y compris ceux qui ne sont plus en cave (assemblés, tirés, sortis) : audit d'une campagne passée
 function rtChoixLotsTous(db, R) {
-  return Object.values(R.lots || {}).filter((l) => l && l.code).sort((a, b) => frCompareNum(a.code, b.code)).map((l) => ({ id: l.id, label: l.code, sub: [l.designation || '', l.qualif ? qDef(l.qualif).court : ''].filter(Boolean).join(' · ') }));
+  return Object.values(R.lots || {}).filter((l) => l && l.code).sort((a, b) => frCompareNum(a.code, b.code)).map((l) => ({ id: l.id, label: l.code, sub: [codeEtapeCote(db, l.id), l.designation || '', l.qualif ? qDef(l.qualif).court : ''].filter(Boolean).join(' · ') }));
 }
 function rtChoixFinis(db) {
   const F = (db.lotsFinis || []).filter((f) => f && f.id && f.code).map((f) => ({ id: `f:${f.id}`, label: f.code, sub: [rtFiniNature(f), f.designation || '', f.date ? fmtDate(f.date) : ''].filter(Boolean).join(' · '), date: f.date || '' }));
@@ -402,7 +432,7 @@ function rtChoixIntrants(db, R) {
 // point de départ réduit à ses champs connus (gardé avec un rapport préparé pour un audit)
 function rtDepartNet(d) {
   d = d && typeof d === 'object' ? d : {}; const L = (x) => (Array.isArray(x) ? x.filter((v) => typeof v === 'string' && v).slice(0, 500) : []);
-  if (d.type === 'lots') return { type: 'lots', ids: L(d.ids) };
+  if (d.type === 'lots' || d.type === 'conts') return { type: d.type, ids: L(d.ids) };
   if (d.type === 'finis') return { type: 'finis', finis: L(d.finis), habs: L(d.habs) };
   if (d.type === 'periode') return { type: 'periode', du: String(d.du || ''), au: String(d.au || ''), ...(d.campagne ? { campagne: String(d.campagne).slice(0, 80) } : {}) };
   if (d.type === 'intrant') return { type: 'intrant', produitId: String(d.produitId || ''), arrivageIds: L(d.arrivageIds) };
@@ -421,7 +451,7 @@ function rtTableReglee(t, reglage, filtres, P) {
   return { ...t, cles: idx.map((i) => cles[i]), cols: idx.map((i) => t.cols[i]), rows: L.map((row) => idx.map((i) => row[i])), total: (t.rows || []).length };
 }
 // reglage(id) → réglage gardé ; filtres { id: filtres } ; P = période du rapport
-function rtRapportRegle(rap, reglage, filtres, P) {
-  const F = filtres || {}; const g = (id) => (reglage ? reglage(id) : {});
-  return { ...rap, contexte: (rap.contexte || []).map((t, k) => rtTableReglee(t, g(rtTableId('ctx', k)), F[rtTableId('ctx', k)], P)), blocs: (rap.blocs || []).map((b) => ({ ...b, tables: b.tables.map((t, k) => rtTableReglee(t, g(rtTableId(b.id, k)), F[rtTableId(b.id, k)], P)) })) };
+function rtRapportRegle(rap, reglage, filtres, P, part) {
+  const F = part ? Object.fromEntries(Object.entries(filtres || {}).filter(([k]) => k.startsWith(part)).map(([k, v]) => [k.slice(part.length), v])) : filtres || {}; const g = (id) => (reglage ? reglage(id) : {});
+  return { ...rap, ...(rap.parties ? { parties: rap.parties.map((x, i) => rtRapportRegle(x, reglage, filtres, P, `${i}#`)) } : {}), contexte: (rap.contexte || []).map((t, k) => rtTableReglee(t, g(rtTableId('ctx', k)), F[rtTableId('ctx', k)], P)), blocs: (rap.blocs || []).map((b) => ({ ...b, tables: b.tables.map((t, k) => rtTableReglee(t, g(rtTableId(b.id, k)), F[rtTableId(b.id, k)], P)) })) };
 }

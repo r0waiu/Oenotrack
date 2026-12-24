@@ -68,13 +68,13 @@ function PlafondForm({ id, objet, onClose }) {
 }
 // cahier des charges : propositions relues et cochées une à une avant d'être appliquées à la revendication choisie
 function CahierImportSheet({ onClose }) {
-  const { db, act, uid } = useApp(); const garde = useGarde(); const ia = iaActive(); const qs = qualifList(db);
+  const { db, act, uid } = useApp(); const garde = useGarde(); useIaRegle(); const ia = iaPour('cahier'); const avecBtn = ia.pret && iaChoixActuel('cahier') !== IA_SANS; const qs = qualifList(db);
   const [q, setQ] = useState((qs.find((x) => x.id === 'bio') || qs[0] || {}).id || 'conv'); const [src, setSrc] = useState('');
   const [props, setProps] = useState(null); const [coche, setCoche] = useState([]); const [busy, setBusy] = useState(''); const [err, setErr] = useState(''); const [texte, setTexte] = useState('');
   const analyser = async (t, avecIa, nom) => {
     setErr(''); let P = [];
     try {
-      if (avecIa && ia.pret) { const M = texteMorceaux(t, 12000).slice(0, 8); for (let i = 0; i < M.length; i += 1) { setBusy(`${ia.nom} relève les limites (partie ${i + 1} / ${M.length})…`); const pr = cahierIaPrompt(M[i], qLabel(q)); const r = await iaUsage('cahier', { system: pr.system, texte: pr.texte, max: 4000 }, { db }); P = [...P, ...cahierIaLire(iaJson(r.texte))]; } } // 0.67.0-alpha.2 : socle des usages
+      if (avecIa && ia.pret) { const M = texteMorceaux(t, 12000).slice(0, 8); for (let i = 0; i < M.length; i += 1) { setBusy(`${ia.nom} relève les limites (partie ${i + 1} / ${M.length})…`); const pr = cahierIaPrompt(M[i], qLabel(q)); const r = await iaUsage('cahier', { system: pr.system, texte: pr.texte, max: 4000 }, { db, actif: ia }); P = [...P, ...cahierIaLire(iaJson(r.texte))]; } } // 0.67.0-alpha.2 : socle des usages
       else P = cahierPropositions(t);
       P = P.map((x, i) => ({ ...x, id: `p${i + 1}` }));
       if (!P.length) throw new Error('aucune limite reconnue (SO₂ total, substance interdite ou dose maximale) : saisissez les plafonds à la main');
@@ -97,10 +97,10 @@ function CahierImportSheet({ onClose }) {
       <Group label="Cahier des charges">
         <div className="flex flex-wrap items-center gap-2">
           <label className="btn">📄 Lire le fichier (script)<input type="file" className="hidden" accept=".pdf,.txt" onChange={(e) => { const x = e.target.files[0]; e.target.value = ''; if (x) lireFichier(x, false); }} /></label>
-          {ia.pret ? <label className="btn">✨ Lire avec <span translate="no">{ia.nom}</span><input type="file" className="hidden" accept=".pdf,.txt" onChange={(e) => { const x = e.target.files[0]; e.target.value = ''; if (x) lireFichier(x, true); }} /></label> : null}
+          {avecBtn ? <label className="btn">✨ Lire avec <span translate="no">{ia.nom}</span><input type="file" className="hidden" accept=".pdf,.txt" onChange={(e) => { const x = e.target.files[0]; e.target.value = ''; if (x) lireFichier(x, true); }} /></label> : null}<IaChoix usage="cahier" disabled={!!busy} />
         </div>
         <div className="mt-2"><TA value={texte} onChange={setTexte} rows={4} placeholder="… ou collez ici le passage du cahier des charges" aria-label="Texte du cahier des charges" /></div>
-        <div className="mt-1 flex flex-wrap gap-2"><Btn size="sm" disabled={!texte.trim() || !!busy} onClick={() => analyser(texte, false)}>Analyser le texte</Btn>{ia.pret ? <Btn size="sm" disabled={!texte.trim() || !!busy} onClick={() => analyser(texte, true)}>✨ Analyser avec <span translate="no">{ia.nom}</span></Btn> : null}</div>
+        <div className="mt-1 flex flex-wrap gap-2"><Btn size="sm" disabled={!texte.trim() || !!busy} onClick={() => analyser(texte, false)}>Analyser le texte</Btn>{avecBtn ? <Btn size="sm" disabled={!texte.trim() || !!busy} onClick={() => analyser(texte, true)}>✨ Analyser avec <span translate="no">{ia.nom}</span></Btn> : null}</div>
         {busy ? <div className="mt-2 text-sm" role="status"><Sablier />{busy}</div> : null}
         {err ? <Notice tone="bad" title="Rien à proposer"><span>{err}</span></Notice> : null}
       </Group>
