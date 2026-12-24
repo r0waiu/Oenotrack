@@ -2,6 +2,12 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.174.0-alpha.1 — 24/12/2026
+
+- Lot ou préparation bio : les intrants des liqueurs et des levains sont contrôlés aussi. Une alerte dit quand le certificat bio de leur fournisseur était expiré ou absent le jour de leur ajout, à la saisie, dans la conformité réglementaire et dans le rapport de traçabilité.
+- Bulletin d’analyses sans le code de l’échantillon : l’échantillon prélevé le même jour dans la même cuve est retrouvé par la date (détachable) ; les autres cas sont proposés, à vous de choisir.
+- Le scanner lit les étiquettes des échantillons : fiche de l’échantillon (cuve, date, statut, résultats), ou plusieurs à la suite pour les marquer envoyés. Bouton « 📷 Scanner » dans Analyses › Échantillons ; le scanner de la Cuverie les lit aussi.
+
 ## 0.173.0-alpha.1 — 24/12/2026
 
 - Tous les registres se consultent à une date passée : « Situation au » montre les lignes jusqu’au jour choisi, et les volumes, les stades, les restants et les stocks de ce jour ; les exports en CSV et en Excel suivent, et leur nom porte la date.
