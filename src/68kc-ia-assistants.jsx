@@ -36,6 +36,15 @@ function LectureIaChoix({ usage = 'fdsHygiene', lien, onChange }) {
     <p className="help">{sans ? 'Les documents sont lus sur cet appareil seulement : rien n’est envoyé.' : !A.pret ? 'Cet assistant n’a pas de clé utilisable : choisissez-en un autre, ou complétez-le dans Paramètres › Assistant IA.' : LECTURE_IA_AIDES[usage] || 'Les documents sont d’abord lus sur cet appareil, puis leur texte (ou l’image d’un scan) est envoyé à l’assistant, qui complète la fiche.'}</p></div>);
 }
 
+/* 0.184.0-alpha.1 : document déjà complété par un assistant → le redemander à un autre, pour cette fois (rien n'est retenu). `fait` = nom de
+   l'assistant qui a répondu ; onRelire(actif) = réglage de l'assistant choisi. Rien s'il n'y a pas d'autre assistant prêt. */
+function IaRelire({ usage, fait, onRelire, disabled, nom }) {
+  const { db } = useApp(); useIaRegle(); const O = iaAutresAssistants(usage, db, fait); if (!O.length) return null;
+  return (<MenuDeroulant label="↻ Autre assistant" title="Redemander ce document à un autre assistant" menuLabel="Redemander ce document à" aria-label={`Redemander à un autre assistant${nom ? ` — ${nom}` : ''}`} disabled={disabled} data-ia-relire={usage}>{(fermer) => (<>
+    <div className="help px-3 py-1">Redemander ce document à</div>
+    {O.map((x) => <MenuItem key={x.id} ic="🤖" onClick={() => { fermer(); const A = iaAssistantActif(x.id); if (A && A.pret) onRelire(A); }} data-ia-relire-avec={x.id}><span translate="no">{x.nom}</span></MenuItem>)}</>)}</MenuDeroulant>);
+}
+
 /* ---------- Paramètres › Assistant IA : liste des assistants ---------- */
 const IA_TEST = { system: 'Tu réponds en français, en une phrase courte.', texte: 'Test de connexion depuis Œnotrack : réponds « Connexion réussie » suivi du nom de ton modèle.', max: 80, delai: 60000 };
 async function iaTester(c) { try { const R = await iaDemander(c, IA_TEST); return { ok: true, msg: R.texte.slice(0, 240) || 'Réponse vide (connexion établie).' }; } catch (e) { return { ok: false, msg: (e && e.message) || String(e) }; } }
@@ -59,8 +68,10 @@ function IaAssistantsCard({ onEcrire }) {
       <div className="flex flex-wrap items-center gap-2"><h3 className="font-semibold">Mes assistants</h3><span className="text-sm text-ink2">sur cet appareil</span><span className="ml-auto"><Btn kind={L.length ? undefined : 'primary'} onClick={() => setForm({})} disabled={L.length >= IA_ASSISTANTS_MAX} data-ia-assistant-ajouter="">＋ Ajouter un assistant</Btn></span></div>
       <p className="help">Ajoutez autant d’assistants que de services ou de clés : un même service peut y figurer plusieurs fois. Celui « par défaut » sert partout ; à côté de chaque bouton de l’IA, une petite liste permet d’en prendre un autre, et ce choix est retenu.</p>
       {L.length || equipe ? <ul className="space-y-2" data-ia-assistants={L.length}>
-        {L.map((a) => ligne(a.id, a.nom, norm(iaFournisseur(a.fournisseur).court) === norm(a.nom) ? '' : iaFournisseur(a.fournisseur).court, a.modele, a.pret, a.fournisseur === 'perso' ? 'adresse et modèle à renseigner' : 'clé à renseigner', iaActivePerso(c, a.id, L),
-          <LigneActions titre={a.nom} onModifier={() => { setTest(null); setForm(a); }} onSupprimer={() => supprimer(a)} />, [a.fournisseur === 'perso' ? iaServiceNom(iaServiceCle(a)) : '', a.cle ? iaMasque(a.cle) : ''].filter(Boolean).join(' · ')))}
+        {L.map((a, k) => ligne(a.id, a.nom, norm(iaFournisseur(a.fournisseur).court) === norm(a.nom) ? '' : iaFournisseur(a.fournisseur).court, a.modele, a.pret, a.fournisseur === 'perso' ? 'adresse et modèle à renseigner' : 'clé à renseigner', iaActivePerso(c, a.id, L),
+          <LigneActions titre={a.nom} onModifier={() => { setTest(null); setForm(a); }} onSupprimer={() => supprimer(a)}>{L.length > 1 ? (fermer) => (<>
+            <MenuItem ic="↑" disabled={!k} onClick={() => { fermer(); poser(iaAssistantDeplacer(iaConfigLire(), a.id, -1)); }} data-ia-assistant-monter={a.id}>Monter</MenuItem>
+            <MenuItem ic="↓" disabled={k === L.length - 1} onClick={() => { fermer(); poser(iaAssistantDeplacer(iaConfigLire(), a.id, 1)); }} data-ia-assistant-descendre={a.id}>Descendre</MenuItem></>) : null}</LigneActions>, [a.fournisseur === 'perso' ? iaServiceNom(iaServiceCle(a)) : '', a.cle ? iaMasque(a.cle) : ''].filter(Boolean).join(' · ')))}
         {equipe ? ligne(IA_EQUIPE, S.nom, '', S.modele, S.pret, 'clé commune indisponible sur cet appareil', S, null) : null}
       </ul> : <p className="text-sm" data-ia-assistants="0">Aucun assistant pour l’instant : ajoutez-en un avec la clé de votre compte, ou installez un modèle sur cet ordinateur.</p>}
       <p className="help" data-ia-en-cours="">En ce moment : {A.pret ? <b><span>{A.source === 'espace' ? 'assistant commun' : 'votre assistant'}</span><span translate="no"> · {iaNomComplet(A)} · {A.modele}</span></b> : <span>aucun assistant utilisable</span>}</p>

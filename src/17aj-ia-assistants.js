@@ -91,6 +91,12 @@ function iaAssistantDefautSet(c, id) {
   if (id === IA_EQUIPE) return okr({ config: { ...c, source: 'espace' } });
   const L = iaAssistants(c); if (!L.some((a) => a.id === id)) return fail('Assistant introuvable.'); return okr({ config: { ...iaAssistantsPoser(c, L, { defaut: id }).config, source: 'auto' } });
 }
+// 0.184.0-alpha.1 : ordre de la liste (et des choix à côté des boutons) : sens -1 = monter, 1 = descendre ; l'assistant par défaut ne change pas
+function iaAssistantDeplacer(c, id, sens) {
+  const L = iaAssistants(c); const i = L.findIndex((a) => a.id === id); if (i < 0) return fail('Assistant introuvable.'); const j = i + (sens < 0 ? -1 : 1);
+  if (j < 0 || j >= L.length) return okr({ config: c }); const N = [...L]; [N[i], N[j]] = [N[j], N[i]];
+  return okr({ config: { ...iaAssistantsPoser(c, N, { defaut: (iaAssistantDefaut(c, L) || {}).id }).config, source: (c && c.source) || 'auto' } });
+}
 const iaAssistantsEffacerCles = (c) => iaAssistantsPoser(c, iaAssistants(c).map((a) => ({ ...a, cle: '' })), { defaut: (iaAssistantDefaut(c) || {}).id }).config;
 
 /* ---------- choix d'un assistant pour un usage ---------- */
@@ -106,6 +112,10 @@ function iaChoixOptions(usage, db, c0) {
   const R = O.map(({ a, ...x }) => x); return R.length && IA_USAGES_SANS.includes(iaChoixCle(usage)) ? [{ id: IA_SANS, nom: '', detail: '', pret: true }, ...R] : R;
 }
 const iaChoixActuel = (usage, c0) => { const c = c0 || iaConfigLire(); const k = iaChoixCle(usage); return IA_USAGES_SANS.includes(k) && !iaUsageActif(c, k) ? IA_SANS : iaPour(usage, c).assistantId || ''; };
+// 0.184.0-alpha.1 : redemander un document à un autre assistant, pour cette fois (le choix retenu à côté du bouton ne change pas)
+const iaAssistantActif = (id, c0) => { const c = c0 || iaConfigLire(); return id === IA_EQUIPE ? iaActiveEquipe(c) : iaActivePerso(c, id); };
+// assistants utilisables pour cet usage, sauf celui qui vient de répondre (son nom) ; rien quand l'usage est « Sans IA »
+const iaAutresAssistants = (usage, db, fait, c) => (iaChoixActuel(usage, c) === IA_SANS ? [] : iaChoixOptions(usage, db, c).filter((x) => x.id !== IA_SANS && x.pret && norm(x.nom) !== norm(fait || '')));
 // dernier choix retenu pour cet usage, sur cet appareil ; '' = l'assistant par défaut
 function iaChoixRetenir(c, usage, v) {
   const k = iaChoixCle(usage); const sans = IA_USAGES_SANS.includes(k); const usages = { ...((c && c.usages) || {}) }; const choix = { ...((c && c.choixUsages) || {}) };

@@ -68,18 +68,20 @@ async function lireFds(file, { onEtape, domaine } = {}) {
 }
 // 0.84.0-alpha.1 : chaque document est complété par l'assistant IA s'il est configuré (« Lire la FT et la FDS d'un produit d'hygiène ») ;
 // un scan sans texte part en images (choix validé) ; puis la FT et la FDS sont réunies selon la rubrique (hygReunir)
-async function fdsCompleterIa(r, { onEtape, nom, domaine } = {}) {
+async function fdsCompleterIa(r1, { onEtape, nom, domaine, actif } = {}) {
+  // 0.184.0-alpha.1 : redemandé à un autre assistant (actif) → on repart de la lecture faite sur l'appareil, pas de la réponse précédente
+  const r = r1.lecture0 ? { ...r1, ...r1.lecture0 } : r1; const lecture0 = r1.lecture0 || { vals: r.vals, src: r.src, ecarts: r.ecarts, date: r.date, version: r.version };
   // un texte court n'est un scan que dans un PDF ou une image (un .txt, un .docx de quelques lignes part en texte)
-  const A = iaPour('fdsHygiene'); const brut = String(r.texte || '').replace(/\s+/g, '').length; const scan = !!r.file && /pdf|image|\.(?:pdf|png|jpe?g|webp|heic)$/i.test(`${r.file.type || ''} ${r.file.name || ''}`); const court = brut < 400 && scan;
-  if (!A.pret || !iaUsagePermis('fdsHygiene') || (brut < 80 && !court)) return r;
+  const A = actif || iaPour('fdsHygiene'); const brut = String(r.texte || '').replace(/\s+/g, '').length; const scan = !!r.file && /pdf|image|\.(?:pdf|png|jpe?g|webp|heic)$/i.test(`${r.file.type || ''} ${r.file.name || ''}`); const court = brut < 400 && scan;
+  if (!A.pret || !iaUsagePermis('fdsHygiene') || (brut < 80 && !court)) return r1;
   if (onEtape) onEtape(`🤖 ${A.nom} complète la lecture de « ${r.fichier} »…`);
   try {
     let images = []; if ((r.ocr || court) && scan) { const I = await iaImagesDepuisFichiers([r.file], { pages: 6 }); images = (I && I.images) || (Array.isArray(I) ? I : []); }
     const P = iaPromptFicheProduit({ documents: [{ fichier: r.fichier, genre: r.genre, texte: court && images.length ? '' : r.texte, ocr: r.ocr, images: images.length }], nom, domaine: domaine || 'hygiene' });
     const R = await iaUsage('fdsHygiene', { system: P.system, texte: P.texte, max: P.max, schema: P.schema, nom: P.nom, images }, { actif: A });
     const ia = iaLireFicheProduit(R.valeur || iaJson(R.texte)); if (!ia) throw new Error('réponse illisible');
-    const F = fpFusion(r.vals, ia); return { ...r, vals: F.vals, src: F.src, ecarts: F.ecarts, ia: A.nom, trace: R.trace, date: r.genre === 'fds' || r.genre === 'ft' ? (FP_SCRIPT_D_ABORD.includes('date') && r.date) || ia.date || '' : r.date, version: r.version || ia.version || '' };
-  } catch (e) { return { ...r, iaErr: (e && e.message) || String(e) }; }
+    const F = fpFusion(r.vals, ia); return { ...r, lecture0, iaErr: '', vals: F.vals, src: F.src, ecarts: F.ecarts, ia: A.nom, trace: R.trace, date: r.genre === 'fds' || r.genre === 'ft' ? (FP_SCRIPT_D_ABORD.includes('date') && r.date) || ia.date || '' : r.date, version: r.version || ia.version || '' };
+  } catch (e) { return { ...r1, iaErr: (e && e.message) || String(e) }; }
 }
 // documents lus (FT, FDS…) → valeurs du formulaire : la FT pour l'emploi, la FDS pour la sécurité ; dates et version de chaque fiche ; conflits
 function hygReunir(db, docs, type = 'produitHygiene') {
@@ -167,17 +169,18 @@ function useLectureProduit({ p, f, setF, depart, type, domaine }) {
   const dep = useDepot(lire, { disabled: !!busy, multiple: true, accept: FDS_ACCEPT });
   const appliquer = async (cles) => { setF((x) => fdsAppliquer(x, lu.res, cles)); for (const d of (lu.docs || [])) { const cat = produitDocCat(type, d.genre); if (d.file && p && !ficheDocs(db, type, p.id, cat).some((x) => x.nom === d.fichier && x.taille === d.file.size)) await add([d.file], { type, id: p.id }, cat); } setLu(null); toast('Informations reprises : vérifiez-les puis enregistrez.'); };
   // lecture faite sans l'assistant IA (désactivé, ou sans réponse) : il peut encore compléter ; un champ déjà rempli n'est jamais remplacé
-  const completer = async () => {
-    if (busy || !lu) return; const docs = []; for (const d of (lu.docs || [])) docs.push(d.ia ? d : await fdsCompleterIa({ ...d, iaErr: '' }, { onEtape: setBusy, nom: f.nom || (p && p.nom), domaine })); setBusy(''); const res = hygReunir(db, docs, type); const x = lectureIaDe(docs); if (x.iaErr) toast(`Assistant IA : ${x.iaErr}`, 'bad');
-    if (lu.applique) setF((y) => fdsAppliquer(y, res, [...FDS_CHAMPS, ...FDS_CHAMPS_IA].map((c) => c[0]).filter((k) => fdsVide(y[k])))); setLu({ ...lu, res, docs, ...x });
+  const completer = async (actif) => { // actif : autre assistant (0.184) — tous les documents lui sont redemandés
+    if (busy || !lu) return; const docs = []; for (const d of (lu.docs || [])) docs.push(d.ia && !actif ? d : await fdsCompleterIa({ ...d, iaErr: '' }, { onEtape: setBusy, nom: f.nom || (p && p.nom), domaine, actif })); setBusy(''); const res = hygReunir(db, docs, type); const x = lectureIaDe(docs); if (x.iaErr) toast(`Assistant IA : ${x.iaErr}`, 'bad');
+    if (lu.applique) setF((y) => fdsAppliquer(y, res, [...FDS_CHAMPS, ...FDS_CHAMPS_IA].map((c) => c[0]).filter((k) => fdsVide(y[k]) || (actif && !fdsVide(lu.res[k]) && JSON.stringify(y[k]) === JSON.stringify(lu.res[k]))))); setLu({ ...lu, // une valeur corrigée à la main reste
+      res, docs, ...x });
   };
   return { pieces, setPieces, piecesRef, engage, lu, setLu, busy, dep, lire, appliquer, completer };
 }
 // zone de dépôt du formulaire et compte rendu de la lecture
 function LectureProduitZone({ L, p, f, maint }) {
   const [, majIa] = useState(0); const { dep, lire, busy, lu, setLu, appliquer, completer } = L; const nIa = lu ? (lu.res.ia || []).length : 0;
-  const trace = !lu ? null : lu.ia ? <p className="mt-1 text-sm text-ink2" data-lecture-ia-trace="oui">{nIa ? `🤖 ${lu.ia} a relu les documents et complété ${nIa} information(s).` : `🤖 ${lu.ia} a relu les documents : rien à ajouter.`}</p>
-    : <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-ink2" data-lecture-ia-trace="non"><span>{lu.iaErr ? 'L’assistant IA n’a pas pu relire les documents : lecture automatique seule.' : 'Lu sans assistant IA.'}</span>{iaUsagePermis('fdsHygiene') ? <Btn size="sm" disabled={!!busy} onClick={completer} data-lecture-ia-completer="">🤖 Compléter avec l’IA</Btn> : null}</div>;
+  const trace = !lu ? null : lu.ia ? <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-ink2" data-lecture-ia-trace="oui"><span>{nIa ? `🤖 ${lu.ia} a relu les documents et complété ${nIa} information(s).` : `🤖 ${lu.ia} a relu les documents : rien à ajouter.`}</span><IaRelire usage="fdsHygiene" fait={lu.ia} disabled={!!busy} onRelire={completer} /></div>
+    : <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-ink2" data-lecture-ia-trace="non"><span>{lu.iaErr ? 'L’assistant IA n’a pas pu relire les documents : lecture automatique seule.' : 'Lu sans assistant IA.'}</span>{iaUsagePermis('fdsHygiene') ? <Btn size="sm" disabled={!!busy} onClick={() => completer()} data-lecture-ia-completer="">🤖 Compléter avec l’IA</Btn> : null}</div>;
   return (<>
       <div {...dep.props} className={cx('rounded-md border border-dashed border-line p-3', dep.sur && 'sur')} data-fds-zone="">
         <div className="flex flex-wrap items-center gap-3">

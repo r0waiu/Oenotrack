@@ -178,7 +178,7 @@ function ApporteursView() {
       <PcReglageCard />
       <CaReglageCard />
       <PartenairesNumBarre />
-      <Tbl rows={db.apporteurs} onRow={(a) => setForm({ id: a.id })} empty="Aucun partenaire." cols={[
+      <Tbl rows={db.apporteurs} onRow={(a) => setForm({ id: a.id })} empty={<VideAction data="partenaires" titre="Aucun partenaire" texte="Ajoutez vos apporteurs de raisins ou de moûts, vos vendeurs de vins et vos clients." action="＋ Partenaire" onAction={() => setForm({})} />} cols={[
         { h: 'Partenaire', r: (a) => <b>{a.nom}</b> }, { h: 'N° interne', r: (a) => <span className="grid">{a.numInterne ? <b className="num" translate="no">{a.numInterne}</b> : '—'}{a.ident ? <span className="text-xs text-ink2" translate="no">{a.ident}</span> : null}</span> }, { h: 'Rôles', r: (a) => <span className="flex flex-wrap gap-1">{apporteurRoles(a).map((x) => <Chip key={x}>{x}</Chip>)}</span> }, { h: 'Commune', cls: 'hm', r: (a) => a.commune },
         { h: 'Crus par défaut', cls: 'hm', r: (a) => (a.crusDefaut || []).length ? <span className="flex flex-wrap items-center gap-1">{a.crusDefaut.map((c) => <CruBadge key={c} id={c} />)}{a.cruAuto ? <span className="text-xs text-ink2">· proposé</span> : null}</span> : '—' },
         { h: 'Raisin livré', cls: 'r', r: (a) => <span className="num">{fmt(stat(a.id).kg)} kg</span> }, { h: 'Moûts', cls: 'r', r: (a) => <span className="num">{fmtL(stat(a.id).L)}</span> },

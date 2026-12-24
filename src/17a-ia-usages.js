@@ -102,9 +102,15 @@ function iaConsentRequis(c, id, A) {
 const IA_JOURNAL_KEY = 'oenotrack-ia-journal'; const IA_JOURNAL_MAX = 300;
 function iaJournalLire() { try { const L = JSON.parse(window.localStorage.getItem(IA_JOURNAL_KEY) || '[]'); return Array.isArray(L) ? L.filter((x) => x && typeof x === 'object') : []; } catch (e) { return []; } }
 function iaJournalAjouter(e) {
-  const x = { le: new Date().toISOString(), usage: String(e.usage || ''), niveau: Number(e.niveau) || 0, fournisseur: String(e.fournisseur || ''), modele: String(e.modele || ''), ...(e.assistant ? { assistant: String(e.assistant).slice(0, 40) } : {}), local: !!e.local, taille: Math.max(0, Math.round(Number(e.taille) || 0)), images: Math.max(0, Math.round(Number(e.images) || 0)), ok: e.ok !== false, erreur: e.ok === false ? String(e.erreur || '').slice(0, 160) : '', ...(e.relance === 'coupee' || e.relance === 'illisible' ? { relance: e.relance } : {}), ...(Number(e.ecartes) > 0 ? { ecartes: Math.round(Number(e.ecartes)) } : {}) }; // 0.68.0-alpha.1 : relance et éléments écartés
+  const x = { le: new Date().toISOString(), usage: String(e.usage || ''), niveau: Number(e.niveau) || 0, fournisseur: String(e.fournisseur || ''), modele: String(e.modele || ''), ...(e.assistant ? { assistant: String(e.assistant).slice(0, 40) } : {}), local: !!e.local, taille: Math.max(0, Math.round(Number(e.taille) || 0)), images: Math.max(0, Math.round(Number(e.images) || 0)), ok: e.ok !== false, erreur: e.ok === false ? String(e.erreur || '').slice(0, 160) : '', ...(e.relance === 'coupee' || e.relance === 'illisible' ? { relance: e.relance } : {}), ...(Number(e.ecartes) > 0 ? { ecartes: Math.round(Number(e.ecartes)) } : {}), ...(e.jetons && (e.jetons.lus || e.jetons.ecrits) ? { jetons: { lus: Math.max(0, Math.round(Number(e.jetons.lus) || 0)), ecrits: Math.max(0, Math.round(Number(e.jetons.ecrits) || 0)) } } : {}) }; // 0.68.0-alpha.1 : relance et éléments écartés
   try { const L = [x, ...iaJournalLire()].slice(0, IA_JOURNAL_MAX); window.localStorage.setItem(IA_JOURNAL_KEY, JSON.stringify(L)); } catch (er) { /* stockage indisponible : rien n'est gardé */ }
   return x;
+}
+// 0.184.0-alpha.1 : quantités par assistant (nom, service, modèle), les plus employés d'abord ; sans = envois dont le service n'a pas rendu la quantité
+function iaJournalBilan(L) {
+  const M = new Map(); (L || []).forEach((x) => { const nom = x.assistant || iaFournisseur(x.fournisseur).court; const k = `${norm(nom)}|${x.fournisseur}|${x.modele}`;
+    if (!M.has(k)) M.set(k, { id: k, nom, fournisseur: x.fournisseur, modele: x.modele, n: 0, lus: 0, ecrits: 0, sans: 0 }); const b = M.get(k); b.n += 1; if (x.jetons) { b.lus += x.jetons.lus || 0; b.ecrits += x.jetons.ecrits || 0; } else b.sans += 1; });
+  return [...M.values()].sort((a, b) => b.lus + b.ecrits - a.lus - a.ecrits || b.n - a.n);
 }
 const iaJournalVider = () => { try { window.localStorage.removeItem(IA_JOURNAL_KEY); } catch (e) { /* ignoré */ } };
 
@@ -367,18 +373,18 @@ async function iaUsageEnvoyer(c, id, o, opts) {
     if (!obj) return { ok: false, valeur: null, erreurs: ['La réponse n’est pas un objet JSON lisible.'], ecartes: [], lisible: false };
     const v = iaSchemaValider(schema, obj); return { ok: v.ok, valeur: v.ok ? v.valeur : null, erreurs: v.erreurs, ecartes: v.ecartes || [], coupes: (v.ok && v.coupes) || [], lisible: true };
   };
-  const envois = []; let R = await iaDemander(c, base); envois.push({ fin: R.fin || '' });
-  if (R.fin === 'refus') return { ok: false, valeur: null, erreurs: [IA_MSG_REFUS], ecartes: [], texte: R.texte, sources: R.sources, relance: '', fin: 'refus', envois };
+  const envois = []; let R = await iaDemander(c, base); envois.push({ fin: R.fin || '' }); let jetons = R.jetons || null;
+  if (R.fin === 'refus') return { ok: false, valeur: null, erreurs: [IA_MSG_REFUS], ecartes: [], texte: R.texte, sources: R.sources, relance: '', fin: 'refus', envois, jetons };
   let L = lire(R); let relance = '';
   if (R.fin === 'coupee' || !L.lisible) {
     relance = R.fin === 'coupee' ? 'coupee' : 'illisible';
     const P2 = relance === 'coupee' ? { ...base, max: Math.min(IA_SORTIE_MAX, Math.round(base.max * 2)), delai: Math.max(base.delai, 300000) } : { ...base, system: `${base.system}${IA_RELANCE_ILLISIBLE}` };
-    R = await iaDemander(c, P2); envois.push({ fin: R.fin || '' });
-    if (R.fin === 'refus') return { ok: false, valeur: null, erreurs: [IA_MSG_REFUS], ecartes: [], texte: R.texte, sources: R.sources, relance, fin: 'refus', envois };
+    R = await iaDemander(c, P2); envois.push({ fin: R.fin || '' }); jetons = iaJetonsPlus(jetons, R.jetons);
+    if (R.fin === 'refus') return { ok: false, valeur: null, erreurs: [IA_MSG_REFUS], ecartes: [], texte: R.texte, sources: R.sources, relance, fin: 'refus', envois, jetons };
     L = lire(R);
-    if (R.fin === 'coupee' && !(L.ok && schema)) return { ok: false, valeur: null, erreurs: [IA_MSG_COUPEE], ecartes: [], texte: R.texte, sources: R.sources, relance, fin: 'coupee', envois };
+    if (R.fin === 'coupee' && !(L.ok && schema)) return { ok: false, valeur: null, erreurs: [IA_MSG_COUPEE], ecartes: [], texte: R.texte, sources: R.sources, relance, fin: 'coupee', envois, jetons };
   }
-  return { ok: L.ok, valeur: L.valeur, erreurs: L.erreurs, ecartes: L.ecartes, coupes: L.coupes || [], texte: R.texte, sources: R.sources, relance, fin: R.fin || '', envois };
+  return { ok: L.ok, valeur: L.valeur, erreurs: L.erreurs, ecartes: L.ecartes, coupes: L.coupes || [], texte: R.texte, sources: R.sources, relance, fin: R.fin || '', envois, jetons };
 }
 // texte court des éléments écartés d'une réponse (affiché à la relecture)
 const iaCoupesTexte = (L) => { const n = (L || []).filter(Boolean).length; return n ? `${n} texte(s) de la réponse de l’IA trop long(s) : coupé(s). Vérifiez avant d’enregistrer.` : ''; };
@@ -400,7 +406,7 @@ async function iaUsage(id, o, ctx) {
   let r;
   try { r = await iaUsageEnvoyer(c, id, { ...(o || {}), images }, { reflexion: iaReflexionReglage(conf) }); }
   catch (e) { iaJournalAjouter({ ...J, ok: false, erreur: e && e.message }); throw e; }
-  iaJournalAjouter({ ...J, ok: r.fin !== 'refus' && !(r.fin === 'coupee' && !r.ok), erreur: r.fin === 'refus' ? IA_MSG_REFUS : r.fin === 'coupee' && !r.ok ? IA_MSG_COUPEE : '', relance: r.relance, ecartes: (r.ecartes || []).length });
+  iaJournalAjouter({ ...J, ok: r.fin !== 'refus' && !(r.fin === 'coupee' && !r.ok), erreur: r.fin === 'refus' ? IA_MSG_REFUS : r.fin === 'coupee' && !r.ok ? IA_MSG_COUPEE : '', relance: r.relance, ecartes: (r.ecartes || []).length, jetons: r.jetons });
   const trace = iaTraceNorm({ usage: id, modele: c.modele, fournisseur: c.fournisseur, local: iaServiceLocal(c) });
   if (!(o && o.schema) && (r.fin === 'refus' || (r.fin === 'coupee' && r.relance))) throw { message: r.erreurs[0] }; // usages sans schéma : rien d'exploitable
   return { ...r, trace, ...(avert ? { avert } : {}) };
