@@ -32,7 +32,7 @@ function DegGuidee({ degId, dgId, voir, onFin }) {
   const def = ftDef(db, d); const echC = dgEchFamille(ech, f);
   // 0.123.0-alpha.1 : critères affichés selon une condition (une étape qui n'a plus rien à remplir disparaît)
   const etatC = ftCondEtat(degCriteres(db, d, echC, { anciens: true, tous: true }).flatMap((r) => r.criteres), f, echC.couleur, degEchContexte(db, d, ech)); // contexte du vin : 0.126.0-alpha.1
-  const etapes = degGuideeEtapes(db, d, echC, 'simple').map((e) => ({ ...e, criteres: e.criteres.filter((c) => etatC.actif(c.id)) })).filter((e) => e.id === 'recap' || e.criteres.length || e.aromes || e.defauts || e.note || e.decision || e.commentaire); const et = etapes[Math.min(pas, etapes.length - 1)]; const i = E.findIndex((e) => e.id === ech.id);
+  const etapes = degGuideeEtapes(db, d, echC, 'simple').map((e) => ({ ...e, criteres: e.criteres.filter((c) => etatC.actif(c.id)) })).filter((e) => e.id === 'recap' || e.questions || e.criteres.length || e.aromes || e.defauts || e.note || e.decision || e.commentaire); const et = etapes[Math.min(pas, etapes.length - 1)]; const i = E.findIndex((e) => e.id === ech.id);
   const set = (p) => setF((x) => ({ ...x, ...p }));
   const ouvrir = (id) => { setEchId(id); setPas(0); setF(dgFicheDe((d.evaluations || []).find((x) => x.echantillonId === id && x.degustateurId === dgId))); };
   const enregistrer = () => {
@@ -59,6 +59,7 @@ function DegGuidee({ degId, dgId, voir, onFin }) {
       {et.decision ? <Group label="Avis"><div className="flex flex-wrap gap-1.5" role="group" aria-label="Avis">{DG_DECISIONS.map(([id, lab]) => <button key={id} type="button" className={cx('opr-tog dg-gros', f.decision === id && 'on')} aria-pressed={f.decision === id} onClick={() => set({ decision: f.decision === id ? '' : id })} data-dg-avis={id}>{lab}</button>)}</div></Group> : null}
       {et.defauts ? <details className="dg-guidee-defauts" open={f.defauts.length > 0 || undefined}><summary>{f.defauts.length ? `⚠ Altérations (${f.defauts.length})` : '⚠ Une altération ?'}</summary><DgDescripteurs nom="defauts" familles={ftDefauts(db, def)} value={f.defauts} onChange={(v) => set({ defauts: v })} vide="Aucune altération cochée." exemple="Chercher (réduit, bouchon…)" /></details> : null}
       {et.commentaire ? <Field label="Un mot (facultatif)"><TA rows={2} value={f.commentaire} onChange={(v) => set({ commentaire: v })} placeholder="Ce qui vous a marqué…" data-dg-guidee-commentaire="" /></Field> : null}
+      {et.questions ? <DegQuestionsSaisie d={d} f={f} set={set} /> : null}{/* 0.180.0-alpha.1 */}
       {et.id === 'recap' ? (resume.length ? <ul className="dg-recap" data-dg-recap={resume.length}>{resume.map((x, k) => <li key={k}><span className="text-ink2">{x.label}</span>{' : '}<b translate="no">{x.valeur}</b></li>)}</ul> : <Empty>Rien de noté pour ce vin : revenez aux étapes, ou passez au suivant.</Empty>) : null}
     </section>
     <div className="dg-guidee-pied">

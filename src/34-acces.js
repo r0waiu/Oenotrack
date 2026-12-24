@@ -440,6 +440,12 @@ function gardeDroits(avant, apres, uid) {
       if (d.cree.length) audit.push({ uid, action: 'creation', type: k, resume: `${GARDE_NOMS[k]} : ${d.cree.length} ajout(s)` }); if (d.modif.length) audit.push({ uid, action: 'modification', type: k, resume: `${GARDE_NOMS[k]} : ${d.modif.length} modification(s)` }); if (d.suppr.length) audit.push({ uid, action: 'suppression', type: k, resume: `${GARDE_NOMS[k]} : ${d.suppr.length} suppression(s)` });
       continue;
     }
+    if (k === 'journeeEcartes') { // 0.178.0-alpha.1 : ligne vue, écartée ou remise dans « Ma journée » — droit d'écriture du module de la ligne ; remettre n'est pas supprimer une donnée
+      const d = diffParId(avant[k], apres[k]); if (!d.n) continue;
+      for (const x of [...d.cree, ...d.suppr, ...d.modif.map((y) => y.apres)]) { const M = journeeCleModules(x && x.id); if (!M.some(ecr)) return refus(`le profil ${nomP} ne permet pas de saisir dans « ${nomMod(M[0])} »`); }
+      audit.push({ uid, action: 'modification', type: k, resume: `${GARDE_NOMS[k]} : ${d.n} ligne(s)` });
+      continue;
+    }
     const m = GARDE_CLES[k];
     if (m) {
       // conséquences d'une opération (lots créés, alertes recalculées, opération à réaliser validée…) : couvertes par le droit sur l'opération
@@ -454,7 +460,7 @@ function gardeDroits(avant, apres, uid) {
       const d = Array.isArray(apres[k]) ? diffParId(avant[k], apres[k], k === 'previsions' ? ['ficheOrdre'] : null) : null;
       if (d && !d.n) continue; // seulement le n° d'une fiche imprimée
       if (!(ecr(m) || (['planMaintenance', 'maintenance'].includes(k) && ecr('equipements')) || (k === 'compteursReleves' && ecr('hygiene')) || (k === 'fournisseursMaintenance' && ecr('hygiene')) || (k === 'habillages' && ecr('mise')) || (['lotsFinis', 'habillages'].includes(k) && (ecr('cave') || ecr('mise')) && flaconsRangSeul(avant[k], apres[k]) /* 0.181.0-alpha.1 : rangement des flacons finis */))) return refus(`le profil ${nomP} ne permet pas de saisir dans « ${nomMod(m)} »`);
-      if (d && d.suppr.length && !sp('supprimer') && k !== 'conformiteEcarts' /* 0.142.0-alpha.1 : remettre une alerte écartée n'est pas supprimer une donnée */) return refus(`le profil ${nomP} ne permet pas de supprimer (${GARDE_NOMS[k]})`);
+      if (d && d.suppr.length && !sp('supprimer') && !['conformiteEcarts', 'hygieneAcquits'].includes(k) /* 0.142.0-alpha.1 : remettre une alerte écartée (0.178 : une tâche clôturée) n'est pas supprimer une donnée */) return refus(`le profil ${nomP} ne permet pas de supprimer (${GARDE_NOMS[k]})`);
       if (d) { if (d.cree.length) audit.push({ uid, action: 'creation', type: k, resume: `${GARDE_NOMS[k]} : ${d.cree.length} ajout(s)` }); if (d.modif.length) audit.push({ uid, action: 'modification', type: k, resume: `${GARDE_NOMS[k]} : ${d.modif.length} modification(s)` }); if (d.suppr.length) audit.push({ uid, action: 'suppression', type: k, resume: `${GARDE_NOMS[k]} : ${d.suppr.length} suppression(s)` }); }
       continue;
     }

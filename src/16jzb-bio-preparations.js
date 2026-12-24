@@ -42,6 +42,13 @@ function bioAlertesSaisie(db, Rd, f, date) {
     bioPrepIntrants(db, Rd, u.prepId, date).forEach(({ a, prepId }) => { const p = (Rd.preps || {})[prepId] || {}; voir(a.produitId, bioArrivageFournisseur(db, a.arrivageId), a.date, { prepId, prep: p.code || '', date: a.date }); }); });
   return { cibles, alertes: out };
 }
+// 0.178.0-alpha.1 — saisie sur plusieurs contenants : chaque contenant est jugé avec son vin, ses intrants et sa date
+// L = [{ f, Rd, date, titre }] → [{ alerte (sans titre), titres: [contenants concernés], lots, prep }] ; une même alerte n'est dite qu'une fois
+function bioAlertesMulti(db, L) {
+  const M = new Map();
+  (L || []).forEach((x) => { const a = bioAlertesSaisie(db, x.Rd, x.f, x.date); a.alertes.forEach((y) => { const k = `${y.produitId}|${y.fournisseurId}|${y.prepId || ''}|${y.msg}`; if (!M.has(k)) M.set(k, { ...y, titres: [], lots: [], preps: [] }); const z = M.get(k); if (x.titre && !z.titres.includes(x.titre)) z.titres.push(x.titre); a.cibles.lots.forEach((c) => { if (!z.lots.includes(c)) z.lots.push(c); }); if (a.cibles.prep && !z.preps.includes(a.cibles.prep)) z.preps.push(a.cibles.prep); }); });
+  return [...M.values()];
+}
 // lignes d'intrants arrivées dans un lot (ou un lot fini) par une préparation versée → [{ a, prepId }]
 // liqueur d'expédition : portée par le lot de tirage (registre de conformité) ; un lot fini ne compte que celle de son dégorgement
 function bioLotPreparations(db, R, lotId, ids) {
