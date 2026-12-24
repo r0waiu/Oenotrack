@@ -110,6 +110,7 @@ function miseSave(db, s, editId, opts) {
   const x = miseSpec(db, R0, s); if (x.error) return fail(x.error, { champ: x.champ });
   if (!x.spec.lotSpec.codif) { const k = codifTraceSaisie(db, 'mise', codifCtxMise(db, R0, s, old), x.spec.lotSpec.code, s.codifChoix, old ? (db.lots || []).find((l) => l && l.id === old.lotId) : null); if (k) x.spec.lotSpec.codif = k; } // 0.62.0-alpha.1 : règle « mise »
   if (old && old.isobaro && !x.spec.isobaro) x.spec.isobaro = null; // mise isobarométrique décochée
+  Object.assign(x.spec, rxChampsSpec('tirage', s, old)); // 0.189.0-alpha.1 : échantillon conservé
   formPropreSpec(db, x.spec, 'mise_bouteille', 'mise', s, old); // 0.115.0-alpha.1 : champs personnalisés, équipements utilisés
   return opSave(db, x.spec, editId, opts);
 }

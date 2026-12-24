@@ -2,7 +2,7 @@
 // réglages gardés après rechargement, filtres non gardés ; période : campagne en cours, toutes, une autre campagne), clavier,
 // lots de la cuverie (lots actifs), registre (colonne masquée reprise par l'export CSV), aperçu à imprimer, rapport de traçabilité,
 // téléphone (« ⇅ Trier, filtrer »), anglais. Données fictives (base de test 0.143.0-alpha.1).
-import { open } from './ui.mjs'; import fs from 'fs';
+import { open, tracabilite, registre } from './ui.mjs'; import fs from 'fs';
 const SC = (process.env.OENOTRACK_TESTS || '/tmp/oenotrack-tests'); fs.mkdirSync(SC + '/shots', { recursive: true });
 let ko = 0; const ok = (n, c, x) => { if (!c) ko++; console.log(c ? '✓' : '✗ ÉCHEC', n, x !== undefined && !c ? JSON.stringify(x).slice(0, 700) : ''); };
 const txt = async (l) => ((await l.count()) ? (await l.first().innerText()).replace(/\s+/g, ' ') : '');
@@ -65,7 +65,7 @@ const titres = async (page) => (await page.locator('[data-journal] [data-tab="jo
   const l24 = await zl.count(); await page.locator('main select[data-tab-periode-choix]').first().selectOption('tout'); await page.waitForTimeout(400); const lT = await zl.count();
   ok('9. Cuverie › Lots : lots actifs de la campagne en cours, aucun en 2024-2025, tous les lots en « toutes »', l0 > 0 && l24 === 0 && lT >= l0, [l0, l24, lT]);
   // 10. registre : colonne masquée reprise par l'export CSV
-  await page.locator('#tab-registres').click(); await page.waitForTimeout(500);
+  await registre(page, 'operations');
   await page.locator('main th[data-tab-col="Campagne"]').first().click(); await page.waitForTimeout(300); await page.locator('[data-tab-menu="Campagne"] [data-tab-masquer]').click(); await page.waitForTimeout(400);
   const dl = page.waitForEvent('download', { timeout: 8000 }).catch(() => null); await page.locator('main button', { hasText: 'Exporter (CSV)' }).first().click(); const f = await dl;
   const csv = f ? fs.readFileSync(await f.path(), 'utf8') : ''; const tete = csv.split('\n')[0] || '';
@@ -81,7 +81,7 @@ const titres = async (page) => (await page.locator('[data-journal] [data-tab="jo
   await page.keyboard.press('Escape'); await page.waitForTimeout(300);
   // 12. rapport de traçabilité : période des tableaux et colonnes
   await page.evaluate(() => { const b = JSON.parse(localStorage.getItem('oenotrack-db-v2')); return b; });
-  await page.locator('#tab-trace').click(); await page.waitForTimeout(400); await page.locator('main [role=tab]', { hasText: /Rapports/ }).first().click(); await page.waitForTimeout(400);
+  await tracabilite(page, 'documents'); await page.waitForTimeout(400);
   await page.locator('[data-rapport-trace-ouvrir]').click(); await page.waitForTimeout(500);
   await page.locator('[data-rt-element]').first().click(); await page.locator('[data-rt-modele="complet"]').click().catch(() => {}); await page.locator('[data-rt-apercu]').click(); await page.waitForTimeout(900);
   const ope = page.locator('[data-rt-bloc-rendu="operations"]'); const nAv = await ope.locator('tbody tr').count();

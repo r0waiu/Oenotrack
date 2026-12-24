@@ -15,6 +15,7 @@ const SITUATION_DATEES = {
   ops: (x) => x.date, lotsFinis: (x) => x.date, arrivages: (x) => x.date, analyses: (x) => x.date, hygiene: (x) => x.date, habillages: (x) => x.date, degustations: (x) => x.date,
   maintenance: (x) => x.date, mouvementsMaintenance: (x) => x.date, mouvementsHygiene: (x) => x.date, regulStocks: (x) => x.date, caissesMouvements: (x) => x.date, comptesMouvements: (x) => x.date, echantillons: (x) => x.date,
   alertes: (x) => x.date, journalPressoir: (x) => String(x.quand || '').slice(0, 10),
+  rappels: (x) => x.date, blocages: (x) => String(x.le || '').slice(0, 10), // 0.190.0-alpha.1
 };
 const SITUATION_GARDEES = 4;
 const _situations = new WeakMap(); // base → { date: base réduite } (quelques dates, les plus anciennes consultées retirées)

@@ -71,7 +71,7 @@ function moutPlan(db, f, own) {
 }
 function opInit(type, old, db, date) {
   const o = old || {}; const base = { date: o.date || date, notes: o.notes || '', operateurs: Array.isArray(o.operateurs) ? [...o.operateurs] : [], champs: champsEtat(o), ...(['froid', 'tirage', 'degorgement', 'intrant', 'suivi'].includes(type) ? { equipementIds: Array.isArray(o.equipementIds) ? [...o.equipementIds] : [] } : {}), // 0.115.0-alpha.1 : équipements utilisés (froid, chauffage, tirage, dégorgement)
-    jauges: Array.isArray(o.jauges) ? o.jauges.filter((j) => j && j.champ) : [], sousType: o.sousType || '', stade: o.stade || '', couleur: o.couleur || '', stadeManuel: !!(old && o.stade), couleurManuel: !!(old && o.couleur),
+    jauges: Array.isArray(o.jauges) ? o.jauges.filter((j) => j && j.champ) : [], sousType: o.sousType || '', ...rxChampsForm(type, o), stade: o.stade || '', couleur: o.couleur || '', stadeManuel: !!(old && o.stade), couleurManuel: !!(old && o.couleur),
     amont: Array.isArray(o.amont) ? o.amont : [], traceExports: Array.isArray(o.traceExports) ? o.traceExports : [], // 0.27.0-alpha.1 : traçabilité amont reçue, fichiers de traçabilité exportés
     enrichissement: o.enrichissement && typeof o.enrichissement === 'object' ? o.enrichissement : null,
     ...(OPS_AVEC_HEURE.includes(type) ? { heure: opHeure(o) } : {}), // 0.173.0-alpha.1 : heure de l'opération, gardée à la correction
@@ -179,6 +179,7 @@ function buildSpec(type, f, db, Rd, old) {
   if (Array.isArray(f.traceExports) && f.traceExports.length) r.spec.traceExports = f.traceExports;
   { const c = typeof pcOpSpecCompte === 'function' ? pcOpSpecCompte(db, type, f, r.spec, old) : undefined; if (c !== undefined) r.spec.compte = c; } // 0.138.0-alpha.1 : compte du client
   if (f.ia && typeof f.ia === 'object') r.spec.ia = f.ia; // 0.49.0-alpha.1 : formulaire prérempli par l'IA, relu puis validé (trace gardée par opSave)
+  Object.assign(r.spec, rxChampsSpec(type, f, old)); // 0.189.0-alpha.1 : référence de la déclaration, échantillon conservé (facultatifs)
   if (type === 'intrant' && f.enrichissement && typeof f.enrichissement === 'object') r.spec.enrichissement = f.enrichissement; // TAP, TAV visé, méthode (simulateur, 0.29.0-alpha.1)
   // qui a réalisé l'opération (liste des opérateurs de la société) ; obligatoire si le réglage est activé (nouvelles opérations)
   const qui = operateursValides(db, f.operateurs);

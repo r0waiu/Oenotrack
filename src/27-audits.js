@@ -52,7 +52,7 @@ const AUDIT_MODELES = [
       ['Déclarations (récolte, revendication) cohérentes avec les registres', ['apports', 'stocks']], ['Déclassements enregistrés', ['declassements']]].map(([texte, pieces], i) => ({ id: `p${i + 1}`, texte, pieces })),
     reglages: { liesMois: 12, lattesMois: 15, lattesMillesimeMois: 36 } },
 ];
-const auditPieceNom = (id) => (AUDIT_PIECES.find((p) => p[0] === id) || [id, id])[1];
+const auditPieceNom = (id) => (AUDIT_PIECES.find((p) => p[0] === id) || [id, ctrlPieceNom(id) || id])[1]; // 0.190.0-alpha.1 : pièces propres aux dossiers de contrôle
 // types d'audit : fournis (éventuellement modifiés) puis personnalisés
 function auditModeles(db) {
   const P = Array.isArray(db.auditModeles) ? db.auditModeles.filter((m) => m && m.id) : [];

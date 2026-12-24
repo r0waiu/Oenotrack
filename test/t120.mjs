@@ -4,7 +4,7 @@
 // téléphone, « Tirage » en anglais, « Apporteur » dans la pesée, contrastes des pastilles colorées (toutes les chartes, clair et sombre),
 // légende du plan de vinification en sombre, bouton de Sauvegarde à 768 px, traçabilité en cartes, liste des analyses par pages.
 // Données fictives (jeu d'exemple).
-import { open, vignoble } from './ui.mjs'; import fs from 'fs';
+import { open, vignoble, tracabilite } from './ui.mjs'; import fs from 'fs';
 const SC = (process.env.OENOTRACK_TESTS || '/tmp/oenotrack-tests'); fs.mkdirSync(SC + '/shots', { recursive: true });
 let ko = 0; const ok = (n, c, x) => { if (!c) ko++; console.log(c ? '✓' : '✗ ÉCHEC', n, x !== undefined && !c ? JSON.stringify(x).slice(0, 900) : ''); };
 const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
@@ -63,8 +63,7 @@ const PLEIN_ABSENT = () => { delete Element.prototype.requestFullscreen; delete 
   await sel.selectOption('tirage'); await page.waitForTimeout(300);
   ok('… choisir un stade ouvre son éditeur', (await page.locator('[data-codif-stade="tirage"]').count()) === 1 && (await largeur(page)) <= 391);
   // traçabilité en cartes
-  await page.click('#tab-trace'); await page.waitForTimeout(400);
-  await page.locator('main [role=tab]', { hasText: 'Conformité' }).first().click(); await page.waitForTimeout(400);
+  await tracabilite(page, 'conformite'); await page.waitForTimeout(400);
   const tC = await page.locator('[data-conformite-registre]').innerText();
   ok('E10 Conformité réglementaire au téléphone : tableau en cartes (ou aucun lot en alerte), rien de coupé', ((await page.locator('[data-conformite-registre] [data-trace-tbl] .tbl-cartes').count()) === 1 || /Aucun lot en alerte/.test(tC)) && (await largeur(page)) <= 391 && /Labels & cahiers des charges/.test(tC), tC.slice(0, 200));
   await page.locator('main [role=tab]').nth(1).click(); await page.waitForTimeout(400);

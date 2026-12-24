@@ -3,7 +3,7 @@
 // Paramètres, liens vers les modules permis), règle de codification dictée, configuration guidée préremplie depuis une description, plan de
 // nettoyage proposé. Service d'IA simulé (aucun réseau) ; rien n'est enregistré avant validation ; aucune valeur du référentiel ne change ;
 // téléphone 390 px ; anglais. Jeu d'exemple (fictif).
-import { open } from './ui.mjs'; import fs from 'fs';
+import { open, tracabilite } from './ui.mjs'; import fs from 'fs';
 const SC = (process.env.OENOTRACK_TESTS || '/tmp/oenotrack-tests'); fs.mkdirSync(SC + '/shots', { recursive: true });
 let ko = 0; const ok = (n, c, x) => { if (!c) ko++; console.log(c ? '✓' : '✗ ÉCHEC', n, x !== undefined && !c ? JSON.stringify(x).slice(0, 900) : ''); };
 const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
@@ -53,8 +53,7 @@ const contenu = (b) => (b ? `${b.system}\n${typeof b.messages[0].content === 'st
   await page.locator('[data-veille-relu="ue"]').click(); await page.waitForTimeout(300);
   ok('… « ✓ Relu » : plus à relire', (await page.locator('[data-veille-ligne="ue"][data-a-relire="non"]').count()) === 1 && (await db()).settings.referentiel.veille.ue.relu === true);
   // ---- IA09 : préparer un audit (niveau 2 : aperçu avant le premier envoi)
-  await page.click('#tab-trace'); await page.waitForTimeout(300);
-  await page.locator('main [role=tab]', { hasText: 'Mode audit' }).first().click(); await page.waitForTimeout(300);
+  await tracabilite(page, 'audit'); await page.waitForTimeout(300);
   await page.locator('[data-audit-type="douanes"] button', { hasText: 'Préparer un audit' }).click(); await page.waitForTimeout(300);
   await ov().locator('input[aria-label="Auditeur"]').fill('Auditeur Fictif'); await ov().locator('.sheet-f .btn-primary').click(); await page.waitForTimeout(600);
   await page.locator('[data-ia-bouton="audit"]').click(); await page.waitForTimeout(400);
