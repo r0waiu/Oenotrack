@@ -25,6 +25,7 @@ function AuditRapportRendu({ piece, a }) {
 }
 function AuditPieceRendu({ piece, a, m, regs }) {
   if (piece.type === 'rapport') return <AuditRapportRendu piece={piece} a={a} />; // 0.129.0-alpha.1
+  if (piece.type === 'fiche') return <FicheRelueRendu id={piece.id} />; // 0.172.0-alpha.1
   if (piece.type === 'lot') { const S = Object.fromEntries(RPT_SECTIONS.map((s) => [s.id, true])); return <><ReportHead title={piece.titre} sub={`Audit — ${a.nom}`} /><RptLot id={piece.id} S={S} /></>; }
   return <><ReportHead title={piece.titre} sub={`Audit — ${a.nom} · période du ${fmtDate(a.debut)} au ${fmtDate(a.fin)}`} /><AuditPiece piece={piece.id} a={a} m={m} regs={regs} imprime /></>;
 }
@@ -35,7 +36,7 @@ function useAuditPieceOctets({ a, m, regs }) {
     if (!rendu || !ref.current) return;
     (async () => {
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-      const bytes = await pdfOctets({ units: [{ el: ref.current, orientation: rendu.type === 'rapport' ? 'paysage' : 'portrait', fit: 'width' }], root: ref.current, title: rendu.titre, author: (db.entreprise || {}).nom, toast });
+      const bytes = await pdfOctets({ units: [{ el: ref.current, orientation: rendu.type === 'rapport' ? 'paysage' : rendu.type === 'fiche' && !ref.current.querySelector('.fiche.portrait') ? 'paysage' : 'portrait', fit: 'width' }], root: ref.current, title: rendu.titre, author: (db.entreprise || {}).nom, toast });
       const res = attente.current; attente.current = null; setRendu(null); if (res) res(bytes ? { octets: new Uint8Array(bytes), mime: 'application/pdf', nom: `${nomFichierPropre(rendu.titre)}.pdf` } : null);
     })();
   }, [rendu]);
@@ -63,9 +64,9 @@ function AuditCodeSheet({ code, lien, onClose }) {
 // choix d'une pièce à communiquer
 function AuditEnvoiSheet({ a, m, demandeId0, onEnvoyer, onClose }) {
   const { db, R, openRapportTrace } = useApp(); const suppr = useSupprimer(); const lect = useLectureSeule('trace'); const [q, setQ] = useState(''); const [choix, setChoix] = useState(null); const [dem, setDem] = useState(demandeId0 || '');
-  const L = useMemo(() => auditPiecesDisponibles(db, a, m, R), [db, R, a, m]);
+  const L = useMemo(() => { const M = fichesModeles(db); return auditPiecesDisponibles(db, a, m, R).map((p) => (p.type === 'fiche' ? { ...p, sub: [ficheTitre(M, p.modele), fmtDate(p.date)].filter(Boolean).join(' · ') } : p)); }, [db, R, a, m]);
   const vus = L.filter((p) => !q.trim() || norm(`${p.titre} ${p.sub || ''} ${p.cat || ''}`).includes(norm(q)));
-  const G = [['piece', 'Pièces du dossier d’audit'], ['rapport', 'Rapports de traçabilité préparés'], ['doc', 'Documents joints (certificats, FT, FDS, bulletins…)'], ['lot', 'Rapports de traçabilité d’un lot']];
+  const G = [['piece', 'Pièces du dossier d’audit'], ['rapport', 'Rapports de traçabilité préparés'], ['fiche', 'Fiches d’enregistrement imprimées (période de l’audit)'], ['doc', 'Documents joints (certificats, FT, FDS, bulletins…)'], ['lot', 'Rapports de traçabilité d’un lot']];
   return (
     <Sheet wide title="Communiquer une pièce à l’auditeur" onClose={onClose} footer={<><Btn onClick={onClose}>Annuler</Btn><Btn kind="primary" disabled={!choix} onClick={() => onEnvoyer({ piece: choix, demandeId: dem || '' })} data-audit-envoi-ok="">Communiquer</Btn></>}>
       <div className="space-y-3" data-audit-envoi="">

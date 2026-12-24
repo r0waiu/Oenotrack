@@ -545,11 +545,13 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
         <CF k="lignes" group label="Intrants"><LignesEditor {...lignesProps} qualif={lotQ(f.portionId)} vol={p ? p.vol : 0} cats={['oeno', 'aux']} /></CF>
         {enrichOp ? <EnrichissementChamps db={db} Rd={Rd} f={f} upd={upd} lecture={lecture} /> : null}{/* 0.110.0-alpha.1 : enrichissement relié aux liqueurs de chaptalisation */}
         <CF k="prepUses" group label={enrichOp ? 'Liqueur de chaptalisation versée' : 'Préparations ajoutées (pied de cuve, levain…)'}><PrepUsesEditor db={db} Rd={Rd} uses={f.prepUses} onChange={(v) => upd({ prepUses: v })} {...(enrichOp ? { types: ['liqueur_chaptal'] } : {})} /></CF>
+        <CF k="equipementIds" label="Équipements utilisés" bare compte={(f.equipementIds || []).length}><Eq db={db} catId={cat.id} date={f.date} value={f.equipementIds} onChange={(v) => upd({ equipementIds: v })} /></CF>{/* 0.172.0-alpha.1 : replié par défaut */}
       </>); }
       case 'suivi': { const p = pOf(f.portionId); return (<>
         <G><CF k="date" label="Date"><DI value={f.date} onChange={(v) => upd({ date: v })} /></CF><CF k="portionId" label="Cuve"><PortionSelect db={db} Rd={Rd} value={f.portionId} onChange={(v) => upd({ portionId: v })} /></CF></G>
         <G n={3}><CF k="motif" label="Objet"><TI value={f.motif} onChange={(v) => upd({ motif: v })} placeholder="Remontage, bâtonnage, contrôle…" /></CF><CF k="densite" label="Densité (facultatif)"><NI value={f.densite} onChange={(v) => upd({ densite: v })} placeholder="ex. 1,012" /></CF><CF k="tempC" label="Température (°C, facultatif)"><NI value={f.tempC} onChange={(v) => upd({ tempC: v })} placeholder="ex. 18" /></CF></G>
         <CF k="lignes" group label="Intrants (facultatif : activateur, nutriments…)" replieTel={(f.lignes || []).filter((l) => l.produitId).length}><LignesEditor {...lignesProps} qualif={lotQ(f.portionId)} vol={p ? p.vol : 0} cats={['oeno', 'aux']} /></CF>
+        <CF k="equipementIds" label="Équipements utilisés" bare compte={(f.equipementIds || []).length}><Eq db={db} catId={cat.id} date={f.date} value={f.equipementIds} onChange={(v) => upd({ equipementIds: v })} /></CF>{/* 0.172.0-alpha.1 : replié par défaut */}
       </>); }
       case 'sortie': { const p = pOf(f.portionId); return (<>
         <G><CF k="date" label="Date"><DI value={f.date} onChange={(v) => upd({ date: v })} /></CF><CF k="portionId" label="Cuve (lot)"><PortionSelect db={db} Rd={Rd} value={f.portionId} onChange={(v) => upd({ portionId: v, volL: f.volL || (pOf(v) ? String(r2(pOf(v).vol)) : '') })} /></CF></G>

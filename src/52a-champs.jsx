@@ -52,7 +52,7 @@ function ChampPerso({ d, v, calc, onChange, fv, setK, planifier }) {
   const borne = d.type === 'nombre' && (hasNum(d.min) || hasNum(d.max)) ? `${hasNum(d.min) ? `min ${fmt(d.min)}` : ''}${hasNum(d.min) && hasNum(d.max) ? ' · ' : ''}${hasNum(d.max) ? `max ${fmt(d.max)}` : ''}` : '';
   const hors = d.type === 'nombre' && hasNum(v) && ((hasNum(d.min) && num(v) < num(d.min)) || (hasNum(d.max) && num(v) > num(d.max)));
   const aide = [d.aide, borne, d.type === 'calcul' ? `= ${d.formule}` : ''].filter(Boolean).join(' · ') || undefined;
-  const plein = ['texteLong', 'multi'].includes(d.type) || (d.type === 'date' && !!planifier && !!d.planifier); // 0.96.0-alpha.1 : la date qui propose de planifier prend la ligne (case et aide lisibles)
+  const plein = ['texteLong', 'multi', 'equip'].includes(d.type) || (d.type === 'date' && !!planifier && !!d.planifier); // 0.96.0-alpha.1 : la date qui propose de planifier prend la ligne (case et aide lisibles)
   const box = (x) => <div className={cx('cp-champ', plein && 'plein', hors && 'hors')} data-champ-perso={d.id}>{x}</div>;
   switch (d.type) {
     case 'texteLong': return box(<Field label={lab} help={aide}><TA value={v || ''} onChange={onChange} rows={3} aria-label={d.label} /></Field>);
@@ -67,6 +67,7 @@ function ChampPerso({ d, v, calc, onChange, fv, setK, planifier }) {
     case 'heure': return box(<Field label={lab} help={aide}><input className="inp" type="time" value={v || ''} onChange={(e) => onChange(e.target.value)} aria-label={d.label} /></Field>);
     case 'ouinon': return box(<Group label={<span className="sr-only">{d.label}</span>} help={aide}><div className="pt-1"><Check checked={v === true} onChange={(x) => onChange(!!x)} label={<>{d.label}{d.obligatoire ? <CfReq /> : null}</>} /></div></Group>);
     case 'liste': return box(<Field label={lab} help={aide}><ListeSelect className="inp" value={v || ''} onChange={(e) => onChange(e.target.value)} aria-label={d.label}><option value="">—</option>{(d.options || []).map((o) => <option key={o} value={o}>{o}</option>)}{v && !(d.options || []).includes(v) ? <option value={v}>{v}</option> : null}</ListeSelect></Field>);
+    case 'equip': return box(<Group label={lab} help={aide}><CpEquipChoix d={d} value={v} onChange={onChange} /></Group>); // 0.172.0-alpha.1
     case 'multi': { const L = Array.isArray(v) ? v : []; return box(<Group label={lab} help={aide}><div className="flex flex-wrap gap-1.5" role="group" aria-label={d.label}>{(d.options || []).map((o) => <button key={o} type="button" className={cx('opr-tog', L.includes(o) && 'on')} aria-pressed={L.includes(o)} onClick={() => onChange(L.includes(o) ? L.filter((x) => x !== o) : [...L, o])}>{o}</button>)}</div></Group>); }
     default: return box(<Field label={lab} help={aide}><div className="flex items-center gap-2"><TI value={v || ''} onChange={onChange} aria-label={d.label} />{d.unite ? <span className="text-sm text-ink2">{d.unite}</span> : null}</div></Field>);
   }
