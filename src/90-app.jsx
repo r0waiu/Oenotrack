@@ -109,7 +109,7 @@ function App() {
   const [showMig, setShowMig] = useState(first.current.migrated);
   // onglet d'ouverture au démarrage (réglage, dernière page visitée par la personne de la session gardée, ou premier onglet) — 0.47.0-alpha.3
   const [nav, setNav] = useState(() => { const d0 = first.current.db; const s0 = securiteActive(d0) ? sessionLire() : null; const u0 = s0 && utilisateurDe(d0, s0.uid) ? s0.uid : '';
-    const L0 = modulesVisibles(d0).filter((m) => moduleAutorise(d0, u0, m)); const n = ongletOuvertureNav(d0, L0.length ? L0 : modulesVisibles(d0), 'demarrage', dernierePageLire(u0)); return { tab: n.tab, sub: n.sub }; });
+    const L0 = modulesVisibles(d0).filter((m) => moduleAutorise(d0, u0, m) && structureVisible(d0, u0, `module:${m}`)); const n = ongletOuvertureNav(d0, L0.length ? L0 : modulesVisibles(d0), 'demarrage', dernierePageLire(u0)); return { tab: n.tab, sub: n.sub }; });
   const nouvelleOpRef = useRef(() => {}); const etroit = useEtroit(); // 0.76.0-alpha.1 : jusqu'à 1024 px, opérateur et Drive passent derrière « ⋯ »
   const lateral = !useEtroit(900); const latLarge = !useEtroit(MENU_LAT_LARGE - 1); const [latPref, setLatPref] = useState(menuLatPrefLire); const latReplie = !menuLatDeplie(latPref, latLarge); // 0.84.0-alpha.1 : menu latéral au bureau (au-delà de 900 px), déplié dès 1 440 px ou selon le réglage de cet appareil
   const [menuBas, setMenuBas] = useState(false); // 0.76.0-alpha.1 : menu de la barre basse
@@ -230,19 +230,21 @@ function App() {
   const setTab = useCallback((tab0, sub0, sub2) => { // 0.57.0-alpha.1 : sub2 = étape d'une rubrique (Vignoble)
     let tab = tab0 === 'registres' && SOUS_PARAMS.includes(sub0) ? 'params' : tab0; let sub = sub0;
     if (MODULES_DANS[tab]) { // module rangé dans l'onglet d'un autre (déclassements → Opérations & Assemblages)
-      if (!moduleActif(dbRef.current, tab)) { toast(`Le module « ${moduleNom(tab)} » est désactivé : réactivez-le dans Paramètres › Modules.`, 'bad'); return; }
+      if (!moduleActif(dbRef.current, tab)) { toast(`Le module « ${moduleNom(tab)} » est désactivé : réactivez-le dans Paramètres › Structure & affichage.`, 'bad'); return; }
       if (!moduleAutorise(dbRef.current, sessionRef.current, tab)) { toast(`Votre profil ne donne pas accès au module « ${moduleNom(tab)} ».`, 'bad'); return; }
       sub = tab; tab = MODULES_DANS[tab];
     }
     // réglage de Paramètres rangé dans un autre onglet (0.39.0-alpha.1 : opérations, schémas, barèmes) : ouvert là-bas s'il est affiché
     if (tab === 'params' && typeof paramsDeplaceOk === 'function' && paramsDeplaceOk(dbRef.current, sessionRef.current, sub)) { const v = PARAMS_DEPLACES[sub]; tab = v.tab; sub = v.sub; }
-    if (!moduleActif(dbRef.current, tab)) { toast(`Le module « ${moduleNom(tab)} » est désactivé : réactivez-le dans Paramètres › Modules.`, 'bad'); return; }
+    if (!moduleActif(dbRef.current, tab)) { toast(`Le module « ${moduleNom(tab)} » est désactivé : réactivez-le dans Paramètres › Structure & affichage.`, 'bad'); return; }
     if (!moduleAutorise(dbRef.current, sessionRef.current, tab)) { toast(`Votre profil ne donne pas accès au module « ${moduleNom(tab)} ».`, 'bad'); return; }
     if (sub === 'reglages' && REGLAGES_SOUS_ONGLET[tab]) sub = REGLAGES_SOUS_ONGLET[tab]; // 0.93.0-alpha.1 (audit E-M8) : setTab(module, 'reglages') mène aux réglages de tout module
     setNav({ tab, sub: sub || null, ...(sub2 ? { sub2 } : {}) }); setStack([]); window.scrollTo({ top: 0 });
   }, [toast]);
   // module ouvert désactivé (ici ou sur un autre appareil) : retour au premier module actif
-  const visibles = modulesVisibles(db).filter((m) => moduleAutorise(db, uid, m));
+  // 0.200.0-alpha.1 : modules cachés par le type de structure et le niveau (Paramètres › Structure & affichage) ; un module caché ouvert par un lien
+  // est montré tant qu'il est ouvert
+  const visibles = modulesVisibles(db).filter((m) => moduleAutorise(db, uid, m) && (m === nav.tab || structureVisible(db, uid, `module:${m}`)));
   useEffect(() => { if (!visibles.includes(nav.tab)) setNav({ tab: ongletOuverture(db, visibles), sub: null }); }, [visibles.join(), nav.tab]);
   useEffect(() => { document.addEventListener('keydown', tablistClavier); return () => document.removeEventListener('keydown', tablistClavier); }, []); // 0.93.0-alpha.1 (audit E-M3) : flèches dans les barres d'onglets
   useEffect(() => { try { const g = ongletDe(nav.tab); document.title = `${g !== nav.tab ? `${traduire(moduleNom(nav.tab))} · ` : ''}${traduire(moduleNom(g))} · Œnotrack`; } catch (e) { /* ignoré */ } }, [nav.tab, LANGUE]); // titre de l'onglet du navigateur (0.48.0-alpha.1)
@@ -334,7 +336,7 @@ function App() {
   const [connexionAutre, setConnexionAutre] = useState(false); // 0.108.0-alpha.2 : « Changer d’utilisateur » — l’écran de connexion ne repropose pas l’empreinte de la personne d’avant
   const sessionEtat = useRef(session); sessionEtat.current = session; const navRef = useRef(nav); navRef.current = nav;
   const connecter = useCallback((id, garder, opts) => {
-    const s0 = sessionEtat.current; const d = dbRef.current; const L = modulesVisibles(d).filter((m) => moduleAutorise(d, id, m));
+    const s0 = sessionEtat.current; const d = dbRef.current; const L = modulesVisibles(d).filter((m) => moduleAutorise(d, id, m) && structureVisible(d, id, `module:${m}`));
     setConnexionAutre(false); derniereActivite.current = Date.now(); setSession({ uid: id, garder: !!garder, t: Date.now(), d: Date.now(), verrou: false }); // 0.92.0-alpha.1 : d = heure de la connexion (durée maximale de 30 jours)
     if (opts && opts.rester) return; // activation des identifiants depuis Paramètres : on y reste (code de secours affiché)
     // déverrouillage de la même session (réglage « dernière page visitée », par défaut) : la page en cours reste, formulaire intact ;

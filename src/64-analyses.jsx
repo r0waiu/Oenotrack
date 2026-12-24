@@ -59,7 +59,7 @@ function TabAnalyses() {
   const delX = async (title, fn, okMsg) => { const ok = await confirm({ title, body: 'Cette suppression est définitive.', ok: 'Supprimer', danger: true }); if (ok) act(fn, okMsg); };
   return (
     <div>
-      <SubNav value={sub} onChange={setSub} items={[{ id: 'saisies', label: 'Saisies d’analyses' }, { id: 'echantillons', label: 'Échantillons', badge: nEch || undefined, badgeTitre: 'échantillons en attente de résultats', tone: 'info' }, { id: 'modeles', label: '⚙ Réglages' }]} />
+      <SubNav module="analyses" value={sub} onChange={setSub} items={[{ id: 'saisies', label: 'Saisies d’analyses' }, { id: 'echantillons', label: 'Échantillons', badge: nEch || undefined, badgeTitre: 'échantillons en attente de résultats', tone: 'info' }, { id: 'modeles', label: '⚙ Réglages' }]} />
       {sub === 'saisies' ? (<>
         {camp.figee ? null : <BulletinsImport />}
         <Sec title={`Analyses (${rows.length})`} right={<><SI value={lotF} onChange={setLotF} placeholder="Tous les lots" style={{ width: 'auto', maxWidth: 220 }} options={Object.values(R.lots).sort((a, b) => frCompareNum(a.code, b.code)).map((l) => ({ value: l.id, label: l.code }))} aria-label="Lot" />

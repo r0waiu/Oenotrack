@@ -389,6 +389,7 @@ function moduleActiver(db, id, actif, opts) {
   const off = (Array.isArray(db.settings.modulesOff) ? db.settings.modulesOff : []).filter((x) => x !== id);
   if (!actif) off.push(id);
   db.settings.modulesOff = off;
+  if (!(opts && opts.structure)) structureNoterModule(db, id, !!actif); // 0.200.0-alpha.1 : exception contraire de « Structure & affichage » retirée
   // 0.50.0-alpha.1 : changé à la main contre le réglage Vignoble (en direct) → exception notée (16oe)
   if (!(opts && opts.profil) && typeof profilNoterMain === 'function' && [...PROFIL_MODULES_MOUSSE, 'mise'].includes(id)) profilNoterMain(db, `module:${id}`, !!actif);
   return okr();
@@ -911,7 +912,7 @@ function docsDeplacer(db, de, vers) { let n = 0; (db.docs || []).forEach((x) => 
 function docsJoindre(db, pieces, cible) { (pieces || []).forEach((x) => { if (x && x.id && !(db.docs || []).some((y) => y.id === x.id)) docMetaAdd(db, { id: x.id, nom: x.nom, titre: x.titre, mime: x.mime, taille: x.taille, cat: x.cat, cible, garde: x.garde, partId: x.partId }); }); return okr(); }
 
 /* ---------- identité de l'entreprise (en-tête des fiches et rapports) ---------- */
-function entrepriseSet(db, patch) { db.entreprise = { ...(db.entreprise || {}), ...patch }; return okr(); }
+function entrepriseSet(db, patch) { db.entreprise = { ...(db.entreprise || {}), ...patch }; if (patch && Array.isArray(patch.statuts)) structureDepuisStatuts(db, patch.statuts); /* 0.200.0-alpha.1 : le type de structure suit le statut */ return okr(); }
 
 /* ---------- entrées de moûts : n° de lot et analyses par compartiment, moyennes pondérées, enrichissement (0.14.0-alpha.1) ---------- */
 // moyennes pondérées par le volume : parts [{ vol, analyses: { paramId: valeur } }] → { paramId: { moy, vol (volume analysé), n } }

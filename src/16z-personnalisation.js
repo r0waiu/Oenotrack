@@ -43,12 +43,18 @@ const PERSO_ADMIN_CHAMPS = [
   { id: 'accise', label: 'N° d’accise (entrepositaire agréé)', aide: '13 caractères : 2 lettres puis 11 lettres ou chiffres (ex. FR012345E6789).', max: 40, verifier: (v) => (typeof drmAcciseOk !== 'function' || drmAcciseOk(String(v).trim().toUpperCase()) ? '' : 'N° d’accise : 13 caractères (2 lettres puis 11 lettres ou chiffres).') },
   { id: 'codeRecoltant', label: 'N° de récoltant (CIVC)', aide: 'N° de ressortissant du Comité Champagne : déclarations de tirage et DRM.', max: 40, si: (r) => persoAocChampagne(r) },
 ];
+// 0.200.0-alpha.1 : types de structure d'après la réponse « activité », options proposées
+const structureTypesPerso = (r) => { const S = persoListe(r && r.statut); return structureTypesNorm([...structureTypesDeStatuts(S), ...(S.includes('prestataire') ? ['prestataire'] : [])]); };
+const PERSO_SUIVIS = { contrats: 'Les contrats d’achat ou d’apport : quantités engagées et reçues', clients: 'Les vins de vos clients : ce qu’ils vous confient et ce que vous rendez' };
 const persoAdminChamps = (r) => PERSO_ADMIN_CHAMPS.filter((c) => !c.si || c.si(r || {}));
 // questions : mode (basique ⊂ avancé), section, type (texte | choix | multi | oui_non | nombre | date | liste | compte), secondes (durée estimée),
 // si (réponses, contexte) → la question s'applique ; requis ; options ; contexte { premiere : première ouverture (choix de la base) }
+// 0.200.0-alpha.1 : « Votre activité » d'abord (même question « statut » qu'avant : les réponses gardées restent lues), puis le niveau d'affichage
 const PERSO_QUESTIONS = [
+  { id: 'statut', mode: 'basique', section: 'exploitation', type: 'multi', texte: 'Quelle est votre activité ? (plusieurs choix possibles)', aide: 'Œnotrack montre ce qui lui est propre ; le reste est caché. Tout se change ensuite dans Paramètres › Structure & affichage.', options: () => [{ id: 'recoltant', label: 'Vigneron : vos raisins, vos vins' }, { id: 'negociant', label: 'Négoce : raisins, moûts ou vins achetés' }, { id: 'cooperative', label: 'Coopérative : apports de vos adhérents' }, { id: 'prestataire', label: 'Prestataire : travail pour d’autres (pressurage, tirage, stockage…)' }], requis: true, secondes: 10 },
+  { id: 'niveau', mode: 'basique', section: 'exploitation', type: 'choix', texte: 'Combien d’écrans voulez-vous ?', aide: 'Rien n’est perdu : une page cachée revient dès qu’elle contient des données, ou quand vous la réaffichez dans Paramètres › Structure & affichage.', options: () => [{ id: 'essentiel', label: 'Essentiel : les écrans de tous les jours (recommandé pour commencer)' }, { id: 'complet', label: 'Complet : tous les écrans et tous les réglages' }], requis: true, secondes: 10 },
+  { id: 'suivis', mode: 'basique', section: 'exploitation', type: 'multi', texte: 'Que voulez-vous suivre en plus ?', aide: 'Proposé pour votre activité, facultatif ; s’active aussi plus tard au même endroit.', si: (r) => structureOptionsPour(structureTypesPerso(r)).length > 0, options: (r) => structureOptionsPour(structureTypesPerso(r)).map((id) => ({ id, label: PERSO_SUIVIS[id] })), secondes: 10 },
   { id: 'nom', mode: 'basique', section: 'exploitation', type: 'texte', texte: 'Nom de votre exploitation', aide: 'Il figure en tête des fiches, rapports et déclarations.', requis: true, secondes: 15 },
-  { id: 'statut', mode: 'basique', section: 'exploitation', type: 'multi', texte: 'Vous êtes… (plusieurs choix possibles)', options: () => [{ id: 'recoltant', label: 'Récoltant (vos raisins)' }, { id: 'cooperative', label: 'Coopérative' }, { id: 'negociant', label: 'Négociant (raisins, moûts ou vins achetés)' }], requis: true, secondes: 10 },
   /* 0.57.0-alpha.1 : plusieurs vignobles (tous égaux), appellations produites avant les types de vins (types proposés d'après elles), statuts et modes de tirage cumulables ; informations administratives réunies (le n° de ressortissant CIVC est le n° de récoltant) */
   { id: 'regions', mode: 'basique', section: 'exploitation', type: 'multi', texte: 'Dans quel(s) vignoble(s) produisez-vous ?', aide: 'Plusieurs choix possibles. Appellations, cépages, communes, pressurage et seuils réglementaires de chaque vignoble ; pour une pesée, un marc ou un lot, ceux de son origine.', options: () => PROFIL_REGIONS.map((r) => ({ id: r.id, label: r.nom })), requis: true, secondes: 12 },
   { id: 'appellations', mode: 'basique', section: 'vins', type: 'appellations', texte: 'Quelles appellations produisez-vous ?', aide: 'Cochez-les dans le référentiel officiel de vos vignobles (plusieurs choix possibles) : les types de vins, les communes et les cépages en sont déduits. Facultatif.', si: (r) => persoRegionsDe(r).some((g) => appRefRegion(g).length), secondes: 30 },
@@ -94,8 +100,9 @@ function persoDefauts(db, ctx) {
   const qs = qualifList(db).filter((q) => !q.masque).map((q) => q.id).filter((id) => PERSO_REVENDICATIONS.some((x) => x.id === id));
   const mousse = types.some((t) => t === 'effervescent' || t === 'ancestrale');
   const apps = ((db.lists && db.lists.appellations) || []).filter((a) => a && !a.masque && a.ref && a.ref.id && appRefDef(a.ref.id)).map((a) => a.ref.id);
-  const statuts = Array.isArray(e.statuts) && e.statuts.length ? e.statuts : [dt.statut || 'recoltant'];
-  const base = { nom: e.nom || '', regions, appellations: apps, statut: statuts, types, tirage: !mousse ? ['aucun'] : moduleActif(db, 'tirage') ? ['sur_place'] : ['aucun'], pressoir: moduleActif(db, 'pressoir'), revendications: qs.length ? qs : ['conv'], hygiene: moduleActif(db, 'hygiene'),
+  const S0 = structureReglage(db); const neuve = baseSansDonnees(db) && !S0.defini; // 0.200.0-alpha.1
+  const statuts = S0.defini ? [...structureStatutsDeTypes(S0.types), ...(S0.types.includes('prestataire') ? ['prestataire'] : [])] : Array.isArray(e.statuts) && e.statuts.length ? e.statuts : [dt.statut || 'recoltant'];
+  const base = { nom: e.nom || '', regions, appellations: apps, statut: statuts, niveau: S0.defini ? S0.niveau : neuve ? 'essentiel' : 'complet', suivis: [...(caActif(db) ? ['contrats'] : []), ...(pcActif(db) ? ['clients'] : [])], types, tirage: !mousse ? ['aucun'] : moduleActif(db, 'tirage') ? ['sur_place'] : ['aucun'], pressoir: moduleActif(db, 'pressoir'), revendications: neuve && !qs.some((id) => !['conv', 'bio', 'dem'].includes(id)) ? ['conv'] : qs.length ? qs : ['conv'], /* 0.200.0-alpha.1 : BIO et Demeter plus cochés d'office sur une base neuve */ hygiene: moduleActif(db, 'hygiene'),
     codeBio: (qualifList(db).find((q) => q.id === 'bio') || {}).codeAgrement || '', acces: securiteActive(db) ? 'equipe' : 'seul', donnees: 'vide', administratif: { adresse: e.adresse || '', evv: d.cvi || '', accise: d.accise || '', codeRecoltant: dt.codeRecoltant || d.civc || '' }, cave: moduleActif(db, 'cave'), degorgement: moduleActif(db, 'degorgement'), equipements: moduleActif(db, 'equipements'),
     plan: moduleActif(db, 'plan'), planProposer: typeof schemasReglage === 'function' ? schemasReglage(db).proposer : true, referentiel: typeof refActif === 'function' ? refActif(db) : true, operateurs: '', verrou: securiteReglages(db).verrouMin, campagne: `${new Date().getFullYear()}-08-01`, onglet: (db.settings && db.settings.ongletDefaut) || 'vinification' };
   // 0.57.0-alpha.1 : réponses gardées par une version antérieure du questionnaire, converties
@@ -103,6 +110,7 @@ function persoDefauts(db, ctx) {
   if (typeof prev.statut === 'string') prev.statut = [prev.statut]; if (typeof prev.tirage === 'string') prev.tirage = [prev.tirage];
   if (['adresse', 'evv', 'accise', 'codeRecoltant', 'civc'].some((k) => prev[k] !== undefined) && !prev.administratif) prev.administratif = { ...base.administratif, ...['adresse', 'evv', 'accise', 'codeRecoltant'].reduce((o, k) => (prev[k] ? { ...o, [k]: prev[k] } : o), {}), ...(prev.civc && !prev.codeRecoltant ? { codeRecoltant: prev.civc } : {}) };
   ['adresse', 'evv', 'accise', 'codeRecoltant', 'civc'].forEach((k) => delete prev[k]);
+  if (S0.defini) { delete prev.statut; delete prev.niveau; delete prev.suivis; } // 0.200.0-alpha.1 : le réglage en vigueur l'emporte sur les réponses d'avant
   const out = { ...base, ...prev }; if (!(ctx && ctx.premiere)) delete out.donnees;
   out.types = (out.types || []).filter((t) => persoTypesPossibles(out).includes(t)); if (!out.types.length) out.types = persoTypesPossibles(out).slice(0, 1);
   return out;
@@ -149,7 +157,17 @@ function persoPlan(db, mode, reponses, ctx) {
     pousser('vins', 'Profil viticole', `${RR.map((g) => profilRegionDef(g).nom).join(', ')} · ${r.types.map((t) => (PROFIL_TYPES.find((x) => x[0] === t) || [t, t])[1]).join(', ')}`);
     if (apps.length) pousser('vins', 'Appellations produites', apps.map((id) => appRefDef(id).nom).join(', ')); }
   const statuts = persoListe(r.statut).filter((x) => DECL_STATUTS_DECLARANT.some((y) => y.id === x));
-  if (a('statut') && statuts.length) { plan.declaration.statut = statuts[0]; plan.entreprise.statuts = statuts; pousser('exploitation', 'Statut', statuts.map((x) => DECL_STATUTS_DECLARANT.find((y) => y.id === x).label).join(', ')); }
+  if (a('statut') && statuts.length) { plan.declaration.statut = statuts[0]; plan.entreprise.statuts = statuts; }
+  // 0.200.0-alpha.1 : type de structure, niveau et options d'activité
+  const TS = a('statut') ? structureTypesPerso(r) : [];
+  if (TS.length && (structureNiveauOk(r.niveau) || structureReglage(db).defini)) {
+    plan.structure = { types: TS, niveau: structureNiveauOk(r.niveau) ? r.niveau : structureReglage(db).niveau, forces: {} };
+    const nl = (id) => STRUCTURE_NIVEAUX.find((x) => x.id === id).label; pousser('exploitation', 'Activité', TS.map((x) => STRUCTURE_TYPES.find((y) => y.id === x).label).join(', ')); pousser('exploitation', 'Niveau d’affichage', nl(plan.structure.niveau));
+    const op = structureOptionsPour(TS); const su = a('suivis') ? persoListe(r.suivis).filter((x) => op.includes(x)) : []; if (TS.includes('cooperative') && !su.includes('contrats')) su.push('contrats');
+    plan.structure.suivis = su; if (TS.includes('cooperative')) pousser('exploitation', 'Coopérative', 'activée'); if (su.includes('contrats')) pousser('exploitation', 'Contrats d’achat', 'activés'); if (su.includes('clients')) pousser('exploitation', 'Vins de vos clients', 'activés');
+    // module demandé exprès (questions du mode avancé) : affiché même au niveau Essentiel
+    if (a('equipements') && r.equipements !== false) plan.structure.forces['module:equipements'] = 'affiche'; if (a('plan') && r.plan !== false) plan.structure.forces['module:plan'] = 'affiche';
+  }
   // onglets : pressoir, tirage / cave / dégorgement, hygiène, équipements, plan
   const on = (id, v) => { modules[id] = !!v; };
   if (a('pressoir')) on('pressoir', r.pressoir !== false);
@@ -186,7 +204,10 @@ function persoAppliquer(db, plan, uid) {
       vignobleCrusSynchroniser(db); vignobleCepagesSynchroniser(db); // communes des aires et cépages des cahiers des charges
     } else { const r = profilAppliquer(db, RR, plan.profil.types, null, uid); if (!r.ok) return r; }
     n += 1; }
+  if (plan.structure) { const ST = plan.structure; const r = structureSet(db, { types: ST.types, niveau: ST.niveau }, uid); if (!r.ok) return r; n += 1; // 0.200.0-alpha.1
+    if ((ST.suivis || []).includes('contrats') && !caActif(db)) { caReglageSet(db, { actif: true }, uid); n += 1; } if ((ST.suivis || []).includes('clients') && !pcActif(db)) { pcActiver(db, true, uid); n += 1; } }
   Object.keys(plan.modules || {}).forEach((id) => { if (estModule(id) && id !== MODULE_FIXE && moduleActif(db, id) !== !!plan.modules[id]) { moduleActiver(db, id, !!plan.modules[id]); n += 1; } });
+  if (plan.structure) for (const cle of Object.keys(plan.structure.forces || {})) { const E = structureEtat(db, '', cle); if (!E.visible && E.raison !== 'force') { const r = structureForcer(db, cle, 'affiche', uid); if (!r.ok) return r; } }
   if (Array.isArray(plan.revendications)) {
     if (!Array.isArray(db.lists.qualifs) || !db.lists.qualifs.length) db.lists.qualifs = qualifList(db).map((x) => ({ ...x }));
     const Q = db.lists.qualifs;
@@ -211,6 +232,7 @@ function persoAppliquer(db, plan, uid) {
 // trace des réponses (pour relancer le questionnaire) : jamais le compte ni le mot de passe
 function persoMemoriser(db, mode, reponses, uid) {
   const r = { ...(reponses || {}) }; delete r.compte;
+  if (Array.isArray(r.statut)) r.statut = r.statut.filter((x) => x !== 'prestataire'); // 0.200.0-alpha.1 : inconnu des versions antérieures ; gardé dans settings.structure
   db.settings.personnalisation = { mode, reponses: JSON.parse(JSON.stringify(r)), le: new Date().toISOString(), par: uid || '', version: APP_VERSION }; return okr();
 }
 
@@ -229,7 +251,7 @@ const VISITE_CHAPITRES = [
     { cible: '[data-brand-presentation]', titre: 'Œnotrack', texte: 'Le logo ramène à la page de présentation de l’application.' },
     { cible: '.hdr-camp', titre: 'La campagne', texte: 'Choisissez la campagne affichée ; la pastille « Ouverte » ouvre le menu pour figer ou rouvrir la campagne (une campagne figée n’est plus modifiable).' },
     { cible: '[data-recherche-globale]', titre: 'Recherche', texte: 'Cherchez un lot, une cuve, une pesée ou un document par son nom, depuis n’importe quel onglet (Ctrl+K) : la fiche ou le document s’ouvre directement.' },
-    { cible: '[data-menu-lateral] || #tab-vinification || [data-lieu-tel] || [role=tablist]', titre: 'Les onglets', texte: 'Au bureau, le menu de gauche réunit les espaces et leurs modules (« Réduire le menu » le passe en icônes : il s’ouvre alors au passage de la souris et se referme quand elle le quitte ; « Garder le menu ouvert » le bloque ouvert) ; en haut de la page, les pages du module ouvert et, à droite, ses réglages. Au téléphone : la barre du bas et son menu. Les modules masqués ou non autorisés n’apparaissent pas (Paramètres › Modules).' }, // 0.84.0-alpha.1 : menu latéral ; 0.94.0-alpha.3 : ouvert au survol
+    { cible: '[data-menu-lateral] || #tab-vinification || [data-lieu-tel] || [role=tablist]', titre: 'Les onglets', texte: 'Au bureau, le menu de gauche réunit les espaces et leurs modules (« Réduire le menu » le passe en icônes : il s’ouvre alors au passage de la souris et se referme quand elle le quitte ; « Garder le menu ouvert » le bloque ouvert) ; en haut de la page, les pages du module ouvert et, à droite, ses réglages. Au téléphone : la barre du bas et son menu. Les modules masqués ou non autorisés n’apparaissent pas (Paramètres › Structure & affichage).' }, // 0.84.0-alpha.1 : menu latéral ; 0.94.0-alpha.3 : ouvert au survol
     { cible: '.hdr-status', ouvrir: '[data-hdr-plus]', titre: 'État de l’appareil', texte: 'Qui saisit, sauvegarde, synchronisation et thème de l’affichage.' },
     { cible: '[data-aide-bouton] || [data-barre-basse-item="menu"]', ouvrir: '[data-hdr-plus]', titre: 'Comment faire ?', texte: 'Des guides pas à pas, classés par thème et lisibles sans IA : « Ouvrir l’écran » mène au bon onglet, « Me montrer » le désigne comme cette visite. Avec un service d’IA réglé, posez aussi votre question en une phrase.' },
     { cible: '[data-ma-journee-ouvrir] || [data-barre-basse-item="afaire"]', titre: 'Ma journée', texte: 'Ce qui est à faire aujourd’hui, ligne par ligne : opérations prévues, relevés de fermentation, ouillages, hygiène et maintenance. Chaque ligne ouvre le formulaire prérempli et disparaît une fois saisie ; « 👁 Vu » la cache jusqu’à sa prochaine échéance.' }, // 0.107.0-alpha.1
@@ -403,6 +425,7 @@ const VISITE_CHAPITRES = [
   // 0.58.0-alpha.2 : au téléphone, après l'étape « IA sur l'ordinateur » (rubrique ouverte), « ‹ Rubriques » rouvre la liste pour les étapes suivantes
   { id: 'params', titre: 'Paramètres', module: 'params', etapes: [
     { cible: '[data-params-menu]', titre: 'Rubriques', texte: 'Exploitation, vin et cuverie, équipe et sécurité, données et application, réglages des modules.' },
+    { cible: '[data-structure-niveau] || [data-structure-type]', titre: 'Structure & affichage', texte: 'Votre activité (vigneron, négoce, coopérative, prestataire) et le niveau « Essentiel » ou « Complet » règlent les écrans affichés ; « Pour moi » ne change que les vôtres. Une page cachée se réaffiche ici, sans rien perdre.', sub: 'structure' }, // 0.200.0-alpha.1
     { cible: '[data-params-item="listes"]', titre: 'Revendications', texte: 'Revendications et leur rang ; pour le bio, le code d’agrément de l’organisme certificateur.' },
     { cible: '[data-params-item="profil"]', titre: 'Vignoble', texte: 'Région, appellations, types de vins, communes et parcelles : Œnotrack s’adapte aussitôt (onglets, opérations, fractions), avec des exceptions possibles.' },
     { cible: '[data-params-item="carte"]', titre: 'Carte & cadastre', texte: 'Carte du cadastre des parcelles (Vignoble › Parcelles) : données publiques téléchargées à la demande, fond IGN activé par un administrateur, sources et licences.' }, // 0.55.0-alpha.1
@@ -429,8 +452,14 @@ const VISITE_CHAPITRES = [
 const visiteCuveClose = (db) => ((((db || {}).settings || {}).profilViticole || {}).types || []).includes('cuve_close') || ((db || {}).ops || []).some(estCuveClose);
 const visiteDeclarationsTirage = (db) => profilElementVisible(db, 'sub:declarationsTirage') && docExpActif(db, 'declarationsTirage');
 // chapitres proposés : modules affichés et autorisés ; `voir(module)` = niveau d'accès (aucun → masqué) ; étapes dont la condition `si` est remplie
-function visiteChapitres(db, voir) {
+// 0.200.0-alpha.1 : `vis(module, page)` = page affichée (type de structure et niveau) ; les étapes d'une page cachée sont retirées (une étape sans
+// `sub` reste sur la page de l'étape d'avant)
+function visiteEtapesVisibles(c, vis) {
+  if (!vis || !c.module) return c.etapes; let sub = ''; return c.etapes.filter((e) => { if (e.sub) sub = e.sub; else if (e.clic != null) sub = ''; const p = c.module === 'params' && !e.sub ? /^\[data-params-item="([\w-]+)"\]$/.exec(e.cible || '') : null; return vis(c.module, p ? p[1] : sub); });
+}
+function visiteChapitres(db, voir, vis) {
   return VISITE_CHAPITRES.filter((c) => !c.module || (moduleActif(db, c.module) && (!voir || voir(c.module))))
+    .map((c) => (vis ? { ...c, etapes: visiteEtapesVisibles(c, vis) } : c))
     .map((c) => (c.etapes.some((e) => e.si) ? { ...c, etapes: c.etapes.filter((e) => !e.si || e.si(db)) } : c)).filter((c) => c.etapes.length);
 }
 /* 0.48.0-alpha.1 : parcours « Essentiel » (une étape choisie par grand module, dans l'ordre) et durée annoncée de la visite.
@@ -438,11 +467,12 @@ function visiteChapitres(db, voir) {
 const VISITE_ESSENTIEL = [['prise', 2], ['cuverie', 1], ['pressoir', 1], ['ops', 0], ['previsions', 0], ['tirage', 0], ['intrants', 0], ['trace', 0], ['params', 0], ['prise', 4]];
 const VISITE_SECONDES_ETAPE = 8;
 const visiteDuree = (n) => Math.max(1, Math.ceil(((n || 0) * VISITE_SECONDES_ETAPE) / 60));
-function visiteEssentiel(db, voir) {
+function visiteEssentiel(db, voir, vis) {
   const C = visiteChapitres(db, voir);
   return VISITE_ESSENTIEL.map(([cid, i]) => {
     const c = C.find((x) => x.id === cid); const e = c && c.etapes[i]; if (!e) return null;
     let sub; let clic; c.etapes.slice(0, i + 1).forEach((x) => { if (x.sub) { sub = x.sub; clic = undefined; } if (x.clic != null) clic = x.clic; });
+    if (vis && c.module && !vis(c.module, sub)) return null; // 0.200.0-alpha.1
     const et = { ...e }; if (sub) et.sub = sub; else delete et.sub; if (clic != null) et.clic = clic; else delete et.clic;
     return { id: c.id, titre: c.titre, module: c.module, etapes: [et] };
   }).filter(Boolean);

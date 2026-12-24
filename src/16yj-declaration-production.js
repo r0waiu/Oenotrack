@@ -115,8 +115,9 @@ const dpDeclDe = (db, id) => dpDecls(db).find((d) => d.id === id) || null;
 const dpDeclCampagne = (db, a) => dpDecls(db).find((d) => num(d.campagne) === num(a)) || null;
 const dpModifiable = (d) => (!d ? fail('Déclaration introuvable.') : d.statut === 'deposee' ? fail('Déclaration déposée : rouvrez-la pour la modifier.') : null);
 const dpTouche = (d, uid) => { d.maj = new Date().toISOString(); d.majPar = uid || ''; };
-// type proposé : cave coopérative quand l'option coopérative est active, sinon négociant
-const dpTypePropose = (db) => (typeof caCoopActif === 'function' && caCoopActif(db) ? 'cooperative' : 'negociant');
+// type proposé : cave coopérative quand l'option coopérative est active ; 0.200.0-alpha.1 : aussi d'après l'activité et le statut de la société
+// (coopérative seule ; coopérative et négoce à la fois sans l'option : négociant, comme avant), sinon négociant
+const dpTypePropose = (db) => { if (typeof caCoopActif === 'function' && caCoopActif(db)) return 'cooperative'; const T = structureReglage(db).types; return T.includes('cooperative') && !T.includes('negoce') ? 'cooperative' : 'negociant'; };
 function dpDeclCreer(db, a, type, uid, maintenant) {
   const n = Math.round(num(a)); if (!(n >= 1990 && n <= 2100)) return fail('Année des vendanges invalide.', { champ: 'campagne' });
   if (!DP_TYPES.some((t) => t.id === type)) return fail('Choisissez qui déclare : négociant vinificateur ou cave coopérative.', { champ: 'type' });

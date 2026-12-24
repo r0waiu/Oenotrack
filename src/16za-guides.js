@@ -678,9 +678,11 @@ const GUIDES = [
     ] },
 ];
 // guides proposés : tous leurs modules affichés et autorisés (`voir(module)` = accès) ; Paramètres toujours (module fixe)
-function guidesListe(db, voir) {
+// 0.200.0-alpha.1 : `vis(module, page)` = page affichée (type de structure et niveau) ; un guide dont tous les écrans sont cachés n'est pas proposé
+const guideCache = (g, vis) => { const E = (g.etapes || []).filter((e) => e.module); return !!vis && E.length > 0 && !E.some((e) => vis(e.module, e.sub)); };
+function guidesListe(db, voir, vis) {
   const ok = (m) => m === 'params' || (moduleActif(db, m) && (!voir || voir(m)));
-  return GUIDES.filter((g) => (g.modules || []).every(ok) && (!g.si || g.si(db))).map((g) => ({ ...g, etapes: g.etapes.filter((e) => !e.si || e.si(db)).map((e) => ({ ...e, ouvrable: !e.module || ok(e.module) })) }));
+  return GUIDES.filter((g) => (g.modules || []).every(ok) && (!g.si || g.si(db)) && !guideCache(g, vis)).map((g) => ({ ...g, etapes: g.etapes.filter((e) => !e.si || e.si(db)).map((e) => ({ ...e, ouvrable: !e.module || ok(e.module) })) }));
 }
 const guideDe = (id) => GUIDES.find((g) => g.id === id) || null;
 const guideTheme = (id) => GUIDES_THEMES.find((t) => t.id === id) || { id, label: id, icone: '' };

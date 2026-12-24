@@ -277,7 +277,9 @@ function maintTaches(db, today, E) {
 const HYG_ORDRE = { nonconforme: 0, retard: 1, afaire: 2 };
 function planTaches(db, today) {
   const t = today || todayISO(); const E = hygEvenements(db); const acq = new Set((db.hygieneAcquits || []).map((a) => a && a.id));
-  return [...hygTaches(db, t, E), ...maintNettoyageTaches(db, t), ...maintTaches(db, t, E)].filter((x) => !acq.has(x.cle)).sort((a, b) => (HYG_ORDRE[a.etat] - HYG_ORDRE[b.etat]) || String(b.date || '').localeCompare(String(a.date || '')) || String(a.msg).localeCompare(String(b.msg)));
+  // 0.200.0-alpha.1 : base encore vide, aucun matériel confirmé → les lignes modèles des plans ne rappellent rien
+  const nue = structureBaseNue(db) ? new Set([...(db.planNettoyage || []), ...(db.planMaintenance || [])].filter((x) => x && x.modele).map((x) => x.id)) : null; const garder = (x) => !acq.has(x.cle) && !(nue && nue.has(x.entreeId));
+  return [...hygTaches(db, t, E), ...maintNettoyageTaches(db, t), ...maintTaches(db, t, E)].filter(garder).sort((a, b) => (HYG_ORDRE[a.etat] - HYG_ORDRE[b.etat]) || String(b.date || '').localeCompare(String(a.date || '')) || String(a.msg).localeCompare(String(b.msg)));
 }
 
 // 0.58.0-alpha.2 (audit, lot F) : mêmes tâches gardées pour une base et un jour — l'interface (badges des onglets, Hygiène, Équipements)

@@ -36,9 +36,11 @@ function RegCarte({ id, titre, aide, etat, experimental, onOuvrir }) {
   </button>);
 }
 function RegCartes({ regs, etats, q, setQ, onOuvrir, options, question, avis }) {
-  const { db } = useApp(); const L = regCartes(regs, q, (x) => traduire(x)); const mots = norm(q).trim(); const docs = useDocumentsImprimables(mots.length > 2 ? q : '');
+  const { db, uid } = useApp(); const mots = norm(q).trim();
+  // 0.200.0-alpha.1 : registres qui servent à cette structure, ou qui ont des lignes ; la recherche les trouve tous
+  const montre = (id) => !!mots || structureVisible(db, uid, `registre:${id}`, etats[id] || null); const L = regCartes((regs || []).filter((r) => montre(r.id)), q, (x) => traduire(x)); const docs = useDocumentsImprimables(mots.length > 2 ? q : '');
   // écrans propres rangés parmi les registres : vins des clients (0.134), écritures et corrections (lot 0.191)
-  const propres = [{ id: 'bilanbio', groupe: 'qualite', titre: 'Bilan par revendication', aide: 'Bio et autres revendications : reçu, élaboré, en stock, vendu, pertes et déclassements.' }, ...(pcActif(db) ? [{ id: 'comptes', groupe: 'travail', titre: 'Vins de vos clients', aide: 'Comptes des partenaires : vins confiés, mouvements, soldes et relevés.' }] : []), ...(typeof EcrituresVue === 'function' ? [{ id: 'ecritures', groupe: 'travail', titre: 'Écritures et corrections', aide: 'Saisies corrigées, avec l’ancienne et la nouvelle valeur.' }] : [])].filter((x) => !mots || norm([x.titre, x.aide, traduire(x.titre), traduire(x.aide)].join(' ')).includes(mots));
+  const propres = [{ id: 'bilanbio', groupe: 'qualite', titre: 'Bilan par revendication', aide: 'Bio et autres revendications : reçu, élaboré, en stock, vendu, pertes et déclassements.' }, ...(pcActif(db) ? [{ id: 'comptes', groupe: 'travail', titre: 'Vins de vos clients', aide: 'Comptes des partenaires : vins confiés, mouvements, soldes et relevés.' }] : []), ...(typeof EcrituresVue === 'function' ? [{ id: 'ecritures', groupe: 'travail', titre: 'Écritures et corrections', aide: 'Saisies corrigées, avec l’ancienne et la nouvelle valeur.' }] : [])].filter((x) => montre(x.id)).filter((x) => !mots || norm([x.titre, x.aide, traduire(x.titre), traduire(x.aide)].join(' ')).includes(mots));
   const G = REG_GROUPES.map((g) => ({ ...g, regs: (L.find((x) => x.id === g.id) || { regs: [] }).regs, propres: propres.filter((x) => x.groupe === g.id) })).filter((g) => g.regs.length || g.propres.length);
   return (
     <div data-page-registres="registres">
@@ -104,6 +106,6 @@ function TabRegistres() {
       : <RegistresView ouvert={vue} onOuvrir={(id) => aller('registres', id)} />
     : !vue ? <DeclarationsVue onVue={(v) => aller('declarations', v)} />
       : <><RegRetour onRetour={() => aller('declarations')} texte="‹ Toutes les déclarations" />{vue === 'drm' ? <DrmView /> : vue === 'titres' ? <TitresVue /> : vue === 'recolte' ? <RecolteVue /> : vue === 'production' ? <ProductionVue /> : typeof DeclarationsAnnuellesVue === 'function' ? <DeclarationsAnnuellesVue quoi={vue === 'annuelles' ? '' : vue.replace(/^decl:/, '')} /> : null}</>;
-  return (<div><SubNav value={page} onChange={(p) => aller(p, '')} items={[{ id: 'registres', label: '📒 Registres' }, { id: 'declarations', label: '📮 Déclarations', badge: nRetard || null, tone: 'warn', badgeTitre: 'déclarations dont la date est passée, à vérifier' }]} />{reste}</div>);
+  return (<div><SubNav module="registres" value={page} onChange={(p) => aller(p, '')} items={[{ id: 'registres', label: '📒 Registres' }, { id: 'declarations', label: '📮 Déclarations', badge: nRetard || null, tone: 'warn', badgeTitre: 'déclarations dont la date est passée, à vérifier' }]} />{reste}</div>);
 }
 TABS_REG.registres = TabRegistres;

@@ -179,7 +179,7 @@ function TabTrace() {
   const nonConf = useMemo(() => lotsNonConformes(db, R, true), [db, R]); const nNonConf = nonConf.filter((x) => x.alertes.some(confCompte)).length; // 0.142.0-alpha.1 : ni informations ni alertes écartées
   return (
     <div>
-      <SubNav value={etat.page} onChange={(p) => setEtat((e) => ({ ...e, page: p }))} items={[{ id: 'chercher', label: '🔎 Chercher' }, { id: 'controles', label: '🧾 Contrôles', badge: nNonConf || null, tone: 'bad', badgeTitre: `${nNonConf} lot(s) non conforme(s)` }]} />
+      <SubNav module="trace" value={etat.page} onChange={(p) => setEtat((e) => ({ ...e, page: p }))} items={[{ id: 'chercher', label: '🔎 Chercher' }, { id: 'controles', label: '🧾 Contrôles', badge: nNonConf || null, tone: 'bad', badgeTitre: `${nNonConf} lot(s) non conforme(s)` }]} />
       {etat.page === 'controles' ? <ControlesPage vue={etat.vue} setVue={(v) => setEtat((e) => ({ ...e, vue: v }))} /> : <ChercherVue key={etat.n} demande={etat} />}
     </div>
   );
