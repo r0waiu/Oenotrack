@@ -16,6 +16,9 @@ const DOCS_EXPERIMENTAUX = [
   { id: 'titresMouvement', label: 'Titres de mouvement Gamma 2 : MVV, DAE, DSA (fichier à déposer en DTI+, récapitulatif imprimable)', ou: 'Registres › 🚚 Titres de mouvement', approuve: null }, // 0.130.0-alpha.1
   { id: 'declarationRecolte', label: 'Déclaration de récolte de vos parcelles et relevés pour vos vendeurs (à reporter dans VENDANGES ; impression, tableur)', ou: 'Registres › 🍇 Récolte', approuve: null }, // 0.136.0-alpha.1
   { id: 'declarationProduction', label: 'Déclaration de production d’un négociant vinificateur ou d’une cave coopérative (à reporter dans VENDANGES ; impression, tableur)', ou: 'Registres › 🏭 Production', approuve: null }, // 0.139.0-alpha.1
+  { id: 'dai', label: 'Déclaration annuelle d’inventaire (stock théorique, stock réel, pertes ; à reporter dans le service de la douane ; impression, tableur)', ou: 'Registres › 📅 Annuelles', approuve: null }, // 0.192.0-alpha.1
+  { id: 'stockJuillet', label: 'Déclaration de stock au 31 juillet, par produit et par site (à reporter dans STOCK ; impression, tableur)', ou: 'Registres › 📅 Annuelles', approuve: null }, // 0.192.0-alpha.1
+  { id: 'clotureAnnuelle', label: 'Procès-verbal de clôture annuelle des registres (impression, tableur)', ou: 'Registres › 📅 Annuelles', approuve: null }, // 0.192.0-alpha.1
 ];
 const docExpDef = (id) => DOCS_EXPERIMENTAUX.find((x) => x.id === id) || null;
 // toujours expérimental tant que le code ne porte pas son approbation

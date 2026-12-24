@@ -94,6 +94,8 @@ function drmPeriode(db, key) {
   const k = String(key || '');
   if (/^M:\d{4}-\d{2}$/.test(k)) { const ym = k.slice(2); const [y, m] = ym.split('-').map(Number); if (m < 1 || m > 12) return null; return { key: k, type: 'M', d1: `${ym}-01`, d2: drmFinMois(ym), mois: m, annee: y, ym }; }
   if (/^A:/.test(k)) { const c = (db.campagnes || []).find((x) => x.id === k.slice(2)); if (!c) return null; return { key: k, type: 'A', d1: c.debut, d2: c.fin, mois: Number(c.fin.slice(5, 7)), annee: Number(c.fin.slice(0, 4)), campagne: c }; }
+  // 0.192.0-alpha.1 : exercice quelconque « X:<début>|<fin> » (déclarations annuelles, 16nc), jamais une période déposée
+  const x = /^X:(\d{4}-\d{2}-\d{2})\|(\d{4}-\d{2}-\d{2})$/.exec(k); if (x) return x[2] < x[1] ? null : { key: k, type: 'X', d1: x[1], d2: x[2], mois: Number(x[2].slice(5, 7)), annee: Number(x[2].slice(0, 4)) };
   return null;
 }
 // périodes proposées : les mois (du plus récent au plus ancien) depuis la première opération, ou les campagnes
