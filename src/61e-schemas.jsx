@@ -91,7 +91,7 @@ function SchemaFeuille({ lotIds: ids0, opId, auto, onClose }) {
           </div>
         ))}
       </div>
-      {imp ? <ImpressionVisuelle cle="schema-lot" titre={`${imp.s.nom} — ${imp.x.l.code}`} sous={`${fmtL(imp.x.vol)} · ${criteresTexte(db, { cepages: imp.x.crit.cepage ? [imp.x.crit.cepage] : [], fractions: imp.x.crit.fraction ? [imp.x.crit.fraction] : [], etats: imp.x.crit.etat ? [imp.x.crit.etat] : [] })}`}
+      {imp ? <ImpressionVisuelle cle="schema-lot" plan="schemas" titre={`${imp.s.nom} — ${imp.x.l.code}`} sous={`${fmtL(imp.x.vol)} · ${criteresTexte(db, { cepages: imp.x.crit.cepage ? [imp.x.crit.cepage] : [], fractions: imp.x.crit.fraction ? [imp.x.crit.fraction] : [], etats: imp.x.crit.etat ? [imp.x.crit.etat] : [] })}`}
         nomFichier={`schema-${imp.x.l.code}`} rendu={(f) => schemaRendu(lignesImp(imp), f, { avecDates: true, titreCol: imp.x.l.code })} note={imp.s.note} onClose={() => setImp(null)} /> : null}
     </Sheet>
   );
@@ -115,7 +115,7 @@ function SchemaLotBloc({ lotId }) {
       <Tbl rows={P.map((p, i) => ({ ...p, l: lignes[i] }))} cols={[{ h: estPlan ? 'Étape' : 'Date', r: (p) => (estPlan ? <span className="num whitespace-nowrap">{`${p.schema.rang} / ${p.schema.nb}`}</span> : <span className="num whitespace-nowrap"><span>{`J+${joursEcart(d0, p.date)}`}</span> <span className="text-xs text-ink2" translate="no">{fmtDate(p.date)}</span></span>) },
         { h: 'Étape', r: (p) => <><b>{p.l.label}</b>{p.l.produit ? <> · <span translate="no">{p.l.produit}{p.l.qte ? ` ${p.l.qte}` : ''}</span></> : null}{p.l.note ? <div className="text-xs text-ink2">{p.l.note}</div> : null}</> },
         { h: 'Statut', r: (p) => <Chip tone={(PREV_STATUT[p.statut] || {}).tone}>{(PREV_STATUT[p.statut] || {}).label}</Chip> }]} />
-      {imp ? <ImpressionVisuelle cle="schema-lot" titre={`${nom} — ${l.code || ''}`} sous="Opérations prévues et réalisées" nomFichier={`schema-${l.code || 'lot'}`}
+      {imp ? <ImpressionVisuelle cle="schema-lot" plan="schemas" titre={`${nom} — ${l.code || ''}`} sous="Opérations prévues et réalisées" nomFichier={`schema-${l.code || 'lot'}`}
         rendu={(f) => schemaRendu(lignes, f, { avecDates: true, titreCol: l.code, etapes: estPlan })} onClose={() => setImp(false)} /> : null}
     </div>
   );
@@ -144,7 +144,7 @@ function SchemasView() {
         ]} /></div>
       </Sec>
       {form ? <SchemaForm id={form.id} onClose={() => setForm(null)} /> : null}
-      {imp ? <ImpressionVisuelle cle="schema" titre={imp.nom} sous={`Pour : ${criteresTexte(db, imp.criteres || {})}`} nomFichier={`schema-${slug(imp.nom)}`} rendu={(f) => schemaRendu(schemaLignesDef(db, imp), f, { titreCol: imp.nom })} note={imp.note} onClose={() => setImp(null)} /> : null}
+      {imp ? <ImpressionVisuelle cle="schema" plan="schemas" titre={imp.nom} sous={`Pour : ${criteresTexte(db, imp.criteres || {})}`} nomFichier={`schema-${slug(imp.nom)}`} rendu={(f) => schemaRendu(schemaLignesDef(db, imp), f, { titreCol: imp.nom })} note={imp.note} onClose={() => setImp(null)} /> : null}
     </>
   );
 }

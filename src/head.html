@@ -1279,6 +1279,8 @@ html:has(.login-voile[data-verrou]) #fatal,html:has(.login-voile[data-verrou]) .
 .imp-couleur{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}.imp-couleur input[type=color]{width:44px;height:36px;padding:2px;border:1px solid var(--line);border-radius:8px;background:var(--surface);cursor:pointer}
 .imp-apercu{position:relative;width:max-content;max-width:none;margin:0 auto}
 .imp-apercu>.report{display:table;box-sizing:border-box}
+/* 0.183.0-alpha.1 : les barres de réglage des tableaux ne comptent ni dans la mesure ni dans le PDF mis en page */
+.imp-mesure .no-print,.pdf-mode.imp-actif .no-print{display:none!important}
 .imp-coupe{position:absolute;left:0;right:0;height:0;border-top:2px dashed var(--accent);pointer-events:none;z-index:6}
 .imp-coupe-v{position:absolute;top:0;bottom:0;width:0;border-left:2px dashed var(--accent);pointer-events:none;z-index:6}
 .imp-coupe>span,.imp-tuile{position:absolute;font-size:11px;line-height:1.5;background:var(--surface);color:var(--ink);padding:0 7px;border-radius:999px;border:1px solid var(--line);white-space:nowrap;pointer-events:none;z-index:7}
@@ -1444,7 +1446,7 @@ html:has(.login-voile[data-verrou]) #fatal,html:has(.login-voile[data-verrou]) .
 .planv-fiche-l{margin:0;padding-left:18px;list-style:decimal}.planv-fiche-l li{line-height:1.35}
 @media print{.planv-fiches{grid-template-columns:repeat(2,1fr)}}
 /* 0.69.0-alpha.1 — aperçu d'impression : la feuille s'élargit avec un tableau trop large (au téléphone, rien ne dépasse de la feuille) */
-@media screen{.fiche-scroll>.report,.overflow-x-auto>.report{display:table;width:100%;box-sizing:border-box}}
+@media screen{.fiche-scroll>.report,.fiche-scroll>div:not(.imp-apercu)>.report,.overflow-x-auto>.report{display:table;width:100%;box-sizing:border-box}}
 /* 0.74.0-alpha.5 — saisies groupées regroupées dans le journal et « À réaliser » : ligne du groupe, opérations dépliées en retrait */
 .tbl tr.journal-groupe>td{background:color-mix(in oklch,var(--accent) 6%,transparent)}
 .tbl tr.journal-membre>td{background:var(--surface2)}

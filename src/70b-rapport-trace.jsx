@@ -31,12 +31,12 @@ function RtTableNu({ t }) {
     <tbody>{t.rows.map((r, i) => <tr key={i}>{r.map((v, j) => <td key={j} style={rtColDroite(t.cols[j]) ? { textAlign: 'right', whiteSpace: 'nowrap' } : rtCourt(v) ? { whiteSpace: 'nowrap' } : undefined}>{rtCellule(v, t.cols[j])}</td>)}</tr>)}</tbody></table>);
 }
 // le rapport tel qu'il s'imprime : en-tête de l'exploitation, ce qui a été cherché, puis les blocs dans l'ordre du modèle
-function RapportTraceRendu({ rap, sous, perso }) {
+function RapportTraceRendu({ rap, sous, perso, noir }) {
   const { db: dbR } = useApp();
   const p = rap.perimetre || {}; const m = rap.modele || {}; const pret = RT_MODELES.some((x) => x.id === m.id);
   const R_ = [['Contenants :', rap.type === 'conts' && rap.depart ? rtContsDe(dbR, rap.depart.ids).length : 0], ['Lots du rapport :', p.cibles], ['Lots d’origine :', p.amont], ['Lots dérivés :', p.aval], ['Lots finis :', p.finis], ['Opérations :', p.ops], ['Ajouts d’intrants :', p.ajouts]];
   return (<>
-    <ReportHead title={rap.titre} sub={sous || 'rapport de traçabilité'} />
+    <ReportHead title={rap.titre} sub={sous || 'rapport de traçabilité'} noir={noir} />
     {rap.sous ? <p className="muted" style={{ marginTop: -6 }} translate="no" data-rt-sous="">{rap.sous}</p> : null}
     <div className="rt-resume" data-rt-resume="">
       <span><span>Modèle :</span> <b translate={pret ? undefined : 'no'}>{m.nom || 'Blocs choisis'}</b></span>
@@ -139,7 +139,9 @@ function RapportTraceDialog({ init, onClose }) {
   const modele = { id: modifie ? '' : mid, nom: courant && !modifie ? courant.nom : libre && !courant ? libre.nom : '', blocs, amont, aval, parLot, sansGraphes, colonnesOff: colOff };
   const apercu = () => { const r = rtConstruire(db, R, depart, modele, rtOptsInterface(db, R)); if (!r.ok) { setErr(r); return; } setErr(null); setRap(r); };
   useEffect(() => { if (i0.direct) apercu(); }, []); // 0.171.0-alpha.1 : ouvert depuis une cuve ou un audit
-  const out = useReportOutput(ref, rap ? `oenotrack-${rap.titre}-${todayISO()}` : 'oenotrack-rapport', { orientation: 'paysage' });
+  // 0.183.0-alpha.1 : mise en page du rapport (papier, marges, en-tête répété…) — sans réglage, l'impression d'avant
+  const boiteRef = useRef(null); const mp = useMiseEnPage('rapport', ref, boiteRef, rap ? rap.titre : '', 'paysage', rap ? rap.titre : 'Rapport de traçabilité');
+  const out = useReportOutput(ref, rap ? `oenotrack-${rap.titre}-${todayISO()}` : 'oenotrack-rapport', { orientation: 'paysage', ...mp.sortie });
   const audits = (db.audits || []).filter((a) => a && a.statut !== 'clos');
   const campagne = (id) => { setCid(id); const c = db.campagnes.find((x) => x.id === id); if (c) { setDu(c.debut || ''); setAu(c.fin && c.fin < todayISO() ? c.fin : todayISO()); } };
   const supprimer = (m) => suppr(`Supprimer le modèle « ${m.nom} » ?`, (d) => rtModeleDelete(d, m.id), 'Modèle supprimé.', { corps: 'Les rapports déjà imprimés et les rapports préparés pour un audit ne changent pas.', apres: () => { if (mid === m.id) choisir(M[0]); } });
@@ -208,7 +210,8 @@ function RapportTraceDialog({ init, onClose }) {
         </div>
       ) : (
         <><div className="no-print mb-2 flex flex-wrap items-center gap-2" data-rt-tableaux-periode=""><span className="text-sm text-ink2">Période des tableaux :</span><TabPeriodeChoix T={rtTp} /></div>
-        <div className="fiche-scroll"><div ref={ref} className="report rt-report" data-rt-rapport={rap.type}><RapportTraceRendu rap={rap} perso={{ P: rtTp.P, filtresRef: rtFiltresRef }} /></div></div></>
+        <MiseEnPagePanneau mp={mp} />
+        <div className="fiche-scroll" ref={boiteRef}><MiseEnPageApercu mp={mp}><div ref={ref} className={cx('report rt-report', ...mp.classes)} style={mp.style} data-rt-rapport={rap.type}><RapportTraceRendu rap={rap} noir={mp.noir} perso={{ P: rtTp.P, filtresRef: rtFiltresRef }} /></div></MiseEnPageApercu></div></>
       )}
       {dlg === 'modele' ? <RtModeleSheet def={{ blocs, amont, aval, parLot, sansGraphes, colonnesOff: colOff }} courant={courant} onClose={() => setDlg(null)} onFait={(id) => { setMid(id); rtPrefEcrire({ ...rtPrefLire(), modele: id }); }} /> : null}
       {colBloc ? <RtColonnesSheet bloc={colBloc} depart={depart} modele={modele} off={colOff} setOff={setColOff} onClose={() => setColBloc(null)} /> : null}

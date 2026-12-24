@@ -60,7 +60,7 @@ function ImpressionVisuelle({ cle, titre, sous, nomFichier, rendu, onClose, form
       <div className="mb-3"><FormeChoix value={forme} onChange={setForme} formes={formes} /></div>
       {reglages || null}
       {mp ? <MiseEnPagePanneau mp={mp} /> : null}
-      <div className="fiche-scroll" ref={boite}>{mp ? <div className="imp-apercu" data-imp-apercu="">{rapport}<MiseEnPageReperes calc={mp.calc} /></div> : rapport}</div>
+      <div className="fiche-scroll" ref={boite}>{mp ? <MiseEnPageApercu mp={mp}>{rapport}</MiseEnPageApercu> : rapport}</div>
     </Sheet>
   );
 }

@@ -8,6 +8,7 @@
 function impMesurer(el, reglage, orientationForme) {
   // deux mises en forme à satisfaire : celle du PDF (classe pdf-mode : Arial) et celle de l'impression directe (polices de l'écran)
   const r = impReglageNorm(reglage); el.style.zoom = '1'; const pdf = (oui) => el.classList.toggle('pdf-mode', oui);
+  el.classList.add('imp-mesure'); // les barres de réglage des tableaux (jamais imprimées) ne comptent pas
   const poser = (lpx) => { el.style.width = `${Math.max(120, lpx)}px`; return el.getBoundingClientRect(); };
   let out; pdf(true);
   try {
@@ -23,7 +24,7 @@ function impMesurer(el, reglage, orientationForme) {
       const m = feuilles(z, 0);
       out = { z, echelle: m.s, pages: m.n, tient, format: P.format, orientation: P.orientation, papier: P, largeurPx: lp / z, l: m.l, h: m.h, pagePx: hp / m.s };
     } else {
-      const zd = impTailleDemandee(r); const G = impAfficheGrilles(r.affiche, r.orientation);
+      const zd = impTailleDemandee(r); const G = impAfficheGrilles(r.affiche, r.orientation, r.affichePapier);
       G.forEach((g) => {
         const lp = g.poster[0] * IMP_PX_MM; const hp = g.poster[1] * IMP_PX_MM;
         const a = impAjuster((x) => { const R = poser(lp / x); return R.height * (lp / R.width) <= hp + 0.5; }, IMP_Z_MIN, zd != null ? zd : IMP_Z_AFFICHE_MAX);
@@ -32,10 +33,12 @@ function impMesurer(el, reglage, orientationForme) {
         if (!out || s > out.echelle + 0.004) out = { z: a.z, echelle: s, pages: g.n, tient: a.tient, format: 'A4', orientation: g.feuille, grille: g, largeurPx: lp / a.z, l: R.width, h: R.height };
       });
     }
-  } finally { pdf(false); }
-  // aperçu : à la police de l'écran
-  const R = poser(out.largeurPx); out.lEcran = R.width; out.hEcran = R.height;
-  out.coupes = out.grille ? [] : pdfCuts(el, R, out.pagePx * (R.width / out.l), R.height).slice(1, -1);
+  } finally { pdf(false); el.classList.remove('imp-mesure'); }
+  // aperçu : à la police de l'écran, sans puis avec les barres des tableaux (les coupes sont décalées de celles qui les précèdent)
+  el.classList.add('imp-mesure'); let R = poser(out.largeurPx); out.coupes = out.grille ? [] : pdfCuts(el, R, out.pagePx * (R.width / out.l), R.height).slice(1, -1); el.classList.remove('imp-mesure');
+  R = poser(out.largeurPx); out.lEcran = R.width; out.hEcran = R.height;
+  const barres = Array.from(el.querySelectorAll('.no-print')).filter((x) => !x.parentElement.closest('.no-print')).map((x) => { const b = x.getBoundingClientRect(); return { y: b.top - R.top, h: b.height }; }).filter((b) => b.h > 0);
+  if (barres.length) out.coupes = out.coupes.map((y) => { let dec = 0; barres.forEach((b) => { if (b.y - dec < y) dec += b.h; }); return y + dec; });
   return out;
 }
 // affiche à imprimer directement : une feuille par partie (copie du rapport placée derrière une fenêtre), traits de coupe et repère
@@ -61,37 +64,45 @@ function impAfficheDom(el, c, titre) {
 // réglage en cours, mesure et sorties d'un plan (plan vide : rien — les autres impressions gardent leur comportement)
 // 0.167.0-alpha.1 : ext = { reg, set, contenu } — réglage tenu par un modèle de liste (66n-listes-produits.jsx) ; contenu = ce qui change la mesure
 function useMiseEnPage(plan, ref, boiteRef, forme, orientationForme, titre, ext) {
-  const { db, act, uid } = useApp();
+  const { db, act, uid, confirm } = useApp(); const orig = !!plan && !ext && impOrigine(plan); // 0.183.0-alpha.1 : schémas, listes, rapport — impression d'avant tant que rien n'est réglé
   const equipe = useMemo(() => (plan ? impReglage(db, plan) : null), [db, plan]);
   const [regE, setReg0] = useState(equipe); const reg = ext ? impReglageNorm(ext.reg) : regE; const [calc, setCalc] = useState(null); const [tour, setTour] = useState(0);
-  const suivi = useRef(equipe);
+  const suivi = useRef(equipe); const [touche, setTouche] = useState(false); const actif = !orig || touche || !!(equipe && equipe.enregistre);
   // le réglage de l'équipe a changé (autre appareil, enregistrement) : suivi tant que rien n'a été ajusté ici
   useEffect(() => { if (!plan || ext) return; if (impEgal(reg, suivi.current)) setReg0(equipe); suivi.current = equipe; }, [equipe]);
   const cle = reg ? IMP_CLES.map((k) => reg[k]).join('|') : '';
   useLayoutEffect(() => {
     if (!plan || !ref.current) return;
+    if (!actif) { ref.current.style.width = ''; ref.current.style.zoom = ''; setCalc(null); return; }
     const el = ref.current; const c = impMesurer(el, reg, orientationForme);
     const dispo = boiteRef.current ? boiteRef.current.clientWidth - 2 : 0; c.apercu = dispo > 0 ? Math.min(1, dispo / c.lEcran) : 1;
     el.style.zoom = String(c.apercu);
     setCalc((p) => (p && JSON.stringify(p) === JSON.stringify(c) ? p : c));
-  }, [plan, cle, forme, orientationForme, db, tour, ext ? ext.contenu : '']);
+  }, [plan, cle, forme, orientationForme, db, tour, ext ? ext.contenu : '', actif]);
   // polices chargées après l'ouverture, fenêtre redimensionnée : nouvelle mesure
   useEffect(() => {
     if (!plan) return undefined; let vivant = true; const encore = () => { if (vivant) setTour((x) => x + 1); };
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(encore);
     let ro = null; if (typeof ResizeObserver === 'function' && boiteRef.current) { let l0 = boiteRef.current.clientWidth; ro = new ResizeObserver(() => { const l = boiteRef.current ? boiteRef.current.clientWidth : l0; if (Math.abs(l - l0) > 4) { l0 = l; encore(); } }); ro.observe(boiteRef.current); }
-    return () => { vivant = false; if (ro) ro.disconnect(); };
-  }, [plan]);
+    // tableaux filtrés ou colonnes masquées dans l'aperçu : la hauteur change, nouvelle mesure
+    let ro2 = null; if (orig && actif && typeof ResizeObserver === 'function' && ref.current) { let h0 = ref.current.offsetHeight; ro2 = new ResizeObserver(() => { const h = ref.current ? ref.current.offsetHeight : h0; if (Math.abs(h - h0) > 4) { h0 = h; encore(); } }); ro2.observe(ref.current); }
+    return () => { vivant = false; if (ro) ro.disconnect(); if (ro2) ro2.disconnect(); };
+  }, [plan, actif]);
   if (!plan || !reg) return null;
   const peut = !ext && impPeutEnregistrer(db, uid, plan); const modifie = !ext && !impEgal(reg, equipe);
-  const setReg = (patch) => (ext ? ext.set : setReg0)((x) => impReglageNorm({ ...x, ...patch }));
+  const setReg = (patch) => { if (orig) setTouche(true); (ext ? ext.set : setReg0)((x) => impReglageNorm({ ...x, ...patch })); };
   const enregistrer = () => act((d) => impReglageSet(d, plan, reg, uid), 'Mise en page enregistrée pour toute l’équipe.');
-  const sortie = !calc ? {} : calc.grille
+  // retour à l'impression d'origine : ici seulement, ou pour l'équipe quand un réglage est enregistré
+  const origine = async () => { if (!equipe.enregistre) { setTouche(false); setReg0(equipe); return; } if (await confirm({ title: 'Revenir à l’impression d’origine ?', body: 'La mise en page enregistrée est retirée pour toute l’équipe.', ok: 'Retirer la mise en page', danger: true })) { const r = act((d) => impReglageRetirer(d, plan), 'Mise en page d’origine rétablie.'); if (r && r.ok) { setTouche(false); setReg0(impDefaut()); } } };
+  const marge = impMarge(reg); const nomExpl = (db.entreprise || {}).nom || ''; const T = reg.entete ? impEnteteTextes(titre, nomExpl, fmtDate(todayISO())) : null; const tr9 = (s) => traduireAffiche(s, LANGUE);
+  const feuilleCss = calc ? impFeuilleCss(reg, calc, T ? { haut: [tr9(T.haut[0]), T.haut[1]], bas: tr9(T.bas) } : null, tr9(impPageTexte(1, 2)).split(/\s*[12]\s*/).filter(Boolean)) : '';
+  const base = !actif || !calc ? {} : calc.grille
     ? { orientation: calc.orientation, format: 'imp-affiche', affiche: { grille: calc.grille, titre }, units: (el) => [{ el, pagePt: calc.grille.poster.map((v) => (v * 72) / 25.4), marge: 0, fit: 'page' }], zoneEl: (el) => impAfficheDom(el, calc, titre), zoom: calc.echelle,
-      pageCss: `@page{size:A4 ${calc.orientation === 'paysage' ? 'landscape' : 'portrait'};margin:10mm}.report{width:auto!important;zoom:1!important}` }
-    : { orientation: calc.orientation, format: `imp-${calc.format.toLowerCase()}`, zoom: calc.echelle, units: (el) => [{ el, orientation: calc.orientation, format: calc.format, fit: 'width' }],
-      pageCss: `@page{size:${calc.format} ${calc.orientation === 'paysage' ? 'landscape' : 'portrait'};margin:10mm}.report{width:auto!important;zoom:1!important;border:0!important}@media print{.report{zoom:${Math.round(calc.echelle * 1000) / 1000}!important}}` };
-  return { plan, liste: !!ext, reg, setReg, calc, equipe, peut, modifie, enregistrer, reprendre: () => setReg0(equipe), sortie, classes: impClasses(reg), style: impStyleVars(reg), noir: reg.jeu === 'nb' };
+      pageCss: `@page{size:${calc.grille.papier === 'a3' ? 'A3' : 'A4'} ${calc.orientation === 'paysage' ? 'landscape' : 'portrait'};margin:10mm}.report{width:auto!important;zoom:1!important}` }
+    : { orientation: calc.orientation, format: `imp-${calc.format.toLowerCase()}`, zoom: calc.echelle, units: (el) => [{ el, orientation: calc.orientation, format: calc.format, fit: 'width', marge: marge === IMP_MARGE_MM ? undefined : (marge * 72) / 25.4 }], entete: T,
+      pageCss: `@page{size:${calc.format} ${calc.orientation === 'paysage' ? 'landscape' : 'portrait'};margin:${marge}mm}.report{width:auto!important;zoom:1!important;border:0!important}@media print{.report{zoom:${Math.round(calc.echelle * 1000) / 1000}!important}}` };
+  const sortie = { ...base, ...(feuilleCss ? { feuilleCss } : {}) };
+  return { plan, liste: !!ext, reg, setReg, calc, equipe, peut, modifie, enregistrer, reprendre: () => { setReg0(equipe); if (orig) setTouche(false); }, sortie, orig, actif, origine, classes: actif ? [...impClasses(reg), ...(orig ? ['imp-actif'] : [])] : [], style: actif ? impStyleVars(reg) : {}, noir: actif && reg.jeu === 'nb' };
 }
 function ImpChoix({ label, value, options, onChange, nom }) {
   return (<Group label={label}><div className="imp-choix" role="radiogroup" aria-label={label} data-imp-choix={nom}>
@@ -100,15 +111,17 @@ function ImpChoix({ label, value, options, onChange, nom }) {
 function MiseEnPagePanneau({ mp }) {
   const tel = useTel(); const { reg, setReg, calc } = mp; const affiche = reg.format === 'affiche'; const A = impAlertes(reg, calc, mp.liste);
   const n = reg.feuilles != null ? reg.feuilles : calc && !calc.grille ? calc.pages : 1;
+  const nomListe = mp.liste || mp.plan === 'listes'; const nomPlan = !mp.orig && !mp.liste;
   const pct = calc ? Math.round(calc.echelle * 100) : reg.taille;
   return (
-    <details className="imp-panneau no-print" open={(!tel && !mp.liste) || undefined} data-mise-en-page={mp.plan}>
-      <summary><span>📄 Mise en page</span><span className="imp-resume" data-imp-resume="">{impResumeTexte(calc)}</span>
+    <details className="imp-panneau no-print" open={(!tel && !mp.liste && !mp.orig) || undefined} data-mise-en-page={mp.plan} data-imp-actif={mp.actif ? 'oui' : 'non'}>
+      <summary><span>📄 Mise en page</span><span className="imp-resume" data-imp-resume="">{mp.actif ? impResumeTexte(calc) : 'impression d’origine : changez un réglage pour choisir le papier, les marges ou les couleurs'}</span>
         {mp.modifie ? <Chip tone="warn" data-imp-etat="modifie">modifiée pour cette impression</Chip> : !mp.liste && mp.equipe.enregistre ? <Chip data-imp-etat="equipe">mise en page de l’équipe</Chip> : null}</summary>
       <div className="imp-corps">
         <ImpChoix label="Papier" nom="format" value={reg.format} options={IMP_FORMATS} onChange={(v) => setReg({ format: v })} />
         <ImpChoix label="Sens du papier" nom="orientation" value={reg.orientation} options={IMP_ORIENTATIONS} onChange={(v) => setReg({ orientation: v })} />
         {affiche ? <ImpChoix label="Feuilles de l’affiche" nom="affiche" value={reg.affiche} options={IMP_AFFICHE_FEUILLES.map((k) => ({ id: k, label: `${k} feuilles` }))} onChange={(v) => setReg({ affiche: v })} /> : null}
+        {affiche ? <ImpChoix label="Papier de l’affiche" nom="affichePapier" value={reg.affichePapier || 'a4'} options={IMP_AFFICHE_PAPIERS} onChange={(v) => setReg({ affichePapier: v })} /> : null}
         <Group label="Taille du texte" className="imp-large">
           <div className="imp-choix" role="radiogroup" aria-label="Taille du texte" data-imp-choix="ajustement">
             <Btn size="sm" kind={reg.ajustement === 'feuilles' ? 'primary' : undefined} role="radio" aria-checked={reg.ajustement === 'feuilles'} data-imp-option="ajustement:feuilles" onClick={() => setReg({ ajustement: 'feuilles' })}>{affiche ? 'Au plus grand sur l’affiche' : 'Tenir sur un nombre de feuilles'}</Btn>
@@ -118,7 +131,7 @@ function MiseEnPagePanneau({ mp }) {
             <Btn size="sm" aria-label="Une feuille de moins" disabled={n <= 1} data-imp-feuilles-moins="" onClick={() => setReg({ feuilles: Math.max(1, n - 1) })}>−</Btn>
             <output aria-live="polite"><span translate="no">{n}</span>{' '}<span>feuille(s)</span></output>
             <Btn size="sm" aria-label="Une feuille de plus" disabled={n >= IMP_FEUILLES_MAX} data-imp-feuilles-plus="" onClick={() => setReg({ feuilles: Math.min(IMP_FEUILLES_MAX, n + 1) })}>＋</Btn>
-            {reg.feuilles != null ? <Btn size="sm" data-imp-feuilles-auto="" onClick={() => setReg({ feuilles: null })}>Taille normale</Btn> : <span className="help">{mp.liste ? 'taille normale du texte : la liste prend les feuilles qu’il lui faut' : 'taille normale du texte : le plan prend les feuilles qu’il lui faut'}</span>}
+            {reg.feuilles != null ? <Btn size="sm" data-imp-feuilles-auto="" onClick={() => setReg({ feuilles: null })}>Taille normale</Btn> : <span className="help">{!nomPlan && !nomListe ? 'taille normale du texte : l’impression prend les feuilles qu’il lui faut' : nomListe ? 'taille normale du texte : la liste prend les feuilles qu’il lui faut' : 'taille normale du texte : le plan prend les feuilles qu’il lui faut'}</span>}
           </div> : null}
           {reg.ajustement === 'taille' ? <div className="imp-taille mt-2">
             <input type="range" min={IMP_TAILLE_MIN} max={IMP_TAILLE_MAX} step="1" value={reg.taille} aria-label="Taille du texte, en pour cent" data-imp-taille="" onChange={(e) => setReg({ taille: Number(e.target.value) })} />
@@ -126,6 +139,15 @@ function MiseEnPagePanneau({ mp }) {
             <Btn size="sm" disabled={reg.taille === 100} onClick={() => setReg({ taille: 100 })}>100 %</Btn>
           </div> : null}
         </Group>
+        {affiche ? null : <Group label="Marges">
+          <div className="imp-taille"><input type="range" min={IMP_MARGE_MIN} max={IMP_MARGE_MAX} step="1" value={reg.marge != null ? reg.marge : IMP_MARGE_MM} aria-label="Marges, en millimètres" data-imp-marge="" onChange={(e) => setReg({ marge: Number(e.target.value) })} />
+            <output className="font-bold">{`${reg.marge != null ? reg.marge : IMP_MARGE_MM} mm`}</output></div>
+          {reg.entete && impMarge(reg) !== (reg.marge != null ? reg.marge : IMP_MARGE_MM) ? <span className="help">{`En-tête et pied répétés : ${IMP_MARGE_ENTETE} mm au moins.`}</span> : null}
+        </Group>}
+        {affiche ? null : <Group label="En-tête et pied sur chaque feuille">
+          <span data-imp-entete={reg.entete ? 'oui' : 'non'}><Check checked={!!reg.entete} onChange={(v) => setReg({ entete: v })} label="Répéter le titre, l’exploitation, la date et le n° de page" /></span>
+          {reg.entete ? <span className="help">Toujours écrits dans le PDF ; à l’impression directe, avec Chrome et Edge récents.</span> : null}
+        </Group>}
         <ImpChoix label="Couleurs" nom="jeu" value={reg.jeu} options={IMP_JEUX} onChange={(v) => setReg({ jeu: v })} />
         <Group label="Couleur d’accent">
           {reg.jeu === 'nb' ? <span className="help">Sans couleur d’accent en noir et blanc.</span> : <div className="imp-couleur">
@@ -137,12 +159,18 @@ function MiseEnPagePanneau({ mp }) {
         {affiche ? <p className="help imp-large" data-imp-affiche-aide="">Affiche : imprimez à 100 %, sans « ajuster à la page ». Coupez sur les traits, puis collez les feuilles en les faisant se recouvrir de 10 mm jusqu’aux tirets ; chaque feuille porte son repère (ligne et colonne).</p> : null}
         {mp.liste ? null : <div className="imp-large flex flex-wrap items-center gap-2">
           {mp.peut ? <Btn kind={mp.modifie ? 'primary' : undefined} size="sm" disabled={!mp.modifie && mp.equipe.enregistre} data-imp-enregistrer="" onClick={mp.enregistrer}>💾 Enregistrer pour l’équipe</Btn> : null}
-          {mp.modifie ? <Btn size="sm" data-imp-reprendre="" onClick={mp.reprendre}>↺ Reprendre la mise en page de l’équipe</Btn> : null}
-          {!mp.peut ? <span className="help" data-imp-lecture="">Vos choix servent à cette impression seulement : la mise en page de l’équipe s’enregistre avec le droit de modifier ce plan.</span> : null}
+          {mp.orig && mp.actif && (!mp.equipe.enregistre || mp.peut) ? <Btn size="sm" data-imp-origine="" onClick={mp.origine}>↺ Impression d’origine</Btn> : null}
+          {mp.modifie && (!mp.orig || mp.equipe.enregistre) ? <Btn size="sm" data-imp-reprendre="" onClick={mp.reprendre}>↺ Reprendre la mise en page de l’équipe</Btn> : null}
+          {!mp.peut && mp.orig ? <span className="help" data-imp-lecture="">{mp.plan === 'listes' ? 'Vos choix servent à cette impression seulement : la mise en page des listes s’enregistre pour l’équipe avec le droit de modifier les paramètres.' : mp.plan === 'rapport' ? 'Vos choix servent à cette impression seulement : la mise en page des rapports s’enregistre pour l’équipe avec le droit de modifier la traçabilité.' : 'Vos choix servent à cette impression seulement : la mise en page des schémas s’enregistre pour l’équipe avec le droit de modifier le plan de vinification ou les opérations.'}</span> : null}
+          {!mp.peut && !mp.orig ? <span className="help" data-imp-lecture="">Vos choix servent à cette impression seulement : la mise en page de l’équipe s’enregistre avec le droit de modifier ce plan.</span> : null}
         </div>}
       </div>
     </details>
   );
+}
+// aperçu à l'échelle (mise en page active) ou rapport tel quel (impression d'origine) : même élément, pour ne pas refaire le rapport
+function MiseEnPageApercu({ mp, children }) {
+  return <div className={mp.actif ? 'imp-apercu' : undefined} data-imp-apercu={mp.actif ? '' : undefined}>{children}{mp.actif ? <MiseEnPageReperes calc={mp.calc} /> : null}</div>;
 }
 // repères de l'aperçu : feuilles suivantes (tirets), parties d'une affiche
 function MiseEnPageReperes({ calc }) {

@@ -70,6 +70,28 @@ async function svgToPng(svgEl, scale = 2) {
   return c.toDataURL('image/png');
 }
 
+// 0.183.0-alpha.1 : image en niveaux de gris (impression en noir et blanc : le filtre de la page n'atteint pas le PDF) ; illisible → telle quelle
+async function pdfImageGrise(src) {
+  try {
+    const img = new Image(); await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = src; });
+    const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight; const g = c.getContext('2d'); g.drawImage(img, 0, 0);
+    const D = g.getImageData(0, 0, c.width, c.height); const p = D.data;
+    for (let i = 0; i < p.length; i += 4) { const v = Math.round(0.2126 * p[i] + 0.7152 * p[i + 1] + 0.0722 * p[i + 2]); p[i] = v; p[i + 1] = v; p[i + 2] = v; }
+    g.putImageData(D, 0, 0); return c.toDataURL('image/png');
+  } catch (e) { return src; }
+}
+// en-tête et pied répétés sur chaque feuille du PDF, avec le n° de page (textes : impEnteteTextes)
+function pdfEntetes(doc, L, F, T) {
+  const P = doc.getPages(); const gris = L.rgb(0.33, 0.33, 0.33); const lg = typeof LANGUE === 'string' ? LANGUE : 'fr'; const t9 = (s) => pdfSafe(traduireAffiche(s, lg)); const x0 = 10 * (72 / 25.4);
+  P.forEach((page, i) => {
+    const { width: w, height: h } = page.getSize(); const z = 7.5; const l = (s) => F.r.widthOfTextAtSize(s, z); const couper = (s, max) => { let v = s; while (v.length > 4 && l(v) > max) v = `${v.slice(0, -4)}...`; return v; };
+    const g = couper(t9(T.haut[0]), w * 0.6); const d = couper(pdfSafe(T.haut[1]), w * 0.3); const n = t9(impPageTexte(i + 1, P.length)); const yh = h - 20; const yb = 14;
+    page.drawText(g, { x: x0, y: yh, size: z, font: F.r, color: gris }); if (d) page.drawText(d, { x: w - x0 - l(d), y: yh, size: z, font: F.r, color: gris });
+    page.drawText(t9(T.bas), { x: x0, y: yb, size: z, font: F.r, color: gris }); page.drawText(n, { x: w - x0 - l(n), y: yb, size: z, font: F.r, color: gris });
+    page.drawLine({ start: { x: x0, y: yh - 4 }, end: { x: w - x0, y: yh - 4 }, thickness: 0.4, color: gris });
+  });
+}
+
 /* Points de coupure entre pages : bas de lignes de tableaux, de titres, de paragraphes ; sauts forcés avant .pdf-break */
 function pdfCuts(root, R0, pageH, H) {
   const rel = (el) => { const r = el.getBoundingClientRect(); return { top: r.top - R0.top, bottom: r.bottom - R0.top }; };
@@ -136,10 +158,10 @@ async function drawUnit(doc, L, F, unit) {
   }
   const font = (w) => (w.mono ? (w.bold ? F.mb : F.m) : w.bold ? (w.ital ? F.bi : F.b) : (w.ital ? F.i : F.r));
   const imgCache = new Map();
-  const embed = async (src) => {
-    if (imgCache.has(src)) return imgCache.get(src);
+  const embed = async (src0, gris) => {
+    const k = gris ? `gris:${src0}` : src0; if (imgCache.has(k)) return imgCache.get(k); const src = gris ? await pdfImageGrise(src0) : src0;
     let im = null; try { im = /^data:image\/jpe?g/i.test(src) ? await doc.embedJpg(src) : /^data:image\/png/i.test(src) ? await doc.embedPng(src) : null; } catch (e) { im = null; }
-    imgCache.set(src, im); return im;
+    imgCache.set(k, im); return im;
   };
   const svgPng = new Map(); for (const sv of svgs) { try { svgPng.set(sv, await svgToPng(sv.el, unit.svgScale || 2.5)); } catch (e) { svgPng.set(sv, null); } }
   for (let k = 0; k < cuts.length - 1; k += 1) {
@@ -152,7 +174,7 @@ async function drawUnit(doc, L, F, unit) {
       page.drawRectangle({ x: X(b.box.x), y: Y(bot), width: b.box.w * s, height: (bot - top) * s, color: C(b.bg) });
     }
     for (const im of imgs) {
-      if (!inside(im.box)) continue; const e = await embed(im.el.currentSrc || im.el.src); if (!e) continue;
+      if (!inside(im.box)) continue; const e = await embed(im.el.currentSrc || im.el.src, /grayscale\((?!0)/.test(getComputedStyle(im.el).filter || '')); if (!e) continue;
       const nw = im.el.naturalWidth || e.width, nh = im.el.naturalHeight || e.height; const k2 = Math.min(im.box.w / nw, im.box.h / nh);
       const w = nw * k2, h = nh * k2; const ox = im.box.x + (im.box.w - w) / 2, oy = im.box.y + (im.box.h - h) / 2;
       page.drawImage(e, { x: X(ox), y: Y(oy + h), width: w * s, height: h * s });
@@ -191,6 +213,7 @@ async function htmlToPdfFabriquer(units, meta = {}) {
   const S = L.StandardFonts;
   const F = { r: await doc.embedFont(S.Helvetica), b: await doc.embedFont(S.HelveticaBold), i: await doc.embedFont(S.HelveticaOblique), bi: await doc.embedFont(S.HelveticaBoldOblique), m: await doc.embedFont(S.Courier), mb: await doc.embedFont(S.CourierBold) };
   for (const u of units) await drawUnit(doc, L, F, u);
+  if (meta.entete) pdfEntetes(doc, L, F, meta.entete);
   const fin = (d) => { d.setTitle(pdfSafe(meta.title || 'Œnotrack')); d.setCreator('Œnotrack'); d.setProducer('Œnotrack'); d.setAuthor(pdfSafe(meta.author || 'Œnotrack')); return d.save(); };
   if (meta.affiche) return fin(await pdfAffiche(L, await doc.save(), meta.affiche));
   return fin(doc);
@@ -201,7 +224,7 @@ async function htmlToPdfFabriquer(units, meta = {}) {
 async function pdfAffiche(L, octets, A) {
   const g = A.grille; const mm = 72 / 25.4; const src = await L.PDFDocument.load(octets); const sp = src.getPage(0); const { width: SW, height: SH } = sp.getSize();
   const out = await L.PDFDocument.create(); const F = await out.embedFont(L.StandardFonts.Helvetica); const gris = L.rgb(0.25, 0.25, 0.25);
-  const [PW, PH] = g.feuille === 'portrait' ? [595.28, 841.89] : [841.89, 595.28]; const o = (IMP_MARGE_MM + IMP_BANDE_MM) * mm; const fl = g.fen[0] * mm; const fh = g.fen[1] * mm; const rec = IMP_RECOUVREMENT_MM * mm;
+  const [pl, pht] = g.papier === 'a3' ? [841.89, 1190.55] : [595.28, 841.89]; const [PW, PH] = g.feuille === 'portrait' ? [pl, pht] : [pht, pl]; const o = (IMP_MARGE_MM + IMP_BANDE_MM) * mm; const fl = g.fen[0] * mm; const fh = g.fen[1] * mm; const rec = IMP_RECOUVREMENT_MM * mm;
   for (const t of impAfficheTuiles(g)) {
     const page = out.addPage([PW, PH]); const x0 = t.x * mm; const y0 = t.y * mm;
     const bb = { left: x0, right: Math.min(SW, x0 + fl), top: SH - y0, bottom: Math.max(0, SH - y0 - fh) };
@@ -218,17 +241,17 @@ async function pdfAffiche(L, octets, A) {
   return out;
 }
 // Fabrique le PDF (en police proche d'Arial pour un placement exact) : octets du fichier, ou null (message déjà affiché)
-async function pdfOctets({ units, title, author, toast, root, affiche }) {
+async function pdfOctets({ units, title, author, toast, root, affiche, entete }) {
   const host = root || (units[0] && units[0].el); if (host) host.classList.add('pdf-mode');
   await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
   let bytes;
-  try { bytes = await htmlToPdf(units, { title, author, affiche }); } catch (e) { if (host) host.classList.remove('pdf-mode'); toast(`Création du PDF impossible : ${e.message}`, 'bad'); return null; }
+  try { bytes = await htmlToPdf(units, { title, author, affiche, entete }); } catch (e) { if (host) host.classList.remove('pdf-mode'); toast(`Création du PDF impossible : ${e.message}`, 'bad'); return null; }
   if (host) host.classList.remove('pdf-mode');
   return bytes;
 }
 // « ⬇ PDF » : le PDF est proposé à l'enregistrement (à envoyer, archiver ou imprimer plus tard)
-async function printPdf({ units, filename, title, author, toast, root, affiche }) {
-  const bytes = await pdfOctets({ units, title, author, toast, root, affiche }); if (!bytes) return false;
+async function printPdf({ units, filename, title, author, toast, root, affiche, entete }) {
+  const bytes = await pdfOctets({ units, title, author, toast, root, affiche, entete }); if (!bytes) return false;
   const r = await saveFile(filename, new Blob([bytes], { type: 'application/pdf' }), 'application/pdf');
   if (r.ok) { toast('PDF enregistré.'); return true; }
   if (!r.declined) toast(failMsg(r), 'bad');
@@ -252,6 +275,9 @@ function imprimerZone(els, o = {}) {
       c.querySelectorAll('canvas').forEach((cv, i) => { try { const img = document.createElement('img'); img.src = src[i].toDataURL('image/png'); img.style.cssText = cv.style.cssText; img.style.width = `${src[i].clientWidth || src[i].width}px`; cv.replaceWith(img); } catch (e) { /* dessin non copiable */ } });
       zone.appendChild(c);
     });
+    // 0.183.0-alpha.1 : marges réglées, en-tête et pied répétés, affiche en A3 → page fabriquée pour cette impression, en fin de page
+    // (Chromium ne retient une règle @page nommée que placée après les feuilles de style de l'application)
+    let feuille = null; if (o.feuilleCss) { feuille = document.createElement('style'); feuille.textContent = `${o.feuilleCss}@media print{html.impression-zone #zone-impression.zone-libre{page:implibre!important}}`; zone.classList.add('zone-libre'); document.body.appendChild(feuille); }
     document.body.appendChild(zone); const html = document.documentElement; html.classList.add('impression-zone');
     const titre0 = document.title; if (o.titre) document.title = o.titre; // nom proposé par « Enregistrer au format PDF »
     let lance = false; let fini = false;
@@ -259,7 +285,7 @@ function imprimerZone(els, o = {}) {
     const fin = () => {
       if (fini) return; fini = true;
       window.removeEventListener('beforeprint', avant); window.removeEventListener('afterprint', apres); window.removeEventListener('focus', retour);
-      zone.remove(); html.classList.remove('impression-zone'); document.title = titre0; _impressionEnCours = null; res(lance ? 'imprime' : 'bloque');
+      if (feuille) feuille.remove(); zone.remove(); html.classList.remove('impression-zone'); document.title = titre0; _impressionEnCours = null; res(lance ? 'imprime' : 'bloque');
     };
     const apres = () => setTimeout(fin, 400);
     const retour = () => setTimeout(fin, 800);
@@ -273,8 +299,8 @@ function imprimerZone(els, o = {}) {
   return _impressionEnCours;
 }
 // impression impossible dans cette vue : le PDF à la place (partagé sur téléphone si possible : Partager › Imprimer)
-async function pdfRepli({ units, filename, title, author, toast, root, affiche }) {
-  const bytes = await pdfOctets({ units, title, author, toast, root, affiche }); if (!bytes) return false;
+async function pdfRepli({ units, filename, title, author, toast, root, affiche, entete }) {
+  const bytes = await pdfOctets({ units, title, author, toast, root, affiche, entete }); if (!bytes) return false;
   try {
     const f = typeof File === 'function' ? new File([bytes], filename, { type: 'application/pdf' }) : null;
     if (f && navigator.canShare && navigator.share && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '') && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title }); return true; }
