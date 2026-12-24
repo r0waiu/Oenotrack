@@ -36,12 +36,18 @@ function BlocageConfirmerSheet({ db, usages, onClose, onConfirmer }) {
   </Sheet>);
 }
 // pastille d'un élément bloqué (rien sinon)
-function BlocageChip({ kind, id }) { const { db } = useApp(); const b = blocageDe(db, kind, id); return b ? <Chip tone="bad" title={b.motif} data-blocage-chip={id}>🔒 bloqué</Chip> : null; }
+// 0.198.0-alpha.1 (audit E-M5) : la pastille ouvre « Lever le blocage » ; bouton = « 🔒 Bloquer… » quand rien n'est bloqué (fiche d'un lot, d'un lot fini)
+function BlocageChip({ kind, id, bouton }) {
+  const { db } = useApp(); const lect = useLectureSeule('trace'); const [ouvert, setOuvert] = useState(false); const b = blocageDe(db, kind, id); const stop = (e) => e.stopPropagation();
+  const fiche = ouvert ? <span onClick={stop}>{b ? <LeverSheet b={b} onClose={() => setOuvert(false)} /> : <BloquerSheet items={[{ kind, id }]} titre={`Bloquer ${blocNom(db, kind, id)}`} onClose={() => setOuvert(false)} />}</span> : null;
+  if (b) return <>{lect ? <Chip tone="bad" title={b.motif} data-blocage-chip={id}>🔒 bloqué</Chip> : <button type="button" className="chip chip-bad" title={b.motif} onClick={(e) => { stop(e); setOuvert(true); }} data-blocage-chip={id} data-blocage-lever-ouvrir="">🔒 bloqué</button>}{fiche}</>;
+  return bouton && !lect ? <><Btn size="sm" kind="ghost" onClick={(e) => { stop(e); setOuvert(true); }} title="Avertir avant toute expédition ou tout emploi de ce lot" data-blocage-ouvrir={id}>🔒 Bloquer…</Btn>{fiche}</> : null;
+}
 // bloquer des éléments, avec leur motif
-function BloquerSheet({ items, rappelId, motif0, onClose }) {
+function BloquerSheet({ items, rappelId, motif0, titre, onClose }) {
   const { db, uid } = useApp(); const actF = useActFiche(); const [motif, setMotif] = useState(motif0 || ''); const libres = items.filter((i) => !blocageDe(db, i.kind, i.id)); const [sel, setSel] = useState(() => libres.map((i) => `${i.kind}|${i.id}`));
   const ok = () => { const L = libres.filter((i) => sel.includes(`${i.kind}|${i.id}`)); const r = actF((d) => blocagePoser(d, L, motif, { uid, rappelId }), `${L.length} lot(s) bloqué(s).`); if (r && r.ok) onClose(); };
-  return (<Sheet title="Bloquer ce qui reste" sub="Une expédition ou un emploi demandera une confirmation" onClose={onClose} footer={<><Btn onClick={onClose}>Annuler</Btn><Btn kind="primary" onClick={ok} data-bloquer-ok="">🔒 Bloquer</Btn></>}>
+  return (<Sheet title={titre || 'Bloquer ce qui reste'} sub="Une expédition ou un emploi demandera une confirmation" onClose={onClose} footer={<><Btn onClick={onClose}>Annuler</Btn><Btn kind="primary" onClick={ok} data-bloquer-ok="">🔒 Bloquer</Btn></>}>
     <div className="space-y-3" data-bloquer={libres.length}>
       <Field label="Motif" champ="motif"><TI value={motif} onChange={setMotif} aria-label="Motif du blocage" data-bloquer-motif="" maxLength={BLOC_MOTIF_MAX} placeholder="ex. rappel du fournisseur, résultat d’analyse attendu…" /></Field>
       <Group label="Lots à bloquer" champ="items"><div className="space-y-1">{libres.map((i) => { const k = `${i.kind}|${i.id}`; return <div key={k} data-bloquer-item={k}><Check checked={sel.includes(k)} onChange={(v) => setSel((S) => (v ? [...S, k] : S.filter((y) => y !== k)))} label={<span><b translate="no">{blocNom(db, i.kind, i.id)}</b> · <span>{BLOC_KINDS[i.kind]}</span></span>} /></div>; })}</div></Group>

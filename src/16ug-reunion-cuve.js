@@ -80,3 +80,12 @@ function reunionTexte(db, c) {
   if (c.mode === 'garde') return `Mélange de ${c.sources.map((s) => n(s.lotId)).join(' + ')} : même n° que le lot de cuve (${c.code}).`;
   return `Mélange de ${c.sources.map((s) => n(s.lotId)).join(' + ')}.`;
 }
+// 0.198.0-alpha.1 (audit E-C1) : ce qui distingue les vins qui seront réunis — couleur, moût ou vin, appellation (jamais un refus)
+function reunionDifferences(db, R, c) {
+  if (!c || c.mode === 'sous_lot' || (c.sources || []).length < 2) return []; const L = c.sources.map((s) => (R && R.lots && R.lots[s.lotId]) || (db.lots || []).find((l) => l && l.id === s.lotId)).filter(Boolean); const out = [];
+  const coul = uniq(L.map((l) => l.couleur).filter(Boolean)); if (coul.length > 1) out.push(`Couleurs différentes : ${coul.map((x) => couleurLabel(db, x).toLowerCase()).join(' et ')}.`);
+  const ph = uniq(L.map((l) => (stadePhase(db, l.stade) === 'mout' ? 'mout' : 'vin'))); if (ph.length > 1) out.push('Un moût et un vin.');
+  const app = (l) => { try { const A = lotAppellations(db, R, l.id).filter((x) => x.appId).sort((a, b) => num(b.part) - num(a.part)); return A.length ? A[0].label : ''; } catch (e) { return ''; } };
+  const A = uniq(L.map(app).filter(Boolean)); if (A.length > 1) out.push(`Appellations différentes : ${A.join(' et ')}.`);
+  return out;
+}

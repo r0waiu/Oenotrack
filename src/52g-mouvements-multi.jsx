@@ -7,8 +7,8 @@
    Moteur : 16je-operations-liees.js. */
 
 // choix de plusieurs contenants à la fois (douze fûts à remplir, dix fûts à vider)
-function MouvContsSheet({ db, Rd, mode, exclus, onOk, onClose }) {
-  const [q, setQ] = useState(''); const [sel, setSel] = useState([]); const [vides, setVides] = useState(mode === 'vers');
+function MouvContsSheet({ db, Rd, mode, exclus, ouillage, onOk, onClose }) {
+  const [q, setQ] = useState(''); const [sel, setSel] = useState([]); const [vides, setVides] = useState(mode === 'vers' && !ouillage); // 0.198.0-alpha.1 (audit E-M8) : un fût à ouiller n'est jamais vide
   const ex = new Set(exclus || []);
   const lignes = useMemo(() => {
     if (mode === 'vers') return contenantsTries(db, db.contenants.filter((c) => c.statut !== 'archive' && !ex.has(c.id))).map((c) => { const v = remplirContenu(Rd, c.id); return { id: c.id, nom: c.nom, info: `${fmtL(v)} / ${fmtL(c.volMax)}`, vide: !(v > 0.5) }; });
@@ -32,7 +32,7 @@ function MouvContsSheet({ db, Rd, mode, exclus, onOk, onClose }) {
   );
 }
 
-function MouvsAutres({ db, Rd, type, f, setF, lignesB, sim, lecture, principalKo, RdDe, pieces, setPieces }) {
+function MouvsAutres({ db, Rd, type, ouillage, f, setF, lignesB, sim, lecture, principalKo, RdDe, pieces, setPieces }) {
   const M = Array.isArray(f.mouvs) ? f.mouvs : []; const [choix, setChoix] = useState(null); const [msg, setMsg] = useState('');
   // 0.173.0-alpha.1 : date et heure propres à chaque mouvement ; volumes et cuves lus à la date de la ligne
   const TD = useLignesDatees(f, M); const RdM = (m) => (RdDe ? RdDe(ligneDate(f, m)) : Rd);
@@ -75,7 +75,7 @@ function MouvsAutres({ db, Rd, type, f, setF, lignesB, sim, lecture, principalKo
               : <PortionSelect db={db} Rd={RL} value={m.portionId} onChange={(v) => { const q = RL.portions[v]; maj(m.cle, { portionId: v, ...(m.lie === 'dest' && q && !hasNum(m.volL) ? { volL: String(r2(q.vol)) } : {}) }, true); }} placeholder="Source (cuve · lot)…" />}</td>
             <td style={{ minWidth: 180 }}><span className="tc-l">Destination</span>{m.lie === 'dest'
               ? <span className="flex flex-wrap items-center gap-1 text-sm"><span translate={dst ? 'no' : undefined}>{dst ? contName(db, dst) : 'même destination'}</span>{lecture ? null : <Btn size="sm" kind="ghost" onClick={() => maj(m.cle, { lie: '', destId: f.destId || '' })} title="Choisir une autre destination pour ce mouvement" aria-label={`Changer la destination du mouvement ${i + 2}`}>✎</Btn>}</span>
-              : <SI value={m.destId} onChange={(v) => maj(m.cle, { destId: v }, true)} placeholder="Destination…" options={contOptions(db)} disabled={lecture} aria-label={`Destination du mouvement ${i + 2}`} />}</td>
+              : <SI value={m.destId} onChange={(v) => maj(m.cle, { destId: v }, true)} placeholder="Destination…" options={contOptions(db, false, RL)} disabled={lecture} aria-label={`Destination du mouvement ${i + 2}`} />}</td>
             {TD.actif ? <DateLigneCellules f={f} x={m} onChange={(v) => maj(m.cle, v)} lecture={lecture} nom={titre} i={i} absent={!!src && !p} /> : null}
             <td style={{ minWidth: 130 }}><span className="tc-l">Volume repris (hL)</span><span className="flex items-center gap-1"><VI value={m.volL === undefined || m.volL === null ? '' : String(m.volL)} onChange={(v) => maj(m.cle, { volL: v })} disabled={lecture} aria-label={`Volume repris, mouvement ${i + 2}`} data-mouv-vol={i} />
               {lecture ? null : <Btn size="sm" kind="ghost" disabled={!src || !dst} onClick={() => { const r = mouvVolPropose(db, RL, { ...f, mouvs: M.map((z) => (z.cle === m.cle ? { ...z, volL: '' } : z)) }, i); if (r.volL) maj(m.cle, { volL: r.volL }); }} title="Remplir ce contenant (place libre), sans dépasser ce qui reste de la source" aria-label={`Remplir la destination du mouvement ${i + 2}`} data-mouv-plein={i}>⤒</Btn>}</span></td>
@@ -96,7 +96,7 @@ function MouvsAutres({ db, Rd, type, f, setF, lignesB, sim, lecture, principalKo
         {msg ? <span className="text-sm text-ink2" role="status" data-mouv-resultat="">{msg}</span> : null}
       </div> : null}
       {M.length ? <p className="help">Un mouvement est enregistré par ligne, dans l’ordre, avec les mêmes contrôles qu’une saisie mouvement par mouvement ; ils restent reliés (correction, annulation et fiche à imprimer en une fois). Les intrants saisis plus bas sont ajoutés dans chaque contenant de destination à la même dose.</p> : null}
-      {choix ? <MouvContsSheet db={db} Rd={Rd} mode={choix} exclus={choix === 'vers' ? [...dejaDests, (Rd.portions[f.portionId] || {}).contenantId].filter(Boolean) : dejaSrc} onClose={() => setChoix(null)}
+      {choix ? <MouvContsSheet db={db} Rd={Rd} mode={choix} ouillage={ouillage} exclus={choix === 'vers' ? [...dejaDests, (Rd.portions[f.portionId] || {}).contenantId].filter(Boolean) : dejaSrc} onClose={() => setChoix(null)}
         onOk={(ids) => { if (choix === 'vers') ajouter('source', ids.map((cid) => ({ destId: cid }))); else ajouter('dest', ids.map((pid) => ({ portionId: pid, volL: Rd.portions[pid] ? String(r2(Rd.portions[pid].vol)) : '' }))); }} /> : null}
     </div>
   );
@@ -105,7 +105,7 @@ function MouvsAutres({ db, Rd, type, f, setF, lignesB, sim, lecture, principalKo
 // filtration, centrifugation, froid : le vin traité part dans un autre contenant (facultatif)
 function EnvoiChamps({ db, Rd, f, upd, lecture }) {
   const p = f.portionId ? Rd.portions[f.portionId] : null; const pertes = sum(Array.isArray(f.pertes) ? f.pertes : [], (x) => num(x.volL)); const reste = p ? Math.max(0, p.vol - pertes) : 0;
-  const options = [{ value: '', label: 'Le vin reste dans son contenant' }, ...contOptions(db).filter((o) => !p || o.value !== p.contenantId)];
+  const options = [{ value: '', label: 'Le vin reste dans son contenant' }, ...contOptions(db, false, Rd).filter((o) => !p || o.value !== p.contenantId)];
   return (
     <div className="grid gap-2" data-envoi={f.envoiDestId ? '1' : '0'}>
       <div className="grid2">

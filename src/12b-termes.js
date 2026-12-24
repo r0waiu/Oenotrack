@@ -121,3 +121,22 @@ function termesMigrer047(out) {
   s.termes047 = { version: APP_VERSION, le: new Date().toISOString(), changements: ch };
   return out;
 }
+
+/* ---------- 0.198.0-alpha.1 (audit E-M1) : densité d'un relevé ----------
+   « 1045 » lu sur le densimètre (g/L) est compris 1,045 ; hors de 0,900 à 1,300, la valeur est refusée sous son champ. */
+function densiteLire(v) {
+  if (!hasNum(v)) return { ok: true, valeur: null, converti: false }; let x = num(v); const converti = x >= 900 && x <= 1300; if (converti) x = Math.round(x * 10) / 10000;
+  return { ok: x >= 0.9 && x <= 1.3, valeur: x, converti };
+}
+const densiteRefus = (v) => `Densité « ${v} » impossible : attendue entre 0,900 et 1,300 (ou de 900 à 1300 lue sur le densimètre).`;
+// bornes physiques des résultats d'analyse (jamais un avis sur le vin : seulement une faute de frappe)
+const ANALYSE_BORNES = { ph: [1, 9], tap: [0, 40], tav: [0, 96], at: [0, 60], av: [0, 20], densite: [0.7, 1.7], dbase: [0.7, 1.7], dmix: [0.7, 1.7], temp: [-10, 80], sucres: [0, 1000], malique: [0, 30], so2l: [0, 2000], so2t: [0, 5000] };
+// valeurs impossibles parmi celles qui sont nouvelles ou changées : premier refus, ou '' (la densité lue sur le densimètre est convertie sur place)
+function analyseBornesControle(db, valeurs, avant) {
+  for (const k of Object.keys(valeurs || {})) {
+    const b = ANALYSE_BORNES[k]; if (!b || (avant && num(avant[k]) === num(valeurs[k]) && hasNum(avant[k]))) continue;
+    if (['densite', 'dbase', 'dmix'].includes(k)) { const d = densiteLire(valeurs[k]); if (d.converti) valeurs[k] = d.valeur; }
+    if (num(valeurs[k]) < b[0] || num(valeurs[k]) > b[1]) { const p = (db.analysesParams || []).find((x) => x && x.id === k) || {}; return `${p.nom || k} : la valeur ${fmt(valeurs[k], 2)} est impossible, vérifiez la virgule.`; }
+  }
+  return '';
+}

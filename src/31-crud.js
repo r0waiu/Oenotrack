@@ -820,6 +820,7 @@ function analyseSave(db, s, id) {
   if (isLocked(db, s.date)) return fail('Cette date appartient à une campagne figée.', { champ: 'date' });
   const valeurs = {}; Object.keys(s.valeurs || {}).forEach((k) => { if (hasNum(s.valeurs[k])) valeurs[k] = num(s.valeurs[k]); });
   if (!Object.keys(valeurs).length) return fail('Saisissez au moins une valeur.', { champ: 'valeurs' });
+  { const m = analyseBornesControle(db, valeurs, old0 && old0.valeurs); if (m) return fail(m, { champ: 'valeurs' }); } // 0.198.0-alpha.1 (audit E-M1)
   const item = { date: s.date, lotId: s.lotId || '', contenantId: s.prepId ? '' : (s.contenantId || ''), modeleId: s.modeleId || '', valeurs, notes: s.notes || '' };
   if (s.prepId) { if (!(getR(db).preps || {})[s.prepId]) return fail('Préparation introuvable.', { champ: 'lotId' }); item.prepId = s.prepId; item.lotId = ''; } else if (id) item.prepId = undefined;
   if (essai && !s.prepId && !s.lotId) { item.lotId = ''; item.contenantId = ''; item.fictifId = essai.fictifId || undefined; item.degId = essai.degId || undefined; item.degEchId = essai.degEchId || undefined; }
