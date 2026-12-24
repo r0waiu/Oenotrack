@@ -455,6 +455,8 @@ function replay(db, upTo, opts) {
     }
     } catch (e) { warn(op, `Opération illisible, ignorée en partie au rejeu (${String((e && e.message) || e).slice(0, 120)}) : à corriger ou supprimer.`); (R.illisibles = R.illisibles || []).push(op.id); }
     if (evAvant) evenementsOp(R, op, evAvant);
+    // 0.189.0-alpha.1 : état relevé après chaque opération (comptes par produit et par site, 25f-registres-exiges.js) ; jamais avec un état gardé par getR
+    if (opts && opts.apresOp) opts.apresOp(op, R);
   }
   const pa = Object.values(R.portions);
   R.lotVol = {}; pa.forEach((p) => { R.lotVol[p.lotId] = (R.lotVol[p.lotId] || 0) + p.vol; });

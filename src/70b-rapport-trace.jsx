@@ -101,7 +101,7 @@ function RtAuditSheet({ rap, def, aid0, onClose }) {
   return (<Sheet title="Ajouter aux pièces d’un audit" sub={rap.titre} onClose={() => onClose(false)} footer={<><Btn onClick={() => onClose(false)}>Annuler</Btn><Btn kind="primary" disabled={!aid} onClick={ok} data-rt-audit-ok="">Ajouter aux pièces</Btn></>}>
     <div className="space-y-2" data-rt-audit-choix="">
       {A.length ? A.map((a) => <label key={a.id} className="flex cursor-pointer items-center gap-2 py-1 text-sm"><input type="radio" name="rt-audit" checked={aid === a.id} onChange={() => setAid(a.id)} data-rt-audit-id={a.id} /><span translate="no">{a.nom}</span><span className="text-xs text-ink2">{fmtDate(a.debut)} – {fmtDate(a.fin)}</span></label>)
-        : <Notice tone="info">Aucun audit en cours : créez-en un dans Traçabilité › Mode audit.</Notice>}
+        : <Notice tone="info">Aucun audit en cours : créez-en un dans Traçabilité › Contrôles.</Notice>}
       <p className="help">Le rapport est recalculé à chaque communication : il suit les corrections faites entre-temps.</p>
     </div>
   </Sheet>);

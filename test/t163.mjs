@@ -4,7 +4,7 @@
 // lots sur la fiche du produit) ; produits de maintenance d'une intervention (stock insuffisant refusé sous la quantité, sortie de stock
 // liée, produit non apte au contact alimentaire signalé, fiches du matériel et du produit) ; mode audit : tâches encore ouvertes ; anglais.
 // Données entièrement fictives.
-import { open } from './ui.mjs'; import fs from 'fs';
+import { open, tracabilite } from './ui.mjs'; import fs from 'fs';
 const SC = (process.env.OENOTRACK_TESTS || '/tmp/oenotrack-tests'); fs.mkdirSync(SC + '/shots', { recursive: true });
 let ko = 0; const ok = (n, c, x) => { if (!c) ko++; console.log(c ? '✓' : '✗ ÉCHEC', n, x !== undefined && !c ? JSON.stringify(x).slice(0, 900) : ''); };
 const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
@@ -105,7 +105,7 @@ const REFORME = (id) => { const d = JSON.parse(localStorage.getItem('oenotrack-d
   ok('5 : … fiche du matériel : « Produits de maintenance utilisés (1) » — produit, quantité, lot, « non apte »', (await page.locator('[data-equip-produits-maint]').count()) === 1 && /Produits de maintenance utilisés \(1\)/.test(await txt(page.locator('[data-equip-produits-maint]'))) && /Graisse fictive 163/.test(await txt(page.locator('[data-equip-produits-maint]'))) && /0,50 kg/.test(await txt(page.locator('[data-equip-produits-maint]'))) && /GR-163/.test(await txt(page.locator('[data-equip-produits-maint]'))) && /non apte/.test(await txt(page.locator('[data-equip-produits-maint]'))), (await page.locator('[data-equip-produits-maint]').count()) ? await txt(page.locator('[data-equip-produits-maint]')) : '');
   await page.keyboard.press('Escape'); await page.waitForTimeout(300); if (await page.locator('.overlay').count()) { await page.keyboard.press('Escape'); await page.waitForTimeout(300); }
   // ---- 6. mode audit : tâches encore ouvertes
-  await page.click('#tab-trace'); await page.waitForTimeout(400); await sous(/Mode audit/);
+  await tracabilite(page, 'audit');
   await page.locator('[data-audit-ouvrir]').first().click(); await page.waitForTimeout(900); await page.locator('[data-chapitre="plan_hygiene"]').click(); await page.waitForTimeout(600);
   const ov = page.locator('[data-audit-hygiene-ouvertes]').first(); const nOuv = await page.evaluate(() => auditHygieneOuvertes(JSON.parse(localStorage.getItem('oenotrack-db-v2'))).taches.length);
   ok('6 : mode audit, « Plan de nettoyage et non-conformités » : tâches encore ouvertes au 09/12/2026, avec leur nombre', (await ov.count()) === 1 && nOuv > 0 && (await ov.getAttribute('data-audit-hygiene-ouvertes')) === String(nOuv) && /Tâches du plan encore ouvertes au 09\/12\/2026 : \d+ non conforme\(s\), \d+ en retard/.test(await txt(ov)) && !(await page.evaluate(() => auditHygieneOuvertes(JSON.parse(localStorage.getItem('oenotrack-db-v2'))).taches.some((x) => /Pompe fictive 163/.test(x.msg || '')))), (await ov.count()) ? await txt(ov) : '');

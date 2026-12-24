@@ -39,7 +39,7 @@ jobs:
       - name: Construction
         run: node build.mjs --silencieux
       - name: Tests du moteur
-        run: node test/engine.test.js
+        run: node --max-old-space-size=8192 test/engine.test.js # 259 moteurs gelés chargés dans un seul processus : plus de 4 Go
       - name: Navigateur de test
         run: |
           # dépôt Microsoft de la machine de GitHub parfois refusé (403) : il bloque apt et l'installation du navigateur

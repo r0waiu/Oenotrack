@@ -21,7 +21,8 @@ function useFormPropre(catId, type, f, setF, old) {
     {peut ? <button type="button" className="linkish" onClick={() => setEd(true)} data-form-propre-personnaliser="" title="Choisir les champs affichés, obligatoires, leurs valeurs par défaut, et ajouter vos propres champs">⚙ Personnaliser ce formulaire</button> : null}
   </div> : null;
   const debut = <ChampsPerso defs={cfg.perso.filter((p) => p.position === 'debut')} tous={cfg.perso} f={f} upd={upd} type={type} />;
-  const fin = <ChampsPerso defs={cfg.perso.filter((p) => p.position !== 'debut')} tous={cfg.perso} f={f} upd={upd} type={type} />;
+  // 0.191.0-alpha.1 : corrections gardées et motif (le carnet de pressoir a déjà le motif de son registre)
+  const fin = <><ChampsPerso defs={cfg.perso.filter((p) => p.position !== 'debut')} tous={cfg.perso} f={f} upd={upd} type={type} />{old && old.id && type !== 'marc' ? <EcrSuivi kind={catId === 'habillage' || catId === 'carton' ? 'hab' : 'op'} id={old.id} date={old.date} /> : null}</>;
   const editeur = ed ? <FormulaireEditor catId={catId} type={type} onClose={() => setEd(false)} /> : null;
   // contrôle avant l'enregistrement : faux (rien à enregistrer, l'erreur est montrée sous le champ) ou vrai
   const verifier = () => { const e = formPropreErreur(db, catId, type, f, old); if (e) { erreur(e.msg, e.champ); return false; } return true; };

@@ -2,7 +2,7 @@
 // sans réglage, marges, en-tête et pied répétés, affiche en A3, retour à l'origine, réglage de l'équipe) ; 2. rapport d'une période lot par lot,
 // ordre des colonnes ; 3. texte des documents, nom avant de joindre ; 4. question aux registres (IA simulée) ; 5. audit à la fin de sa période ;
 // 6. téléphone en anglais — données fictives (jeu d'exemple)
-import { open } from './ui.mjs'; import fs from 'fs';
+import { open, tracabilite, registre } from './ui.mjs'; import fs from 'fs';
 const { PDFDocument } = (await import('/opt/npm-tools/node_modules/pdf-lib/cjs/index.js')).default;
 const SC = (process.env.OENOTRACK_TESTS || '/tmp/oenotrack-tests'); fs.mkdirSync(SC + '/shots', { recursive: true }); fs.mkdirSync(SC + '/pdf', { recursive: true });
 const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ').trim();
@@ -28,7 +28,7 @@ const regler = async (f, sel, v) => { await f.locator(sel).evaluate((e, x) => { 
   await page.click('#tab-hygiene'); await w(400); const L = page.locator('[data-imprimer-liste]').first(); await L.click(); await w(700); let f = ov();
   const p0 = f.locator('[data-mise-en-page="listes"]');
   ok('1. liste : panneau replié, « impression d’origine » — rien n’est mesuré ni redimensionné', (await p0.count()) === 1 && (await p0.getAttribute('data-imp-actif')) === 'non' && !(await p0.evaluate((e) => e.open)) && /impression d’origine/.test(await txt(p0.locator('summary'))) && (await f.locator('[data-imp-apercu]').count()) === 0 && (await f.locator('.report').evaluate((e) => e.style.width + e.style.zoom)) === '');
-  const a = await pdf(f, 'liste-origine'); const b = await imprimer(f, 'liste-origine'); ok('1. … PDF et impression directe comme avant : A4 paysage, pas de page fabriquée', a.tailles === '297×210' && b.tailles === '297×210' && !b.libre && !b.feuille, [a, b]);
+  const a = await pdf(f, 'liste-origine'); const b = await imprimer(f, 'liste-origine'); ok('1. … PDF et impression directe : A4 paysage comme avant (0.187.0-alpha.1 : pages numérotées)', a.tailles === '297×210' && b.tailles === '297×210' && !b.format && /A4 landscape/.test(b.feuille) && /counter\(page\)/.test(b.feuille), [a, b]);
   await p0.locator('summary').click(); await f.locator('[data-imp-option="format:a3"]').click(); await w(600);
   ok('1. A3 choisi : mise en page active, résumé, aperçu mesuré', (await p0.getAttribute('data-imp-actif')) === 'oui' && /A3 en paysage/.test(await txt(f.locator('[data-imp-resume]'))) && (await f.locator('[data-imp-apercu]').count()) === 1, await txt(p0.locator('summary')));
   const c = await pdf(f, 'liste-a3'); ok('1. … PDF en A3', c.tailles === '420×297', c);
@@ -62,7 +62,7 @@ const suite = async (opts) => {
 if (!SEUL || SEUL === '2') {
   const { browser, page, errors, w, ov, db, fermer } = await suite({ viewport: { width: 1440, height: 1000 } });
   // ---------- 2. rapport de traçabilité : un lot par page pour une période, ordre des colonnes, replis et réserves, mise en page
-  await page.click('#tab-trace'); await w(500); await page.locator('main [role=tab]', { hasText: 'Rapports imprimables' }).first().click(); await w(400); await page.locator('[data-rapport-trace-ouvrir]').click(); await w(600); let f = ov();
+  await tracabilite(page, 'documents'); await w(400); await page.locator('[data-rapport-trace-ouvrir]').click(); await w(600); let f = ov();
   await f.locator('[data-rt-depart="periode"]').click(); await w(300); await f.locator('[data-rt-du]').fill('2026-09-01'); await f.locator('[data-rt-au]').fill('2026-09-20'); await f.locator('[data-rt-modele="essentiel"]').click();
   await f.locator('[data-rt-bloc-case="reserves"]').check(); await f.locator('[data-rt-parlot]').check(); await f.locator('[data-rt-bloc-colonnes="identite"]').click(); await w(400); let g = ov();
   await g.locator('[data-rt-colonne-monter="N° de lot"]').click(); await w(200); const L1 = await g.locator('[data-rt-colonne-ligne]').evaluateAll((E) => E.slice(0, 3).map((e) => e.dataset.rtColonneLigne));
@@ -91,7 +91,7 @@ if (!SEUL || SEUL === '2') {
   await M.locator('[data-docs-nommer-nom="0"]').fill('Alimentarité cuve S3 (fictif)'); await M.locator('[data-docs-nommer-ok]').click(); await w(900); const dn = (await db()).docs.find((d) => d.nom === 'scan0001.txt') || {};
   ok('3. … joint sous le nom choisi, fichier d’origine gardé', dn.titre === 'Alimentarité cuve S3 (fictif)' && /Alimentarité cuve S3/.test(await txt(M)), dn); await M.locator('[data-docs-nommer-case]').uncheck(); await fermer();
   // ---------- 4. question sur les registres
-  await page.click('#tab-registres'); await w(900); const z = page.locator('[data-reg-question]'); await z.locator('[data-reg-question-champ]').fill('les pesées de chardonnay, les plus lourdes d’abord'); await z.locator('[data-reg-question-ok]').click(); await w(500);
+  await registre(page); await w(500); const z = page.locator('[data-reg-question]'); await z.locator('[data-reg-question-champ]').fill('les pesées de chardonnay, les plus lourdes d’abord'); await z.locator('[data-reg-question-ok]').click(); await w(500);
   const ap = page.locator('[data-ia-apercu]'); const vu = await ap.count(); if (vu) { await page.locator('[data-ia-unefois]').click(); } await w(1200); const env = JSON.stringify(envois[0] || {});
   const D = await db(); const secrets = [...D.lots.map((l) => l.code), ...D.apporteurs.map((a) => a.nom), ...D.contenants.map((c) => c.nom)].filter((x) => x && x.length > 5 && env.includes(x));
   ok('4. niveau 2 : aperçu avant l’envoi ; seulement la question et les titres (ni lot, ni partenaire, ni cuve)', vu === 1 && envois.length === 1 && /chardonnay/.test(env) && /Registre des pesées/.test(env) && !secrets.length, [vu, envois.length, secrets.slice(0, 5)]);
@@ -102,7 +102,7 @@ if (!SEUL || SEUL === '2') {
   ok('4. question sans registre : dit clairement', (await z.locator('[data-reg-question-rien]').count()) === 1 && /Aucun registre/.test(await txt(z)), await txt(z));
   // ---------- 5. audit : registres à la fin de sa période
   const att = await page.evaluate(() => { const d = JSON.parse(localStorage.getItem('oenotrack-db-v2')); const s = situation(d, getR(d), '2026-09-30'); const f0 = (db0, R) => Object.values(R.portions).filter((p) => p.vol > 0.5).length; return { alors: f0(s.db, s.R), auj: f0(d, getR(d)) }; });
-  await page.click('#tab-trace'); await w(400); await page.locator('main [role=tab]', { hasText: 'Mode audit' }).first().click(); await w(400); await page.locator('[data-audit-type="douanes"] button', { hasText: 'Préparer un audit' }).click(); await w(500); f = ov();
+  await tracabilite(page, 'audit'); await w(400); await page.locator('[data-audit-type="douanes"] button', { hasText: 'Préparer un audit' }).click(); await w(500); f = ov();
   await f.locator('input[type=date]').nth(0).fill('2026-08-01'); await f.locator('input[type=date]').nth(1).fill('2026-09-30'); await f.locator('.btn-primary', { hasText: 'Ouvrir le mode audit' }).click(); await w(1800); const au = (await db()).audits.slice(-1)[0];
   f = ov(); await f.locator('[data-chapitre="stocks"]').click(); await w(900); const ts = await txt(f);
   ok('5. pièces d’un audit : registres tels qu’à la fin de la période, et c’est écrit', au.fin === '2026-09-30' && (await f.locator('[data-audit-situation="2026-09-30"]').count()) >= 1 && att.alors !== att.auj, [au.debut, au.fin, att, ts.slice(0, 300)]); await fermer();
@@ -111,8 +111,8 @@ if (!SEUL || SEUL === '2') {
 if (!SEUL || SEUL === '6') { // ---------- 6. téléphone, en anglais, 360 px
   const { browser, page, errors, w, fermer, ov } = await suite({ viewport: { width: 360, height: 780 }, contextOptions: { isMobile: true, hasTouch: true }, plus: "localStorage.setItem('oenotrack-langue', 'en'); localStorage.setItem('oenotrack-docs-nommer', '1');" });
   const large = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-  await page.click('#tab-registres'); await w(1200); const z = page.locator('[data-reg-question]'); const t1 = await txt(z); ok('6. anglais, 360 px : question aux registres traduite, rien ne dépasse', /never their rows/.test(t1) && /question/i.test(await z.locator('input').getAttribute('placeholder')) && (await large()) <= 1, [t1, await large()]);
-  await page.click('#tab-trace'); await w(600); await page.evaluate(() => { const b = [...document.querySelectorAll('main [role=tab]')].find((x) => /printable|reports/i.test(x.innerText)); if (b) b.click(); }); await w(600); await page.locator('[data-rapport-trace-ouvrir]').click(); await w(700); const f = ov();
+  await registre(page); await w(700); const z = page.locator('[data-reg-question]'); const t1 = await txt(z); ok('6. anglais, 360 px : question aux registres traduite, rien ne dépasse', /never their rows/.test(t1) && /question/i.test(await z.locator('input').getAttribute('placeholder')) && (await large()) <= 1, [t1, await large()]);
+  await tracabilite(page, 'documents'); await w(400); await page.locator('[data-rapport-trace-ouvrir]').click(); await w(700); const f = ov();
   await f.locator('[data-rt-bloc-colonnes="identite"]').click(); await w(500); const g = ov(); const tg = await txt(g); ok('6. … colonnes du bloc : ordre expliqué en anglais, rien ne dépasse', /top to bottom/.test(tg) && !/Colonnes|L’ordre/.test(tg) && (await g.evaluate((e) => e.scrollWidth - e.clientWidth)) <= 1, tg.slice(0, 400)); await page.screenshot({ path: SC + '/shots/t264-tel.png' }); await fermer();
   await page.click('#tab-params'); await w(700); const s = page.locator('main button', { hasText: /Backup/ }).first(); await s.click(); await w(1000); const B = page.locator('[data-docs-texte]'); await B.scrollIntoViewIfNeeded(); const tb = await txt(B); ok('6. … texte des documents en anglais, rien ne dépasse', /never sent/.test(tb) && !/Lire|document\(s\) lu/.test(tb) && (await large()) <= 1, [tb, await large()]);
   ok('aucune erreur dans la console (téléphone)', errors.length === 0, errors.slice(0, 3)); await browser.close();

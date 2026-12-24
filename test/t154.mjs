@@ -2,7 +2,7 @@
 // chiffrées à télécharger (code montré une fois, jamais gardé en clair), page ouverte dans un navigateur avec le code (mauvais code
 // refusé), retrait, fin du partage ; compte auditeur sur place d'une version antérieure (0.92 : plus de création) : il ne voit que les pièces communiquées, en lecture ;
 // clôture de l’audit → « Tout retirer » ; anglais. Données fictives (jeu d'exemple).
-import { open } from './ui.mjs'; import fs from 'fs';
+import { open, tracabilite } from './ui.mjs'; import fs from 'fs';
 const SC = (process.env.OENOTRACK_TESTS || '/tmp/oenotrack-tests') + '/t154'; fs.mkdirSync(SC, { recursive: true });
 let ko = 0; const ok = (n, c, x) => { if (!c) ko++; console.log(c ? '✓' : '✗ ÉCHEC', n, x !== undefined && !c ? JSON.stringify(x).slice(0, 900) : ''); };
 const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
@@ -13,8 +13,7 @@ const MDP_ADMIN = 'Cave-2026!xy';
   const db = () => page.evaluate(() => JSON.parse(localStorage.getItem('oenotrack-db-v2')));
   const audit = async () => ((await db()).audits || [])[0];
   // préparer un audit bio et ouvrir le chapitre du partage
-  await page.click('#tab-trace'); await page.waitForTimeout(500);
-  await page.locator('main [role=tab]', { hasText: 'Mode audit' }).first().click(); await page.waitForTimeout(400);
+  await tracabilite(page, 'audit'); await page.waitForTimeout(400);
   await page.locator('[data-audit-type="bio"] button', { hasText: 'Préparer un audit' }).click(); await page.waitForTimeout(400);
   const org = ov().locator('label', { hasText: 'Organisme' }).locator('input').first(); if (await org.count()) await org.fill('Organisme fictif');
   await ov().locator('.btn-primary', { hasText: 'Ouvrir le mode audit' }).click(); await page.waitForTimeout(1000);
@@ -71,7 +70,7 @@ const MDP_ADMIN = 'Cave-2026!xy';
   await fa.locator('input[aria-label="Identifiant"]').fill('julien'); await fa.locator('label', { hasText: 'Nom affiché' }).locator('input').fill('Julien Morel');
   await fa.locator('input[aria-label="Mot de passe"]').fill(MDP_ADMIN); await fa.locator('input[aria-label="Confirmer le mot de passe"]').fill(MDP_ADMIN); await fa.locator('button[type=submit]').click(); await page.waitForTimeout(1500);
   await ov().locator('label', { hasText: 'J’ai noté ce code' }).locator('input').check(); await ov().locator('button:text-is("Terminer")').click(); await page.waitForTimeout(400);
-  await page.click('#tab-trace'); await page.waitForTimeout(400); await page.locator('main [role=tab]', { hasText: 'Mode audit' }).first().click(); await page.waitForTimeout(400);
+  await tracabilite(page, 'audit'); await page.waitForTimeout(400);
   await page.locator('[data-audit-ouvrir], button', { hasText: 'Ouvrir le mode audit' }).first().click(); await page.waitForTimeout(800);
   await page.locator('[data-chapitre="partage"]').click(); await page.waitForTimeout(400);
   ok('identifiants activés : toujours pas de compte auditeur à créer', (await page.locator('[data-audit-compte-creer]').count()) === 0 && (await page.locator('[data-audit-sur-place]').count()) === 1);
@@ -87,7 +86,7 @@ const MDP_ADMIN = 'Cave-2026!xy';
   ok('le moteur refuse un nouveau compte auditeur (message expliqué)', cree.ok && /n’est plus proposé/.test(cree.refus), cree);
   await page.reload(); await page.waitForTimeout(1800);
   if (await page.locator('[data-connexion] form, [data-verrou] form').count()) { const f = page.locator('[data-connexion] form, [data-verrou] form').first(); if (await f.locator('input[aria-label="Identifiant"]').count()) await f.locator('input[aria-label="Identifiant"]').fill('julien'); if (await page.locator('[data-mdp-afficher]').count()) await page.locator('[data-mdp-afficher]').click(); await f.locator('input[aria-label="Mot de passe"]').fill(MDP_ADMIN); await f.locator('button[type=submit]').click(); await page.waitForTimeout(1500); }
-  await page.click('#tab-trace'); await page.waitForTimeout(400); await page.locator('main [role=tab]', { hasText: 'Mode audit' }).first().click(); await page.waitForTimeout(400);
+  await tracabilite(page, 'audit'); await page.waitForTimeout(400);
   await page.locator('[data-audit-ouvrir], button', { hasText: 'Ouvrir le mode audit' }).first().click(); await page.waitForTimeout(800);
   await page.locator('[data-chapitre="partage"]').click(); await page.waitForTimeout(400);
   a = await audit(); let d = await db(); const ua = d.utilisateurs.find((u) => u.identifiant === ident);
@@ -105,7 +104,7 @@ const MDP_ADMIN = 'Cave-2026!xy';
   await page.locator('[data-espace-auditeur-sortir]').click(); await page.waitForTimeout(600);
   await page.locator('[data-connexion] button', { hasText: /autre|Changer/ }).first().click().catch(() => {}); await login('julien', MDP_ADMIN);
   // clôture : tout retirer
-  await page.click('#tab-trace'); await page.waitForTimeout(400); await page.locator('main [role=tab]', { hasText: 'Mode audit' }).first().click(); await page.waitForTimeout(400);
+  await tracabilite(page, 'audit'); await page.waitForTimeout(400);
   await page.locator('button', { hasText: 'Ouvrir le mode audit' }).first().click(); await page.waitForTimeout(800);
   await page.locator('[data-audit-clore]').click(); await page.waitForTimeout(300); await page.click('[data-cfm-ok]'); await page.waitForTimeout(600);
   ok('clôture de l’audit : « Retirer aussi l’accès de l’auditeur ? » proposé', /Retirer aussi l’accès de l’auditeur/.test(await txt(page.locator('[role=alertdialog], .overlay').last())));
@@ -117,7 +116,7 @@ const MDP_ADMIN = 'Cave-2026!xy';
 { // anglais
   const { browser, page } = await open({ viewport: { width: 1440, height: 950 }, date: '2026-12-07T10:00:00' });
   await page.evaluate(() => { localStorage.setItem('oenotrack-langue', 'en'); }); await page.reload(); await page.waitForTimeout(1500);
-  await page.click('#tab-trace'); await page.waitForTimeout(500); await page.locator('main [role=tab]', { hasText: 'Audit mode' }).first().click(); await page.waitForTimeout(400);
+  await tracabilite(page, 'audit'); await page.waitForTimeout(400);
   await page.locator('[data-audit-type="bio"] button').filter({ hasText: /audit/i }).last().click(); await page.waitForTimeout(400);
   await page.locator('.overlay').last().locator('.btn-primary').last().click(); await page.waitForTimeout(1000);
   const ch = page.locator('[data-chapitre="partage"]'); const t1 = await ch.innerText().catch(() => '');
