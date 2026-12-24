@@ -117,13 +117,22 @@ function DrTableau({ d, cols, lect, onDest }) {
           {c.motif === 'autre' ? <DrTexte value={c.motifTexte} onChange={(v) => set(c.cle, 'motifTexte', v)} aria-label={`Précision du motif — ${c.libelle}`} className="inp w-36" /> : null}</div>}</td>))}
         {DR_DESTINATIONS.map((g) => tr(g, 'hL', cols.map((c) => { const L = c.destinations.filter((x) => x.ligne === g); return <td key={c.cle}><span className="num">{L.length ? drHLTexte(sum(L, (x) => num(x.volL))) : '—'}</span>
           {lect ? null : <button type="button" className="linkish ml-1" aria-label={`Ajouter une destination ${g} — ${c.libelle}`} onClick={() => onDest(c.cle, { ligne: g, partenaireId: '', nom: '', ident: '', kg: '', moutL: '', volL: '' })} data-dr-dest-ajouter={`${c.cle}:${g}`}>＋</button>}</td>; })))}
-        {['K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T'].map((k) => tr(k, 'hL', cols.map((c) => <td key={c.cle}>{vol(c, k)}</td>)))}
+        {drLignesVol(db, cols).map((k) => tr(k, 'hL', cols.map((c) => <td key={c.cle}>{vol(c, k)}</td>)))}
       </tbody></table></div>
-    <p className="help">Volumes bruts, lies et bourbes comprises, avant enrichissement. Une valeur corrigée reste telle quelle (↺ : revenir au calcul) ; les autres suivent vos opérations jusqu’au dépôt.</p>
+    <DrVinifAide db={db} cols={cols} />
+    <p className="help">Volumes bruts, lies et bourbes comprises, avant enrichissement (sauf la ligne P, enrichissement compris). Une valeur corrigée reste telle quelle (↺ : revenir au calcul) ; les autres suivent vos opérations jusqu’au dépôt.</p>
     {alertes.length ? <Notice tone="warn" title="Points à vérifier"><ul className="list-disc pl-5" data-dr-alertes={alertes.length}>{alertes.map((x, i) => <li key={i} data-dr-alerte={`${x.c.cle}:${x.k}`}><span translate="no">{x.c.libelle}</span>{' : '}<span>{x.msg}</span></li>)}</ul></Notice> : null}
     <DrDestinations d={d} cols={cols} lect={lect} onDest={onDest} />
     <DrSites d={d} cols={cols} lect={lect} />
   </div>);
+}
+// 0.186.0-alpha.1 : ce que vos opérations proposent pour les lignes Q, P, P1 et P2
+function DrVinifAide({ db, cols }) {
+  const L = cols.map((c) => { const v = c.vinif || {}; const m = drMutage(db, c); return { c, lies: num(v.liesL), enr: num(v.enrichL), alcool: m.alcoolL, mout: m.moutApteL }; }).filter((x) => x.lies > 0 || x.enr > 0 || x.alcool > 0); if (!L.length) return null;
+  return (<div data-dr-vinif={L.length}><div className="lbl mb-1">Relevé dans vos opérations (hL)</div>
+    <Tbl perso={false} cols={[{ h: 'Produit', r: (x) => <span translate="no">{x.c.libelle}</span> }, { h: 'Lies et bourbes soutirées (ligne Q)', cls: 'r', r: (x) => (x.lies ? drHLTexte(x.lies) : '—') }, { h: 'Hausse de volume des enrichissements (ligne P)', cls: 'r', r: (x) => (x.enr ? drHLTexte(x.enr) : '—') },
+      ...(L.some((x) => x.alcool > 0) ? [{ h: 'Moût muté (ligne P1)', cls: 'r', r: (x) => (x.mout ? drHLTexte(x.mout) : '—') }, { h: 'Alcool ajouté (ligne P2)', cls: 'r', r: (x) => (x.alcool ? drHLTexte(x.alcool) : '—') }] : [])]} rows={L.map((x) => ({ ...x, id: x.c.cle }))} rowProps={(x) => ({ 'data-dr-vinif-ligne': x.c.cle })} />
+    <p className="help mt-1">Opérations du 1er août au 31 décembre. Ligne Q proposée : le plus grand du dépassement et des lies ; ligne P : L − Q, enrichissement et alcool ajouté compris. À vérifier.</p></div>);
 }
 function DrDestinations({ d, cols, lect, onDest }) {
   const { uid } = useApp(); const supprimer = useSupprimer(); const L = cols.flatMap((c) => c.destinations.map((x) => ({ ...x, c })));
@@ -138,7 +147,7 @@ function DrSites({ d, cols, lect }) {
   const { db, act, uid } = useApp(); const S = (db.sites || []).filter((s) => s && cols.some((c) => c.sites[s.id] > 0)); const C = cols.filter((c) => c.v.P > 0);
   if (!S.length || !C.length) return null;
   return (<div data-dr-sites={S.length}><div className="lbl mb-1">Répartition des volumes dans les sites (hL)</div>
-    <div className="overflow-x-auto"><table className="tbl"><thead><tr><th>Produit</th><th className="num">Volume total</th>{S.map((s) => <th key={s.id}><span translate="no">{s.nom}</span></th>)}</tr></thead>
+    <div className="overflow-x-auto"><table className="tbl"><thead><tr><th>Produit</th><th className="num">Volume total</th>{S.map((s) => <th key={s.id}><span translate="no">{s.nom}</span>{s.codeDouane ? <div className="text-xs font-normal normal-case text-ink2" translate="no">{s.codeDouane}</div> : null}</th>)}</tr></thead>
       <tbody>{C.map((c) => <tr key={c.cle}><td><span translate="no">{c.libelle}</span></td><td className="num">{drHLTexte(c.v.P)}</td>{S.map((s) => <td key={s.id}>{lect ? <span className="num">{drHLTexte(c.sites[s.id] || 0)}</span>
         : <NIB valeur={drHLTxt(c.sites[s.id] || 0)} onValide={(v) => act((x) => drDeclSite(x, d.id, c.cle, s.id, hasNum(v) ? Math.round(num(v) * 100) : '', uid))} aria-label={`${s.nom} — ${c.libelle} (hL)`} className="inp num w-24" data-dr-site={`${c.cle}:${s.id}`} />}</td>)}</tr>)}</tbody></table></div>
   </div>);
@@ -175,12 +184,12 @@ function DrDeclRapport({ d, cols, edr, refEl }) {
       {L('A', (c) => <span translate="no">{c.code}</span>)}{L('B', (c) => <span translate="no">{c.mention}</span>)}{L('C', (c) => c.zone)}{L("D", (c) => (c.ares ? `${fmt(c.ares / 100, 4)} ha` : "—"))}{L('E', (c) => drHLTexte(c.v.E))}
       {L('F', (c) => (c.motif ? `${drMotifLabel(c.motif)}${c.motifTexte ? ` : ${c.motifTexte}` : ''}` : ''))}
       {DR_DESTINATIONS.map((g) => L(g, (c) => { const x = c.destinations.filter((y) => y.ligne === g); return x.length ? drHLTexte(sum(x, (y) => num(y.volL))) : ''; }))}
-      {['K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T'].map((k) => L(k, (c) => drHLTexte(c.v[k])))}
+      {drLignesVol(db, cols).map((k) => L(k, (c) => drHLTexte(c.v[k])))}
     </tbody></table> : null}
-    <p className="help">Volumes en hL, bruts (lies et bourbes comprises), avant enrichissement.</p>
+    <p className="help">Volumes en hL, bruts (lies et bourbes comprises), avant enrichissement, sauf la ligne P.</p>
     {cols.some((c) => c.destinations.length) ? <><h4 className="mt-3 font-semibold">Destinations de la récolte</h4><table className="tbl"><thead><tr><th>Produit</th><th>Ligne</th><th>Destinataire</th><th>Raisins (kg)</th><th>Moûts (hL)</th><th>Vin obtenu (hL)</th></tr></thead>
       <tbody>{cols.flatMap((c) => c.destinations.map((x) => <tr key={x.id}><td translate="no">{c.libelle}</td><td>{x.ligne}</td><td translate="no">{`${x.nom}${x.ident ? ` · ${x.ident}` : ''}`}</td><td className="num">{x.kg ? fmt(x.kg) : ''}</td><td className="num">{x.moutL ? drHLTexte(x.moutL) : ''}</td><td className="num">{drHLTexte(x.volL)}</td></tr>))}</tbody></table></> : null}
-    {S.length ? <><h4 className="mt-3 font-semibold">Répartition des volumes dans les sites (hL)</h4><table className="tbl"><thead><tr><th>Produit</th><th>Volume total</th>{S.map((s) => <th key={s.id} translate="no">{s.nom}</th>)}</tr></thead>
+    {S.length ? <><h4 className="mt-3 font-semibold">Répartition des volumes dans les sites (hL)</h4><table className="tbl"><thead><tr><th>Produit</th><th>Volume total</th>{S.map((s) => <th key={s.id} translate="no">{dpSiteNom(s)}</th>)}</tr></thead>
       <tbody>{cols.filter((c) => c.v.P > 0).map((c) => <tr key={c.cle}><td translate="no">{c.libelle}</td><td className="num">{drHLTexte(c.v.P)}</td>{S.map((s) => <td key={s.id} className="num">{drHLTexte(c.sites[s.id] || 0)}</td>)}</tr>)}</tbody></table></> : null}
     <div className="mt-6 grid grid-cols-2 gap-6 text-sm"><div><span>Fait à</span> <span translate="no">{d.faitA || '…………………'}</span>, <span>le</span> …………………</div><div>Signature</div></div>
   </div>);

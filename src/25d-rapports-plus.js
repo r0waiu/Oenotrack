@@ -90,7 +90,7 @@ function auditRapportOffice(db, auditId, uid, R, maintenant) {
 // ---------- documents trouvés par leur nom : { type: 'doc', id, titre, sous } ; voir(module) : modules ouverts à la personne
 // modules où un document se lit (l'un d'eux suffit)
 function docModulesDe(db, d) {
-  const c = (d && d.cible) || {}; const T = { produit: ['intrants'], arrivage: ['intrants'], equipement: ['equipements'], produitMaintenance: ['equipements', 'hygiene'], produitHygiene: ['hygiene'], maintenance: ['hygiene', 'equipements'], contenant: ['cuverie'], planImpression: ['hygiene'], planCuverie: ['cuverie'], planLieux: ['params', 'cuverie', 'hygiene'], bareme: ['params', 'cuverie'], bulletin: ['analyses'], prev: ['previsions'], chantier: ['tirage'], chantierMise: ['mise'], lot: ['cuverie'], fini: ['degorgement', 'mise'] };
+  const c = (d && d.cible) || {}; const T = { produit: ['intrants'], arrivage: ['intrants'], equipement: ['equipements'], produitMaintenance: ['equipements', 'hygiene'], produitHygiene: ['hygiene'], maintenance: ['hygiene', 'equipements'], contenant: ['cuverie'], planImpression: ['hygiene'], planCuverie: ['cuverie'], planLieux: ['params', 'cuverie', 'hygiene'], bareme: ['params', 'cuverie'], bulletin: ['analyses'], prev: ['previsions'], chantier: ['tirage'], chantierMise: ['mise'], lot: ['cuverie'], fini: ['degorgement', 'mise'], titre: ['registres'] };
   if (c.type === 'fournisseurDoc') { const x = (db.fournisseursDocs || []).find((y) => y && y.id === c.id); return x ? [fdModule(x.domaine)] : ['intrants']; }
   if (T[c.type]) return T[c.type]; const o = (db.ops || []).find((x) => x && x.id === c.id); return o ? [moduleDeType(o.type, o), 'ops'] : ['ops'];
 }
@@ -102,6 +102,7 @@ function docCibleNom(db, d) {
   if (c.type === 'contenant') return contName(db, c.id); if (c.type === 'lot') return (lotById(db, c.id) || {}).code || ''; if (c.type === 'fini') return (rtFini(db, c.id) || {}).code || '';
   if (c.type === 'chantier') return de(db.chantiersTirage, 'numero'); if (c.type === 'chantierMise') return de(db.chantiersMise, 'numero');
   if (c.type === 'fournisseurDoc') { const x = (db.fournisseursDocs || []).find((y) => y && y.id === c.id); const f = x ? fdFournisseur(db, x.domaine, x.fournisseurId) : null; return f ? f.nom || '' : ''; }
+  if (c.type === 'titre') return de(db.titresMouvement, 'numero'); // 0.186.0-alpha.1
   if (c.type === 'op') { const o = (db.ops || []).find((x) => x && x.id === c.id); return o ? `${opNom(o)} — ${fmtDate(o.date)}` : ''; }
   return '';
 }

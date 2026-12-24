@@ -718,6 +718,7 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
         {suivantOK ? <Btn onClick={() => valider(true)} title="Enregistre ce lot puis rouvre le formulaire pour le lot suivant : date, opérateurs, liqueur, dosage et matières sèches sont gardés." data-lot-suivant="">✓ Valider et lot suivant</Btn> : null}</>}
       extraFooter={ligne ? null : <Btn kind="ghost" className="mr-auto" onClick={() => openFiche(estMulti ? [{ kind: 'draft', type, f: fSeul(), editId }, ...builtM.map((x) => ({ kind: 'draft', type, f: x.g, editId: x.a.editId || null }))] : [prevId && plan0 ? { kind: 'prev', id: prevId } : { kind: 'draft', type, f, editId }])} title="Fiche d’enregistrement pré-remplie à imprimer pour les opérateurs">🖨 Fiche à remplir</Btn>}>
       {liee ? <LieeNotice op={old} onClose={onClose} /> : null}{/* 0.102.0-alpha.1 */}
+      {old && !ligne ? <TitreOpNotice op={old} onClose={onClose} /> : null}{/* 0.186.0-alpha.1 : titre de mouvement relié */}
       {lecture && !liee ? <Notice tone="info" title="Consultation">Votre profil « {profilNom(db, uid)} » ne permet pas de {old ? 'corriger une opération validée' : 'valider cette opération'} : les valeurs sont affichées sans pouvoir être enregistrées.</Notice> : null}
       {tracePar}
       {!old && !ligne && Array.isArray(f.lignes) && f.portionId ? <PlanPrefillNotice catId={cat.id} f={f} onApply={(l) => upd({ lignes: l })} /> : null}

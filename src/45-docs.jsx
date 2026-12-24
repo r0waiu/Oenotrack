@@ -14,6 +14,7 @@ const DOC_CATS = {
   contenant: MATERIEL_DOC_CATS, // 0.72.0-alpha.1 : cuves, fûts, foudres…
   receptionHygiene: [['bon', 'Bon de livraison'], ['facture', 'Facture'], ['photo', 'Photo'], ['autre', 'Autre document']], // 0.182.0-alpha.1
   fournisseurDoc: [['certificat', 'Certificat ou attestation'], ['autre', 'Autre document']], // 0.147.0-alpha.1 : documents des fournisseurs
+  titre: [['gamma2', 'Document rendu par Gamma 2'], ['cmr', 'Lettre de voiture (CMR)'], ['bon', 'Bon de livraison ou facture'], ['photo', 'Photo'], ['autre', 'Autre document']], // 0.186.0-alpha.1 : pièces jointes d'un titre de mouvement
 };
 const docCatLabel = (kind, id) => ((DOC_CATS[kind] || DOC_CATS.op).find((c) => c[0] === id) || [id, id === 'autre' ? 'Autre document' : id])[1];
 const fmtSize = (n) => (n >= 1073741824 ? `${fmt(n / 1073741824, 1)} Go` : n >= 1048576 ? `${fmt(n / 1048576, 1)} Mo` : `${fmt(Math.max(1, n / 1024))} Ko`); // 0.87.0-alpha.1 : Go (espace du navigateur)
