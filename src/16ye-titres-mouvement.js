@@ -251,7 +251,7 @@ const tmArticleNom = (t, a, i) => a.code || a.designation || `produit n° ${i + 
 function tmVerifier(db, t, maintenant) {
   const P = []; const S = tmReglage(db); const pt = (champ, msg, grave) => P.push({ champ, msg, grave: grave !== false });
   const adr = (a, champ, quoi) => { if (!a || !a.nom) pt(`${champ}.nom`, `Indiquez le nom ${quoi}.`); if (!a || !a.rue) pt(`${champ}.rue`, `Indiquez la rue ${quoi}.`); if (!a || !a.cp) pt(`${champ}.cp`, `Indiquez le code postal ${quoi}.`); if (!a || !a.ville) pt(`${champ}.ville`, `Indiquez la commune ${quoi}.`); };
-  const daes = tmEstDaes(t);
+  const daes = tmEstDaes(t); if (t.numero && (db.titresMouvement || []).some((x) => x && x.id !== t.id && x.type === t.type && String(x.numero || '').trim().toLowerCase() === String(t.numero).trim().toLowerCase())) pt('numero', 'Un autre titre porte déjà ce numéro : changez-le avant le dépôt.'); // 0.198.0-alpha.1 (audit T-03)
   if (daes) { if (!S.certifie) pt('reglages.certifie', 'Indiquez votre n° d’expéditeur certifié dans les réglages de l’expéditeur (DAES).'); else if (!TM_RE.accise.test(S.certifie)) pt('reglages.certifie', 'Votre n° d’expéditeur certifié est invalide (réglages de l’expéditeur).'); }
   else if (!S.accise) pt('reglages.accise', 'Indiquez votre n° d’accise dans les réglages de l’expéditeur.'); else if (!TM_RE.accise.test(S.accise)) pt('reglages.accise', 'Votre n° d’accise est invalide (réglages de l’expéditeur).');
   if (!S.nom || !S.rue || !S.cp || !S.ville) pt('reglages.adresse', 'Complétez le nom et l’adresse de l’expéditeur dans les réglages.');

@@ -296,7 +296,10 @@ function syncConflitsReunir(b, l, r) {
   return out.sort((x, y) => (String(y.date || '') > String(x.date || '') ? 1 : String(y.date || '') < String(x.date || '') ? -1 : 0));
 }
 // 0.58.0-alpha.2 (audit A24) : n° et codes en double après une fusion (lots, lots finis, habillages, chantiers, n° des moûts reçus) — signalés
-const SYNC_CODES = [['lots', 'code', 'lot'], ['lotsFinis', 'code', 'lot fini'], ['habillages', 'code', 'habillage'], ['chantiersTirage', 'numero', 'chantier de tirage'], ['chantiersMise', 'numero', 'chantier de mise en flacons']];
+const SYNC_CODES = [['lots', 'code', 'lot'], ['lotsFinis', 'code', 'lot fini'], ['habillages', 'code', 'habillage'], ['chantiersTirage', 'numero', 'chantier de tirage'], ['chantiersMise', 'numero', 'chantier de mise en flacons'],
+  // 0.198.0-alpha.1 (audit T-02, T-03) : numéros tirés sur deux appareils hors ligne
+  ['echantillons', 'code', 'échantillon'], ['titresMouvement', 'numero', 'titre de mouvement'], ['contratsAchat', 'numero', 'contrat d’achat'], ['degustations', 'numero', 'dégustation'], ['assemblagesFictifs', 'numero', 'projet d’assemblage'], ['rappels', 'numero', 'rappel de lot'], ['dossiersFacon', 'numero', 'dossier à façon'],
+  ['declarationsTirage', 'numero', 'déclaration de tirage'], ['declarationsRemise', 'numero', 'déclaration de remise en cercle'], ['declarationsTransvasage', 'numero', 'déclaration de transvasement'], ['declarationsRecolte', 'numero', 'déclaration de récolte'], ['declarationsProduction', 'numero', 'déclaration de production'], ['declarationsAnnuelles', 'numero', 'déclaration annuelle']];
 function syncCodesDoubles(db) {
   const out = []; const voir = (cle, nom, code) => { const c = String(code || '').trim(); if (!c) return; const k = `${cle}|${c}`; out.push({ k, cle, nom, code: c }); };
   SYNC_CODES.forEach(([cle, champ, nom]) => { if (cle !== 'lots') (Array.isArray(db[cle]) ? db[cle] : []).forEach((x) => { if (x && typeof x === 'object') voir(cle, nom, x[champ]); }); });

@@ -102,6 +102,7 @@ function useCloud({ db, dbRef, applyDb, toast, uidRef }) {
       // 0.87.0-alpha.1 (audit F-C2) : réunion sans version commune — suppressions faites ailleurs appliquées grâce aux marques
       if (r.recu && r.premier && (r.recu.marquesRetirees || r.recu.marquesGardees)) toast(`Synchronisation sans version commune : ${r.recu.marquesRetirees} élément(s) supprimé(s) ailleurs retiré(s) ici, ${r.recu.marquesGardees} modifié(s) depuis gardé(s) (journal des conflits).`, 'warn');
       if (r.recu && r.recu.doublons && r.recu.doublons.length) toast(`Deux lots portent le même code (${r.recu.doublons.join(', ')}) : renommez l’un d’eux.`, 'bad');
+      { const DA = ((r.recu && r.recu.doublonsCodes) || []).filter((x) => x.cle !== 'lots').map((x) => x.code); if (DA.length) toast(`Numéros en double après la réunion (${DA.slice(0, 5).join(', ')}) : voyez le journal des conflits.`, 'warn'); } // 0.198.0-alpha.1 (audit T-03)
     } catch (er0) {
       const er = cloudErreur(er0); reporter(e0, e);
       if (er0 && er0.chiffre) { setStatut('chiffre'); setMessage(er0.message || 'Fichier chiffré : mot de passe de l’équipe nécessaire.'); setClair(!!er0.clair); }

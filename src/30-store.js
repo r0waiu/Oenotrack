@@ -57,11 +57,28 @@ function emptyDb(campNom) {
 const dlFr0 = (d) => ((d && d.lists) || {}).fractions; // liste de fractions enregistrée dans la base d'origine
 // 0.58.0-alpha.2 (audit, lot B) : éléments vides (null, texte à la place d'un objet) retirés des collections de premier niveau, des listes
 // et des sous-listes connues des opérations — ce n'est pas une perte (rien n'y était lisible) ; les éléments touchés sont des copies
-const NORM_COLLECTIONS = ['registresQuestions' /* 0.197.0-alpha.1 */, 'dossiersFacon' /* 0.193.0-alpha.1 */, 'declarationsAnnuelles' /* 0.192.0-alpha.1 */, 'bilansBio' /* 0.192.0-alpha.1 */, 'ecritures', 'ecrituresChaine' /* 0.191.0-alpha.1 */, 'blocages', 'rappels' /* 0.190.0-alpha.1 */, 'reglesMaintenance' /* 0.182.0-alpha.1 */, 'soleras' /* 0.176.0-alpha.1 */, 'mouvementsHygiene' /* 0.172.0-alpha.1 */, 'listesProduits' /* 0.167.0-alpha.1 */, 'plansCuverie' /* 0.164.0-alpha.1 */, 'plansLieux' /* 0.162.0-alpha.1 */, 'compteursReleves', 'fournisseursHygiene', 'fournisseursMaintenance', 'fournisseursDocs', 'caissesRefs', 'caissesMouvements', 'tableauxReglages', 'conformiteEcarts', 'declarationsProduction', 'declarationsRecolte', 'contratsAchat', 'comptesMouvements', 'comptesAttributions', 'titresMouvement', 'rapportsTrace', 'journeeEcartes', 'campagnes', 'contenants', 'lots', 'lotsFinis', 'ops', 'alertes', 'fournisseurs', 'produits', 'arrivages', 'regles', 'analyses', 'analysesParams', 'analysesModeles', 'hygiene', 'sites', 'apporteurs', 'parcelles', 'crus', 'docs', 'previsions', 'fiches', 'modelesFiches', 'operateurs', 'utilisateurs', 'profils', 'formulaires', 'baremes', 'produitsHygiene', 'planNettoyage', 'planMaintenance', 'maintenance', 'hygieneAcquits',
+const NORM_COLLECTIONS = ['journalPressoir', 'audits', 'catalogues', 'drmSorties', 'drmDeclarations' /* 0.198.0-alpha.1 */, 'registresQuestions' /* 0.197.0-alpha.1 */, 'dossiersFacon' /* 0.193.0-alpha.1 */, 'declarationsAnnuelles' /* 0.192.0-alpha.1 */, 'bilansBio' /* 0.192.0-alpha.1 */, 'ecritures', 'ecrituresChaine' /* 0.191.0-alpha.1 */, 'blocages', 'rappels' /* 0.190.0-alpha.1 */, 'reglesMaintenance' /* 0.182.0-alpha.1 */, 'soleras' /* 0.176.0-alpha.1 */, 'mouvementsHygiene' /* 0.172.0-alpha.1 */, 'listesProduits' /* 0.167.0-alpha.1 */, 'plansCuverie' /* 0.164.0-alpha.1 */, 'plansLieux' /* 0.162.0-alpha.1 */, 'compteursReleves', 'fournisseursHygiene', 'fournisseursMaintenance', 'fournisseursDocs', 'caissesRefs', 'caissesMouvements', 'tableauxReglages', 'conformiteEcarts', 'declarationsProduction', 'declarationsRecolte', 'contratsAchat', 'comptesMouvements', 'comptesAttributions', 'titresMouvement', 'rapportsTrace', 'journeeEcartes', 'campagnes', 'contenants', 'lots', 'lotsFinis', 'ops', 'alertes', 'fournisseurs', 'produits', 'arrivages', 'regles', 'analyses', 'analysesParams', 'analysesModeles', 'hygiene', 'sites', 'apporteurs', 'parcelles', 'crus', 'docs', 'previsions', 'fiches', 'modelesFiches', 'operateurs', 'utilisateurs', 'profils', 'formulaires', 'baremes', 'produitsHygiene', 'planNettoyage', 'planMaintenance', 'maintenance', 'hygieneAcquits',
   'habillages', 'chantiersTirage', 'chantiersMise', 'declarationsTirage', 'plansVinif', 'schemas', 'codifRegles', 'codifTables', 'regulStocks', 'produitsMaintenance', 'mouvementsMaintenance', 'reglesFrequence', 'auditArchives', 'degustations', 'fichesDegustation', 'assemblagesFictifs', 'impressionsPlans', 'emplacements', 'declarationsRemise', 'declarationsTransvasage', 'echantillons' /* 0.108.0-alpha.1 */];
 const NORM_SOUS_LISTES = ['entrees', 'fractions', 'sources', 'lignes', 'pertes', 'prepUses', 'charges', 'lots', 'partenaires', 'formats', 'fournitures', 'jaugesCuves'];
+// 0.198.0-alpha.1 (audit T-04, T-10) : listes connues des autres collections — éléments vides retirés ; une liste illisible est mise de côté
+// (« <champ>Illisible », rien n'est perdu) ; listes et valeurs sans lesquelles un écran s'arrête
+const NORM_LISTES_DE = { dossiersFacon: ['lignes', 'retours', 'prestations'], titresMouvement: ['articles', 'opIds'], contratsAchat: ['avenants'], degustations: ['echantillons', 'degustateurs', 'evaluations'], assemblagesFictifs: ['parts'], lots: ['parentIds', 'sources', 'apports'], lotsFinis: ['prepIds', 'formats'], fiches: ['sources'], baremes: ['corrections', 'lignes'], catalogues: ['lignes'], produitsHygiene: ['revendications', 'pictos', 'epi'], plansLieux: ['formes'], chantiersTirage: ['cuvees'], ecritures: ['ch'], formulaires: ['perso'], apporteurs: ['crusDefaut'] };
+const NORM_EXIGES = { degustations: ['echantillons', 'degustateurs'] };
+const NORM_TEXTES = { produits: 'nom', produitsMaintenance: 'nom', produitsHygiene: 'nom', lots: 'code' };
+function normCollections(out) {
+  const change = (k, f) => { if (!Array.isArray(out[k])) return; let n = false; const L = out[k].map((x) => { if (!normObj(x)) return x; const y = f(x); if (y !== x) n = true; return y; }); if (n) out[k] = L; };
+  NORM_COLLECTIONS.forEach((k) => { if (out[k] !== undefined && out[k] !== null && !Array.isArray(out[k])) { out[`${k}Illisible`] = out[k]; out[k] = []; } });
+  Object.keys(NORM_LISTES_DE).forEach((k) => change(k, (x) => { let c = x; NORM_LISTES_DE[k].forEach((f) => { const v = x[f];
+    if (Array.isArray(v)) { if (v.some((y) => y === null || y === undefined)) c = { ...c, [f]: v.filter((y) => y !== null && y !== undefined) }; }
+    else if (v !== undefined && v !== null && v !== '') c = { ...c, [f]: [], [`${f}Illisible`]: v };
+    else if ((NORM_EXIGES[k] || []).includes(f)) c = { ...c, [f]: [] }; }); return c; }));
+  Object.keys(NORM_TEXTES).forEach((k) => change(k, (x) => (typeof x[NORM_TEXTES[k]] === 'string' ? x : { ...x, [NORM_TEXTES[k]]: x[NORM_TEXTES[k]] == null ? '' : String(x[NORM_TEXTES[k]]) })));
+  change('analyses', (x) => (normObj(x.valeurs) ? x : { ...x, valeurs: {} }));
+  return out;
+}
 const normObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
 function normSansVides(out) {
+  normCollections(out);
   NORM_COLLECTIONS.forEach((k) => { if (Array.isArray(out[k]) && out[k].some((x) => !normObj(x))) out[k] = out[k].filter(normObj); });
   if (normObj(out.lists)) Object.keys(out.lists).forEach((k) => { const L = out.lists[k]; if (Array.isArray(L) && L.some((x) => x === null || x === undefined)) out.lists[k] = L.filter((x) => x !== null && x !== undefined); });
   if (Array.isArray(out.ops)) out.ops = out.ops.map((o) => {
@@ -169,6 +186,8 @@ function normalizeDb(d) {
   if (typeof hygEauAssurer === 'function') hygEauAssurer(out); // 0.83.0-alpha.1 : l'eau, produit de nettoyage de base (une fois, tracé dans settings.eauHygiene083)
   if (typeof nomsCasseMigrer === 'function') nomsCasseMigrer(out); // 0.76.0-alpha.1 : noms d'intrants, de produits et de fournisseurs tout en capitales mis en forme (une fois, tracé dans settings.nomsCasse076)
   if (typeof opsMigrer095 === 'function') opsMigrer095(out); // 0.95.0-alpha.2 : opérations renommées et reclassées (valeurs encore d'origine seulement, une fois, tracé dans settings.termes095)
+  if (!out.settings.termes047) ['analysesParams', 'analysesModeles', 'planNettoyage', 'plansVinif', 'formulaires'].forEach((k) => { if (Array.isArray(out[k])) out[k] = clone(out[k]); }); // 0.198.0-alpha.1 (audit T-11) : la base reçue n'est pas modifiée
+  if (!out.settings.termes047 && out.settings.tirageProfil && typeof out.settings.tirageProfil === 'object') out.settings.tirageProfil = { ...out.settings.tirageProfil };
   termesMigrer047(out); // 0.47.0-alpha.2 : libellés et coefficients d'origine corrigés (une fois, tracé dans settings.termes047 ; valeurs réglées gardées)
   if (typeof flaconsMigrer105 === 'function') flaconsMigrer105(out); // 0.105.0-alpha.1 : « flacons » à la place de « bouteilles » (valeurs encore d'origine, une fois, settings.termes105 ; après 0.47 et 0.95)
   if (typeof ops113Migrer === 'function') ops113Migrer(out); // 0.113.0-alpha.1 : pertes « Eau retirée », « Alcool retiré » et opérations du lot 5 utiles d'après le Vignoble (une fois, settings.ops113)
@@ -320,7 +339,10 @@ function assignIds(db, op, old) {
   }
 }
 
+// 0.198.0-alpha.1 (audit T-05) : opérations qui ne créent ni ne changent aucun lot — l'état n'est pas rejoué pour rien à chaque champ saisi
+const OPS_SANS_LOT = ['apport', 'suivi', 'froid', 'intrant', 'filtration', 'jaugeage', 'transfert', 'soutirage', 'debourbage', 'sortie', 'casse', 'preparation', 'alimentation'];
 function syncEntities(db, op) {
+  if (OPS_SANS_LOT.includes(op.type)) return;
   const Rd = replay(db, op.date);
   const lq = (id) => (Rd.lots[id] || lotById(db, id) || {}).qualif || 'conv';
   if (op.type === 'pressurage') {
@@ -394,6 +416,8 @@ function syncEntities(db, op) {
 const proposedQualif = (db, produitId, from) => { for (let r = rang(from) - 1; r >= 1; r--) { const q = QUALIFS.find((x) => x.rang === r); if (ruleAllows(db, produitId, q.id)) return q.id; } return 'conv'; };
 const alKey = (a) => `${a.produitId || 'prep:' + a.prepId}|${a.lotId}`;
 function refreshAlerts(db, op) {
+  const vide = (L) => !(Array.isArray(L) && L.length); // 0.198.0-alpha.1 : un relevé ou un mouvement sans intrant n'a pas d'alerte à chercher
+  if (['suivi', 'transfert', 'soutirage', 'debourbage', 'sortie', 'froid', 'filtration', 'jaugeage', 'apport'].includes(op.type) && vide(op.lignes) && vide(op.prepUses) && !(db.alertes || []).some((a) => a && a.opId === op.id)) return;
   const R = replay(db);
   const wanted = R.apps.filter((a) => a.opId === op.id && a.unauth && a.lotId);
   const wk = new Set(wanted.map(alKey));
@@ -532,16 +556,21 @@ const campFigeeApres = (db, date) => (db.campagnes || []).filter((c) => c && c.f
 // rien n'est effacé : la suppression les demande confirmées (opDelete(…, { forcer: true }))
 function opSupprimerLiens(db, op) {
   if (!op) return []; const made = opCreates(op); const lots = new Set(made.lots.filter(Boolean)); const por = new Set(made.portions.filter(Boolean)); const fin = new Set(made.finis.filter(Boolean));
-  if (!lots.size && !por.size && !fin.size) return [];
+  // 0.198.0-alpha.1 (audit T-08) : titre de mouvement et déclarations déposés qui citent l'opération, même quand elle ne crée aucun lot
+  const out = []; const depose = (coll, ok, type) => (Array.isArray(db[coll]) ? db[coll] : []).forEach((x) => { if (x && x.statut && x.statut !== 'brouillon' && ok(x)) out.push({ type, id: x.id, date: x.deposeLe || x.date || '', lot: '', nom: x.numero || '' }); });
+  depose('titresMouvement', (x) => (Array.isArray(x.opIds) && x.opIds.includes(op.id)) || (op.titreId && x.id === op.titreId), 'titre');
+  depose('declarationsRemise', (x) => x.opId === op.id || (op.remise && op.remise.declarationId === x.id), 'declaration'); depose('declarationsTransvasage', (x) => Array.isArray(x.opIds) && x.opIds.includes(op.id), 'declaration'); depose('declarationsTirage', (x) => Array.isArray(x.opIds) && x.opIds.includes(op.id), 'declaration');
+  if (!lots.size && !por.size && !fin.size) return out;
   const code = (id) => ((db.lots || []).find((l) => l && l.id === id) || (db.lotsFinis || []).find((l) => l && l.id === id) || {}).code || '';
-  const out = [];
+  (Array.isArray(db.blocages) ? db.blocages : []).forEach((b) => { if (b && !b.leveLe && ((b.kind === 'lot' && lots.has(b.cibleId)) || (b.kind === 'fini' && fin.has(b.cibleId)))) out.push({ type: 'blocage', id: b.id, date: String(b.le || '').slice(0, 10), lot: code(b.cibleId), nom: b.motif || '' }); });
+  (Array.isArray(db.echantillons) ? db.echantillons : []).forEach((x) => { if (x && x.statut !== 'annule' && lots.has(x.lotId)) out.push({ type: 'echantillon', id: x.id, date: x.date || '', lot: code(x.lotId), nom: x.code || '' }); });
   (db.analyses || []).forEach((a) => { if (a && (lots.has(a.lotId) || fin.has(a.lotId) || fin.has(a.lotFiniId))) out.push({ type: 'analyse', id: a.id, date: a.date || '', lot: code(a.lotId || a.lotFiniId) }); });
   (db.docs || []).forEach((x) => { const c = x && x.cible; if (c && ((c.type === 'lot' && lots.has(c.id)) || (c.type === 'fini' && fin.has(c.id)))) out.push({ type: 'document', id: x.id, date: String(x.le || x.date || '').slice(0, 10), lot: code(c.id), nom: (typeof docNom === 'function' ? docNom(x) : x.nom) || '' }); });
   (db.previsions || []).forEach((p) => { if (p && p.statut !== 'realisee' && (lots.has(p.lotId) || por.has(p.portionId) || (p.f && (por.has(p.f.portionId) || lots.has(p.f.lotId))))) out.push({ type: 'prevision', id: p.id, date: p.date || '', lot: code(p.lotId) }); });
   (db.chantiersTirage || []).forEach((ch) => (ch && Array.isArray(ch.cuvees) ? ch.cuvees : []).forEach((cv) => { if (cv && (cv.sources || []).some((x) => x && (lots.has(x.lotId) || por.has(x.portionId)))) out.push({ type: 'cuvee', id: cv.id, date: ch.dateDebut || '', lot: '', nom: `${cv.nom || cv.id} (${ch.numero || ch.nom || ''})` }); }));
   return out;
 }
-const OP_LIEN_NOMS = { analyse: 'Analyse', document: 'Document', prevision: 'Opération à réaliser', cuvee: 'Cuvée prévue' };
+const OP_LIEN_NOMS = { analyse: 'Analyse', document: 'Document', prevision: 'Opération à réaliser', cuvee: 'Cuvée prévue', titre: 'Titre de mouvement', declaration: 'Déclaration déposée', blocage: 'Lot bloqué', echantillon: 'Échantillon codé' };
 const opLienTexte = (x) => `${OP_LIEN_NOMS[x.type] || x.type}${x.nom ? ` « ${x.nom} »` : ''}${x.lot ? ` — lot ${x.lot}` : ''}${x.date ? ` (${fmtDate(x.date)})` : ''}`;
 // opts (0.24.0-alpha.1) : { motif, par } — annulation d'une pesée ou d'un marc validé (gardée au journal du pressoir)
 // 0.58.0-alpha.2 : opts.forcer — analyses, documents, prévisions ou cuvées prévues rattachés aux lots créés : refus sans confirmation

@@ -77,7 +77,7 @@ function regExJournal(db, R) {
     if (op.type === 'tirage' && op.lotId) { const s = (op.sources || []).map((x) => rxSiteDuCont(C, ((RF.pinfo || {})[x && x.portionId] || {}).contenantId || (x && x.contenantId))).filter(Boolean)[0]; if (s) siteLot[op.lotId] = s; }
     if (op.type === 'reprise' && op.lotId && !siteLot[op.lotId]) { const s = (op.placeId && place[op.placeId]) || rxSiteDuCont(C, op.contenantId); if (s) siteLot[op.lotId] = s; }
     const nr = Object.keys(Rl.appReplis || {}).length; if (nr !== nReplis) nReplis = nr;
-    const N = relever(Rl); const ch = [];
+    const N = opSansVolume(op) && !op.stade && etat.size ? etat : relever(Rl); const ch = []; // 0.198.0-alpha.1 (audit T-06)
     new Set([...etat.keys(), ...N.keys()]).forEach((k) => { const a = etat.get(k); const b = N.get(k); if (a && b && a.compte.cle === b.compte.cle && Math.abs(a.vol - b.vol) < 1e-6 && Math.abs(a.nb - b.nb) < 1e-6) return; ch.push({ k, a, b }); });
     const cible = op.portionId && (RF.pinfo || {})[op.portionId]; const kc = cible ? `v|${cible.lotId}|${cible.contenantId}` : '';
     if (ch.length || kc) touches[op.id] = { ch: ch.map((x) => ({ type: x.k[0], lotId: (x.b || x.a).lotId, cid: (x.b || x.a).cid || '', avant: x.a ? x.a.vol : 0, apres: x.b ? x.b.vol : 0, nbAvant: x.a ? x.a.nb : 0, nbApres: x.b ? x.b.nb : 0, cptAvant: x.a ? x.a.compte : null, cptApres: x.b ? x.b.compte : null })), sur: kc && (etat.get(kc) || N.get(kc)) ? { lotId: cible.lotId, cid: cible.contenantId, avant: (etat.get(kc) || {}).vol || 0, apres: (N.get(kc) || {}).vol || 0, cptAvant: (etat.get(kc) || N.get(kc)).compte, cptApres: (N.get(kc) || etat.get(kc)).compte } : null };

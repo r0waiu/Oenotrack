@@ -407,13 +407,15 @@ const fmtHL = (L) => fmt(num(L) / 100, 2);
 const fmtL = (L) => `${fmtHL(L)} hL`;
 const hlTxt = (L) => (hasNum(L) ? String(Math.round(num(L) / 100 * 10000) / 10000).replace('.', ',') : ''); // valeur de saisie en hL
 const pct = (x, d = 0) => `${fmt(num(x) * 100, d)} %`;
-const sum = (a, f = (x) => x) => a.reduce((s, x) => s + num(f(x)), 0);
+// 0.198.0-alpha.1 (audit T-09) : une liste absente ou illisible compte pour zéro (l'écran ne s'arrête plus)
+const sum = (a, f = (x) => x) => (Array.isArray(a) ? a.reduce((s, x) => s + num(f(x)), 0) : 0);
 const pad = (n, w = 2) => String(n).padStart(w, '0');
 const todayISO = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 const isoOK = (s) => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s);
 // date réelle (pas un 31 février) : 0.28.0-alpha.1
 const isoValide = (s) => isoOK(s) && (() => { const d = new Date(`${s}T00:00:00Z`); return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s; })();
-const addDays = (iso, n) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+// 0.198.0-alpha.1 (audit T-10) : date impossible → borne lointaine (dans le sens demandé : une boucle jour par jour s'arrête toujours)
+const addDays = (iso, n) => { const d = new Date(iso + 'T12:00:00Z'); if (Number.isNaN(d.getTime())) return n < 0 ? '0001-01-01' : '9999-12-31'; d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const daysBetween = (a, b) => Math.round((new Date(b + 'T12:00:00Z') - new Date(a + 'T12:00:00Z')) / 86400000);
 const fmtDate = (iso) => (isoOK(iso) ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '—');
 const yearOf = (iso) => parseInt(String(iso).slice(0, 4), 10);

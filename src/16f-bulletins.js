@@ -436,7 +436,7 @@ function bulletinFusion(db, R, script, ia, cands0) {
 function bulletinRattacher(db, getRd, e, dateDefaut) {
   // 0.108.0-alpha.1 : échantillon codé (par son code, ou par le n° du laboratoire déjà noté) → sa cuve, son lot ou sa préparation et sa date
   const ech = (e.trouve && e.trouve.kind === 'ech' ? echDe(db, e.trouve.id) : null) || echParNumeroLabo(db, e.numero);
-  if (ech) return { date: e.date || ech.date, lotId: ech.lotId || '', contenantId: ech.contenantId || '', prepId: ech.prepId || '', echantillonId: ech.id, doute: '', ...(essaiCible(ech) || {}) }; // 0.121.0-alpha.1 : échantillon d'un essai
+  if (ech) return { date: e.date || ech.date, lotId: ech.lotId || '', contenantId: ech.contenantId || '', prepId: ech.prepId || '', echantillonId: ech.id, doute: (db.echantillons || []).filter((x) => x && x.statut !== 'annule' && ech.code && String(x.code || '').trim().toLowerCase() === String(ech.code).trim().toLowerCase()).length > 1 ? 'deux échantillons portent ce code : vérifiez le lot' /* 0.198.0-alpha.1 (audit T-02) */ : '', ...(essaiCible(ech) || {}) }; // 0.121.0-alpha.1 : échantillon d'un essai
   const date = e.date || dateDefaut || todayISO(); const Rd = getRd(date); const t = e.trouve;
   let lotId = ''; let contenantId = ''; let doute = '';
   if (t && t.kind === 'prep') return { date, lotId: '', contenantId: '', prepId: t.id, echantillonId: '', doute: '' };
