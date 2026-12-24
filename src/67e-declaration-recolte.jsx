@@ -50,6 +50,7 @@ function RecolteVue() {
     {champagne ? <Notice tone="info" title="Champagne"><span data-dr-champagne="">{DR_MENTION_CHAMPAGNE}</span></Notice> : null}
     <DrPropresCard />
     <EdrSection d={d} a={a} lect={lect} />
+    <DeclDoublesBloc coll="declarationsRecolte" d={d} lect={lect} />
     <Sec title={`Déclaration de récolte ${a}`} data-dr-declaration={d ? d.statut : 'aucune'}
       right={d ? <>
         <Chip tone={depose ? 'ok' : 'info'} data-dr-statut={d.statut}>{depose ? `Déposée le ${fmtDate(d.deposeLe)}${d.reference ? ` · ${d.reference}` : ''}` : 'Brouillon'}</Chip>
@@ -67,7 +68,7 @@ function RecolteVue() {
         {(d.historique || []).length ? <p className="help" data-dr-historique="">{`Déjà déposée ${d.historique.length} fois, puis rouverte : ${d.historique.map((h) => `${h.reference || '—'} (${fmtDate(h.deposeLe)}) — ${h.motif}`).join(' ; ')}`}</p> : null}
       </> : <div className="space-y-2" data-dr-apercu={cols.length}>
         {cols.length ? <p className="help">{`${cols.length} produit(s) d’après vos pesées : ${cols.map((c) => `${c.libelle} (${drHLTexte(c.volL)} hL)`).join(', ')}.`}</p> : <p className="help">Aucune pesée de votre récolte pour ces vendanges. Une déclaration reste possible (produit sans récolte, motif d’absence).</p>}
-        {lect ? null : <Btn kind="primary" onClick={() => act((x) => drDeclCreer(x, a, uid), 'Brouillon de déclaration préparé.')} data-dr-creer="">{`Préparer la déclaration de récolte ${a}`}</Btn>}
+        {lect ? null : <Btn kind="primary" onClick={() => act((x) => ddAppareil(x, 'declarationsRecolte', drDeclCreer(x, a, uid), appareilInfo().nom), 'Brouillon de déclaration préparé.')} data-dr-creer="">{`Préparer la déclaration de récolte ${a}`}</Btn>}
       </div>}
     </Sec>
     <Sec title={`Relevés pour vos vendeurs (${a})`} data-dr-releves={rel.length}

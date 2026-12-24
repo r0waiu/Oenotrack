@@ -32,7 +32,7 @@ function DaReglageLigne({ lect }) {
 function DaDocument({ def }) {
   const { db, act, uid, toast } = useApp(); const lect = useLectureSeule('registres'); const lectP = useLectureSeule('params'); const supprimer = useSupprimer(); const auj = todayISO(); const stock = def.id === 'stock';
   const annees = useMemo(() => { const L = stock ? daAnnees(db, auj).filter((a) => `${a}-07-31` >= ((db.ops || []).filter((o) => o && isoOK(o.date)).map((o) => o.date).sort()[0] || auj)) : daAnnees(db, auj); return uniq([...L, ...daDecls(db).filter((d) => d.quoi === def.id).map((d) => Number(d.fin.slice(0, 4)))]).sort((a, b) => b - a); }, [db, def.id]);
-  const fin = (a) => (stock ? `${a}-07-31` : daExercice(db, a).fin); const [a0, setA] = useState(annees.find((a) => fin(a) < auj) || annees[0]); const a = annees.includes(a0) ? a0 : annees[0]; const d = daDecls(db).find((x) => x.quoi === def.id && x.fin === fin(a)) || null; const depose = !!d && d.statut === 'deposee';
+  const fin = (a) => (stock ? `${a}-07-31` : daExercice(db, a).fin); const [a0, setA] = useState(annees.find((a) => fin(a) < auj) || annees[0]); const a = annees.includes(a0) ? a0 : annees[0]; const d = daDeclPour(db, def.id, fin(a)); const depose = !!d && d.statut === 'deposee';
   const L = useMemo(() => (d ? daLignes(db, d) : []), [db, d]); const alertes = useMemo(() => (d && !depose ? daAlertes(db, d, L) : []), [db, d, L]); const exclus = useMemo(() => daStockExclus(db, d), [db, d]);
   const [imp, setImp] = useState(false); const [dep, setDep] = useState(null); const [motif, setMotif] = useState(null); const [det, setDet] = useState(''); const ech = daEcheance(def.id, fin(a)); const enCours = fin(a) >= auj; const nInv = d && !stock ? daInventairesSaisis(db, d) : 0; const ferme = lect || depose; const vue = L.find((x) => x.k === det);
   return (<>
@@ -42,6 +42,7 @@ function DaDocument({ def }) {
       <p className="help max-w-2xl">{DA_MENTIONS[def.id]}</p>
     </div>
     <p className="text-sm" data-da-echeance={ech}>{stock ? null : <span>{`Du ${fmtDate(daExercice(db, a).debut)} au ${fmtDate(fin(a))}.`}</span>} {ech ? <span>{`Date limite calculée : ${fmtDate(ech)} (à vérifier).`}</span> : null} {enCours ? <span>Période en cours : valeurs provisoires.</span> : null}</p>
+    <DeclDoublesBloc coll="declarationsAnnuelles" d={d} lect={lect} />
     <Sec title={<><span>{def.label}</span>{' '}<span translate="no">{a}</span></>} data-da-document={d ? d.statut : 'aucun'}
       right={d ? <>
         <Chip tone={depose ? 'ok' : 'info'} data-da-statut={d.statut}>{depose ? `Figé le ${fmtDate(d.deposeLe)}${d.reference ? ` · ${d.reference}` : ''}` : 'Brouillon'}</Chip>
@@ -63,7 +64,7 @@ function DaDocument({ def }) {
         {(d.historique || []).length ? <p className="help" data-da-historique="">{`Déjà figé ${d.historique.length} fois, puis rouvert : ${d.historique.map((h) => `${h.reference || '—'} (${fmtDate(h.deposeLe)}) — ${h.motif}`).join(' ; ')}`}</p> : null}
       </div> : <div className="space-y-2" data-da-apercu="">
         <p className="help">{stock ? 'Vins et moûts détenus le 31 juillet, par produit et par site, d’après votre journal.' : def.id === 'dai' ? 'Pour chaque produit de la DRM : stock théorique, stock réel, écart et pertes de l’exercice.' : 'Pour chaque produit de la DRM : ouverture, entrées, sorties, pertes, stock réel et report.'}</p>
-        {lect ? null : <Btn kind="primary" onClick={() => act((x) => daDeclCreer(x, def.id, a, uid), 'Brouillon préparé.')} data-da-creer="">{`Préparer ${a}`}</Btn>}
+        {lect ? null : <Btn kind="primary" onClick={() => act((x) => ddAppareil(x, 'declarationsAnnuelles', daDeclCreer(x, def.id, a, uid), appareilInfo().nom), 'Brouillon préparé.')} data-da-creer="">{`Préparer ${a}`}</Btn>}
       </div>}
     </Sec>
     {imp && d ? <DaSheet def={def} d={d} L={L} onClose={() => setImp(false)} /> : null}
