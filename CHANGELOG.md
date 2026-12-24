@@ -2,6 +2,12 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.191.0-alpha.1 — 24/12/2026
+
+- Corrections gardées : corriger ou supprimer une opération, un habillage, une expédition ou un arrivage garde l’ancienne et la nouvelle valeur, la date, la personne et un motif facultatif, même sans identifiants. Registres › Écritures et corrections les montre et les imprime.
+- Délais d’inscription (expérimental, désactivé par défaut) : les écritures saisies après leur délai en jours ouvrables sont signalées, jamais bloquées ; le nombre de jours se règle.
+- Validation du mois (expérimental, désactivé par défaut) : un administrateur numérote les écritures d’un mois terminé ; ensuite, une modification demande un motif et reste numérotée à la suite. Cela ne suffit pas sans engagement auprès de la douane.
+
 ## 0.190.0-alpha.1 — 24/12/2026
 
 - Traçabilité › Contrôles : un dossier prêt pour chaque public — douane, répression des fraudes, organisme de contrôle, certificateur bio, Demeter, services d’hygiène, client, courtier, prestataire, expert-comptable, œnologue-conseil. Il se limite à ce qui concerne la personne ; ce qui manque est dit avant l’envoi. Douane et répression des fraudes sont expérimentaux, à vérifier avant tout usage.

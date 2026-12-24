@@ -159,7 +159,7 @@ function ControlesVue({ vue0, setVue0 }) {
   const nonConf = useMemo(() => lotsNonConformes(db, R, true), [db, R]); const nN = nonConf.filter((x) => x.alertes.some(confCompte)).length; const nB = blocagesActifs(db).length;
   const V = [['dossiers', 'Préparer un dossier'], ['rappel', 'Rappel d’un lot', nB, 'warn', `${nB} lot(s) bloqué(s)`], ['conformite', 'Conformité des lots', nN, 'bad', `${nN} lot(s) non conforme(s)`], ['audit', 'Audits'], ['documents', 'Documents à imprimer']];
   return (<div data-controles={vue}>
-    <div className="trace-filtres trace-filtres-ligne mb-4" role="tablist" aria-label="Contrôles" data-controles-vues="">{V.map(([id, l, n, ton, dit]) => <button key={id} type="button" role="tab" aria-selected={vue === id} className={cx('trf', vue === id && 'on')} onClick={() => setVue(id)} data-controles-vue={id}><span>{l}</span>{n ? <span className={`chip chip-${ton}`} title={dit}>{n}</span> : null}</button>)}</div>
+    <div className="trace-filtres trace-filtres-ligne mb-4" role="tablist" aria-label="Contrôles" data-controles-vues="">{V.map(([id, l, n, ton, dit]) => <button key={id} type="button" role="tab" aria-selected={vue === id} className={cx('trf', vue === id && 'on')} onClick={() => setVue(id)} data-controles-vue={id}><span>{l}</span>{n ? <span className={`chip chip-${ton}`} title={dit} data-pastille={ton}>{n}</span> : null}</button>)}</div>
     {vue === 'dossiers' ? <ControlesDossiers /> : vue === 'rappel' ? <><RappelVue /><div className="mt-6"><BlocagesSec /><RappelsSec /></div></> : vue === 'conformite' ? <ConformiteRegistre liste={nonConf} /> : vue === 'documents' ? <DocumentsRecherche /> : <AuditsView />}
   </div>);
 }

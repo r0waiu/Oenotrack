@@ -59,7 +59,7 @@ const base = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('oeno
   ok('8. téléphone, anglais : comptes traduits, rien ne dépasse', (await large()) <= 1 && (await page.locator('[data-compte]').count()) > 20 && !/Stock d’|Ouverture|Clôture|Vins en cuve|à compléter/.test(t), [await large(), t.slice(0, 700)]);
   await page.locator('[data-compte] summary').nth(8).click(); await w(500); ok('8. … un compte ouvert en cartes, rien ne dépasse', (await large()) <= 1, await large()); await page.screenshot({ path: `${SC}/shots/t270-tel.png` });
   const l = page.locator('[data-compte] tr.clk').first(); await l.click(); await w(700); ok('8. … la ligne s’ouvre', (await page.locator('[data-reg-ligne]').count()) === 1 && (await large()) <= 1); await page.keyboard.press('Escape'); await w(300);
-  for (const re of [/^Holding|^Stockholding|held|holding/i, /^Blend/i]) { const b = page.locator('main button', { hasText: re }).first(); if (await b.count()) { await b.click(); await w(600); ok(`8. … ${re} : rien ne dépasse`, (await large()) <= 1, await large()); } else ok(`8. … ${re} trouvé`, false); }
+  for (const id of ['detention', 'coupages']) { await regOuvrir(page, id); await w(300); ok(`8. … ${id} : rien ne dépasse`, (await large()) <= 1, await large()); }
   ok('téléphone : aucune erreur', !errors.length, errors.slice(0, 4)); await browser.close();
 }
 console.log(ko ? `${ko} ÉCHEC(S)` : 't270 : tout passe'); process.exit(ko ? 1 : 0);

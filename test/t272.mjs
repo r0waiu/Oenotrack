@@ -1,12 +1,12 @@
 // 0.191.0-alpha.1 : écritures et corrections — correction d'une opération gardée avec ses valeurs et son motif, suppression, historique,
 // impression ; options expérimentales désactivées par défaut ; validation d'un mois, motif demandé ensuite (champ du formulaire, fenêtre), saisie
 // tardive ; délais d'inscription ; téléphone à 360 px, anglais. Jeu d'exemple complet, données fictives.
-import { open } from './ui.mjs'; import fs from 'fs';
+import { open, registre } from './ui.mjs'; import fs from 'fs';
 const SC = (process.env.OENOTRACK_TESTS || '/tmp/oenotrack-tests'); fs.mkdirSync(SC + '/shots', { recursive: true });
 let ko = 0; const ok = (n, c, x) => { if (!c) ko++; console.log(c ? '✓' : '✗ ÉCHEC', n, x !== undefined && !c ? String(typeof x === 'string' ? x : JSON.stringify(x)).slice(0, 900) : ''); };
 const txt = async (l) => ((await l.count()) ? (await l.first().innerText()).replace(/\s+/g, ' ') : ''); const erreurs = [];
 const db = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('oenotrack-db-v2'))); const haut = (page) => page.locator('.overlay').last();
-const page0 = async (page, nom = 'Écritures et corrections') => { await page.click('#tab-registres'); await page.waitForTimeout(400); await page.locator('main [role=tab]', { hasText: nom }).first().click(); await page.waitForTimeout(700); };
+const page0 = async (page) => { await registre(page, 'ecritures'); await page.waitForTimeout(400); };
 const journal = async (page) => { await page.click('#tab-ops'); await page.waitForTimeout(500); if (await page.locator('[data-nouvelle-op-panneau]').count()) await page.keyboard.press('Escape'); await page.locator('main [role=tab]', { hasText: 'Journal' }).first().click(); await page.waitForTimeout(500); };
 const ouvrirOp = async (page, id) => { const l = page.locator(`[data-op-actions="${id}"]`).first(); for (let i = 0; i < 12 && !(await l.count()); i += 1) { const p = page.locator('[data-journal-plus]').first(); if (!(await p.count())) break; await p.click(); await page.waitForTimeout(400); } await l.locator('button', { hasText: /Modifier|Voir/ }).first().click(); await page.waitForTimeout(900); return haut(page); };
 {
