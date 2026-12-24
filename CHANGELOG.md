@@ -2,6 +2,11 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.193.0-alpha.1 — 24/12/2026
+
+- Travail à façon (expérimental, désactivé par défaut) : un dossier suit le vin envoyé à un prestataire ou reçu d’un client, puis son retour. Il réunit les produits, les quantités envoyées, attendues et revenues, les pertes, les dates et les titres de mouvement ; un retour en retard est rappelé.
+- Un dossier se relie aux opérations du journal sans jamais les modifier. Il prépare le titre qui part de chez vous avec la mention « travail à façon », et propose à la DRM les lignes « mouvements temporaires », sans compter un volume deux fois. À vérifier avec votre service des douanes.
+
 ## 0.192.0-alpha.1 — 24/12/2026
 
 - Documents de fin d’exercice (expérimentaux, à activer par un administrateur) : Registres › Déclarations › Documents annuels prépare la déclaration annuelle d’inventaire, la déclaration de stock au 31 juillet et le procès-verbal de clôture, produit par produit de la DRM. Rien n’est envoyé.
