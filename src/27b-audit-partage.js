@@ -76,7 +76,7 @@ function auditPiecesDisponibles(db, a, m, R) {
 }
 function auditPieceNorm(db, a, m, R, p) {
   if (!p || !AUDIT_ENVOI_TYPES.includes(p.type) || !p.id) return null;
-  if (p.type === 'dossier') return { type: 'dossier', id: 'dossier', titre: `Dossier — ${a.nom || ''}` }; // 0.190.0-alpha.1 : dossier entier d'un contrôle ou d'un partenaire
+  if (p.type === 'dossier') return !ctrlPublic(a.public) ? null : { type: 'dossier', id: 'dossier', titre: `Dossier — ${a.nom || ''}` }; // 0.190.0-alpha.1 : dossier entier d'un contrôle ou d'un partenaire
   if (p.type === 'piece') return AUDIT_PIECES.some((x) => x[0] === p.id) || ctrlPieceNom(p.id) ? { type: 'piece', id: p.id, titre: auditPieceNom(p.id) } : null;
   if (p.type === 'doc') { const d = (db.docs || []).find((x) => x && x.id === p.id); return d && !(d.garde && d.garde.statut === 'suspect') ? { type: 'doc', id: d.id, titre: docNom(d) || d.id } : null; }
   if (p.type === 'fiche') { const x = (db.fiches || []).find((y) => y && y.id === p.id); return x && ficheElements(db, x).length ? { type: 'fiche', id: x.id, titre: ficheTitreAudit(x) } : null; } // 0.172.0-alpha.1

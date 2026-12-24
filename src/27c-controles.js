@@ -50,10 +50,10 @@ const CTRL_DOUANIERES = ['entrees_sorties', 'operations', 'enrichissement', 'sor
 const ctrlPieceNom = (id) => (CTRL_PIECES.find((p) => p[0] === id) || [])[1] || '';
 const ctrlPropre = (id) => /^c_/.test(String(id || '')) && !!ctrlPieceNom(id);
 const ctrlPublic = (id) => CTRL_PUBLICS.find((p) => p.id === id) || null;
-// document douanier : expérimental tant que le code ne porte pas son approbation (même identifiant que les registres s'il existe, sinon la DRM)
-const ctrlExpId = () => (docExpDef('registres') ? 'registres' : 'drm');
+// document douanier : expérimental tant que le code ne porte pas son approbation (celui des registres douaniers quand il existe, sinon la DRM)
+const ctrlExpId = () => (docExpDef('registresDouaniers') ? 'registresDouaniers' : 'drm');
 const ctrlExp = (oui) => !!oui && docExpEstExperimental(ctrlExpId());
-const ctrlPieceExp = (pub, id, regs) => ctrlExp((pub && pub.exp) || CTRL_DOUANIERES.includes(id) || ((regs || []).find((r) => r && r.id === id) || {}).groupe === 'exiges');
+const ctrlPieceExp = (pub, id, regs) => ctrlExp((pub && pub.exp) || CTRL_DOUANIERES.includes(id) || (typeof regExperimental === 'function' && regExperimental(id)) || ((regs || []).find((r) => r && r.id === id) || {}).groupe === 'exiges');
 
 /* ---------- cibles ---------- */
 const ctrlLivrable = (x) => !!x.tiers && (x.type === 'expedition' || x.type === 'casse' || (x.type === 'sortie' && !/^(perte|destruction|distillerie|vinaigrerie|consommation_interne|envoi_prestation)$/.test(x.sousType || '')));

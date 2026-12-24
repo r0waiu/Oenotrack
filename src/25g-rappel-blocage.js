@@ -102,7 +102,7 @@ function blocageEmplois(db, id) {
 function rappelDepartDe(db, s) {
   const x = s || {}; if (x.type === 'lot' && blocCible(db, 'lot', x.id)) return { type: 'lot', id: x.id }; if (x.type === 'fini' && blocCible(db, 'fini', x.id)) return { type: 'fini', id: x.id };
   let arr = x.arrivageIds || (x.arrivageId ? [x.arrivageId] : []); let pid = x.produitId || '';
-  if (!arr.length && String(x.numLot || '').trim()) { const c = norm(x.numLot); const L = (db.arrivages || []).filter((a) => a && norm(a.numLot || '') === c && (!pid || a.produitId === pid)); arr = L.map((a) => a.id); if (!pid && L[0]) { pid = L[0].produitId; arr = L.filter((a) => a.produitId === pid).map((a) => a.id); } }
+  if (!arr.length && String(x.numLot || '').trim()) { const c = norm(String(x.numLot).trim()); const L = (db.arrivages || []).filter((a) => a && norm(String(a.numLot || '').trim()) === c && (!pid || a.produitId === pid)); arr = L.map((a) => a.id); if (!pid && L[0]) { pid = L[0].produitId; arr = L.filter((a) => a.produitId === pid).map((a) => a.id); } }
   if (!pid && arr.length) pid = (blocCible(db, 'arrivage', arr[0]) || {}).produitId || '';
   return pid && (db.produits || []).some((p) => p && p.id === pid) ? { type: 'intrant', produitId: pid, arrivageIds: arr.filter((a) => (blocCible(db, 'arrivage', a) || {}).produitId === pid) } : null;
 }

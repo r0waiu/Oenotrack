@@ -13,8 +13,10 @@ const CtrlExpChip = () => <Chip tone="warn" data-ctrl-exp="">🧪 expérimental<
 // un filigrane par hauteur de page : visible sur chaque feuille d'une longue pièce
 function CtrlFiligranes({ dep }) {
   const ref = useRef(null); const [n, setN] = useState(1); useEffect(() => { const el = ref.current && ref.current.parentElement; if (el) setN(clamp(Math.ceil(el.offsetHeight / 700), 1, 60)); }, [dep]);
-  return <div ref={ref} aria-hidden="true">{Array.from({ length: n }, (_, i) => <div key={i} style={{ position: 'absolute', left: 0, right: 0, top: `${(i / n) * 100}%`, height: `${100 / n}%`, overflow: 'hidden', pointerEvents: 'none' }}><DocExpFiligrane id={ctrlExpId()} /></div>)}</div>;
+  return <div ref={ref} aria-hidden="true">{Array.from({ length: n }, (_, i) => <div key={i} style={{ position: 'absolute', left: 0, right: 0, top: `${(i / n) * 100}%`, height: `${100 / n}%`, overflow: 'hidden', pointerEvents: 'none' }}><div className="doc-exp-filigrane" data-doc-exp-filigrane="">EXPÉRIMENTAL — à vérifier</div></div>)}</div>;
 }
+// dossier entier expérimental : un seul filigrane, repris sur chaque feuille du PDF et de l'impression
+const CtrlFiligraneDossier = () => <div className="doc-exp-filigrane multi" aria-hidden="true" data-doc-exp-filigrane="">EXPÉRIMENTAL — à vérifier</div>;
 /* ---------- pièces ---------- */
 function CtrlTableaux({ id, T }) {
   if (!T.length) return <p className="muted">Rien à présenter.</p>;
@@ -32,8 +34,8 @@ function CtrlDossierPapier({ D, a, regs, sign, demandeur }) {
     <div style={{ position: 'relative' }}><ReportHead title={D.titre} sub={<span translate="no">{D.sous}</span>} />{D.exp ? <p className="muted" data-ctrl-exp-dossier="">🧪 <span>{CTRL_EXP_MENTION}</span></p> : null}
       <table className="reg-garde"><tbody>{M.map(([k, v]) => <tr key={k}><th>{k}</th><td translate="no">{v}</td></tr>)}{!D.pub.cible ? <tr><th>Période</th><td>{D.sous}</td></tr> : null}{demandeur ? <tr><th>Remis à</th><td translate="no">{demandeur}</td></tr> : null}</tbody></table>
       {court ? null : <><h3>Sommaire</h3><table className="reg-garde" data-ctrl-sommaire={fin}><tbody>{D.pieces.map((p, i) => <tr key={p.id}><td className="reg-n">{i + 1}</td><td>{p.nom}</td><td>{p.exp ? 'expérimental, à vérifier' : ''}</td></tr>)}</tbody></table></>}
-      {D.exp ? <CtrlFiligranes dep={fin} /> : null}</div>
-    {D.pieces.map((p, i) => <div key={p.id} className={court ? 'rpt-section' : 'rpt-section pdf-break'} style={{ position: 'relative', ...(court ? {} : { breakBefore: 'page' }) }} data-ctrl-chapitre={p.id}><h3>{court ? null : `${i + 1}. `}<span>{p.nom}</span></h3>{p.exp ? <p className="muted" data-ctrl-exp-piece="">🧪 <span>{CTRL_EXP_MENTION}</span></p> : null}{corps(p)}{p.exp ? <CtrlFiligranes dep={regs} /> : null}</div>)}
+      </div>{D.exp ? <CtrlFiligraneDossier /> : null}
+    {D.pieces.map((p, i) => <div key={p.id} className={court ? 'rpt-section' : 'rpt-section pdf-break'} style={{ position: 'relative', ...(court ? {} : { breakBefore: 'page' }) }} data-ctrl-chapitre={p.id}><h3>{court ? null : `${i + 1}. `}<span>{p.nom}</span></h3>{p.exp ? <p className="muted" data-ctrl-exp-piece="">🧪 <span>{CTRL_EXP_MENTION}</span></p> : null}{corps(p)}{p.exp && !D.exp ? <CtrlFiligranes dep={regs} /> : null}</div>)}
     {abrev.length ? <div data-ctrl-abreviations={abrev.length}><h3>Abréviations</h3><p className="muted">{abrev.map(([k, v], i) => <React.Fragment key={k}>{i ? ' ; ' : ''}<b translate="no">{k}</b> : <span>{v}</span></React.Fragment>)}</p></div> : null}
     {D.exp || D.pieces.some((p) => p.exp) ? <p className="muted reg-mention" data-reg-mention="">{REG_MENTION}</p> : null}
     {sign ? <RegSignatures /> : null}
