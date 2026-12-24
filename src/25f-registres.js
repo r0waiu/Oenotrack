@@ -48,7 +48,7 @@ const regPlace = (db, id) => { const e = id && (db.emplacements || []).find((x) 
 /* ---------- document d'un mouvement : nature et n° ---------- */
 const REG_DOC_RE = /^\s*(DAES?|DSA|DAA|MVV|BL|CMR|bon|facture)\b/i;
 const regDocRef = (ref, nature) => { const r = String(ref || '').trim(); const n = String(nature || '').trim(); if (!r) return n && !/^sans document$/i.test(n) ? n : n ? 'Sans document' : ''; if (REG_DOC_RE.test(r)) return r; return n && !/^sans document$/i.test(n) ? `${n} ${r}` : `Référence ${r}`; };
-function regTitre(t) { if (!t) return ''; const ty = (TM_TYPES.find((x) => x.id === t.type) || {}).label || String(t.type || '').toUpperCase(); return t.statut === 'depose' && t.reference ? `${ty} ${t.reference} (${t.numero})` : `${ty} ${t.numero} (brouillon)`; }
+function regTitre(t) { if (!t) return ''; const ty = (tmType(tmTypeDe(t)) || {}).label || String(t.type || '').toUpperCase(); return t.statut === 'depose' && t.reference ? `${ty} ${t.reference} (${t.numero})` : `${ty} ${t.numero} (brouillon)`; }
 const regChampDoc = (op) => { const c = (Array.isArray(op && op.champs) ? op.champs : []).find((x) => x && x.id === 'odocument'); return c ? champValeurTexte(c) : ''; };
 // x : { op, hab, exp (expédition), ref, nature } ; le titre de mouvement relié d'abord, puis la référence saisie
 function regDocument(db, x) {

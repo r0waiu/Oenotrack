@@ -38,5 +38,5 @@ function tmArticlesRaisins(db, R, ops) {
 }
 // n° du titre pour une fiche d'enregistrement ou une opération : « MVV n° … » une fois déposé, sinon le n° de référence
 function tmFicheTexte(db, op) {
-  const t = tmTitreDeOp(db, op); if (!t) return ''; const ty = (tmType(t.type) || {}).label || ''; return t.statut === 'depose' && t.reference ? `${ty} n° ${t.reference}` : `${ty} ${t.numero}`;
+  const t = tmTitreDeOp(db, op); if (!t) return ''; const ty = (tmType(tmTypeDe(t)) || {}).label || ''; return t.statut === 'depose' && t.reference ? `${ty} n° ${t.reference}` : `${ty} ${t.numero}`;
 }

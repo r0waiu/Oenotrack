@@ -19,6 +19,7 @@
      doux et vins doux naturels) saisis à la main, code proposé pour les rebêches et le râpé (table GAMREF, 16yd ; aucun code relevé pour
      le complément de rendement) ; fournisseur étranger (n° de TVA hors de France) : nom, adresse et pays ; n° de site de la douane
      (sites[].codeDouane, 13 caractères) à côté de chaque site. valeurs[ligne].{ rape, cdr, rapCode, cdrCode, adresse, pays }
+   0.195.0-alpha.1 : valeurs[ligne].cdrMention (mention du complément de rendement) ; fichier pour VENDANGES : 16yk.
    declarationsRecolte[].achats = { [ligne]: { motif: SI | AD, kg?, moutL?, code? } } (achat compté seulement avec un motif)
    ================================================================================================= */
 
@@ -41,7 +42,7 @@ const DP_CHAMPS = [
   ['rape', 'Râpé (produit associé)', 'hL', []],
   ['cdr', 'Complément de rendement (produit associé)', 'hL', []],
 ];
-const DP_CHAMPS_TEXTE = ['code', 'mention', 'zone', 'rebCode', 'rapCode', 'cdrCode', 'adresse', 'pays'];
+const DP_CHAMPS_TEXTE = ['code', 'mention', 'zone', 'rebCode', 'rapCode', 'cdrCode', 'cdrMention', 'adresse', 'pays'];
 // produits associés : [sigle de la douane, champ du volume, champ du code, libellé]
 const DP_ASSOCIES = [['REB', 'rebeche', 'rebCode', 'Rebêches'], ['RAP', 'rape', 'rapCode', 'Râpé'], ['CDR', 'cdr', 'cdrCode', 'Complément de rendement']];
 const DP_CODES_ASSOCIES = { rebeche: { blanc: '4B999B', rose: '4S999B', rouge: '4B999B' }, rape: { rouge: '4R999B' } };
@@ -150,7 +151,7 @@ function dpLigne(db, c, d) {
     eliminer: val('eliminer', c.eliminerPropose), vci: val('vci', 0), vsi: val('vsi', 0), eau: val('eau', 0), rebeche: val('rebeche', c.rebeche), rape: val('rape', 0), cdr: val('cdr', 0) };
   const t = (k, def) => { if (o[k] !== undefined) { corr[k] = true; return String(o[k]); } return def; };
   const ident = t('ident', c.ident); const etr = dpEtranger(ident); const ca = (k) => (v[k] > 0 ? (DP_CODES_ASSOCIES[k] || {})[c.couleur] || '' : '');
-  const l = { ...c, type, code: t('code', c.code), mention: t('mention', ''), zone: t('zone', c.zone), rebCode: t('rebCode', ca('rebeche')), rapCode: t('rapCode', ca('rape')), cdrCode: t('cdrCode', ''), ident,
+  const l = { ...c, type, code: t('code', c.code), mention: t('mention', ''), zone: t('zone', c.zone), rebCode: t('rebCode', ca('rebeche')), rapCode: t('rapCode', ca('rape')), cdrCode: t('cdrCode', ''), cdrMention: t('cdrMention', ''), ident,
     etranger: etr, adresse: etr ? t('adresse', tmAdresseTexte(tmPartenaire(db, c.partenaireId))) : '', pays: etr ? t('pays', dpPaysDe(ident)) : '', associes: dpAssociesPour(db, c.appellationId, c.couleur), ares, v, corrige: corr };
   l.alertes = dpAlertes(db, l); return l;
 }
@@ -198,7 +199,7 @@ function dpSites(db, lignes, d) {
     return { cle: x.cle, libelle: x.libelle, code: x.code, total: Math.round(x.total), sites, corrige: corr, ecart: Math.abs(somme - x.total) > DP_TOLERANCE_L };
   }).sort((p, q) => p.libelle.localeCompare(q.libelle, 'fr'));
 }
-const DP_TEXTE_MAX = { code: 8, mention: 120, zone: 10, rebCode: 8, rapCode: 8, cdrCode: 8, ident: 20, adresse: 160, pays: 60 };
+const DP_TEXTE_MAX = { code: 8, mention: 120, zone: 10, rebCode: 8, rapCode: 8, cdrCode: 8, cdrMention: 120, ident: 20, adresse: 160, pays: 60 };
 function dpDeclValeur(db, id, k, champ, valeur, uid) {
   const d = dpDeclDe(db, id); const m = dpModifiable(d); if (m) return m; if (!k) return fail('Ligne introuvable.');
   d.valeurs = d.valeurs || {}; const o = { ...(d.valeurs[k] || {}) }; const c = `v:${k}:${champ}`; const vide = valeur === '' || valeur === null || valeur === undefined;
@@ -248,8 +249,8 @@ function dpDeclDeposer(db, R, id, s, uid) {
   const sansId = L.find((l) => !dpIdentNature(l.ident)); if (sansId) return fail(`« ${sansId.nom} » : n° EVV (CVI) manquant.`, { champ: `v:${sansId.k}:ident` });
   const dec = d.declarant && d.declarant.nom ? d.declarant : drDeclarant(db); if (!String(dec.nom || '').trim()) return fail('Indiquez le nom du déclarant (Paramètres › Identité de la société).', { champ: 'declarant' });
   const apres = Array.isArray(d.historique) && d.historique.length && le > dpDateLimite(d.campagne); let motif = null;
-  if (apres) { const code = String((s && s.motifModif) || ''); if (!DP_MOTIFS_MODIF.some((x) => x.id === code)) return fail('Après la date limite, indiquez le motif de la modification.', { champ: 'motifModif' });
-    const lib = String((s && s.motifLibelle) || '').trim(); if (code === 'AU' && !lib) return fail('Précisez le motif de la modification.', { champ: 'motifLibelle' }); motif = { code, libelle: code === 'AU' ? lib.slice(0, 1024) : '' }; }
+  if (apres) { const code = String((s && s.motifModif) || (d.motifModification || {}).code || ''); if (!DP_MOTIFS_MODIF.some((x) => x.id === code)) return fail('Après la date limite, indiquez le motif de la modification.', { champ: 'motifModif' });
+    const lib = String((s && s.motifLibelle) || (d.motifModification || {}).libelle || '').trim(); if (code === 'AU' && !lib) return fail('Précisez le motif de la modification.', { champ: 'motifLibelle' }); motif = { code, libelle: code === 'AU' ? lib.slice(0, 1024) : '' }; }
   const lies = d.type === 'negociant' ? dpLies(db, R, d).volL : null;
   d.statut = 'deposee'; d.deposeLe = le; d.deposePar = uid || ''; d.reference = String((s && s.reference) || '').trim().slice(0, 80); if (motif) d.motifModification = motif; else delete d.motifModification;
   d.instantane = { lignes: clone(L), lies, sites: clone(dpSites(db, L, d)), declarant: dec, le: new Date().toISOString() }; dpTouche(d, uid); return okr();

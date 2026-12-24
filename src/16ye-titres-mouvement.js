@@ -13,13 +13,22 @@
      scelle }] }, destinationType, garantie, articles [...], opIds [], notes, statut: brouillon | depose, deposeLe,
      reference (n° rendu par Gamma 2), instantane, historique, par, le, maj }] ; réglages de l'expéditeur
      db.settings.titres { accise, entrepot, bureau, tva, nom, rue, numero, cp, ville, zoneMvv, zoneDae, garantie,
-     transporteurs [...], par, le } ; lien avec le journal : ops[].titreId. */
+     transporteurs [...], par, le } ; lien avec le journal : ops[].titreId.
+   0.195.0-alpha.1 — DAES (vins en droits acquittés vers un professionnel d'un autre État membre) : même fichier que le DAE (modèle DAES
+     et règles de la documentation V4.3.0), gardé sous type 'dae' + droits: 'acquittes' (une version antérieure y voit un DAE, que Gamma 2
+     refuserait, jamais un DSA) ; destination 9 | 10, garant : le destinataire ; n° d'expéditeur certifié : db.settings.titres.certifie. */
 
 const TM_TYPES = [
   { id: 'mvv', label: 'MVV', nom: 'Mouvement vitivinicole', aide: 'Raisins, moûts, bourbes, lies et bas vins de dégorgement.' },
   { id: 'dae', label: 'DAE', nom: 'Document d’accompagnement électronique', aide: 'Vins en droits suspendus : vins clairs, flacons, rebêches vers la distillerie, export.' },
   { id: 'dsa', label: 'DSA', nom: 'Document simplifié d’accompagnement', aide: 'Vins en droits acquittés, en France.' },
+  { id: 'daes', label: 'DAES', nom: 'Document d’accompagnement électronique simplifié', aide: 'Vins en droits acquittés vers un professionnel d’un autre État de l’Union européenne.' },
 ];
+// type montré : un DAES est gardé comme un DAE en droits acquittés
+const tmEstDaes = (t) => !!t && (t.type === 'daes' || (t.type === 'dae' && t.droits === 'acquittes'));
+const tmTypeDe = (t) => (tmEstDaes(t) ? 'daes' : (t && t.type) || '');
+const TM_DEST_DAES = [['9', 'Destinataire certifié'], ['10', 'Destinataire certifié temporaire']];
+const tmDestDaes = (t) => (TM_DEST_DAES.some((x) => x[0] === String((t && t.destinationType) || '')) ? String(t.destinationType) : '9');
 const tmType = (id) => TM_TYPES.find((x) => x.id === id) || null;
 const TM_CIRCULATIONS = [{ id: 'france', code: 'FRANCE', label: 'France' }, { id: 'ue', code: 'UNION EUROPEENNE', label: 'Union européenne' }, { id: 'export', code: 'EXPORT', label: 'Export (pays tiers, départements d’outre-mer)' }];
 const TM_ACTIONS = [{ id: 'creation', code: 'CREATION', label: 'Expédition depuis mes locaux' }, { id: 'enlevement', code: 'CREATION_ENLEVEMENT_PROPRIETE', label: 'Enlèvement à la propriété (j’enlève chez le vendeur)' }];
@@ -100,13 +109,14 @@ const tmAdresseTexte = (a) => (a ? [[a.numero, a.rue].filter(Boolean).join(' '),
 function tmReglage(db) {
   const s = (db && db.settings && db.settings.titres) || {}; const e = (db && db.entreprise) || {}; const d = typeof drmReglage === 'function' ? drmReglage(db) : {};
   const zone = typeof champenois === 'function' && champenois(db);
-  return { ...tmAdresse({ ...s, nom: s.nom || e.nom || '' }), accise: tmTxt(s.accise || d.accise, 13), entrepot: tmTxt(s.entrepot, 13), bureau: tmTxt(s.bureau, 8), tva: tmTxt(s.tva, 14),
+  return { ...tmAdresse({ ...s, nom: s.nom || e.nom || '' }), accise: tmTxt(s.accise || d.accise, 13), entrepot: tmTxt(s.entrepot, 13), certifie: tmTxt(s.certifie, 13), bureau: tmTxt(s.bureau, 8), tva: tmTxt(s.tva, 14),
     zoneMvv: TM_ZONES_MVV.some((z) => z[0] === s.zoneMvv) ? s.zoneMvv : zone ? '1' : '', zoneDae: TM_ZONES_DAE.some((z) => z[0] === s.zoneDae) ? s.zoneDae : zone ? '2' : '',
     garantie: TM_GARANTS.some((g) => g[0] === String(s.garantie)) ? String(s.garantie) : '1',
     transporteurs: (Array.isArray(s.transporteurs) ? s.transporteurs : []).filter((t) => t && t.id && t.nom).map((t) => ({ id: t.id, tva: tmTxt(t.tva, 14), ...tmAdresse(t) })), enregistre: !!(db && db.settings && db.settings.titres) };
 }
 function tmReglageControle(s) {
   if (s.accise && !TM_RE.accise.test(s.accise)) return { msg: 'N° d’accise invalide : deux lettres puis onze caractères (exemple : FR012345E6789).', champ: 'accise' };
+  if (s.certifie && !TM_RE.accise.test(s.certifie)) return { msg: 'N° d’expéditeur certifié invalide : deux lettres puis onze caractères.', champ: 'certifie' };
   if (s.entrepot && s.entrepot.length !== 13) return { msg: 'Le n° de l’entrepôt fiscal compte treize caractères.', champ: 'entrepot' };
   if (s.bureau && !TM_RE.bureau.test(s.bureau)) return { msg: 'Code du bureau de douane invalide : deux lettres puis six caractères (exemple : FR005120).', champ: 'bureau' };
   return null;
@@ -114,7 +124,7 @@ function tmReglageControle(s) {
 function tmReglageSet(db, patch, uid, maintenant) {
   const av = (db.settings && db.settings.titres) || {}; const R0 = tmReglage(db); const p = patch || {};
   const s = { ...R0, ...Object.fromEntries(Object.keys(p).filter((k) => k !== 'transporteurs').map((k) => [k, typeof p[k] === 'string' ? p[k].trim() : p[k]])) };
-  const n = { ...tmAdresse(s), accise: tmTxt(s.accise, 13).toUpperCase(), entrepot: tmTxt(s.entrepot, 13), bureau: tmTxt(s.bureau, 8), tva: tmTxt(s.tva, 14), zoneMvv: s.zoneMvv || '', zoneDae: s.zoneDae || '', garantie: String(s.garantie || '1') };
+  const n = { ...tmAdresse(s), accise: tmTxt(s.accise, 13).toUpperCase(), entrepot: tmTxt(s.entrepot, 13), ...(s.certifie || av.certifie ? { certifie: tmTxt(s.certifie, 13).toUpperCase() } : {}), bureau: tmTxt(s.bureau, 8), tva: tmTxt(s.tva, 14), zoneMvv: s.zoneMvv || '', zoneDae: s.zoneDae || '', garantie: String(s.garantie || '1') };
   const c = tmReglageControle(n); if (c) return fail(c.msg, { champ: c.champ });
   let T = Array.isArray(av.transporteurs) ? av.transporteurs : [];
   if (Array.isArray(p.transporteurs)) { T = p.transporteurs.filter((t) => t && tmTxt(t.nom, 182)).slice(0, TM_MAX.transporteurs).map((t) => ({ id: t.id || nid(db, 'tmt'), tva: tmTxt(t.tva, 14), ...tmAdresse(t) })); }
@@ -168,7 +178,7 @@ function tmArticleNorm(type, x, i) {
   return { article: a };
 }
 function tmNorm(db, s, old) {
-  const type = tmType(s.type) ? s.type : old ? old.type : ''; if (!type) return { msg: 'Choisissez le type du titre de mouvement.', champ: 'type' };
+  const vu = tmType(s.type) ? tmTypeDe(s) : old ? tmTypeDe(old) : ''; const daes = vu === 'daes'; const type = daes ? 'dae' : vu; if (!type) return { msg: 'Choisissez le type du titre de mouvement.', champ: 'type' };
   if (!isoValide(s.date)) return { msg: 'Indiquez la date de départ des marchandises.', champ: 'date' };
   const heure = tmTxt(s.heure, 5); if (heure && !TM_RE.heure.test(heure)) return { msg: 'Heure de départ invalide (hh:mm).', champ: 'heure' };
   const action = type !== 'dae' && s.action === 'enlevement' ? 'enlevement' : 'creation';
@@ -189,13 +199,14 @@ function tmNorm(db, s, old) {
     transport: { mode: TM_MODES.some((m) => m[0] === String(tr.mode)) ? String(tr.mode) : '', duree, uniteDuree: tr.uniteDuree === 'J' ? 'J' : 'H', organisateur: TM_ORGANISATEURS.some((o) => o[0] === String(tr.organisateur)) ? String(tr.organisateur) : '1',
       transporteur: { tva: tmTxt((tr.transporteur || {}).tva, 14), ...tmAdresse(tr.transporteur) },
       unites: (Array.isArray(tr.unites) ? tr.unites : []).filter((u) => u && (u.code || u.immat)).slice(0, TM_MAX.unites).map((u) => ({ code: TM_UNITES.some((o) => o[0] === String(u.code)) ? String(u.code) : '2', immat: tmTxt(u.immat, 35), scelle: tmTxt(u.scelle, 35) })) },
-    destinationType: type === 'dae' ? (TM_DEST_TYPES.some((o) => o[0] === String(s.destinationType)) ? String(s.destinationType) : '1') : '', garantie: type === 'dae' ? (TM_GARANTS.some((o) => o[0] === String(s.garantie)) ? String(s.garantie) : tmReglage(db).garantie) : '',
+    ...(daes || (old && old.droits !== undefined) ? { droits: daes ? 'acquittes' : '' } : {}),
+    destinationType: daes ? tmDestDaes(s) : type === 'dae' ? (TM_DEST_TYPES.some((o) => o[0] === String(s.destinationType)) ? String(s.destinationType) : '1') : '', garantie: daes ? '4' : type === 'dae' ? (TM_GARANTS.some((o) => o[0] === String(s.garantie)) ? String(s.garantie) : tmReglage(db).garantie) : '',
     articles: A, ...(type === 'dae' && (dj.documents.length || (old && Array.isArray(old.documents))) ? { documents: dj.documents } : {}), notes: tmTxt(s.notes, TM_MAX.notes) } };
 }
 function tmSave(db, s, id, uid, maintenant) {
   const old = id ? tmDe(db, id) : null; if (id && !old) return fail('Titre de mouvement introuvable.'); if (old && old.statut === 'depose') return fail('Ce titre est déposé : rouvrez-le pour le modifier.');
   const n = tmNorm(db, s || {}, old); if (n.msg) return fail(n.msg, { champ: n.champ });
-  let numero = tmTxt(s.numero, 22); if (!numero) numero = old && old.numero && old.type === n.titre.type ? old.numero : tmNumero(db, n.titre.type, n.titre.date, id);
+  let numero = tmTxt(s.numero, 22); if (!numero) numero = old && old.numero && tmTypeDe(old) === tmTypeDe(n.titre) ? old.numero : tmNumero(db, tmTypeDe(n.titre), n.titre.date, id);
   if (tmTitres(db).some((t) => t.id !== id && tmCle(t.numero) === tmCle(numero))) return fail(`Le n° de référence « ${numero} » est déjà porté par un autre titre.`, { champ: 'numero' });
   const opIds = uniq((Array.isArray(s.opIds) ? s.opIds : old ? old.opIds || [] : []).filter((o) => (db.ops || []).some((x) => x && x.id === o)));
   const le = maintenant || new Date().toISOString();
@@ -222,7 +233,7 @@ function tmTitreDeOp(db, op) {
   return (op.titreId && tmDe(db, op.titreId)) || C.M.get(op.id) || null;
 }
 function tmOpTexte(db, op) {
-  const t = tmTitreDeOp(db, op); if (!t) return ''; const ty = (TM_TYPES.find((x) => x.id === t.type) || {}).label || String(t.type || '').toUpperCase();
+  const t = tmTitreDeOp(db, op); if (!t) return ''; const ty = (tmType(tmTypeDe(t)) || {}).label || String(t.type || '').toUpperCase();
   return t.statut === 'depose' && t.reference ? `${ty} ${t.numero} déposé, n° ${t.reference}` : `${ty} ${t.numero} en brouillon`;
 }
 const tmDeOp = (db, opId) => { const op = (db.ops || []).find((x) => x && x.id === opId); return (op && op.titreId && tmDe(db, op.titreId)) || tmTitres(db).find((t) => (t.opIds || []).includes(opId)) || null; };
@@ -240,18 +251,21 @@ const tmArticleNom = (t, a, i) => a.code || a.designation || `produit n° ${i + 
 function tmVerifier(db, t, maintenant) {
   const P = []; const S = tmReglage(db); const pt = (champ, msg, grave) => P.push({ champ, msg, grave: grave !== false });
   const adr = (a, champ, quoi) => { if (!a || !a.nom) pt(`${champ}.nom`, `Indiquez le nom ${quoi}.`); if (!a || !a.rue) pt(`${champ}.rue`, `Indiquez la rue ${quoi}.`); if (!a || !a.cp) pt(`${champ}.cp`, `Indiquez le code postal ${quoi}.`); if (!a || !a.ville) pt(`${champ}.ville`, `Indiquez la commune ${quoi}.`); };
-  if (!S.accise) pt('reglages.accise', 'Indiquez votre n° d’accise dans les réglages de l’expéditeur.'); else if (!TM_RE.accise.test(S.accise)) pt('reglages.accise', 'Votre n° d’accise est invalide (réglages de l’expéditeur).');
+  const daes = tmEstDaes(t);
+  if (daes) { if (!S.certifie) pt('reglages.certifie', 'Indiquez votre n° d’expéditeur certifié dans les réglages de l’expéditeur (DAES).'); else if (!TM_RE.accise.test(S.certifie)) pt('reglages.certifie', 'Votre n° d’expéditeur certifié est invalide (réglages de l’expéditeur).'); }
+  else if (!S.accise) pt('reglages.accise', 'Indiquez votre n° d’accise dans les réglages de l’expéditeur.'); else if (!TM_RE.accise.test(S.accise)) pt('reglages.accise', 'Votre n° d’accise est invalide (réglages de l’expéditeur).');
   if (!S.nom || !S.rue || !S.cp || !S.ville) pt('reglages.adresse', 'Complétez le nom et l’adresse de l’expéditeur dans les réglages.');
-  if (t.type === 'dae') { if (!S.entrepot) pt('reglages.entrepot', 'Indiquez le n° de votre entrepôt fiscal dans les réglages de l’expéditeur.'); if (!S.bureau) pt('reglages.bureau', 'Indiquez le code du bureau de douane dont vous dépendez dans les réglages.'); }
+  if (t.type === 'dae') { if (!S.entrepot && !daes) pt('reglages.entrepot', 'Indiquez le n° de votre entrepôt fiscal dans les réglages de l’expéditeur.'); if (!S.bureau) pt('reglages.bureau', 'Indiquez le code du bureau de douane dont vous dépendez dans les réglages.'); }
   if (!isoValide(t.date)) pt('date', 'Indiquez la date de départ des marchandises.'); if (!TM_RE.heure.test(t.heure || '')) pt('heure', 'Indiquez l’heure de départ des marchandises.');
   if (isoValide(t.date) && TM_RE.heure.test(t.heure || '') && maintenant && new Date(`${t.date}T${t.heure}:00`).getTime() < new Date(maintenant).getTime()) pt('date', 'La date et l’heure de départ sont passées : Gamma 2 demande un départ postérieur au dépôt du fichier.', false);
   const d = t.destinataire || {}; const enl = t.action === 'enlevement';
   if (enl) adr(t.expedition, 'expedition', 'du lieu d’enlèvement (locaux du vendeur)');
   else if (t.type === 'dae') {
     adr(d, 'destinataire', 'du destinataire'); const ty = t.destinationType;
-    if (['1', '2', '4'].includes(ty) && !d.ident) pt('destinataire.ident', 'Indiquez le n° d’accise du destinataire.');
-    if (ty === '1' && !(t.livraison || {}).ident) pt('livraison.ident', 'Indiquez le n° de l’entrepôt fiscal de livraison (il peut différer du n° d’accise du destinataire).');
-    if (ty === '6') { if (!t.bureauExport) pt('bureauExport', 'Indiquez le code du bureau d’export.'); if (!t.paysTiers) pt('paysTiers', 'Indiquez le pays de destination.'); }
+    if (daes) { if (!d.ident) pt('destinataire.ident', 'Indiquez le n° d’accise du destinataire certifié.'); else if (/^FR/i.test(d.ident)) pt('destinataire.ident', 'Un DAES part vers un autre État de l’Union européenne : ce destinataire est en France (DSA).'); }
+    else if (['1', '2', '4'].includes(ty) && !d.ident) pt('destinataire.ident', 'Indiquez le n° d’accise du destinataire.');
+    if (ty === '1' && !daes && !(t.livraison || {}).ident) pt('livraison.ident', 'Indiquez le n° de l’entrepôt fiscal de livraison (il peut différer du n° d’accise du destinataire).');
+    if (ty === '6' && !daes) { if (!t.bureauExport) pt('bureauExport', 'Indiquez le code du bureau d’export.'); if (!t.paysTiers) pt('paysTiers', 'Indiquez le pays de destination.'); }
     if (!(t.facture || {}).numero) pt('facture.numero', 'Indiquez le n° de la facture ou du bon de livraison (Gamma 2 l’exige pour un DAE).');
   } else {
     if (!d.nom) pt('destinataire.nom', 'Indiquez le nom du destinataire.');
@@ -315,26 +329,26 @@ const tmLangue = (v) => (v ? { _content_: v, __language: 'fr' } : undefined);
 const tmBrouillonNom = (t, maintenant) => { const d = new Date(maintenant || Date.now()); return `${t.numero} ${pad(d.getDate())}${pad(d.getMonth() + 1)}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`.slice(0, 50); };
 const tmDuree = (t, jour) => { const tr = t.transport || {}; return tr.duree ? `${tr.uniteDuree === 'J' ? jour : 'H'}${pad(Math.round(tr.duree))}` : ''; };
 function tmObjetDae(db, t, maintenant) {
-  const S = tmReglage(db); const d = t.destinataire || {}; const l = t.livraison || {}; const ty = t.destinationType || '1'; const tr = t.transport || {}; const T = tr.transporteur || {};
+  const S = tmReglage(db); const d = t.destinataire || {}; const l = t.livraison || {}; const daes = tmEstDaes(t); const ty = daes ? tmDestDaes(t) : t.destinationType || '1'; const tr = t.transport || {}; const T = tr.transporteur || {};
   const liv = { nom: l.nom || d.nom, rue: l.rue || d.rue, numero: l.rue ? l.numero : d.numero, cp: l.cp || d.cp, ville: l.ville || d.ville };
   return { DraftName: tmBrouillonNom(t, maintenant), SubmittedDraftOfEADESAD: {
-    ConsigneeTrader: { Traderid: ['1', '2', '4'].includes(ty) || (ty === '6' && d.ident) ? d.ident : '', TraderName: d.nom, StreetName: d.rue, StreetNumber: d.numero, Postcode: d.cp, City: d.ville },
+    ConsigneeTrader: { Traderid: ['1', '2', '4', '9', '10'].includes(ty) || (ty === '6' && d.ident) ? d.ident : '', TraderName: d.nom, StreetName: d.rue, StreetNumber: d.numero, Postcode: d.cp, City: d.ville },
     ...(ty === '6' ? { ExportCountryDestination: { CountryDestination: t.paysTiers } } : {}),
-    ConsignorTrader: { TraderExciseNumber: S.accise },
-    PlaceOfDispatchTrader: { ReferenceOfTaxWarehouse: S.entrepot, TraderName: S.nom, StreetName: S.rue, StreetNumber: S.numero, Postcode: S.cp, City: S.ville },
+    ConsignorTrader: { TraderExciseNumber: daes ? S.certifie : S.accise },
+    PlaceOfDispatchTrader: { ReferenceOfTaxWarehouse: daes ? '' : S.entrepot, TraderName: S.nom, StreetName: S.rue, StreetNumber: S.numero, Postcode: S.cp, City: S.ville },
     ...(ty === '6' ? { DeliveryPlaceCustomsOffice: { ReferenceNumber: t.bureauExport } } : { DeliveryPlaceTrader: { Traderid: ty === '1' ? l.ident : '', TraderName: liv.nom, StreetName: liv.rue, StreetNumber: liv.numero, Postcode: liv.cp, City: liv.ville } }),
     ...(T.nom ? { FirstTransporterTrader: { VatNumber: T.tva, TraderName: T.nom, StreetName: T.rue, StreetNumber: T.numero, Postcode: T.cp, City: T.ville } } : {}),
     TransportDetails: (tr.unites || []).map((u) => ({ TransportUnitCode: u.code, IdentityOfTransportUnits: u.immat, CommercialSealIdentification: u.scelle })),
-    EadEsad: { LocalReferenceNumber: t.numero, InvoiceNumber: (t.facture || {}).numero, InvoiceDate: (t.facture || {}).date, OriginTypeCode: 1, DateOfDispatch: t.date, TimeOfDispatch: `${t.heure}:00` },
+    EadEsad: { LocalReferenceNumber: t.numero, InvoiceNumber: (t.facture || {}).numero, InvoiceDate: (t.facture || {}).date, OriginTypeCode: daes ? 3 : 1, DateOfDispatch: t.date, TimeOfDispatch: `${t.heure}:00` },
     HeaderEadEsad: { DestinationTypeCode: +ty, JourneyTime: tmDuree(t, 'D'), TransportArrangement: +(tr.organisateur || 1) },
     TransportMode: { TransportModeCode: tr.mode },
     DocumentCertificate: tmDocumentsFichier(t),
-    MovementGuarantee: { GuarantorTypeCode: +(t.garantie || S.garantie || 1) },
+    MovementGuarantee: { GuarantorTypeCode: daes ? 4 : +(t.garantie || S.garantie || 1) },
     BodyEadEsad: (t.articles || []).map((a, i) => ({ BodyRecordUniqueReference: String(i + 1), ExciseProductCode: a.accise, CnCode: a.nc, Quantity: tmNb(a.quantiteL, 3), GrossMass: tmNb(a.poidsBrut, 2), NetMass: tmNb(a.poidsNet, 2),
       AlcoholicStrengthByVolumeInPercentage: tmNb(a.tav, 2), FiscalMarkUsedFlag: a.marqueFiscale ? 1 : 0, FiscalMark: tmLangue(a.marqueFiscale), DesignationOfOrigin: tmLangue(a.origine), CommercialDescription: tmLangue(a.descCom), BrandNameOfProducts: tmLangue(a.marque),
       Package: (a.colis || []).map((c) => ({ KindOfPackages: c.type, NumberOfPackages: c.nb > 0 ? String(c.nb) : '' })),
       ...(/^W/.test(a.accise || '') && a.categorieVin ? { WineProduct: { WineProductCategory: +a.categorieVin, WineGrowingZoneCode: ['1', '3'].includes(a.categorieVin) ? a.zoneVin : '', OtherInformation: tmLangue(a.autreInfo), WineOperation: (a.operations || []).map((c) => ({ WineOperationCode: c })) } } : {}) })),
-    Attributes: { SubmissionMessageType: 1, DeferredSubmissionFlag: 0 },
+    Attributes: { SubmissionMessageType: daes ? 3 : 1, DeferredSubmissionFlag: 0 },
     CompetentAuthorityDispatchOffice: { ReferenceNumber: S.bureau } } };
 }
 function tmObjetMvvDsa(db, t, maintenant) {
@@ -363,7 +377,7 @@ function tmObjetMvvDsa(db, t, maintenant) {
     DetailsTransport: (tr.unites || []).map((u) => ({ TransportUnitCode: u.code, IDUnitTransp: u.immat })), Article: (t.articles || []).map(article) } };
 }
 const tmObjet = (db, t, maintenant) => tmSansVides(t.type === 'dae' ? tmObjetDae(db, t, maintenant) : tmObjetMvvDsa(db, t, maintenant));
-const tmFichierNom = (t) => `gamma2-${t.type}-${String(t.numero || '').replace(/[^A-Za-z0-9_-]+/g, '-')}.json`;
+const tmFichierNom = (t) => `gamma2-${tmTypeDe(t)}-${String(t.numero || '').replace(/[^A-Za-z0-9_-]+/g, '-')}.json`;
 // le fichier à déposer dans Gamma 2 (« Intégration DTI+ ») ; refusé tant qu'un point bloquant reste
 function tmFichier(db, id, maintenant) {
   const t = typeof id === 'string' ? tmDe(db, id) : id; if (!t) return fail('Titre de mouvement introuvable.');
