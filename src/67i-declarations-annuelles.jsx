@@ -43,7 +43,7 @@ function DaDocument({ def }) {
       <p className="help max-w-2xl">{DA_MENTIONS[def.id]}</p>
     </div>
     <p className="text-sm" data-da-echeance={ech}>{stock ? null : <span>{`Du ${fmtDate(daExercice(db, a).debut)} au ${fmtDate(fin(a))}.`}</span>} {ech ? <span>{`Date limite calculée : ${fmtDate(ech)} (à vérifier).`}</span> : null} {enCours ? <span>Période en cours : valeurs provisoires.</span> : null}</p>
-    <Sec title={`${def.label} ${a}`} data-da-document={d ? d.statut : 'aucun'}
+    <Sec title={<><span>{def.label}</span>{' '}<span translate="no">{a}</span></>} data-da-document={d ? d.statut : 'aucun'}
       right={d ? <>
         <Chip tone={depose ? 'ok' : 'info'} data-da-statut={d.statut}>{depose ? `Figé le ${fmtDate(d.deposeLe)}${d.reference ? ` · ${d.reference}` : ''}` : 'Brouillon'}</Chip>
         <Btn onClick={() => setImp(true)} data-da-imprimer="">🖨 Imprimer</Btn>
@@ -96,7 +96,7 @@ function DaTable({ d, L, lect, onDetail }) {
   const cols = d.quoi === 'dai' ? [{ h: 'Produit', r: daNomLigne }, { h: 'Stock théorique (hL)', cls: 'r', r: (x) => n(x.theorique) }, reel, { h: 'Écart (hL)', cls: 'r', r: (x) => e(x.ecart) }, { h: 'Pertes en cours (hL)', cls: 'r', r: (x) => n(x.pertesCours) }, { h: 'Pertes totales (hL)', cls: 'r', r: (x) => n(x.pertesTotales) }, { h: 'Maximum calculé (hL)', cls: 'r', r: (x) => n(x.max) }, { h: 'Au-delà (hL)', cls: 'r', r: (x) => (x.taxables > 0 ? <b className="num text-bad">{daVol(x.taxables)}</b> : n(0)) }, detail]
     : [{ h: 'Produit', r: daNomLigne }, { h: 'Ouverture (hL)', cls: 'r', r: (x) => n(x.ouverture) }, { h: 'Entrées (hL)', cls: 'r', r: (x) => n(x.entrees) }, { h: 'Sorties (hL)', cls: 'r', r: (x) => n(x.sorties) }, { h: 'Pertes (hL)', cls: 'r', r: (x) => n(x.pertesCours) }, { h: 'Stock théorique (hL)', cls: 'r', r: (x) => n(x.theorique) }, reel, { h: 'Écart (hL)', cls: 'r', r: (x) => e(x.ecart) }, { h: 'Report (hL)', cls: 'r', r: (x) => (x.reel === null ? '—' : n(x.reel)) }, detail];
   return (<div data-da-table={L.length}><Tbl perso={false} cols={cols} rows={L.map((x) => ({ ...x, id: x.k }))} rowProps={(x) => ({ 'data-da-ligne': x.k })} />
-    <p className="help mt-1" data-da-totaux="">{`Ensemble : théorique ${daVol(T.theorique)} hL, réel ${daVol(T.reel)} hL, pertes en cours ${daVol(T.pertesCours)} hL. Chaque produit se compte seul : un excédent ne compense pas un manquant.`}</p></div>);
+    <p className="help mt-1" data-da-totaux="">{`Ensemble : théorique ${daVol(T.theorique)} hL, réel ${L.some((x) => x.reel === null) ? '—' : daVol(T.reel)} hL, pertes en cours ${daVol(T.pertesCours)} hL. Chaque produit se compte seul : un excédent ne compense pas un manquant.`}</p></div>);
 }
 // pertes d'un produit, type par type, avec les taux relevés
 function DaDetailSheet({ d, x, lect, onClose }) {
@@ -105,7 +105,7 @@ function DaDetailSheet({ d, x, lect, onClose }) {
   return (<Sheet wide title="Pertes par type" sub={x.libelle || 'Lots non rattachés'} onClose={onClose} footer={<Btn onClick={onClose}>Fermer</Btn>}><div className="space-y-3" data-da-detail-fiche={x.k}>
     <Field label="Régime de taux"><SI plain value={x.regime} onChange={(v) => set('regime', v)} options={DA_REGIMES.map((r) => ({ value: r.id, label: r.label }))} disabled={lect} aria-label="Régime de taux" data-da-regime="" /></Field>
     {x.regime === 'perso' ? <Field label="Volume maximum autorisé (hL)">{champ('maxPerso', x.max, 'Volume maximum autorisé (hL)')}</Field> : null}
-    <Tbl perso={false} cols={[{ h: 'Type de perte', r: (p) => <span>{daPosteLabel(p.id)}</span> }, { h: 'Volume de base (hL)', r: (p) => (p.taux > 0 ? <span><span className="help mr-1">{base(p.id)}</span>{champ(`base_${p.id}`, p.base, `${daPosteLabel(p.id)} — ${base(p.id)} (hL)`)}</span> : '—') }, { h: 'Taux', cls: 'r', r: (p) => (p.taux > 0 ? <span className="num">{`${fmt(p.taux, p.taux % 1 ? 1 : 0)} %`}</span> : '—') }, { h: 'Maximum (hL)', cls: 'r', r: (p) => <span className="num">{daVol(p.max)}</span> }, { h: 'Pertes enregistrées (hL)', cls: 'r', r: (p) => <span className={cx('num', p.taux > 0 && p.pertes > p.max && 'text-warn')}>{daVol(p.pertes)}</span> }]} rows={x.postes} empty="Aucune perte enregistrée." />
+    <Tbl perso={false} cols={[{ h: 'Type de perte', r: (p) => <span>{daPosteLabel(p.id)}</span> }, { h: 'Volume de base (hL)', r: (p) => (p.taux > 0 ? <span><span className="help mr-1">{base(p.id)}</span>{champ(`base_${p.id}`, p.base, `${base(p.id)} (hL)`)}</span> : '—') }, { h: 'Taux', cls: 'r', r: (p) => (p.taux > 0 ? <span className="num">{`${fmt(p.taux, p.taux % 1 ? 1 : 0)} %`}</span> : '—') }, { h: 'Maximum (hL)', cls: 'r', r: (p) => <span className="num">{daVol(p.max)}</span> }, { h: 'Pertes enregistrées (hL)', cls: 'r', r: (p) => <span className={cx('num', p.taux > 0 && p.pertes > p.max && 'text-warn')}>{daVol(p.pertes)}</span> }]} rows={x.postes} empty="Aucune perte enregistrée." />
     <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))' }}>
       <Field label="Pertes en cours d’exercice (hL)">{champ('pertes', x.pertesCours, 'Pertes en cours d’exercice (hL)')}</Field>
       <Kpi label="Manquant à l’inventaire" value={`${daVol(x.manquant)} hL`} /><Kpi label="Excédent à l’inventaire" value={`${daVol(x.excedent)} hL`} /><Kpi label="Au-delà du maximum" value={`${daVol(x.taxables)} hL`} tone={x.taxables > 0 ? 'bad' : undefined} />
@@ -164,10 +164,10 @@ function BilanBioVue() {
   </div>);
 }
 const bbRend = (r) => <span>{r.litres100kg === null ? '—' : `${fmt(r.litres100kg, 1)} L / 100 kg`}</span>;
-function BbCompteTable({ x }) { return <table className="tbl" data-bb-compte={x.qualifId}><tbody>{bbCompte(x).map(([l, v, s], i) => <tr key={i} data-bb-poste={s}><td>{s === 'stock' ? <b>{l}</b> : <span>{l}</span>}</td><td className={cx('num', s === 'ecart' && Math.abs(v) > 1 && 'text-bad')}>{s === 'stock' ? <b>{daVol(v)}</b> : daVol(v)}</td></tr>)}</tbody></table>; }
+function BbCompteTable({ x }) { return <table className="tbl" data-bb-compte={x.qualifId}><tbody>{bbCompte(x).map(([l, v, s], i) => <tr key={i} data-bb-poste={s}><td>{s === 'stock' ? <b>{l}</b> : <span>{l}</span>}</td><td className={cx('num text-right', s === 'ecart' && Math.abs(v) > 1 && 'text-bad')}>{s === 'stock' ? <b>{daVol(v)}</b> : daVol(v)}</td></tr>)}</tbody></table>; }
 function BbTiers({ L, vide, flacons }) {
   if (!L.length) return <p className="help">—</p>;
-  return <table className="tbl"><tbody>{L.map((t, i) => <tr key={i} data-bb-tiers=""><td>{t.nom ? <span translate="no">{t.nom}</span> : <span>{vide}</span>}{t.refs.length ? <div className="text-xs text-ink2" translate="no">{t.refs.join(' ; ')}</div> : null}</td><td className="num">{[t.kg ? `${fmt(t.kg)} kg` : '', t.L ? `${daVol(t.L)} hL` : ''].filter(Boolean).join(' · ')}{flacons && t.nb ? <div className="text-xs text-ink2">{`${fmt(t.nb)} flacons`}</div> : null}</td></tr>)}</tbody></table>;
+  return <table className="tbl"><tbody>{L.map((t, i) => <tr key={i} data-bb-tiers=""><td>{t.nom ? <span translate="no">{t.nom}</span> : <span>{vide}</span>}{t.refs.length ? <div className="text-xs text-ink2" translate="no">{t.refs.join(' ; ')}</div> : null}</td><td className="num text-right whitespace-nowrap">{[t.kg ? `${fmt(t.kg)} kg` : '', t.L ? `${daVol(t.L)} hL` : ''].filter(Boolean).join(' · ')}{flacons && t.nb ? <div className="text-xs text-ink2">{`${fmt(t.nb)} flacons`}</div> : null}</td></tr>)}</tbody></table>;
 }
 function BbFiche({ x, B }) {
   const { act, uid } = useApp(); const lect = useLectureSeule('registres'); const r = x.rendement;
