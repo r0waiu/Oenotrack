@@ -5,8 +5,11 @@
    - les échéances payées (contratsAchat[].paiements) : la réserve tombe quand toutes sont payées et font 100 % (ou le montant dû) ;
    - la composition des lots : part de chaque lot, sur lattes ou en flacons, qui vient de ces livraisons (pressurages, assemblages, réunions,
      ouillages, lies), au prorata des volumes réellement prélevés.
-   Repères de droit, à vérifier : réserve jusqu'au complet paiement (Code civil, art. 2367) ; pour un bien fongible, à concurrence de la
-   créance restant due (art. 2369). D'où deux volumes : « venant du contrat » et « part non payée » (le même × part non payée). */
+   Deux volumes sont donnés : « volume du contrat » (tout ce qui vient du vendeur) et « part non payée » (le même × ce qui reste à payer) ;
+   ce que la clause permet vraiment se lit dans le contrat.
+   - « Contrat payé » (rpContratPayer) règle la campagne en un geste : échéances non payées marquées payées, complément à 100 % ajouté ;
+     écrit dans les échéances (lisible par une version antérieure), avec `solde = { par, le, ref?, cree? }` : qui, quand, et ce qu'il faut
+     défaire. */
 const RP_MENTION = 'Calcul indicatif d’après les livraisons, les paiements notés et la composition des lots : il ne remplace ni le contrat ni un avis juridique.';
 const RP_TOL_PCT = 0.05;
 const rpCle = (c, a) => `${c.id}|${a}`;
@@ -57,6 +60,37 @@ function rpPartsLot(db, R, O, lotId, memo) {
   }
   ((R.ouillages || {})[lotId] || []).forEach((x) => { if (x.lotId !== lotId && x.volL > 0) m = rpMix([{ m, w: Math.max(0, num(x.avantL)) }, { m: rpPartsLot(db, R, O, x.lotId, memo), w: x.volL }]); });
   memo[lotId] = m; return m;
+}
+/* ---------- « Contrat payé » : une campagne réglée en un geste ---------- */
+const rpSoldes = (c, a) => caPaiements(c, a).filter((e) => e.solde && typeof e.solde === 'object');
+// trace du dernier règlement en un geste : { par, le, payeLe } | null
+function rpSolde(c, a) { const e = rpSoldes(c, a).filter((x) => x.payeLe).sort((x, y) => String(y.solde.le || '').localeCompare(String(x.solde.le || '')))[0]; return e ? { par: e.solde.par || '', le: e.solde.le || '', payeLe: e.payeLe } : null; }
+const rpLigne = (db, cid, a) => caSuivi(db, a).lignes.find((y) => y.contrat.id === cid) || null;
+function rpContratPayer(db, cid, a, s, uid, maintenant) {
+  const c = caContratDe(db, cid); if (!c) return fail('Contrat introuvable.');
+  if (!caCampagneDans(c, a, true)) return fail(`La campagne ${a} est hors de la durée du contrat.`);
+  const x = s || {}; const d = caDate(x.payeLe, 'payeLe', 'Payé le'); if (d.msg) return fail(d.msg, { champ: d.champ }); if (!d.v) return fail('Indiquez la date du paiement.', { champ: 'payeLe' });
+  const le = maintenant || new Date().toISOString(); if (d.v > (maintenant ? maintenant.slice(0, 10) : todayISO())) return fail('Le paiement ne peut pas être daté dans le futur.', { champ: 'payeLe' });
+  const l = rpLigne(db, cid, a); const P = caPaiements(c, a);
+  if (rpPaye(c, a, l).complet) return fail('Cette campagne est déjà entièrement payée.', { champ: 'payeLe' });
+  const ref = caTexte(x.ref, 80); const solde = { par: uid || '', le }; const avant = c.paiements;
+  const L = P.map((e) => (e.payeLe ? e : { ...e, payeLe: d.v, ...(ref ? { ref } : {}), solde: { ...solde, ...(e.ref ? { ref: e.ref } : {}) } }));
+  const poser = (E) => { c.paiements = { ...(avant || {}), [a]: E }; return rpPaye(c, a, l); };
+  // échéancier absent ou incomplet : une échéance pour ce qui manque
+  const p = L.length ? poser(L) : { part: 0, complet: false };
+  if (!p.complet) {
+    if (L.length >= CA_ECHEANCES_MAX) { c.paiements = avant; return fail(`Au plus ${CA_ECHEANCES_MAX} échéances par campagne.`); }
+    let id = 'solde'; for (let i = 2; L.some((e) => e.id === id); i += 1) id = `solde${i}`;
+    poser([...L, { id, date: d.v, pct: caRond((1 - p.part) * 100), montant: null, libelle: L.length ? 'Solde' : 'Paiement complet', payeLe: d.v, ref, solde: { ...solde, cree: true } }].sort((y, z) => (y.date < z.date ? -1 : y.date > z.date ? 1 : 0)));
+  }
+  return okr({ n: P.filter((e) => !e.payeLe).length, cree: !p.complet });
+}
+// annule le règlement en un geste : échéance ajoutée retirée, les autres redeviennent à payer ; ce qui était payé avant le reste
+function rpContratPayerAnnuler(db, cid, a) {
+  const c = caContratDe(db, cid); if (!c) return fail('Contrat introuvable.'); if (!rpSoldes(c, a).length) return fail('Aucun règlement en un geste à annuler pour cette campagne.');
+  const L = caPaiements(c, a).filter((e) => !(e.solde && e.solde.cree)).map((e) => { if (!e.solde) return e; const y = { ...e, payeLe: '', ref: e.solde.ref || '' }; delete y.solde; return y; });
+  c.paiements = { ...c.paiements }; if (L.length) c.paiements[a] = L; else delete c.paiements[a];
+  return okr();
 }
 const RP_MEMO = new WeakMap();
 // état de toutes les réserves : { lignes [{ …, lots [{ kind, id, code, nature, volL, part, resL, duL }], enCaveL, duL }], parLot { 'lot:<id>' | 'fini:<id>': [{ ligne, part, resL, duL }] } }

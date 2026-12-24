@@ -251,6 +251,7 @@ function ContratsAchatView({ annee }) {
   const coop = caCoopActif(db); const A = useMemo(() => (coop ? caAssocies(db) : []), [db, coop]);
   const [form, setForm] = useState(null); const [av, setAv] = useState(null); const [ech, setEch] = useState(null); const [det, setDet] = useState(null); const [imp, setImp] = useState(false);
   const [rel, setRel] = useState(null); const [recap, setRecap] = useState(null); const [fiche, setFiche] = useState(null); const [relPid, setRelPid] = useState('');
+  const [paye, setPaye] = useState(null); const annulerPaye = useRpAnnuler();
   const autres = caContrats(db).filter((c) => !S.lignes.some((l) => l.contrat.id === c.id));
   const avecApports = uniq(caReceptions(db, annee).map((r) => r.partenaireId));
   const payer = (x) => act((d) => caEcheancePayer(d, x.contrat.id, annee, x.echeance.id, defaultDate), 'Échéance marquée payée.');
@@ -268,7 +269,10 @@ function ContratsAchatView({ annee }) {
         { h: 'État', r: (l) => <CaEtatChip etat={l.etat} /> },
         { h: '', r: (l) => (lect ? null : <LigneActions titre={l.contrat.numero} onModifier={() => setForm({ id: l.contrat.id })} onSupprimer={() => suppr(`Supprimer le contrat ${l.contrat.numero} ?`, (d) => caDelete(d, l.contrat.id), 'Contrat supprimé.')}>{(fermer) => <>
           <MenuItem ic="📄" onClick={() => { fermer(); setAv(l.contrat.id); }} data-ca-avenants-ouvrir="">Avenants…</MenuItem>
-          <MenuItem ic="📅" onClick={() => { fermer(); setEch(l.contrat.id); }} data-ca-echeances-ouvrir="">Échéances de paiement…</MenuItem></>}</LigneActions>) }]} />
+          <MenuItem ic="📅" onClick={() => { fermer(); setEch(l.contrat.id); }} data-ca-echeances-ouvrir="">Échéances de paiement…</MenuItem>
+          {/* 0.177.0-alpha.1 : campagne réglée en un geste, annulable */}
+          {rpPaye(l.contrat, annee, l).complet ? null : <MenuItem ic="✓" onClick={() => { fermer(); setPaye(l.contrat.id); }} data-ca-contrat-paye="">Contrat payé…</MenuItem>}
+          {rpSolde(l.contrat, annee) ? <MenuItem ic="↺" onClick={() => { fermer(); annulerPaye(l.contrat, annee); }} data-ca-contrat-paye-annuler="">Annuler « contrat payé »…</MenuItem> : null}</>}</LigneActions>) }]} />
       {autres.length ? <details className="mt-2" data-ca-autres={autres.length}><summary className="cursor-pointer text-sm">{`Autres contrats (${autres.length}) : propositions, autres campagnes`}</summary>
         <Tbl rows={autres} cols={[{ h: 'Contrat', r: (c) => <b translate="no">{c.numero}</b> }, { h: 'Vendeur', r: (c) => <span translate="no">{apporteurName(db, c.partenaireId)}</span> }, { h: 'Campagnes', r: (c) => `${c.campagneDebut}${c.campagneFin != null ? ` – ${c.campagneFin}` : ' –'}` }, { h: 'Statut', r: (c) => <CaStatutChip statut={c.statut} /> },
           { h: '', r: (c) => (lect ? null : <LigneActions titre={c.numero} onModifier={() => setForm({ id: c.id })} onSupprimer={() => suppr(`Supprimer le contrat ${c.numero} ?`, (d) => caDelete(d, c.id), 'Contrat supprimé.')} />) }]} /></details> : null}
@@ -278,6 +282,7 @@ function ContratsAchatView({ annee }) {
         { h: 'Quantité', cls: 'r', r: (r) => <span className="num">{r.kind === 'pesee' ? `${fmt(r.kg, 0)} kg` : fmtL(r.volL)}</span> }, { h: 'Hors contrat', r: (r) => <CaHorsMotif r={r} /> }]} />
     </Sec> : null}
     <RpSec />{/* 0.177.0-alpha.1 */}
+    {paye ? <RpPayerSheet cid={paye} annee={annee} onClose={() => setPaye(null)} /> : null}
     <Sec title="Échéances de paiement" data-ca-echeances-liste={E.length}>
       <Tbl rows={E.map((x) => ({ ...x, id: `${x.contrat.id}-${x.echeance.id}` }))} empty="Aucune échéance pour cette campagne : « Échéances de paiement… » dans le menu d’un contrat." rowProps={(x) => ({ 'data-ca-echeance-etat': x.etat })} cols={[
         { h: 'Date', r: (x) => fmtDate(x.echeance.date) }, { h: 'Contrat', r: (x) => <span translate="no">{`${x.contrat.numero} · ${apporteurName(db, x.contrat.partenaireId)}`}</span> }, { h: 'Échéance', r: (x) => <span translate="no">{x.echeance.libelle || ''}</span> },

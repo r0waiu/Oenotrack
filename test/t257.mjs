@@ -58,6 +58,19 @@ const rp = page.locator('[data-rp]'); ok('5. section « Réserve de propriété 
 const l25 = page.locator('[data-rp-ligne$="|2025"]'); ok('5. vendange 2025 : suivie dans l’assemblage et le tirage, mélangée', /Sur lattes/.test(await txt(l25)) && (await l25.locator('[data-rp-melange]').count()) >= 2 && /33 %/.test(await txt(l25)), await txt(l25));
 ok('5. vendange 2026 : payée à 25 %', /Payé à 25 %/.test(await txt(page.locator('[data-rp-ligne$="|2026"]'))));
 await rp.screenshot({ path: `${SC}/shots/t257-reserve.png` });
+// 5 bis. « Contrat payé » : campagne sans échéancier réglée en un geste, puis annulée
+await page.locator('[data-rp-payer$="|2025"]').click(); await page.waitForTimeout(500);
+ok('5b. fenêtre : aucune échéance notée, une échéance de 100 % sera ajoutée', /Aucune échéance n’est notée/.test(await txt(top(page))));
+await top(page).locator('input[data-rp-paye-le]').fill('2027-01-15'); await top(page).locator('.sheet-f .btn-primary').last().click(); await page.waitForTimeout(400);
+ok('5b. date dans le futur refusée sous le champ', (await top(page).locator('[data-champ="payeLe"] .champ-erreur').count()) === 1, await txt(top(page)));
+await top(page).locator('input[data-rp-paye-le]').fill('2026-12-18'); await top(page).locator('.sheet-f .btn-primary').last().click(); await page.waitForTimeout(900);
+{ const c = (await lireDb(page)).contratsAchat.find((x) => x.numero === 'CA-2024-01'); ok('5b. payé : échéance de 100 % datée avec sa trace, une seule réserve en cours', c.paiements[2025].length === 1 && c.paiements[2025][0].pct === 100 && c.paiements[2025][0].payeLe === '2026-12-18' && !!c.paiements[2025][0].solde.le && (await page.locator('[data-rp-ligne][data-rp-active="oui"]').count()) === 1, c.paiements); }
+await page.locator('[data-rp-levees]').click(); await page.waitForTimeout(400);
+ok('5b. réserve levée affichée, avec la date du geste', (await l25.locator('[data-rp-etat="levee"]').count()) === 1 && /Marqué payé le 20\/12\/2026/.test(await txt(l25)), await txt(l25)); await rp.screenshot({ path: `${SC}/shots/t257-paye.png` });
+await page.locator('[data-rp-payer-annuler$="|2025"]').click(); await page.waitForTimeout(400); await page.locator('[data-cfm-ok]').click(); await page.waitForTimeout(800);
+ok('5b. annulé : réserve de nouveau en cours, aucune échéance laissée', !((await lireDb(page)).contratsAchat.find((x) => x.numero === 'CA-2024-01').paiements || {})[2025] && (await page.locator('[data-rp-ligne][data-rp-active="oui"]').count()) === 2);
+await page.locator('[data-ca-ligne]', { hasText: 'CA-2026-02' }).locator('[data-ligne-menu]').click(); await page.waitForTimeout(300);
+ok('5b. menu d’un contrat sans clause : « Contrat payé… » aussi', (await page.locator('[data-ca-contrat-paye]').count()) === 1); await page.keyboard.press('Escape'); await page.waitForTimeout(300);
 await page.locator('[data-rp-imprimer]').click(); await page.waitForTimeout(700);
 ok('5. état imprimable : contrats, lots, total, mention', (await top(page).locator('[data-rp-rapport="2"]').count()) === 1 && /ne remplace ni le contrat/.test(await txt(top(page))));
 await page.keyboard.press('Escape'); await page.waitForTimeout(400);

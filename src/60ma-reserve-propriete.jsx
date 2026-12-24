@@ -12,18 +12,37 @@ function RpLots({ x, onLot }) {
 }
 const rpRecu = (x) => (x.ligne.recuKg ? `${fmt(x.ligne.recuKg, 0)} kg` : fmtL(x.ligne.recuHL * 100));
 
+// « Contrat payé » : une campagne réglée en un geste (tout contrat, avec ou sans clause)
+function RpPayerSheet({ cid, annee, onClose }) {
+  const { db, uid } = useApp(); const act = useActFiche(); const c = caContratDe(db, cid); const [f, set] = useDraft({ payeLe: todayISO(), ref: '' }); const l = useMemo(() => rpLigne(db, cid, annee), [db, cid, annee]);
+  if (!c) return null; const P = caPaiements(c, annee); const reste = P.filter((e) => !e.payeLe).length; const tot = l ? caMontant(c, l) : null;
+  const save = () => { const r = act((d) => rpContratPayer(d, cid, annee, f, uid), 'Contrat marqué payé pour cette campagne.'); if (r && r.ok) onClose(); };
+  return (<FormSheet title={`Contrat payé — ${c.numero} · vendanges ${annee}`} onClose={onClose} onSave={save} saveLabel="✓ Contrat payé">
+    <div className="space-y-3" data-rp-payer-fiche={cid}>
+      <Notice tone="info"><span>{P.length ? `${reste} échéance(s) restante(s) seront marquées payées à cette date.` : 'Aucune échéance n’est notée : une échéance de 100 %, payée à cette date, est ajoutée.'}</span> <span>Vous pourrez l’annuler.</span></Notice>
+      {tot != null ? <p className="text-sm">{`Montant d’après le prix et le reçu : ${fmt(tot, 2)} €`}</p> : null}
+      <div className="grid2"><Field label="Payé le" champ="payeLe"><DI value={f.payeLe} onChange={(v) => set('payeLe', v)} aria-label="Date du paiement" data-rp-paye-le="" /></Field><Field label="Référence (facultatif)"><TI value={f.ref} onChange={(v) => set('ref', v)} aria-label="Référence du paiement" /></Field></div>
+    </div>
+  </FormSheet>);
+}
+// annuler le règlement en un geste, après confirmation
+function useRpAnnuler() { const suppr = useSupprimer(); return (c, a) => suppr(`Annuler « contrat payé » de ${c.numero} (vendanges ${a}) ?`, (d) => rpContratPayerAnnuler(d, c.id, a), 'Paiement annulé.', { corps: 'Les échéances marquées par ce geste redeviennent à payer. Celles qui étaient déjà payées le restent.', ok: 'Annuler le paiement' }); }
+function RpSoldeTexte({ c, a }) { const { db } = useApp(); const s = rpSolde(c, a); return s ? <span className="text-ink2" data-rp-solde=""><span>{`Marqué payé le ${fmtDate(String(s.le).slice(0, 10))}`}</span>{s.par ? <> <span>par</span> <span translate="no">{utilisateurNom(db, s.par)}</span></> : null}</span> : null; }
+
 // Pressoir › Contrats & apports
 function RpSec() {
-  const { db, R } = useApp(); const [imp, setImp] = useState(false); const [tous, setTous] = useState(false); const E = useMemo(() => (rpActif(db) ? rpEtat(db, R) : null), [db, R]);
+  const { db, R } = useApp(); const lect = useLectureSeule('pressoir'); const [payer, setPayer] = useState(null); const annuler = useRpAnnuler(); const [imp, setImp] = useState(false); const [tous, setTous] = useState(false); const E = useMemo(() => (rpActif(db) ? rpEtat(db, R) : null), [db, R]);
   if (!E) return null; const L = E.lignes.filter((x) => tous || x.active); const levees = E.lignes.filter((x) => !x.active).length;
   return (<Sec title={`Réserve de propriété (${E.lignes.filter((x) => x.active).length})`} data-rp={E.lignes.length} right={<>{levees ? <Btn onClick={() => setTous(!tous)} aria-pressed={tous} data-rp-levees={levees}>{tous ? 'Masquer les réserves levées' : `Voir les réserves levées (${levees})`}</Btn> : null}<Btn onClick={() => setImp(true)} data-rp-imprimer="">🖨 Imprimer</Btn></>}>
     <p className="help mb-2"><span>Raisins, moûts et vins livrés avec une clause de réserve de propriété et pas encore entièrement payés, suivis dans les lots, les assemblages et les flacons au prorata des volumes.</span> <span>{RP_MENTION}</span></p>
     {L.length ? <div className="space-y-3">{L.map((x) => (<div key={x.cle} className="card p-3" data-rp-ligne={x.cle} data-rp-active={x.active ? 'oui' : 'non'}>
-      <div className="flex flex-wrap items-center gap-2"><b translate="no">{x.contrat.numero}</b><span className="mr-auto" translate="no">{apporteurName(db, x.contrat.partenaireId)}</span><span className="text-sm">{`Vendanges ${x.campagne}`}</span><RpPaieChip x={x} /></div>
-      <p className="text-sm"><span>{`Livré : ${rpRecu(x)}`}</span>{x.active ? <> · <span data-rp-en-cave="">{`Encore en cave : ${fmtL(x.enCaveL)}`}</span> · <b data-rp-du="">{`Part non payée : ${fmtL(x.duL)}`}</b></> : null}</p>
+      <div className="flex flex-wrap items-center gap-2"><b translate="no">{x.contrat.numero}</b><span className="mr-auto" translate="no">{apporteurName(db, x.contrat.partenaireId)}</span><span className="text-sm">{`Vendanges ${x.campagne}`}</span><RpPaieChip x={x} />
+        {lect ? null : x.active ? <Btn size="sm" onClick={() => setPayer(x)} data-rp-payer={x.cle}>✓ Contrat payé…</Btn> : rpSolde(x.contrat, x.campagne) ? <Btn size="sm" onClick={() => annuler(x.contrat, x.campagne)} data-rp-payer-annuler={x.cle}>Annuler le paiement…</Btn> : null}</div>
+      <p className="text-sm"><span>{`Livré : ${rpRecu(x)}`}</span>{x.active ? <> · <span data-rp-en-cave="">{`Encore en cave : ${fmtL(x.enCaveL)}`}</span> · <b data-rp-du="">{`Part non payée : ${fmtL(x.duL)}`}</b></> : <> · <RpSoldeTexte c={x.contrat} a={x.campagne} /></>}</p>
       {x.active ? <RpLots x={x} onLot /> : null}
     </div>))}</div> : <Empty>Aucune réserve en cours : toutes les livraisons sont payées, ou rien n’est encore livré.</Empty>}
     {imp ? <RpSheet onClose={() => setImp(false)} /> : null}
+    {payer ? <RpPayerSheet cid={payer.contrat.id} annee={payer.campagne} onClose={() => setPayer(null)} /> : null}
   </Sec>);
 }
 function RpSheet({ onClose }) {
