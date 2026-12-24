@@ -91,7 +91,7 @@ function maintOpMesures(op, R) {
 function maintUsages(db, R0) {
   const R = R0 || getR(db); let U = _maintUsagesC.get(R); if (U) return U; U = {};
   [...(db.ops || [])].filter((o) => o && isoOK(o.date) && !o.cuveAuto && !o.lie).sort(byDate).forEach((op) => {
-    const ids = uniq([op.equipementId, ...(Array.isArray(op.equipementIds) ? op.equipementIds : [])].filter(Boolean)); if (!ids.length) return;
+    const ids = opEquipIds(op); if (!ids.length) return;
     const m = maintOpMesures(op, R); ids.forEach((id) => { (U[id] = U[id] || []).push({ date: op.date, opId: op.id, ...m }); });
   });
   _maintUsagesC.set(R, U); return U;

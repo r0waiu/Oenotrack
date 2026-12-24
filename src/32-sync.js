@@ -44,6 +44,7 @@ const SYNC_NOMS = {
   codifRegles: ['règle de codification', 'règles de codification'], codifTables: ['table de codification', 'tables de codification'], codifModelesExpl: ['modèle de codification de l’exploitation', 'modèles de codification de l’exploitation'], habillages: ['habillage ou mise en carton', 'habillages et mises en carton'], // 0.41.0-alpha.1
   chantiersTirage: ['chantier de tirage', 'chantiers de tirage'], // 0.42.0-alpha.2
   declarationsTirage: ['déclaration de tirage', 'déclarations de tirage'], // 0.42.0-alpha.4
+  mouvementsHygiene: ['réception ou inventaire de produit d’hygiène', 'réceptions et inventaires de produits d’hygiène'], // 0.172.0-alpha.1
   regulStocks: ['régularisation de stock', 'régularisations de stock'], produitsMaintenance: ['produit de maintenance', 'produits de maintenance'], mouvementsMaintenance: ['mouvement de stock de maintenance', 'mouvements de stock de maintenance'], // 0.36.0-alpha.1
   drmProduits: ['produit de la DRM', 'produits de la DRM'], drmRattachements: ['rattachement à la DRM', 'rattachements à la DRM'], drmSorties: ['saisie de la DRM', 'saisies de la DRM'], drmDeclarations: ['DRM déposée', 'DRM déposées'], // 0.32.0-alpha.1
   // 0.58.0-alpha.2 (audit A25) : collections synchronisées depuis longtemps, enfin nommées dans les messages

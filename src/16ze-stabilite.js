@@ -5,7 +5,7 @@
    « pagehide ») est une fermeture inattendue : au démarrage suivant, son relevé est gardé et montré, à copier pour le transmettre.
    localStorage « oenotrack-stabilite » = { session: { id, debut, version, ua, fin? }, releves [{ t, heap, tot, lim, noeuds, onglet, sous,
    synchro, synchros, syncMs, syncEnCours, visible, ops, docs, baseKo }], erreurs [{ t, msg }], incidents [{ session, releves, erreurs,
-   detecteLe, vu? }] } ; « oenotrack-stabilite-actif » = « non » pour l'arrêter (absent = actif). Fonctions pures (testables en Node). */
+   detecteLe, vu?, arret? }] } ; « oenotrack-stabilite-actif » = « non » pour l'arrêter (absent = actif). Fonctions pures (testables en Node). */
 const STAB_CLE = 'oenotrack-stabilite';
 const STAB_ACTIF_CLE = 'oenotrack-stabilite-actif';
 const STAB_INTERVALLE_MS = 30000;
@@ -30,11 +30,25 @@ function stabEcrire(o, st) { const s = stabStockage(st); if (!s) return false; t
 function stabActif(st) { const s = stabStockage(st); try { return !s || s.getItem(STAB_ACTIF_CLE) !== 'non'; } catch (e) { return true; } }
 function stabActifSet(on, st) { const s = stabStockage(st); if (!s) return; try { if (on) s.removeItem(STAB_ACTIF_CLE); else s.setItem(STAB_ACTIF_CLE, 'non'); } catch (e) { /* ignoré */ } }
 
+// 0.168.0-alpha.2 — une fermeture ordinaire n'est plus signalée : au téléphone, quitter l'application ou la balayer l'arrête en arrière-plan
+// sans que la page soit prévenue (pas de « pagehide »). Dernier relevé pris application cachée, mémoire stable → « arriereplan » : fermeture
+// ordinaire, rien de gardé ; application encore visible au dernier relevé d'un téléphone ou d'une tablette, mémoire stable → « telephone » :
+// arrêt par le système, gardé pour information sans bandeau ; mémoire qui grimpe ou proche de la limite → toujours une fermeture inattendue
+const STAB_MOBILE_RE = /Android|iPhone|iPad|iPod|Mobile/i;
+function stabArret(session, releves) {
+  const R = (releves || []).filter((r) => r && typeof r === 'object'); const T = stabTendance(R);
+  if (!R.length || (T && (T.hausse || T.proche))) return '';
+  if (R[R.length - 1].visible === false) return 'arriereplan';
+  return STAB_MOBILE_RE.test(String((session && session.ua) || '')) ? 'telephone' : '';
+}
 // démarrage : la session précédente non fermée devient une fermeture inattendue ; nouvelle session
 function stabDemarrer(o0, { now, version, ua, id } = {}) {
   const o = stabNorm(o0); const t = now || new Date().toISOString(); let incident = null;
-  if (o.session && !o.session.fin && (o.releves.length || o.erreurs.length)) {
-    incident = { session: o.session, releves: o.releves.slice(-STAB_RELEVES_INCIDENT), erreurs: o.erreurs.slice(-STAB_ERREURS_MAX), detecteLe: t };
+  // fermetures déjà gardées par une version antérieure et jamais vues : relues avec la même règle
+  o.incidents = o.incidents.filter((x) => x.vu || stabArret(x.session, x.releves) !== 'arriereplan').map((x) => (!x.vu && stabArret(x.session, x.releves) === 'telephone' ? { ...x, arret: 'telephone', vu: true } : x));
+  const arret = o.session && !o.session.fin ? stabArret(o.session, o.releves) : '';
+  if (o.session && !o.session.fin && (o.releves.length || o.erreurs.length) && arret !== 'arriereplan') {
+    incident = { session: o.session, releves: o.releves.slice(-STAB_RELEVES_INCIDENT), erreurs: o.erreurs.slice(-STAB_ERREURS_MAX), detecteLe: t, ...(arret ? { arret, vu: true } : {}) };
     o.incidents = [...o.incidents, incident].slice(-STAB_INCIDENTS_MAX);
   }
   o.session = { id: id || `s${Date.parse(t) || 0}`, debut: t, version: String(version || ''), ua: String(ua || '').slice(0, 300) };
