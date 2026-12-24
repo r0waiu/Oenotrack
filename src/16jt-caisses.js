@@ -49,7 +49,7 @@ function caisseRefSave(db, s, id, uid, maintenant) {
   return okr({ id: r.id });
 }
 function caisseRefUsage(db, id) {
-  const ops = (db.ops || []).filter((o) => o && ((o.rangement && o.rangement.refId === id) || o.deRef === id || (Array.isArray(o.flacons) && o.flacons.some((x) => x && x.rangement && x.rangement.refId === id)) || (o.inventaire && o.inventaire.rang && o.inventaire.rang.ref === id))).length; const mouvements = caisseMouvs(db).filter((m) => m.refId === id).length; // 0.148.0-alpha.1 : rangement d'origine, lignes de réception, inventaire
+  const ops = (db.ops || []).filter((o) => o && ((o.rangement && o.rangement.refId === id) || o.deRef === id || (Array.isArray(o.flacons) && o.flacons.some((x) => x && x.rangement && x.rangement.refId === id)) || (o.inventaire && o.inventaire.rang && o.inventaire.rang.ref === id) || (o.remise && remiseSources(o).some((x) => x.deRef === id)))).length; const mouvements = caisseMouvs(db).filter((m) => m.refId === id).length; // 0.148.0-alpha.1 : rangement d'origine, lignes de réception, inventaire
   return { ops, mouvements, total: ops + mouvements };
 }
 function caisseRefMasquer(db, id, masque) { const r = caisseRefDe(db, id); if (!r) return fail('Référence introuvable.'); db.caissesRefs = db.caissesRefs.map((x) => (x && x.id === id ? { ...x, masque: !!masque } : x)); return okr({ masque: !!masque }); }
