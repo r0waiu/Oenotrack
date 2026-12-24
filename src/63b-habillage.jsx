@@ -53,12 +53,13 @@ function HabillageForm({ type, editId, preset, onClose, source }) {
       {expedie ? null : <><Field label="Destinataire" help="Avec un destinataire, les cartons sont expédiés à cette date. Laissez vide pour les garder en stock."><TI value={f.destinataire} onChange={(v) => upd({ destinataire: v })} aria-label="Destinataire" /></Field>
       <Field label="Référence (commande, DAE…)"><TI value={f.ref} onChange={(v) => upd({ ref: v })} aria-label="Référence" /></Field></>}
     </div> : null}
-    {expedie ? <HabExpeditionsListe id={old.id} /> : null}
+    {expedie ? <HabExpeditionsListe id={old.id} /> : null}{old ? <HabRecusListe id={old.id} /> : null}
     {T === 'carton' && !expedie ? <PcCompteCase type="carton" f={f} upd={upd} old={old} /> : null}
     <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(200px,1fr))' }}>
       <Field label="Code du lot"><TI value={f.code} onChange={(v) => upd({ code: v })} aria-label="Code du lot" /></Field>
       <Field label="Désignation"><TI value={f.designation} onChange={(v) => upd({ designation: v })} placeholder="ex. Brut — étiquette export" /></Field>
     </div>
+    {emplacements(db).some((e) => !e.masque) ? <Field label={T === 'carton' ? 'Emplacement des cartons' : 'Emplacement des flacons habillés'} help="Facultatif : où ils sont rangés à cette date." champ="placeId"><PlaceSelect value={f.placeId || ''} onChange={(v) => upd({ placeId: v })} vide="Sans emplacement" placeholder="Emplacement…" data-hab-place="" /></Field> : null}{/* 0.181.0-alpha.1 */}
     <CodifCode db={db} Rd={R} type={stade} f={f} upd={upd} old={old} stadeFixe={stade} ctxFixe={ctx} />
     <OperateursPicker value={f.operateurs} onChange={(v) => upd({ operateurs: v })} />
     <Field label="Notes"><TA value={f.notes} onChange={(v) => upd({ notes: v })} rows={2} /></Field>
@@ -72,7 +73,7 @@ function HabillageSec({ source }) {
   const suppr = async (h) => { if (await confirm({ title: `Supprimer « ${h.code} » ?`, body: 'Cette suppression est définitive.', ok: 'Supprimer', danger: true })) act((d) => habillageDelete(d, h.id), 'Opération supprimée.'); };
   return (<Sec title="Habillage & mise en carton" right={lect || camp.figee ? null : <><Btn kind="primary" disabled={!finisN} onClick={() => setForm({ type: 'habillage' })}>＋ Habillage</Btn><Btn disabled={!finisN} onClick={() => setForm({ type: 'carton' })}>＋ Mise en carton</Btn></>}>
     <div data-habillages="">
-      <HabIncoherencesNotice />
+      <HabIncoherencesNotice /><HabEntamesNotice ids={H.map((h) => h.id)} lecture={lect || camp.figee} />
       {sel.some((id) => H.some((h) => h.id === id)) ? <div className="mb-2 flex flex-wrap justify-end gap-1" data-hab-fiche-sel="">{!lect && !camp.figee && selExp.length ? <Btn kind="primary" onClick={() => setExp(selExp)} data-hab-expedier-sel={selExp.length}>{`🚚 Expédier la sélection (${selExp.length})`}</Btn> : null}<FicheEntiteBtn kind="habillage" ids={sel.filter((id) => H.some((h) => h.id === id))} label={`🖨 Fiche de la sélection (${sel.filter((id) => H.some((h) => h.id === id)).length})`} /></div> : null}
       <Tbl rows={H} id="habillages" dates={(h) => h.date} empty="Aucun habillage ni mise en carton enregistré." cols={[
         { h: <span className="sr-only">Choisir</span>, r: (h) => <input type="checkbox" checked={sel.includes(h.id)} onChange={(e) => setSel((x) => (e.target.checked ? [...x, h.id] : x.filter((y) => y !== h.id)))} aria-label={`Choisir ${h.code || ''}`} data-hab-choisir={h.id} /> },
@@ -81,7 +82,7 @@ function HabillageSec({ source }) {
         { h: 'Lot d’origine', r: (h) => { const f = habillageFini(db, h); return <span translate="no">{habSourceNom(db, h.source)}{f && !(h.source.type === 'fini') ? <button type="button" className="ml-1 text-xs text-ink2 underline" onClick={() => showFini(f.id)}>{f.code}</button> : null}</span>; } },
         { h: 'Flacons', cls: 'r', r: (h) => <span className="num">{fmt(h.nb)}</span> },
         { h: 'Cartons', cls: 'r', r: (h) => (h.type === 'carton' ? <span className="num">{h.nbCartons != null ? fmt(h.nbCartons) : '—'}</span> : <span className="text-ink2">—</span>) },
-        { h: 'En stock', r: (h) => <HabStockCellule h={h} /> }, { h: 'Destinataire', r: (h) => (h.destinataire ? <span className="text-sm" translate="no">{[h.destinataire, h.ref].filter(Boolean).join(' · ')}</span> : <span className="text-ink2">—</span>) },
+        { h: 'En stock', r: (h) => <><HabStockCellule h={h} /><FlaconsRangTexte s={{ type: 'habillage', id: h.id }} compact /></> }, { h: 'Destinataire', r: (h) => (h.destinataire ? <span className="text-sm" translate="no">{[h.destinataire, h.ref].filter(Boolean).join(' · ')}</span> : <span className="text-ink2">—</span>) },
         { h: 'Opérateur(s)', r: (h) => <OperateursChips ids={h.operateurs} /> },
         { h: '', r: (h) => (lect ? <FicheEntiteBtn kind="habillage" ids={[h.id]} label="🖨" /> : <div className="flex flex-wrap gap-1"><FicheEntiteBtn kind="habillage" ids={[h.id]} label="🖨" /><TitreBoutonHab hab={h} />
           <Btn size="sm" onClick={() => setForm({ editId: h.id, type: h.type })}>Modifier</Btn>{!camp.figee && enStock(h) ? <Btn size="sm" onClick={() => setExp([h.id])} data-hab-expedier-ouvrir={h.id}>Expédier…</Btn> : null}

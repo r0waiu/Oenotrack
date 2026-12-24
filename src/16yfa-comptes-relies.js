@@ -99,8 +99,17 @@ function pcOpEffets(db, R, o) {
   return out;
 }
 // mise en carton (habillages) à destination d'un client : flacons restitués
+// 0.181.0-alpha.1 : client d'une expédition saisie à part (expeditions[].compte), et ses mouvements « Restitué » (un par expédition)
+const pcExpClient = (db, e) => (e && e.compte && e.compte.actif ? pcOpClients(db, { type: 'carton', compte: e.compte })[0] || '' : '');
+const pcHabExpCompte = (h) => !!(h && Array.isArray(h.expeditions) && h.expeditions.some((e) => e && e.compte && e.compte.actif));
+function pcHabExpEffets(db, R, h) {
+  const out = { mouvs: [], attrs: [] }; if (!pcHabExpCompte(h)) return out; const f = habillageFini(db, h); const e0 = f && pcFiniEtat(db, R, f.id); if (!e0) return out;
+  h.expeditions.forEach((e) => { const pid = pcExpClient(db, e); if (!pid || !(num(e.nb) > 0)) return; const piece = pcPiece(e.ref);
+    out.mouvs.push({ partenaireId: pid, type: 'restitue', cat: e0.cat, volL: pcRond(num(e.nb) * finiContenance(f)), nb: Math.round(num(e.nb)), rang: `exp:${e.id}`, lotIds: [f.id], date: e.date || h.date, motif: pcHabMotif(h), ...(piece ? { piece } : {}) }); });
+  return out;
+}
 function pcHabEffets(db, R, h) {
-  const out = { mouvs: [], attrs: [] }; if (!h || h.type !== 'carton' || !pcActif(db) || !pcOpCompteActif(h)) return out;
+  const out = { mouvs: [], attrs: [] }; if (!h || h.type !== 'carton' || !pcActif(db)) return out; if (!pcOpCompteActif(h)) return pcHabExpEffets(db, R, h); // 0.181.0-alpha.1 : expéditions rendues à un client, une par une
   const pid = pcOpClients(db, { type: 'carton', compte: h.compte })[0]; if (!pid || !(num(h.nb) > 0)) return out;
   const f = h.source && h.source.type === 'fini' ? habillageSource(db, h.source) : habillageFini(db, habillageSource(db, h.source)); if (!f) return out;
   const e = pcFiniEtat(db, R, f.id); if (!e) return out; const piece = pcPiece(h.ref);
@@ -110,7 +119,7 @@ function pcHabEffets(db, R, h) {
 
 /* ---------- application ---------- */
 // faut-il relier (ou délier) cette opération ? (vrai aussi pour une opération reliée dont la case a été décochée)
-const pcLieConcerne = (db, kind, src, old) => !!(pcActif(db) && ((src && pcOpCompteActif(src)) || (old && (pcMouvsLies(db, kind, old.id).length || pcAttrsLiees(db, kind, old.id).length || pcApresMouvs(db, kind, old.id).length || pcApresAttrs(db, kind, old.id).length)))); // 0.177.0-alpha.1 : reliée après coup
+const pcLieConcerne = (db, kind, src, old) => !!(pcActif(db) && ((src && (pcOpCompteActif(src) || (kind === 'hab' && pcHabExpCompte(src)))) || (old && (pcMouvsLies(db, kind, old.id).length || pcAttrsLiees(db, kind, old.id).length || pcApresMouvs(db, kind, old.id).length || pcApresAttrs(db, kind, old.id).length)))); // 0.177.0-alpha.1 : reliée après coup
 // crée, corrige ou retire les mouvements et attributions reliés : okr | fail (rien n'est remis en place ici : l'appelant restaure sa copie)
 function pcLieAppliquer(db, kind, src0, o) {
   const x = o || {}; const id = src0 && src0.id; if (!id) return okr();

@@ -241,7 +241,8 @@ function qrLire(texte) {
   if (s.toUpperCase().startsWith(QR_PREFIXE)) { const id = s.slice(QR_PREFIXE.length).trim(); return /^[\w.-]{1,80}$/.test(id) ? { cuve: id } : null; }
   // 0.167.0-alpha.1 : QR d'un produit d'hygiène ou de maintenance → { produit: { domaine, id } }
   if (s.toUpperCase().startsWith(QR_PRODUIT_PREFIXE)) { const x = lpQrIdLire(s.slice(QR_PRODUIT_PREFIXE.length)); return x ? { produit: x } : null; }
-  try { const u = new URL(s); const x = lienProduitLire(u.hash); return x ? { produit: x } : lienCuveLire(u.hash, u.search); } catch (e) { return null; }
+  if (s.toUpperCase().startsWith(QR_EMP_PREFIXE)) { const id = s.slice(QR_EMP_PREFIXE.length).trim(); return /^[\w.-]{1,80}$/.test(id) ? { emplacement: id } : null; } // 0.181.0-alpha.1 : emplacement ou palette
+  try { const u = new URL(s); const em = lienEmplacementLire(u.hash); if (em) return em; const x = lienProduitLire(u.hash); return x ? { produit: x } : lienCuveLire(u.hash, u.search); } catch (e) { return null; }
 }
 
 /* ---------- planche d'étiquettes A4 personnalisable (0.38.0-alpha.1) ----------

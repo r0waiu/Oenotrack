@@ -290,6 +290,18 @@ function App() {
     lienProd.current = null; try { const u = window.location; const h = String(u.hash || '').replace(/(^#|&)produit=[^&]*/, '').replace(/^#?&?/, ''); retourAdresse(u.pathname + u.search + (h ? `#${h}` : '')); } catch (e) { /* ignoré */ }
     showProduit(x.domaine, x.id);
   }, [lienPN, accueil, secu, uid, verrouille]);
+  // 0.181.0-alpha.1 : fiche d'un emplacement de cave, ouverte par son QR code (…#emplacement=identifiant)
+  const showEmplacement = (id) => {
+    if (!emplacementDe(dbRef.current, id)) { toast('Cette étiquette ne correspond à aucun emplacement de cette base (autre exploitation, ou emplacement supprimé).', 'bad'); return false; }
+    if (secu && niveauModule(dbRef.current, uid, 'cave') === 'aucun') { toast('Votre profil ne permet pas de consulter la cave.', 'bad'); return false; } push('emp', id); return true;
+  };
+  const lienEmp = useRef(''); const [lienEN, setLienEN] = useState(0);
+  useEffect(() => { const lire = () => { const x = lienEmplacementLire(window.location.hash); if (x) { lienEmp.current = x.emplacement; setLienEN((n) => n + 1); } }; lire(); window.addEventListener('hashchange', lire); return () => window.removeEventListener('hashchange', lire); }, []);
+  useEffect(() => {
+    const id = lienEmp.current; if (!id || accueil || (secu && (!uid || verrouille))) return;
+    lienEmp.current = ''; try { const u = window.location; const h = String(u.hash || '').replace(/(^#|&)emplacement=[^&]*/, '').replace(/^#?&?/, ''); retourAdresse(u.pathname + u.search + (h ? `#${h}` : '')); } catch (e) { /* ignoré */ }
+    showEmplacement(id);
+  }, [lienEN, accueil, secu, uid, verrouille]);
   const showOperateur = useCallback((id) => push('opr', id), [push]);
   // opérateur de cet appareil : proposé d'office dans les nouvelles opérations (mémorisé dans ce navigateur seulement)
   const [moi0, setMoi0] = useState(moiLire); const oMoi = operateurDe(db, moi0);
@@ -346,7 +358,7 @@ function App() {
   // session d'un compte désactivé ou supprimé (depuis un autre appareil) : retour à l'écran de connexion
   useEffect(() => { if (secu && session && !uid) { setSession(null); setStack([]); setOpDlg(null); } }, [secu, session, uid]);
   const ctx = {
-    db, R, act, toast, confirm, camp, defaultDate, nav, setTab, showLot, showCont, showFini, showProduit, showOperateur, moi, setMoi, storeOK, stockage, sync, cloud, applyDb,
+    db, R, act, toast, confirm, camp, defaultDate, nav, setTab, showLot, showCont, showFini, showProduit, showEmplacement, showOperateur, moi, setMoi, storeOK, stockage, sync, cloud, applyDb,
     uid, secu, niveau: (m) => niveauModule(db, uid, m), droit: (k) => peut(db, uid, k), connecter, deconnecter, verrouiller,
     openOp: (type, preset, editId, opts) => { setMenu(null); setOpDlg({ type, preset, editId, ...(opts || {}) }); },
     openDocs: (cible, kind, title) => { setMenu(null); setDocsDlg({ cible, kind, title, k: Date.now() }); }, openTrace: (x) => { setMenu(null); setTraceDlg(x ? { ...x, n: Date.now() } : null); }, openLegal: (o) => { setMenu(null); setLegal(o || 'mentions'); }, openFiche: (sources) => { setMenu(null); setFicheDlg({ sources, k: Date.now() }); },
@@ -435,7 +447,7 @@ function App() {
   const journee = useMemo(() => { try { return maJournee(db, R, { voir: (m) => visibles.includes(m) }); } catch (e) { console.error(e); return null; } }, [db, R, visibles.join(' ')]);
   const journeeBadge = journeeTotal(journee, aFaire);
   const pastilleModule = (id) => (ONGLETS_GROUPES[id] || !visibles.includes(id) ? badgeDe(id) : badge[id] || null);
-  const sheetLabel = (sh) => (sh.k === 'cont' ? contName(db, sh.id) : sh.k === 'lot' ? lotCode(db, R, sh.id) : sh.k === 'opr' ? operateurNom(db, sh.id) || 'opérateur' : sh.k === 'phyg' || sh.k === 'pmaint' ? (lpProduit(db, sh.k === 'pmaint' ? 'maintenance' : 'hygiene', sh.id) || {}).nom || 'produit' : ((db.lotsFinis || []).find((f) => f.id === sh.id) || {}).code || 'lot fini');
+  const sheetLabel = (sh) => (sh.k === 'emp' ? emplacementChemin(db, sh.id) || 'emplacement' : sh.k === 'cont' ? contName(db, sh.id) : sh.k === 'lot' ? lotCode(db, R, sh.id) : sh.k === 'opr' ? operateurNom(db, sh.id) || 'opérateur' : sh.k === 'phyg' || sh.k === 'pmaint' ? (lpProduit(db, sh.k === 'pmaint' ? 'maintenance' : 'hygiene', sh.id) || {}).nom || 'produit' : ((db.lotsFinis || []).find((f) => f.id === sh.id) || {}).code || 'lot fini');
 
   if (accueil) {
     return (
@@ -548,7 +560,7 @@ function App() {
         const p = { id: sh.id, onClose: () => setStack((s) => s.slice(0, i)), onBack: prev ? () => setStack((s) => s.slice(0, i)) : null, backLabel: prev ? sheetLabel(prev) : '', onCloseAll: () => setStack([]) };
         return (
           <div key={`${sh.k}:${sh.id}`} style={top ? undefined : { visibility: 'hidden' }} aria-hidden={top ? undefined : true}>
-            {sh.k === 'lot' ? <LotSheet {...p} /> : sh.k === 'cont' ? <ContSheet {...p} /> : sh.k === 'opr' ? <OperateurSheet {...p} /> : sh.k === 'phyg' ? <HygProduitSheet id={sh.id} onClose={p.onClose} /> : sh.k === 'pmaint' ? <MaintProduitFicheSeule id={sh.id} onClose={p.onClose} /> : <FiniSheet {...p} />}
+            {sh.k === 'lot' ? <LotSheet {...p} /> : sh.k === 'cont' ? <ContSheet {...p} /> : sh.k === 'opr' ? <OperateurSheet {...p} /> : sh.k === 'phyg' ? <HygProduitSheet id={sh.id} onClose={p.onClose} /> : sh.k === 'pmaint' ? <MaintProduitFicheSeule id={sh.id} onClose={p.onClose} /> : sh.k === 'emp' ? <EmplacementSheet id={sh.id} onClose={p.onClose} onForm={(x) => openOp(x.type, x.preset)} /> : <FiniSheet {...p} />}
           </div>
         );
       })}

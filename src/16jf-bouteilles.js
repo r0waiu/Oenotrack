@@ -89,7 +89,7 @@ function emplacementsOptions(db, garder) {
 function emplacementUsage(db, id) {
   let n = 0; (db.ops || []).forEach((o) => { if (!o) return; if (o.dePlace === id || o.versPlace === id || o.placeId === id || (Array.isArray(o.flacons) && o.flacons.some((x) => x && x.place === id))) n += 1; else if (o.remise && Array.isArray(o.remise.sources) && o.remise.sources.some((s) => s && s.dePlace === id)) n += 1; });
   (db.previsions || []).forEach((p) => { const f = p && p.f; if (f && (f.dePlace === id || f.versPlace === id || f.placeId === id)) n += 1; });
-  return n;
+  return n + flaconsRangUsage(db, id);
 }
 function emplacementSave(db, s, id, uid) {
   const old = id ? emplacementDe(db, id) : null; if (id && !old) return fail('Emplacement introuvable.');
@@ -145,6 +145,8 @@ function emplacementsCreerSerie(db, s, uid) {
 // bouteilles par emplacement à la date de l'état rejoué : { [place | '']: { nb, tas [{ lotId, format, stade, nb }] } } ; total(place) = avec ses sous-emplacements
 function emplacementsOccupation(db, R) {
   const m = {}; Object.values((R && R.tir) || {}).forEach((t) => btTas(t).forEach((c) => { const x = (m[c.place] = m[c.place] || { nb: 0, tas: [] }); x.nb += c.nb; x.tas.push({ lotId: t.lotId, format: c.format, stade: c.stade, nb: c.nb, ...(c.cond ? { cond: c.cond, ...(c.cond === 'caisse' ? { caisse: c.caisse, ref: c.ref, par: c.par } : {}) } : {}) }); }));
+  // 0.181.0-alpha.1 : flacons dégorgés, mis, habillés ou en cartons rangés dans un emplacement
+  flaconsRanges(db, R).forEach((c) => { const x = (m[c.place] = m[c.place] || { nb: 0, tas: [] }); x.nb += c.nb; x.tas.push(c); });
   const total = (id) => (m[id] ? m[id].nb : 0) + sum(emplacementDescendants(db, id), (d) => (m[d] ? m[d].nb : 0));
   return { par: m, total, sans: m[''] ? m[''].nb : 0 };
 }

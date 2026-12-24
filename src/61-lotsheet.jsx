@@ -287,6 +287,7 @@ function FiniSheet({ id, onClose }) {
       <RpLotNotice kind="fini" id={f.id} />{/* 0.177.0-alpha.1 : réserve de propriété */}
       <CodesLot kind="fini" x={f} />
       {apports.length ? <Sec title="Transvasages versés dans ce lot" className="mb-5"><div data-fini-apports={apports.length}><Tbl rows={apports} cols={[{ h: 'Date', r: (o) => <span className="num">{fmtDate(o.date)}</span> }, { h: 'Flacons ajoutés', r: (o) => <span translate="no">{transvasageFlaconsTexte(transvasageFormats(o))}</span> }, { h: 'Flacons vidés', cls: 'r', r: (o) => <span className="num">{fmt(o.nb)}</span> }, { h: 'Opérateur(s)', r: (o) => <OperateursChips ids={o.operateurs} /> }]} /></div></Sec> : null}
+      <FlaconsRangTexte s={{ type: 'fini', id: f.id }} />
       <HabillagesDuFini fini={f} />
       <DegFiniBloc finiId={f.id} />{/* 0.126.0-alpha.1 : dégustations du vin, de la cuve au flacon */}
       {mise ? null : <Sec title="Liqueur d’expédition" className="mb-5"><Tbl rows={preps} empty="Aucune liqueur d’expédition enregistrée." cols={[{ h: 'Préparation', r: (p) => <b>{p.code}</b> }, { h: 'Type', r: (p) => PREP_TYPES[p.ptype] }, { h: 'Revendication', r: (p) => <QChip id={p.qualif} /> }, { h: 'Volume utilisé', cls: 'r', r: (p) => <span className="num">{fmtL(p.use)}</span> }]} />

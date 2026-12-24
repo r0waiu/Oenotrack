@@ -51,6 +51,7 @@ function habEvts(db, s, o) {
   } else {
     add(src.date, num(src.nb));
     (db.ops || []).forEach((op) => { if (opFiniSortie(op) && op.habId === s.id && op.id !== x.sauf) add(op.date, finiAjout(op) - Math.max(0, Math.round(num(op.nb)))); });
+    habRecus(src).forEach((r) => add(r.date, num(r.nb))); if (src.type === 'carton') habillages(db).forEach((h) => { if (h.id !== s.id) habRecus(h).forEach((r) => { if (r.de === s.id) add(r.date, -num(r.nb)); }); }); // 0.181.0-alpha.1 : cartons reconstitués
     if (src.type === 'carton') habExpeditions(src).forEach((e) => { if (e.id !== x.sansExp && !(x.sansAuto && e.auto)) add(e.date || src.date, -num(e.nb)); });
   }
   habillages(db).forEach((h) => { if (h.id !== x.sansHab && h.source && h.source.type === s.type && h.source.id === s.id) add(h.date, -num(h.nb)); });
@@ -80,7 +81,7 @@ function habCartons(h, n) { const p = Math.round(num(h && h.parCarton)); if (!h 
 
 /* ---------- contrôles d'une saisie d'habillage ou de mise en carton ---------- */
 // flacons d'un lot habillé ou d'un carton déjà repris (cartons, réétiquetage, expéditions saisies, sorties)
-const habUtilises = (db, h) => Math.max(0, Math.round(num(h.nb) - habSolde(db, { type: 'habillage', id: h.id }, { sansAuto: true })));
+const habUtilises = (db, h) => Math.max(0, Math.round(num(h.nb) + sum(habRecus(h), (r) => num(r.nb)) - habSolde(db, { type: 'habillage', id: h.id }, { sansAuto: true })));
 function habSaisieControle(db, x, old, src) {
   const s = x.source; const n = num(x.nb);
   if (src.date && x.date < src.date && !(old && old.date === x.date)) return { msg: `Le lot « ${src.code || ''} » n’existe pas encore à cette date.`, champ: 'date' };
@@ -97,6 +98,8 @@ function habSaisieControle(db, x, old, src) {
 
 /* ---------- expédier des cartons gardés en stock ---------- */
 const habTexteReuni = (L, k) => uniq(L.map((e) => String(e[k] || '').trim()).filter(Boolean)).join(' ; ');
+// 0.181.0-alpha.1 : les mouvements du compte d'un client suivent les expéditions qui lui sont rendues
+const habCompteSuivre = (db, h, av, uid, le) => (typeof pcLieConcerne === 'function' && pcLieConcerne(db, 'hab', h, av) ? pcLieAppliquer(db, 'hab', h, { nouveau: false, uid: uid || '', maintenant: le }) : okr());
 function habExpEcrire(db, h, L) {
   const E = L.slice().sort((a, b) => String(a.date).localeCompare(String(b.date))); const nv = { ...h, destinataire: habTexteReuni(E, 'destinataire'), ref: habTexteReuni(E, 'ref') };
   if (E.length) nv.expeditions = E; else delete nv.expeditions;
@@ -115,6 +118,7 @@ function habExpedier(db, ids, s, o) {
   const dest = String(x.destinataire || '').trim().slice(0, 200); if (!dest) return fail('Indiquez le destinataire.', { champ: 'destinataire' });
   const old = c0.expId ? habExpeditions(L[0]).find((e) => e.id === c0.expId) : null;
   if (c0.expId && (!old || L.length > 1)) return fail('Expédition introuvable.'); if (old && old.auto) return fail('Cette expédition se modifie dans la mise en carton.'); if (old && isLocked(db, old.date)) return fail('Cette opération appartient à une campagne figée.');
+  const cp = x.compte !== undefined ? (typeof pcCompteNormOp === 'function' ? pcCompteNormOp(x.compte) : null) : old && old.compte; const compte = cp && cp.actif && cp.partenaireId ? cp : null; // 0.181.0-alpha.1 : expédition rendue à un client
   const faits = [];
   for (const h of L) {
     if (x.date < h.date) return fail(`« ${h.code} » a été mis en carton le ${fmtDate(h.date)} : l’expédition ne peut pas être antérieure.`, { champ: 'date' });
@@ -125,16 +129,18 @@ function habExpedier(db, ids, s, o) {
     const av = Array.isArray(h.expeditions) ? h.expeditions.filter((e) => e && e.id) : []; if (!old && av.length >= HAB_EXPEDITIONS_MAX) return fail(`Au plus ${HAB_EXPEDITIONS_MAX} expéditions par mise en carton.`);
     faits.push({ h, n, av });
   }
-  const le = c0.maintenant || new Date().toISOString(); const out = [];
+  const le = c0.maintenant || new Date().toISOString(); const out = []; const sauve = { h: db.habillages, cm: db.comptesMouvements, ca: db.comptesAttributions }; const nvx = [];
   faits.forEach(({ h, n, av }) => { const p = Math.round(num(h.parCarton)); const e = { ...(old || {}), id: old ? old.id : nid(db, 'exp'), date: x.date, nb: Math.round(n), destinataire: dest, ref: String(x.ref || '').trim().slice(0, 120), par: c0.par || '', le };
     if (p > 0) e.nbCartons = Math.ceil(n / p); else delete e.nbCartons;
-    habExpEcrire(db, h, old ? av.map((y) => (y.id === old.id ? e : y)) : [...av, e]); out.push(e.id); });
+    if (compte) e.compte = compte; else delete e.compte;
+    nvx.push({ nv: habExpEcrire(db, h, old ? av.map((y) => (y.id === old.id ? e : y)) : [...av, e]), h }); out.push(e.id); });
+  for (const y of nvx) { const r = habCompteSuivre(db, y.nv, y.h, c0.par, le); if (!r.ok) { db.habillages = sauve.h; db.comptesMouvements = sauve.cm; db.comptesAttributions = sauve.ca; return r; } }
   return okr({ ids: out, n: faits.length, nb: sum(faits, (f) => f.n) });
 }
 function habExpeditionRetirer(db, habId, expId) {
   const h = habDe(db, habId); const e = h && habExpeditions(h).find((y) => y.id === expId); if (!e) return fail('Expédition introuvable.');
   if (e.auto) return fail('Cette expédition se modifie dans la mise en carton.'); if (isLocked(db, e.date)) return fail('Opération verrouillée : la campagne est figée.');
-  habExpEcrire(db, h, h.expeditions.filter((y) => y && y.id !== expId)); return okr();
+  const sv = { h: db.habillages, cm: db.comptesMouvements, ca: db.comptesAttributions }; const nv = habExpEcrire(db, h, h.expeditions.filter((y) => y && y.id !== expId)); const r = habCompteSuivre(db, nv, h, '', new Date().toISOString()); if (!r.ok) { db.habillages = sv.h; db.comptesMouvements = sv.cm; db.comptesAttributions = sv.ca; return r; } return okr();
 }
 
 /* ---------- sorties des flacons habillés ou en carton (casse, prélèvement, vente, destruction) ---------- */

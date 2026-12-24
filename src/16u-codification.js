@@ -560,6 +560,7 @@ function habillageSave(db, h, id, ctx) {
 function habillageDelete(db, id) {
   const h = habillages(db).find((x) => x.id === id); if (!h) return fail('Opération introuvable.'); if (isLocked(db, h.date)) return fail('Opération verrouillée : la campagne est figée.');
   const enf = habillages(db).filter((x) => x.source && x.source.type === 'habillage' && x.source.id === id); if (enf.length) return fail(`Suppression impossible : ${enf.length} opération(s) en dépendent (${enf.slice(0, 3).map((x) => x.code).join(', ')}). Supprimez-les d’abord.`);
+  { const V = habillages(db).filter((x) => x.id !== id && habRecus(x).some((r) => r.de === id)); if (V.length) return fail(`Suppression impossible : des flacons de ce lot complètent les cartons de ${V.map((x) => x.code).join(', ')}. Retirez d’abord la reconstitution.`); } // 0.181.0-alpha.1
   { const S = habOpsDe(db, id); if (S.length) return fail(`Suppression impossible : ${S.length} sortie(s) ou écart(s) d’inventaire reprennent des flacons de ce lot. Supprimez-les d’abord.`); } // 0.165.0-alpha.1
   { const e = Array.isArray(h.expeditions) ? h.expeditions.find((y) => y && isLocked(db, y.date)) : null; if (e) return fail('Une expédition de ce lot appartient à une campagne figée.'); }
   if (typeof pcLieRetirer === 'function') { const pr = pcLieRetirer(db, 'hab', id); if (!pr.ok) return pr; } // 0.138.0-alpha.1 : compte du client

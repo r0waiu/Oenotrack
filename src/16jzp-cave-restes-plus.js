@@ -25,3 +25,97 @@ function btLignePropres(f, g) {
   const out = ligneDatesDepuis(f, g); if ((g.deRangChoix || '') !== ((f || {}).deRangChoix || '')) out.deRangChoix = g.deRangChoix || '';
   if (g.rangement && g.rangement.mode === 'caisse') { const r = { ...g.rangement }; delete r.mode; out.rangement = r; } return out;
 }
+
+/* ---------- 2. flacons dégorgés, mis, habillés ou en cartons rangés dans les emplacements de cave ----------
+   Rangement daté : lotsFinis[].placements ou habillages[].placements = [{ id, date, lignes: [{ place, nb }], par, le }] — la répartition
+   complète à cette date (ce qui n'y est pas est « sans emplacement »). Avant le premier rangement : emplacement d'arrivée saisi avec le
+   dégorgement ou le transvasage (op.finiPlaceId) ou avec l'habillage ou la mise en carton (habillages[].placeId). Les flacons sortis
+   depuis (cartons, expéditions, sorties) sont retirés des dernières lignes et signalés : « rangement à revoir ». */
+const FLACONS_RANG_MAX = 200;
+const flaconsRangNoeud = (db, s) => (s && s.id ? (s.type === 'habillage' ? habDe(db, s.id) : finiDe(db, s.id)) : null);
+const flaconsRangListe = (x) => (Array.isArray(x && x.placements) ? x.placements.filter((p) => p && p.date && Array.isArray(p.lignes)) : []).map((p, i) => ({ p, i })).sort((a, b) => (a.p.date < b.p.date ? -1 : a.p.date > b.p.date ? 1 : a.i - b.i)).map((y) => y.p);
+// emplacement d'arrivée d'un lot fini ou d'un lot habillé
+function flaconsRangArrivee(db, s) { const x = flaconsRangNoeud(db, s); if (!x) return ''; if (s.type === 'habillage') return x.placeId || ''; const o = x.opId ? (db.ops || []).find((y) => y && y.id === x.opId) : null; return (o && o.finiPlaceId) || ''; }
+// où sont les flacons à une date (vide = aujourd'hui, toutes les saisies) : { stock, lignes [{ place, nb }], sans, trop, date } ; stock compté seulement s'ils sont rangés, sauf o.complet
+function flaconsRangEtat(db, s, date, o) {
+  const x = flaconsRangNoeud(db, s); const vide = { stock: 0, lignes: [], sans: 0, trop: 0, date: '' }; if (!x || (date && x.date && x.date > date)) return vide;
+  const L = flaconsRangListe(x).filter((p) => !date || p.date <= date); const p = L[L.length - 1] || null; const arr = p ? '' : flaconsRangArrivee(db, s); if (!p && !arr && !(o && o.complet)) return vide;
+  const stock = Math.round(habStock(db, s, { date: date || '' })); let lignes = p ? p.lignes.filter((y) => y && y.place && num(y.nb) > 0).map((y) => ({ place: y.place, nb: Math.round(num(y.nb)) })) : arr && stock > 0 ? [{ place: arr, nb: stock }] : [];
+  const trop = Math.max(0, sum(lignes, (y) => y.nb) - stock); let r = trop; for (let i = lignes.length - 1; i >= 0 && r > 0; i -= 1) { const n = Math.min(r, lignes[i].nb); lignes[i].nb -= n; r -= n; }
+  lignes = lignes.filter((y) => y.nb > 0); return { stock, lignes, sans: stock - sum(lignes, (y) => y.nb), trop, date: p ? p.date : x.date || '' };
+}
+// flacons finis rangés dans un emplacement : tas de même forme que ceux des lots de tirage, avec leur lot fini, leur lot habillé ou leurs cartons
+function flaconsRanges(db, R) {
+  const D = (R && R.upTo) || ''; const out = [];
+  const poser = (s, x, f) => { if (!flaconsRangListe(x).length && !flaconsRangArrivee(db, s)) return; const e = flaconsRangEtat(db, s, D); if (!e.lignes.length) return; const F = ((f || {}).formats || []).filter((y) => y && y.format); const par = s.type === 'habillage' && x.type === 'carton' ? Math.round(num(x.parCarton)) : 0;
+    e.lignes.forEach((l) => out.push({ lotId: (f || {}).sourceLotId || '', format: F.length === 1 ? F[0].format : '', stade: (f || {}).stade || (f && f.mise ? stadeRole(db, 'mise') : stadeRole(db, 'degorgement')) || '', nb: l.nb, place: l.place, fini: { type: s.type, id: s.id, code: x.code || '', carton: s.type === 'habillage' && x.type === 'carton' }, ...(par > 0 ? { cartons: Math.ceil(l.nb / par - 1e-9), par } : {}) })); };
+  (db.lotsFinis || []).forEach((f) => { if (f && f.id) poser({ type: 'fini', id: f.id }, f, f); }); habillages(db).forEach((h) => { if (h && h.id) poser({ type: 'habillage', id: h.id }, h, habillageFini(db, h)); }); return out;
+}
+const flaconsRangGenre = (x) => (x.type === 'fini' ? 'Lot fini' : x.carton ? 'Cartons' : 'Lot habillé');
+function flaconsRangUsage(db, id) {
+  let n = (db.ops || []).filter((o) => o && o.finiPlaceId === id).length; const va = (x) => { if (x && (x.placeId === id || flaconsRangListe(x).some((p) => p.lignes.some((l) => l && l.place === id)))) n += 1; };
+  (db.lotsFinis || []).forEach((x) => va(x && { placements: x.placements })); habillages(db).forEach(va); return n;
+}
+// lignes saisies : [{ place, nb }] ; refus « lignes.<i>.place|nb », « lignes », « date »
+function flaconsRangSave(db, s, x, uid, maintenant) {
+  const n = flaconsRangNoeud(db, s); const f = x || {}; if (!n) return fail('Lot introuvable.');
+  if (!isoValide(f.date)) return fail('Choisissez une date.', { champ: 'date' }); if (n.date && f.date < n.date) return fail(`Le lot « ${n.code || ''} » n’existe pas encore à cette date.`, { champ: 'date' }); if (isLocked(db, f.date)) return fail('Opération verrouillée : la campagne est figée.', { champ: 'date' });
+  const L = []; const S = Array.isArray(f.lignes) ? f.lignes : [];
+  for (let i = 0; i < S.length; i += 1) { const l = S[i] || {}; if (!l.place && !hasNum(l.nb)) continue; const e = emplacementDe(db, l.place);
+    if (!e) return fail('Choisissez l’emplacement.', { champ: `lignes.${i}.place` }); if (L.some((y) => y.place === l.place)) return fail('Cet emplacement est déjà dans la liste.', { champ: `lignes.${i}.place` });
+    if (!(num(l.nb) > 0) || Math.round(num(l.nb)) !== num(l.nb)) return fail('Indiquez le nombre de flacons (nombre entier).', { champ: `lignes.${i}.nb` }); L.push({ place: l.place, nb: num(l.nb) }); }
+  const st = Math.round(habStock(db, s, { date: f.date })); const t = sum(L, (l) => l.nb); if (t > st) return fail(`${fmt(t)} flacons rangés pour ${fmt(st)} en stock à cette date.`, { champ: L.length === 1 ? 'lignes.0.nb' : 'lignes' });
+  const A = (Array.isArray(n.placements) ? n.placements : []).filter((p) => !(p && p.date === f.date)); n.placements = [...A, { id: nid(db, 'rg'), date: f.date, lignes: L, par: uid || '', le: maintenant || new Date().toISOString() }].slice(-FLACONS_RANG_MAX);
+  return okr({ rang: t, sans: st - t });
+}
+function flaconsRangRetirer(db, s, id) { const n = flaconsRangNoeud(db, s); const p = n && flaconsRangListe(n).find((y) => y.id === id); if (!p) return fail('Rangement introuvable.'); if (isLocked(db, p.date)) return fail('Opération verrouillée : la campagne est figée.'); n.placements = n.placements.filter((y) => y !== p); return okr(); }
+
+/* ---------- 3. transvasage : liqueur de chaque format d'arrivée ----------
+   Même dosage pour tous : le volume par flacon suit la contenance ; un volume saisi pour un format (op.transvasage.formats[].mlCol)
+   l'emporte et donne son dosage. Le lot fini garde un seul dosage : deux dosages différents = deux transvasages. */
+function transvasageLiqueur(formats, o) {
+  const x = o || {}; const t = num(x.titreGL); const L = (formats || []).map((f) => { const cL = num(f.L) || num((tirageFormat(f.format) || {}).L) || 0.75; const saisi = hasNum(f.mlCol); const c = degLiqueurCalcul({ doseGL: saisi ? '' : x.doseGL, mlCol: saisi ? f.mlCol : '', titreGL: t, contenanceL: cL, nb: f.nb, residuelGL: x.residuelGL });
+    return { format: f.format, saisi, mlCol: c.mlCol, doseGL: c.doseGL, totalL: c.totalL, ecart: saisi && c.doseGL != null && hasNum(x.doseGL) && Math.abs(c.doseGL - num(x.doseGL)) > 0.2 }; });
+  const P = L.filter((y) => y.totalL != null); return { lignes: L, totalL: P.length ? Math.round(sum(P, (y) => y.totalL) * 1000) / 1000 : null };
+}
+
+/* ---------- 4. cartons entamés reconstitués ----------
+   Flacons à l'unité de plusieurs mises en carton du même lot (même source, même nombre de flacons par carton) réunis dans l'une d'elles :
+   habillages[].reconstitutions = [{ id, date, nb, de: mise en carton d'où ils viennent, par, le }] sur celle qui les reçoit. Le stock des
+   deux suit (habEvts) ; ni sortie ni entrée du lot fini. */
+const habRecus = (h) => (h && h.type === 'carton' && Array.isArray(h.reconstitutions) ? h.reconstitutions.filter((r) => r && r.id && num(r.nb) > 0) : []);
+const habCartonsCle = (h) => `${(h.source || {}).type}:${(h.source || {}).id}|${Math.round(num(h.parCarton))}`;
+// groupes à reconstituer à une date : [{ cle, par, lignes [{ h, unites }], unites, pleins }] ; au moins deux cartons entamés du même lot
+function habEntames(db, date) {
+  const G = {}; habillages(db).forEach((h) => { if (h.type !== 'carton' || (date && h.date > date)) return; const c = habCartons(h, habDispo(db, { type: 'habillage', id: h.id }, { date })); if (!c || !c.unites) return; const k = habCartonsCle(h); (G[k] = G[k] || { cle: k, par: c.par, lignes: [] }).lignes.push({ h, unites: c.unites }); });
+  return Object.values(G).filter((g) => g.lignes.length > 1).map((g) => { const u = sum(g.lignes, (l) => l.unites); return { ...g, lignes: g.lignes.sort((a, b) => b.unites - a.unites || frCompareNum(a.h.code || '', b.h.code || '')), unites: u, pleins: Math.floor(u / g.par) }; }).sort((a, b) => frCompareNum(a.lignes[0].h.code || '', b.lignes[0].h.code || ''));
+}
+// s : { date, versId, lignes [{ id, nb }] } → { ids, nb }
+function habReconstituer(db, s, uid, maintenant) {
+  const x = s || {}; const v = habDe(db, x.versId); if (!v || v.type !== 'carton') return fail('Choisissez la mise en carton à compléter.', { champ: 'versId' }); if (!isoValide(x.date)) return fail('Choisissez une date.', { champ: 'date' }); if (isLocked(db, x.date)) return fail('Opération verrouillée : la campagne est figée.', { champ: 'date' });
+  if (v.date > x.date) return fail(`« ${v.code} » a été mis en carton le ${fmtDate(v.date)} : la date ne peut pas être antérieure.`, { champ: 'date' }); const L = []; const S = Array.isArray(x.lignes) ? x.lignes : [];
+  for (let i = 0; i < S.length; i += 1) { const l = S[i]; if (!l || l.id === v.id || !hasNum(l.nb) || num(l.nb) === 0) continue; const h = habDe(db, l.id); const n = num(l.nb);
+    if (!h || h.type !== 'carton' || habCartonsCle(h) !== habCartonsCle(v)) return fail('Seuls des cartons du même lot et de la même contenance se complètent.', { champ: `lignes.${i}.nb` });
+    if (!(n > 0) || Math.round(n) !== n) return fail('Indiquez le nombre de flacons (nombre entier).', { champ: `lignes.${i}.nb` }); const d = habDispo(db, { type: 'habillage', id: h.id }, { date: x.date }); if (n > d) return fail(`Seulement ${fmt(d)} flacon(s) de « ${h.code} » en stock à cette date.`, { champ: `lignes.${i}.nb` });
+    L.push({ id: nid(db, 'rc'), date: x.date, nb: n, de: h.id, par: uid || '', le: maintenant || new Date().toISOString() }); }
+  if (!L.length) return fail('Indiquez les flacons qui complètent ces cartons.', { champ: 'lignes' }); v.reconstitutions = [...habRecus(v), ...L]; return okr({ ids: L.map((l) => l.id), nb: sum(L, (l) => l.nb) });
+}
+function habReconstitutionRetirer(db, habId, id) {
+  const h = habDe(db, habId); const r = habRecus(h).find((y) => y.id === id); if (!r) return fail('Reconstitution introuvable.'); if (isLocked(db, r.date)) return fail('Opération verrouillée : la campagne est figée.');
+  if (habDispo(db, { type: 'habillage', id: h.id }, { date: r.date }) < num(r.nb)) return fail('Ces flacons ont déjà été expédiés ou sortis : annulez d’abord l’expédition.'); h.reconstitutions = h.reconstitutions.filter((y) => y !== r); if (!h.reconstitutions.length) delete h.reconstitutions; return okr();
+}
+
+/* ---------- 5. QR d'un emplacement ou d'une palette ---------- */
+const QR_EMP_PREFIXE = 'OENOTRACK:EMPLACEMENT:';
+const lienEmplacement = (base, id) => `${String(base || '').trim().replace(/#.*$/, '')}#emplacement=${encodeURIComponent(id)}`;
+const lienEmplacementLire = (hash) => { const m = /(?:^|&)emplacement=([^&]+)/.exec(String(hash || '').replace(/^#/, '')); if (!m) return null; try { const id = decodeURIComponent(m[1]); return /^[\w.-]{1,80}$/.test(id) ? { emplacement: id } : null; } catch (e) { return null; } };
+const qrTexteEmplacement = (db, id, baseDefaut) => { const q = qrReglages(db); const base = q.base || baseDefaut || ''; return q.mode === 'lien' && qrBaseValide(base) ? lienEmplacement(base, id) : `${QR_EMP_PREFIXE}${id}`; };
+
+/* ---------- 6. droits ---------- */
+// étape de cave (remuage, mise en caisse, déplacement…) : opération d'origine du groupe des flacons, ou étape qui porte des champs de flacons
+const etapeCaveEst = (x) => !!(x && (DEFAULT_OPERATIONS.some((o) => o.id === x.sousType && o.base === 'etape' && o.groupe === OP_GROUPE_BOUTEILLES) || num(x.nb) > 0 || x.versPlace || x.dePlace || x.deStade || x.rangement));
+// seul le rangement des flacons a changé (jamais un ajout ni un retrait)
+function flaconsRangSeul(av, ap) {
+  const A = Array.isArray(av) ? av : []; const B = Array.isArray(ap) ? ap : []; if (A.length !== B.length) return false; const M = new Map(A.map((x) => [x && x.id, x])); const nu = (x) => { const y = { ...(x || {}) }; ['placements', 'placeId'].forEach((k) => delete y[k]); return JSON.stringify(Object.keys(y).sort().map((k) => [k, y[k]])); };
+  return B.every((x) => M.has(x && x.id) && (M.get(x.id) === x || nu(M.get(x.id)) === nu(x)));
+}
