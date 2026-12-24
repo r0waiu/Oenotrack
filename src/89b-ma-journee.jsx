@@ -86,6 +86,12 @@ function MaJourneeSheet({ journee, autres, texte, visibles, onTab, onClose }) {
           : <Btn size="sm" kind="primary" onClick={() => openAnalyse({ echantillonId: l.echId })} data-journee-action={l.cle}>＋ Saisir les résultats</Btn>}
       </JourneeLigne>);
     }
+    if (l.sorte === 'retour') { // 0.199.0-alpha.1 : fût ou matériel prêté dont la date de retour est arrivée
+      const t = journeeTextes(db, R, l);
+      return (<JourneeLigne key={l.cle} l={l} coche={cocheDe(l)} onVu={vuDe(l)} titre={<span translate="no">{t.titre}</span>} detail={<JourneeDetail L={t.detail} />}>
+        {droit(l.cle) ? <Btn size="sm" kind="primary" onClick={() => setAutre({ k: 'retour', id: l.pretId })} data-journee-action={l.cle}>✓ Rendu</Btn> : null}
+      </JourneeLigne>);
+    }
     if (l.sorte === 'stock' || l.sorte === 'nsf') {
       const t = journeeTextes(db, R, l); const lect = l.sorte === 'stock' ? lectHyg : lectHyg && lectEq; const seul = l.perimes && l.perimes.length && !l.negatif && !l.bas;
       return (<JourneeLigne key={l.cle} l={l} coche={cocheDe(l)} onVu={vuDe(l)} titre={<span translate="no">{t.titre}</span>} detail={<JourneeDetail L={t.detail} />}>
@@ -95,7 +101,7 @@ function MaJourneeSheet({ journee, autres, texte, visibles, onTab, onClose }) {
     }
     return null;
   };
-  const lienSection = (s) => (s.id === 'previsions' ? ['previsions', ''] : s.id === 'releves' ? ['cuverie', 'fermentations'] : s.id === 'ouillages' ? ['cuverie', 'plan'] : s.id === 'echantillons' || s.id === 'resultats' ? ['analyses', 'echantillons'] : s.id === 'stock' ? ['hygiene', 'produits'] : [visibles.includes('hygiene') ? 'hygiene' : 'equipements', '']);
+  const lienSection = (s) => (s.id === 'previsions' ? ['previsions', ''] : s.id === 'releves' ? ['cuverie', 'fermentations'] : s.id === 'ouillages' ? ['cuverie', 'plan'] : s.id === 'echantillons' || s.id === 'resultats' ? ['analyses', 'echantillons'] : s.id === 'stock' ? ['hygiene', 'produits'] : s.id === 'retours' ? ['cuverie', 'plan'] : [visibles.includes('hygiene') ? 'hygiene' : 'equipements', '']);
   const jourTxt = fmtDate(J.jour || todayISO());
   return (
     <Sheet title="Ma journée" sub={`Aujourd’hui, ${jourTxt}`} onClose={onClose}>
@@ -148,6 +154,7 @@ function MaJourneeSheet({ journee, autres, texte, visibles, onTab, onClose }) {
       {autre && autre.k === 'nsf' ? <MaintProduitFicheSeule id={autre.id} onClose={() => setAutre(null)} /> : null}
       {autre && autre.k === 'reception' ? <HygReceptionSheet produitId={autre.id} onClose={() => setAutre(null)} /> : null}
       {autre && (autre.k === 'sortie' || autre.k === 'regul') ? <HygMouvForm produitId={autre.id} type={autre.k} onClose={() => setAutre(null)} /> : null}
+      {autre && autre.k === 'retour' ? <MpRendreSheet id={autre.id} onClose={() => setAutre(null)} /> : null}
       <MaintDialogue mt={mt} onClose={() => setMt(null)} />
       {eq ? <EquipForm id={eq} onClose={() => setEq(null)} /> : null}
     </Sheet>

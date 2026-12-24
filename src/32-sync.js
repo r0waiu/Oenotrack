@@ -19,6 +19,7 @@ const SYNC_LOCAL = { settings: ['siteActif', 'campagneActive'] };
 // clé d'identité des éléments sans identifiant
 const SYNC_CLES = { regles: (x) => `${x.produitId}|${x.qualifId}`, 'lists.stadesMelanges': (x) => [x.a, x.b].sort().join('+') };
 const SYNC_NOMS = {
+  materielPrete: ['matériel prêté ou consigné', 'matériels prêtés ou consignés'], // 0.199.0-alpha.1
   ecritures: ['correction gardée', 'corrections gardées'], ecrituresChaine: ['écriture numérotée', 'écritures numérotées'], // 0.191.0-alpha.1
   blocages: ['lot bloqué', 'lots bloqués'], rappels: ['rappel ou exercice de traçabilité', 'rappels et exercices de traçabilité'], // 0.190.0-alpha.1
   impressionsPlans: ['mise en page de l’impression d’un plan', 'mises en page des impressions des plans'], // 0.101.0-alpha.1

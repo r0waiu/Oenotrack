@@ -507,6 +507,7 @@ function contDelete(db, id) {
 function contDeleteSeul(db, id) {
   const used = db.ops.some((o) => JSON.stringify(o).includes(`"${id}"`)) || db.analyses.some((a) => a.contenantId === id) || db.hygiene.some((h) => hygVise(h, 'contenant', id));
   if (used) return fail('Ce contenant a un historique : archivez-le plutôt que de le supprimer.');
+  if (mpTous(db).some((x) => x.contenantId === id)) return fail('Un prêt est noté sur ce contenant : archivez-le plutôt que de le supprimer.'); // 0.199.0-alpha.1
   if (contDocs(db, id).length) return fail('Des documents sont joints à ce contenant : archivez-le plutôt que de le supprimer.'); // 0.72.0-alpha.1
   // 0.91.0-alpha.1 (audit M-M14) : contenant désigné par une ligne du plan de nettoyage ou une opération à réaliser → jamais supprimé
   const ref = refsPendantes(db, 'contenant', id); if (ref.total) return fail(`Ce contenant est encore cité par ${ref.plan} ligne(s) du plan de nettoyage et ${ref.previsions} opération(s) à réaliser : archivez-le plutôt que de le supprimer, ou retirez-le d’abord.`);

@@ -77,8 +77,8 @@ function suiviSeuils(db) {
 }
 // 0.128.0-alpha.1 (demande de l'exploitation : « et les désactiver dans les seuils ») — rappels de « Ma journée » désactivables, pour toute
 // l'équipe : settings.suiviSeuils.rappels = { <rubrique>: false } (seules les rubriques désactivées sont écrites ; absent = toutes rappelées)
-const JOURNEE_RAPPELS = ['previsions', 'releves', 'ouillages', 'hygiene', 'echantillons', 'resultats', 'stock', 'nsf']; // 0.178.0-alpha.1 : quatre rubriques de plus
-const JOURNEE_RAPPELS_LIBELLES = { previsions: 'Opérations à réaliser', releves: 'Relevés de fermentation', ouillages: 'Ouillages', hygiene: 'Hygiène et maintenance', echantillons: 'Échantillons à envoyer', resultats: 'Résultats en attente', stock: 'Stock d’hygiène', nsf: 'Certificats NSF' };
+const JOURNEE_RAPPELS = ['previsions', 'releves', 'ouillages', 'hygiene', 'echantillons', 'resultats', 'stock', 'nsf', 'retours']; // 0.178.0-alpha.1 : quatre rubriques de plus
+const JOURNEE_RAPPELS_LIBELLES = { previsions: 'Opérations à réaliser', releves: 'Relevés de fermentation', ouillages: 'Ouillages', hygiene: 'Hygiène et maintenance', echantillons: 'Échantillons à envoyer', resultats: 'Résultats en attente', stock: 'Stock d’hygiène', nsf: 'Certificats NSF', retours: 'Matériel à rendre ou à récupérer' /* 0.199.0-alpha.1 */ };
 function suiviRappels(db) { const r = (((db && db.settings) || {}).suiviSeuils || {}).rappels; const o = {}; JOURNEE_RAPPELS.forEach((k) => { o[k] = !(r && typeof r === 'object' && r[k] === false); }); return o; }
 // contrôle d'une saisie complète → null | { msg, champ }
 function suiviSeuilsControle(s) {
