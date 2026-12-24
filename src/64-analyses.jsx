@@ -2,7 +2,7 @@
 const sugarOf = (db, v) => (v && v.dbase != null && v.dmix != null ? r2((v.dmix - v.dbase) * 1000 * coefSucre(db)) : null);
 const valText = (db, pid, v) => { const p = db.analysesParams.find((x) => x.id === pid); return p ? `${p.nom} ${fmt(v, p.dec)}${p.unite ? ' ' + p.unite : ''}` : `${pid} ${v}`; };
 
-function AnalyseForm({ id, preset, onClose }) {
+function AnalyseForm({ id, preset, onClose, onFait }) {
   const { db, defaultDate } = useApp(); const act = useActFiche(); // 0.48.0-alpha.1 : erreur sous le champ
   const a = id ? db.analyses.find((x) => x.id === id) : null;
   const [f, set, setF] = useDraft({ date: a ? a.date : defaultDate, lotId: a ? a.lotId : (preset && preset.lotId) || '', contenantId: a ? a.contenantId : (preset && preset.contenantId) || '', modeleId: a ? a.modeleId : (db.analysesModeles[0] || {}).id || '', valeurs: a ? Object.fromEntries(Object.entries(a.valeurs).map(([k, v]) => [k, String(v)])) : {}, notes: a ? a.notes : '' });
@@ -14,7 +14,7 @@ function AnalyseForm({ id, preset, onClose }) {
   const vals = {}; Object.keys(f.valeurs).forEach((k) => { if (hasNum(f.valeurs[k])) vals[k] = num(f.valeurs[k]); }); const sucre = sugarOf(db, vals);
   const pickLot = (v) => { const hc = Object.values(Rd.portions).filter((p) => p.lotId === v).map((p) => p.contenantId); setF((x) => ({ ...x, lotId: v, contenantId: hc.length === 1 ? hc[0] : x.contenantId })); };
   const lots = Object.values(Rd.lots).sort((x, y) => frCompareNum(x.code, y.code));
-  const save = () => { const r = act((d) => analyseSave(d, { ...f, valeurs: f.valeurs }, id), 'Analyse enregistrée.'); if (r.ok) onClose(); };
+  const save = () => { const r = act((d) => analyseSave(d, { ...f, valeurs: f.valeurs }, id), 'Analyse enregistrée.'); if (r.ok) { onClose(); if (onFait) onFait(); } };
   return (
     <FormSheet title={id ? 'Modifier l’analyse' : 'Nouvelle analyse'} sub="Rattachée à un lot et au contenant prélevé" onClose={onClose} onSave={save} wide>
       <G n={3}><Field label="Date du prélèvement" champ="date"><DI value={f.date} onChange={(v) => set('date', v)} /></Field>

@@ -181,8 +181,8 @@ function ficheRows(db, st, fill) {
   const rows0 = ficheLignesOps(db, st, fill) || (st.entite ? [] : ficheRows0(db, st, fill)); // 0.74.0-alpha.1 : préremplissages ajoutés (16zd)
   if (!rows0.length) return rows0;
   const { Rd, f } = st;
-  const cp = st.entite ? {} : champsAtomes(db, st.type, f); // champs personnalisés de l'opération
-  return rows0.map((r) => ({ ...r, ...cp, ...(r._lotDep ? lotAtomes(db, Rd, r._lotDep, 'dep') : {}), ...(r._lot ? lotAtomes(db, Rd, r._lot, 'lot') : {}), date: fmtDate(st.date || f.date || ''), operateurs: operateursNoms(db, f.operateurs), notes: f.notes || '' }));
+  const cp = st.entite && st.entite !== 'habillage' ? {} : champsAtomes(db, st.type, f); // champs personnalisés de l'opération ; 0.179.0-alpha.1 : aussi de l'habillage et de la mise en carton
+  return rows0.map((r) => ({ ...r, ...(r._autre ? {} : cp), ...(r._lotDep ? lotAtomes(db, Rd, r._lotDep, 'dep') : {}), ...(r._lot ? lotAtomes(db, Rd, r._lot, 'lot') : {}), date: fmtDate(st.date || f.date || ''), operateurs: operateursNoms(db, f.operateurs), notes: f.notes || '' }));
 }
 // dernier relevé de densité / température d'un lot (suivi de fermentation, analyses) des jours précédant la fiche
 function dernierReleve(db, Rd, lotId, date, sauf) {
@@ -241,7 +241,7 @@ function ficheRows0(db, st, fill) {
       else rows.push(one(p0, x)); }
     // les autres cuves en fermentation, pour un relevé complet
     Object.values(Rd.portions).filter((p) => p !== p0 && p.vol > 0 && stadePhase(db, (Rd.lots[p.lotId] || {}).stade) === 'ferm')
-      .sort((a, b) => cn(a.contenantId).localeCompare(cn(b.contenantId), 'fr', { numeric: true })).forEach((p) => rows.push(one(p)));
+      .sort((a, b) => cn(a.contenantId).localeCompare(cn(b.contenantId), 'fr', { numeric: true })).forEach((p) => rows.push(one(p, { _autre: true })));
   }
   // inventaire : la cuve jaugée d'abord, puis toutes les cuves occupées (par nom)
   if (fill === 'inventaire') {
@@ -305,7 +305,7 @@ function ficheChampVal(db, key, ctx) {
     case 'stade': return f.newStade || f.stade ? stadeLabel(db, f.newStade || f.stade) : '';
     case 'couleur': return f.couleur ? couleurLabel(db, f.couleur) : '';
     default: { const o = ficheChampOps(db, key, ctx); if (o !== undefined) return o; // 0.74.0-alpha.1
-      const cp = key.startsWith('cf') && ctx.type && !ctx.entite ? champsAtomes(db, ctx.type, f)[key] : ''; return cp || ''; }
+      const cp = key.startsWith('cf') && ctx.type && (!ctx.entite || ctx.entite === 'habillage') ? champsAtomes(db, ctx.type, f)[key] : ''; return cp || ''; }
   }
 }
 function ficheChamp(db, label, ctx) {
@@ -381,7 +381,7 @@ function FichePage({ tpl, ctx }) {
         <div className="fh2-t"><div className="fh-titre">{tpl.titre}</div>{tpl.sous ? <div className="fh2-sous">{tpl.sous}</div> : null}</div>
         <div className="fh-ver"><div className="fh2-no"><span>N° de fiche</span><b className={cx(!ctx.ordre && 'vide')}>{ctx.ordre || ' '}</b></div>{cart.map((x, i) => <div key={i} className="fh2-cart">{x.label ? `${x.label} : ` : ''}{cartoucheVal(tpl, x)}</div>)}</div>
       </div>
-      {(tpl.champs || []).length ? <div className="fh-champs">{(tpl.champs || []).map((ch, i) => { const { label } = champParse(ch); const v = champs[label] != null && champs[label] !== '' ? champs[label] : champs[ch] != null && champs[ch] !== '' ? champs[ch] : ficheChamp(db, ch, ctx); return <span key={i} className="fh-ch"><b>{label} :</b> <span className={cx('fh-val', v && 'rempli')}>{v || ' '}</span></span>; })}</div> : null}
+      {(tpl.champs || []).length ? <div className="fh-champs">{(tpl.champs || []).map((ch, i) => { const { label, k } = champParse(ch); const v = champs[label] != null && champs[label] !== '' ? champs[label] : champs[ch] != null && champs[ch] !== '' ? champs[ch] : ficheChamp(db, ch, ctx); const si = k && ctx.conds ? ctx.conds[k] : ''; return <span key={i} className="fh-ch"><b>{label} :</b>{si ? <i className="ft-si" data-fiche-si={k}>{si}</i> : null} <span className={cx('fh-val', v && 'rempli')}>{v || ' '}</span></span>; })}</div> : null}
       {(tpl.tableaux || []).map((t, ti) => {
         const cols = parseCols(t.cols); const L = colLeaves(cols); const rows = (ctx.rows && ctx.rows[ti]) || []; const fixes = String(t.fixes || '').split('\n').map((x) => x.trim()).filter(Boolean);
         const n = Math.max(num(t.lignes) + num(ctx.plus || 0), rows.length); if (!L.length) return null;
@@ -389,7 +389,7 @@ function FichePage({ tpl, ctx }) {
         return (
           <div key={ti} className="ft-wrap">
             {t.titre ? <div className="ft-titre">{t.titre}</div> : null}
-            <table className="ft"><thead>{colHeadRows(cols).map((r, i) => <tr key={i}>{r.map((h, j) => <th key={j} colSpan={h.colSpan} rowSpan={h.rowSpan} style={h.leaf ? { minWidth: `${colMin(h.h, h.pere)}mm` } : undefined}>{h.h}</th>)}</tr>)}</thead>
+            <table className="ft"><thead>{colHeadRows(cols).map((r, i) => <tr key={i}>{r.map((h, j) => <th key={j} colSpan={h.colSpan} rowSpan={h.rowSpan} style={h.leaf ? { minWidth: `${colMin(h.h, h.pere)}mm` } : undefined}>{h.h}{h.k && ctx.conds && ctx.conds[h.k] ? <i className="ft-si" data-fiche-si={h.k}>{ctx.conds[h.k]}</i> : null}</th>)}</tr>)}</thead>
               <tbody>{Array.from({ length: n }, (_, i) => { const row = rows[i] || null; const fx = !row && fixes.length ? fixes[(i - rows.length) % fixes.length] : ''; return (
                 <tr key={i} className={t.zebre && i % 2 === 1 ? 'z' : ''}>{L.map((col, j) => { const v = row ? celluleFiche(row, col.k) : (j === 0 ? fx : (col.k === 'ech' ? '☐' : '')); return <td key={j} className={cx(j === 0 && 'c0', row && col.k && col.k !== 'ech' && v !== '' && 'pre', isSaisie(col.h) && 'saisie')}>{v}</td>; })}</tr>); })}</tbody>
             </table>
@@ -427,7 +427,7 @@ function FicheDialog({ sources, onClose }) {
   const { db, act, toast } = useApp(); const M = fichesModeles(db);
   const states = useMemo(() => sources.map((s) => ({ s, st: ficheSrcState(db, s) })).filter((x) => x.st), []);
   const [choix, setChoix] = useState(() => { const c = {}; states.forEach((x, i) => { c[i] = x.st.vierge ? (M.find((m) => m.id === x.st.modele) || M[0]).id : (modeleFor(db, x.st.type, x.st.f) || {}).id; }); return c; });
-  const groups = useMemo(() => { const g = {}; states.forEach((x, i) => { const id = choix[i]; (g[id] = g[id] || []).push(x); }); return Object.keys(g).map((id) => ({ tpl: M.find((m) => m.id === id) || M[0], items: g[id] })); }, [choix, db]);
+  const groups = useMemo(() => { const g = {}; states.forEach((x, i) => { const id = choix[i]; (g[id] = g[id] || []).push(x); }); return Object.keys(g).map((id) => { const t = M.find((m) => m.id === id) || M[0]; const sts = g[id].map((x) => x.st); const cats = ficheCats(t, sts); return { tpl: ficheCompleter(db, t, cats, ficheRemplis(db, sts)), conds: ficheConditions(db, cats), items: g[id] }; }); }, [choix, db]); // 0.179.0-alpha.1 : champs du formulaire et conditions (modèle non personnalisé seulement)
   const [ordres, setOrdres] = useState({}); const [rem, setRem] = useState(''); const [ops, setOps] = useState(''); const [plus, setPlus] = useState(0); const [logged, setLogged] = useState(false); const [busy, setBusy] = useState(false); const ref = useRef(null);
   const [coulTmp, setCoulTmp] = useState(null); const [edTpl, setEdTpl] = useState(null); // couleurs pour cette impression seulement ; modèle à personnaliser
   const tplOf = (t) => { const p = coulTmp && FICHE_PRESETS.find((x) => x.id === coulTmp); return p ? { ...t, couleurs: { ...FICHE_COULEURS(), ...p.c } } : t; };
@@ -480,7 +480,7 @@ function FicheDialog({ sources, onClose }) {
         </div>
       </div>
       <div className="fiche-scroll"><div ref={ref} className="report fiches">
-        {groups.map((g, gi) => { const first = g.items[0].st; const rows = (g.tpl.tableaux || []).map((t) => g.items.flatMap((x) => ficheRows(db, x.st, t.fill))); return <FichePage key={gi} tpl={tplOf(g.tpl)} ctx={{ ordre: ordreOf(g, gi), date: first.date, f: first.f, type: first.type, Rd: first.Rd, op: first.op, entite: first.entite, rows, remarque: rem, plus, champs, operateursTexte: oprDe(g.items) }} />; })}
+        {groups.map((g, gi) => { const first = g.items[0].st; const rows = (g.tpl.tableaux || []).map((t) => g.items.flatMap((x) => ficheRows(db, x.st, t.fill))); return <FichePage key={gi} tpl={tplOf(g.tpl)} ctx={{ ordre: ordreOf(g, gi), conds: g.conds, date: first.date, f: first.f, type: first.type, Rd: first.Rd, op: first.op, entite: first.entite, rows, remarque: rem, plus, champs, operateursTexte: oprDe(g.items) }} />; })}
       </div></div>
       {edTpl ? <ModeleEditor tpl={edTpl} onClose={() => setEdTpl(null)} /> : null}
     </Sheet>
@@ -557,7 +557,7 @@ function ColsEditor({ value, onChange, fill }) {
 /* ---------- personnalisation des modèles ---------- */
 function ModeleEditor({ tpl, onClose }) {
   const { db, act } = useApp();
-  const [m, setM] = useState(() => clone({ ...tpl, _perso: undefined, _defaut: undefined }));
+  const [m, setM] = useState(() => clone({ ...tpl, _perso: undefined, _defaut: undefined, completee: undefined }));
   const set = (k, v) => setM((x) => ({ ...x, [k]: v }));
   const setT = (i, k, v) => setM((x) => ({ ...x, tableaux: x.tableaux.map((t, j) => (j === i ? { ...t, [k]: v } : t)) }));
   const coul = ficheCoul(m); const setC = (k, v) => setM((x) => ({ ...x, couleurs: { ...ficheCoul(x), [k]: v } }));
@@ -618,7 +618,8 @@ function ModeleEditor({ tpl, onClose }) {
 
 function ModelesView() {
   const { db, act, confirm, openFiche } = useApp(); const M = fichesModeles(db); const [ed, setEd] = useState(null); const [prev, setPrev] = useState(null);
-  const dup = (t) => { const id = `perso-${Date.now().toString(36)}`; setEd({ ...clone(t), id, titre: `${t.titre} (copie)`, types: [], _perso: false, _defaut: false }); };
+  const complet = (t) => ficheCompleter(db, t, ficheCats(t, [])); // 0.179.0-alpha.1 : champs du formulaire de l'opération (modèle d'origine seulement)
+  const dup = (t) => { const id = `perso-${Date.now().toString(36)}`; setEd({ ...clone(complet(t)), id, titre: `${t.titre} (copie)`, types: [], _perso: false, _defaut: false }); };
   const reset = async (t) => { if (await confirm({ title: `Rétablir le modèle « ${t.titre} » d’origine ?`, body: 'Vos personnalisations de ce modèle seront perdues.', ok: 'Rétablir', danger: true })) act((d) => modeleFicheReset(d, t.id), 'Modèle d’origine rétabli.'); };
   const anciens = M.filter((t) => t._perso && t._defaut && (t.v || 0) < FICHE_VERSION);
   return (
@@ -629,7 +630,7 @@ function ModelesView() {
         { h: 'Modèle', r: (t) => <div><b>{t.titre}</b>{t.sous ? <div className="text-xs text-ink2">{t.sous}</div> : null}</div> }, { h: 'N° de fiche', r: (t) => <span className="num">{t.prefixe}-…</span> }, { h: 'Format', cls: 'hm', r: (t) => (t.orientation === 'portrait' ? 'A4 portrait' : 'A4 paysage') },
         { h: 'Utilisé pour', cls: 'hm', r: (t) => (t.types || []).map((k) => OP_LABELS[k] || FICHE_ENTITE_LIBELLES[k]).filter(Boolean).join(', ') || (opList(db).filter((x) => x.ficheId === t.id).map((x) => x.label).join(', ')) || '—' },
         { h: 'État', r: (t) => (t._perso ? <Chip tone="info">{t._defaut ? 'personnalisé' : 'créé'}</Chip> : <span className="text-xs text-ink2">d’origine</span>) },
-        { h: '', r: (t) => <div className="flex flex-wrap gap-1"><Btn size="sm" onClick={() => setPrev(t)}>Aperçu</Btn><Btn size="sm" onClick={() => openFiche([{ kind: 'vierge', modele: t.id }])} title="Fiche à remplir entièrement à la main">🖨 Vierge</Btn><Btn size="sm" onClick={() => setEd(t)}>Modifier</Btn><Btn size="sm" onClick={() => dup(t)}>Dupliquer</Btn>{t._perso ? <Btn size="sm" kind="danger" onClick={() => reset(t)}>{t._defaut ? 'Rétablir' : 'Supprimer'}</Btn> : null}</div> }]} />
+        { h: '', r: (t) => <div className="flex flex-wrap gap-1"><Btn size="sm" onClick={() => setPrev(complet(t))}>Aperçu</Btn><Btn size="sm" onClick={() => openFiche([{ kind: 'vierge', modele: t.id }])} title="Fiche à remplir entièrement à la main">🖨 Vierge</Btn><Btn size="sm" onClick={() => setEd(complet(t))}>Modifier</Btn><Btn size="sm" onClick={() => dup(t)}>Dupliquer</Btn>{t._perso ? <Btn size="sm" kind="danger" onClick={() => reset(t)}>{t._defaut ? 'Rétablir' : 'Supprimer'}</Btn> : null}</div> }]} />
       {ed ? <ModeleEditor tpl={ed} onClose={() => setEd(null)} /> : null}
       {prev ? <Sheet wide title={`Aperçu — ${prev.titre}`} onClose={() => setPrev(null)} footer={<><Btn onClick={() => { setPrev(null); openFiche([{ kind: 'vierge', modele: prev.id }]); }}>🖨 Imprimer vierge</Btn><Btn kind="primary" onClick={() => setPrev(null)}>Fermer</Btn></>}><div className="fiche-scroll"><div className="fiche-preview" style={{ zoom: 0.8 }}><FichePage tpl={prev} ctx={{ ordre: '', date: '', f: {}, rows: [], remarque: '' }} /></div></div></Sheet> : null}
     </div>

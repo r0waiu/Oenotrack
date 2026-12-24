@@ -556,6 +556,7 @@ function App() {
       {zoneRanger ? <ZoneRangerSheet ids={zoneRanger} onClose={() => setZoneRanger(null)} /> : null}
       {titreDlg ? <TitreDialogue key={titreDlg.k} dlg={titreDlg} onClose={() => setTitreDlg(null)} onOuvrir={(id) => setTitreDlg({ id, k: Date.now() })} /> : null}
       {opDlg ? <OpForm key={`${opDlg.type}|${opDlg.prevId || opDlg.fromPrev || ''}|${opDlg.editId || ''}|${opDlg.cle || ''}`} type={opDlg.type} preset={opDlg.preset} editId={opDlg.editId} prevId={opDlg.prevId || opDlg.fromPrev} onClose={() => setOpDlg(null)} /> : null}
+      {ensuiteDlg ? <EnsuiteSheet key={ensuiteDlg.k} opId={ensuiteDlg.opId} props={ensuiteDlg.props} onClose={() => setEnsuiteDlg(null)} /> : null}
       {misc && misc.kind === 'analyse' ? <AnalyseForm preset={misc.preset} onClose={() => setMisc(null)} /> : null}
       {misc && misc.kind === 'echfiche' ? <EchantillonFiche key={misc.id} id={misc.id} onClose={() => setMisc(null)} /> : null}{/* 0.174.0-alpha.1 : étiquette d'un échantillon lue par le scanner */}
       {misc && misc.kind === 'ech' ? <EchantillonForm preset={misc.preset} onClose={() => setMisc(null)} /> : null}
@@ -571,7 +572,6 @@ function App() {
       {visite ? <VisiteGuidee key={visite.k || 'visite'} parcours={visite.parcours} onFin={visite.guide ? () => { setVisite(false); setAide({ guide: visite.guide }); } : undefined} onClose={() => setVisite(false)} /> : null}
       {aide ? <AssistantAide guide0={aide.guide} onClose={() => setAide(false)} /> : null}
       {schemaDlg ? <PlanFeuille key={schemaDlg.k} lotIds={schemaDlg.lotIds} opId={schemaDlg.opId} auto={!!schemaDlg.auto} onClose={() => setSchemaDlg(null)} /> : null}
-      {ensuiteDlg ? <EnsuiteSheet key={ensuiteDlg.k} opId={ensuiteDlg.opId} props={ensuiteDlg.props} onClose={() => setEnsuiteDlg(null)} /> : null}
       {groupeDlg && groupeDlg.gid ? <GroupeSheet key={groupeDlg.k} gid={groupeDlg.gid} onClose={() => setGroupeDlg(null)} /> : null}
       {groupeDlg && groupeDlg.form ? (() => { // 0.99.0-alpha.1 : une saisie groupée se corrige et se valide dans le formulaire de l'opération (autres contenants) ; le changement de stade garde son tableau par lot
         const fm = groupeDlg.form; const x0 = fm.gid ? opsDuGroupe(db, fm.gid)[0] : fm.prevGid ? prevsDuGroupe(db, fm.prevGid).filter((p) => p.statut === 'prevue')[0] : null;
