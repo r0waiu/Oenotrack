@@ -65,7 +65,7 @@ function RechercheGlobale() {
     window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k);
   }, []);
   useEffect(() => { if (!ouvert) return undefined; const hors = (e) => { if (ref.current && !ref.current.contains(e.target)) setOuvert(false); }; document.addEventListener('pointerdown', hors); return () => document.removeEventListener('pointerdown', hors); }, [ouvert]);
-  const res = useMemo(() => {
+  const res0 = useMemo(() => {
     const t = norm(q).trim(); if (t.length < 2) return [];
     const conts = (db.contenants || []).filter((c) => c && !c.archive && norm(c.nom || '').includes(t)).slice(0, 5).map((c) => ({ type: 'cont', id: c.id, titre: c.nom, sous: (contParts(R, c.id) || []).map((p) => lotCode(db, R, p.lotId)).filter(Boolean).join(', ') }));
     let tr = []; try { tr = traceChercher(db, R, q); } catch (e) { console.error(e); }
@@ -73,6 +73,8 @@ function RechercheGlobale() {
     const docs = docsChercher(db, q, { voir: (m) => moduleActif(db, m) && moduleAutorise(db, uid, m) });
     return [...conts, ...tr.slice(0, 12).map((x) => (x.type === 'lot' && codeEtapeCote(db, x.id) ? { ...x, sous: [codeEtapeCote(db, x.id), x.sous].filter(Boolean).join(' · ') } : x)), ...lp, ...docs];
   }, [q, db, R, uid]);
+  const parTexte = useDocsTexteRecherche(ouvert ? q : '', res0.filter((x) => x.type === 'doc').map((x) => x.id), 5); // 0.183.0-alpha.1 : documents trouvés par leur texte (déjà lu sur cet appareil)
+  const res = useMemo(() => (parTexte.length ? [...res0, ...parTexte.map((x) => ({ ...x, sous: x.extrait || x.sous }))] : res0), [res0, parTexte]);
   const ouvrir = (x) => {
     setOuvert(false); setQ('');
     if (!x) return; if (x.type === 'lot') showLot(x.id); else if (x.type === 'fini') showFini(x.id); else if (x.type === 'cont') showCont(x.id); else if (x.type === 'lotp') setLotP(x.x); else if (x.type === 'doc') setDoc((db.docs || []).find((y) => y && y.id === x.id) || null);

@@ -285,7 +285,7 @@ function useCloud({ db, dbRef, applyDb, toast, uidRef }) {
   // 0.100.0-alpha.1 : état montré aux listes de documents ; marques sans objet retirées ; un document devenu protégé (FDS remise en vigueur,
   // document épinglé) dont la copie est libérée est remis sur l'appareil
   const liberesSig = Object.keys(etat.docsLiberes || {}).sort().join('|');
-  useEffect(() => { DOC_DISTANT.lie = !!lie && !etat.suspendu; DOC_DISTANT.nom = F ? F.nom : ''; DOC_DISTANT.liberes = etat.docsLiberes || {}; DOC_DISTANT.lire = (id) => DOCS_HOTE.lire(id); DOC_DISTANT.liberer = (o) => DOCS_HOTE.liberer(o); DOC_DISTANT.rapatrier = (ids) => DOCS_HOTE.rapatrier(ids); docsDemandeSignaler(); }, [lie, etat.suspendu, liberesSig, F && F.id]);
+  useEffect(() => { DOC_DISTANT.lie = !!lie && !etat.suspendu; DOC_DISTANT.nom = F ? F.nom : ''; DOC_DISTANT.liberes = etat.docsLiberes || {}; DOC_DISTANT.lire = (id) => DOCS_HOTE.lire(id); DOC_DISTANT.liberer = (o) => DOCS_HOTE.liberer(o); DOC_DISTANT.rapatrier = (ids) => DOCS_HOTE.rapatrier(ids); DOC_DISTANT.envoye = (id) => !!(etatRef.current.docsDistants || {})[id]; /* 0.183.0-alpha.1 */ docsDemandeSignaler(); }, [lie, etat.suspendu, liberesSig, Object.keys(etat.docsDistants || {}).length, F && F.id]);
   const docsSig = useMemo(() => (liberesSig ? (db.docs || []).filter((d) => (etat.docsLiberes || {})[d.id]).map((d) => `${d.id}:${d.cat}:${d.archive ? 1 : 0}`).join('|') : ''), [db.docs, liberesSig]);
   const rapatEssais = useRef({});
   useEffect(() => {

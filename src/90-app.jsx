@@ -581,7 +581,7 @@ function App() {
       {mdpDlg ? <MdpChiffrementDialog d={mdpDlg} onFin={(k) => { const r = mdpDlg.res; setMdpDlg(null); r(k); }} /> : null}
       <VeilleAuto />
       <GardeExistants />
-      <ExempleDocs />
+      <ExempleDocs /><DocsTexteAuto />
       {traceDlg && traceDlg.opId ? (traceDlg.k === 'amont' ? <TraceAmontSheet key={traceDlg.n} opId={traceDlg.opId} onClose={() => setTraceDlg(null)} /> : <TraceExportSheet key={traceDlg.n} opId={traceDlg.opId} onClose={() => setTraceDlg(null)} />) : null}
       <SuiteExpedition />
       {moduleActif(db, 'hygiene') && moduleAutorise(db, uid, 'hygiene') ? <SuiteHygiene /> : null}

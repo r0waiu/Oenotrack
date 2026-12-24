@@ -40,6 +40,7 @@ const IA_USAGES = [
   { id: 'audit', nom: 'Préparer un audit', niveau: 2, module: 'trace', envoie: 'Les points de contrôle, réponses, pièces et notes de l’audit.' },
   { id: 'aide', nom: 'Assistant « Comment faire… ? »', niveau: 0, module: null, envoie: 'La question, les trois derniers échanges de la conversation et la documentation d’Œnotrack.' },
   { id: 'traceRecherche', nom: 'Recherche de traçabilité en langage courant', niveau: 0, module: 'trace', envoie: 'La question et la liste des filtres possibles ; jamais les résultats.' },
+  { id: 'registresQuestion', nom: 'Question en langage courant sur les registres', niveau: 2, module: 'registres', envoie: 'La question et les titres des registres et de leurs colonnes ; jamais leurs lignes.' }, // 0.183.0-alpha.1
   { id: 'histoireLot', nom: 'Histoire d’un lot rédigée', niveau: 2, module: 'cuverie', envoie: 'La chaîne de traçabilité du lot (étapes, volumes, intrants, dates).' },
   { id: 'codification', nom: 'Règle de codification dictée', niveau: 0, module: 'params', envoie: 'La phrase et les noms des tables de codification.' },
   { id: 'codificationDocs', nom: 'Codification des lots depuis une description (documents facultatifs)', niveau: 2, chaqueFois: true, module: 'params', envoie: 'La description saisie, le texte des documents joints (procédures de codification), les noms des stades et des tables de codification, les libellés des cépages, fractions, revendications, couleurs et stades.' }, // 0.60.0-alpha.1 : aperçu et accord à chaque envoi
@@ -314,7 +315,7 @@ const IA_USAGES_REGLAGES = {
   identifier: ['extraire', 1500], completer: ['extraire', 4000], veille: ['extraire', 3000], bulletins: ['extraire', 6000], catalogue: ['extraire', 16000],
   cahier: ['extraire', 8000], fdsHygiene: ['extraire', 4000], docFournisseur: ['extraire', 2000], docFournisseurMaj: ['extraire', 3000], saisie: ['extraire', 2000], ficheRelue: ['extraire', 4000], reception: ['extraire', 2000],
   pesee: ['extraire', 4000], baremes: ['extraire', 16000], planProtocole: ['extraire', 12000], composes: ['extraire', 2000], veilleTextes: ['extraire', 4000],
-  traceRecherche: ['extraire', 1500], codification: ['extraire', 3000], codificationDocs: ['extraire', 16000], configuration: ['extraire', 3000],
+  traceRecherche: ['extraire', 1500], registresQuestion: ['extraire', 2000], codification: ['extraire', 3000], codificationDocs: ['extraire', 16000], configuration: ['extraire', 3000],
   fermentation: ['rediger', 4000], histoireLot: ['rediger', 4000], audit: ['rediger', 8000], aide: ['rediger', 3000], configurationParcours: ['rediger', 6000],
   planNettoyage: ['rediger', 12000], planNettoyageDocs: ['extraire', 24000] /* 0.81.0-alpha.1 : envoyé par parties, extraction fidèle, réponse longue */, planImpressionModele: ['extraire', 3000], planLieux: ['extraire', 16000], planCuverie: ['extraire', 20000], maintenanceDocs: ['extraire', 24000], maintenancePlan: ['rediger', 12000], maintenanceProduits: ['extraire', 12000], bulletinCommentaire: ['rediger', 3000],
 };

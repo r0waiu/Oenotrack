@@ -8,6 +8,7 @@
 async function appareilDocsPurger(db) {
   let n = 0;
   try { const cles = await docKeys(); for (const k of docsOrphelins(cles, db)) { try { await docDel(k); n += 1; } catch (e) { /* suivant */ } } } catch (e) { /* stockage indisponible */ }
+  try { await docsTextePurger(db); } catch (e) { /* jamais lu */ } // 0.183.0-alpha.1 : texte des documents retirés
   return n;
 }
 // instantanés (versions communes) et journal des conflits rangé sur l'appareil : le prochain dossier relié est un premier contact
