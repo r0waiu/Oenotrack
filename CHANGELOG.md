@@ -2,6 +2,17 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.180.0-alpha.1 — 24/12/2026
+
+- Dégustation : la décision peut retenir plusieurs essais, dans l’ordre et chacun avec son motif ; chaque essai retenu a ses mouvements à planifier.
+- Dégustation : décider sans clore la séance. Œnotrack prévient que des fiches peuvent encore arriver, garde le nombre de fiches reçues et signale celles arrivées depuis.
+- Dégustation : deux questions au choix dans une séance, « Ce vin vous plaît-il ? » (9 degrés) et « Juste comme il faut » ; résultats par vin, avec ce qui est à corriger. Les critères à choix sont comptés et comparés.
+- Dégustation : ajoutez vos descripteurs d’arômes dans les réglages ; « Résumer les avis » demande à l’assistant IA une synthèse, jamais enregistrée et sans décision.
+- Essais de dosage reliés à une liqueur d’expédition : son titre est repris, et la dose retenue est proposée au dégorgement du lot.
+- Projets d’assemblage : un projet peut en reprendre un autre, sans réserver deux fois ses volumes ; pertes prévues en % ou en litres, déduites des flacons.
+- Projets d’assemblage : une variante du plan des mouvements peut être demandée à l’assistant IA ; Œnotrack vérifie ses volumes et ne la suit que si vous l’utilisez.
+- Opérations : un avertissement quand le vin pris est réservé par un projet d’assemblage ou prévu par une opération « À réaliser » de la même cuve, jamais un refus.
+
 ## 0.179.0-alpha.1 — 24/12/2026
 
 - Réception de moûts, carnet de pressoir, habillage et mise en carton : leurs formulaires se personnalisent comme les autres (champs masqués, repliés, obligatoires, valeurs par défaut, vos propres champs, conditions).
