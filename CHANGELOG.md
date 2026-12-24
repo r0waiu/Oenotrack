@@ -2,6 +2,15 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.181.0-alpha.1 — 24/12/2026
+
+- Cave : les flacons finis, les lots habillés et les cartons se rangent dans les emplacements de cave (« Ranger… »), comptent dans leur occupation et se voient sur le plan de cave, y compris à une date passée.
+- Étiquettes QR des emplacements et des palettes : le scanner ou l’appareil photo du téléphone ouvre leur fiche, avec ce qui y est rangé.
+- Cartons entamés d’un même lot réunis en cartons pleins, chaque flacon gardant son lot d’origine ; expédition d’un carton mise au compte d’un client lot par lot ; poches, robinets et fûts consignés suivis dans les fournitures de mise.
+- Remise en cercle, transvasage et « Autres lots » : rangement d’origine (pupitre, caisses) et emplacement choisis ligne par ligne, caisses par format, date et heure propres ; volume de liqueur différent pour chaque format rempli par un transvasage.
+- Cuverie : pastille de suivi sur chaque compartiment du plan, contenants à compartiments créés en série ou depuis un cahier d’épalement, contenants masqués du plan sur cet appareil seulement.
+- Saisies : autres contenants ajoutés par zone, par stade ou par type, hauteur au barème et documents joints sur chaque ligne, date propre à chaque contenant d’une réception, plusieurs cuves filtrées vers une même destination ; une étape de cave se saisit aussi avec le droit d’écriture de la Cave.
+
 ## 0.180.0-alpha.1 — 24/12/2026
 
 - Dégustation : la décision peut retenir plusieurs essais, dans l’ordre et chacun avec son motif ; chaque essai retenu a ses mouvements à planifier.
