@@ -2,6 +2,13 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.195.0-alpha.1 — 24/12/2026
+
+- Fichier pour VENDANGES (document expérimental) : dans Récolte et Production, « ⬇ Fichier VENDANGES… » liste ce qui manque ou reste à vérifier (n° EVV, codes produits, superficies, n° de site), puis enregistre le fichier d’un récoltant, d’un négociant vinificateur ou d’une cave coopérative. Vous le déposez vous-même dans VENDANGES : rien n’est envoyé par Œnotrack.
+- Produits associés dans la déclaration de récolte : rebêches d’un vin mousseux d’appellation (reprises de vos pressurages, plus comptées dans le produit principal), râpé et complément de rendement, avec leur code ; repris à l’impression et dans le tableur. En Champagne, les rebêches restent dans l’eDR.
+- Déclaration de récolte à recopier : l’impression reprend le code produit dans chaque tableau et les achats de vendanges déclarés.
+- DAES (titres de mouvement, document expérimental) : vins en droits acquittés vers un professionnel d’un autre État de l’Union européenne, avec votre n° d’expéditeur certifié ; fichier à déposer vous-même dans Gamma 2.
+
 ## 0.194.0-alpha.1 — 24/12/2026
 
 - Contrats d’achat : les prix, les montants et les échéances de paiement ne sont plus affichés ; Œnotrack suit les quantités engagées et reçues, les avenants, les livraisons hors contrat et les relevés d’apports. Rien de ce qui a été saisi n’est effacé.

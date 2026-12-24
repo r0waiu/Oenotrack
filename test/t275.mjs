@@ -1,7 +1,7 @@
 // 0.194.0-alpha.1 : partie financière des contrats masquée — Pressoir › Contrats & apports sans prix, montant ni échéance (liste, fiche, formulaire,
 // export, réglage, document récapitulatif), prix et échéances déjà saisis gardés, réserve de propriété levée puis remise par un bouton, fiche d'un
 // lot, DSA sans prix ; téléphone en allemand. Jeu d'exemple (données fictives).
-import { open } from './ui.mjs'; import fs from 'fs';
+import { open, declaration } from './ui.mjs'; import fs from 'fs';
 const SC = (process.env.OENOTRACK_TESTS || '/tmp/oenotrack-tests'); fs.mkdirSync(SC + '/shots', { recursive: true });
 let ko = 0; const ok = (n, c, x) => { if (!c) ko++; console.log(c ? '✓' : '✗ ÉCHEC', n, x !== undefined && !c ? JSON.stringify(x).slice(0, 900) : ''); };
 const txt = async (l) => (await l.innerText()).replace(/[\s\u202f\u00a0]+/g, ' '); const lireDb = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('oenotrack-db-v2')));
@@ -54,7 +54,7 @@ ok('4. document récapitulatif : le texte déjà saisi s’imprime', (await txt(
 // 5. réglage de l'option, puis DSA
 await page.click('#tab-params'); await w(600); await page.locator('[data-params-item="apporteurs"]').click(); await w(800);
 { const t = await txt(page.locator('[data-ca-reglage]')); ok('5. réglage : tolérance et retrait, plus de prix', (await page.locator('[data-ca-tolerance]').count()) === 1 && (await page.locator('[data-ca-retrait]').count()) === 1 && (await page.locator('[data-ca-prix-coop]').count()) === 0 && !FIN.test(t), t); }
-await page.click('#tab-registres'); await w(500); await page.locator('[role=tab]', { hasText: 'Titres de mouvement' }).first().click(); await w(800);
+await declaration(page, 'titres'); await w(500);
 await page.locator('[data-titre-nouveau="dsa"]').click(); await w(600); await top(page).locator('[data-titre-article-ajouter]').click(); await w(300);
 ok('5. DSA : prix facultatif plus demandé', (await top(page).locator('[data-titre-quantite]').count()) >= 1 && (await top(page).locator('[data-titre-prix]').count()) === 0); await page.keyboard.press('Escape'); await w(300); if (await page.locator('[data-cfm-ok]').count()) await page.locator('[data-cfm-ok]').click();
 
