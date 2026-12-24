@@ -39,7 +39,7 @@ jobs:
       - name: Construction
         run: node build.mjs --silencieux
       - name: Tests du moteur
-        run: node --max-old-space-size=8192 test/engine.test.js # 259 moteurs gelés chargés dans un seul processus : plus de 4 Go
+        run: node tools/tests-moteur.cjs -n 6 -j 2 -m 5000 # mêmes essais, en six programmes (un seul dépassait la mémoire de la machine)
       - name: Navigateur de test
         run: |
           # dépôt Microsoft de la machine de GitHub parfois refusé (403) : il bloque apt et l'installation du navigateur
@@ -52,7 +52,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: journaux-moteur
-          path: /tmp/oenotrack-tests/suite
+          path: |
+            /tmp/oenotrack-tests/moteur
+            /tmp/oenotrack-tests/suite
           if-no-files-found: ignore
   interface:
     name: Suite d'interface complète
