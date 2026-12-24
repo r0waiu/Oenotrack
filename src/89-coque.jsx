@@ -75,7 +75,9 @@ function RechercheGlobale() {
     const docs = docsChercher(db, q, { voir: (m) => moduleActif(db, m) && moduleAutorise(db, uid, m) });
     // 0.178.0-alpha.1 : échantillons (code, n° de commande du laboratoire, n° au laboratoire)
     const ech = moduleActif(db, 'analyses') && moduleAutorise(db, uid, 'analyses') ? echChercher(db, R, q).filter((e) => [e.code, e.commande, e.numeroLabo].some((x) => x && norm(x).includes(t))).slice(0, 6).map((e) => ({ type: 'ech', id: e.id, titre: e.code, sous: [echCibleTexte(db, R, e), e.commande ? `cde ${e.commande}` : ''].filter(Boolean).join(' · ') })) : [];
-    return [...conts, ...ech, ...tr.slice(0, 12).map((x) => (x.type === 'lot' && codeEtapeCote(db, x.id) ? { ...x, sous: [codeEtapeCote(db, x.id), x.sous].filter(Boolean).join(' · ') } : x)), ...lp, ...docs];
+    // 0.187.0-alpha.1 (T09) : un n° tapé en entier (lot, carton, bon…) passe devant : Entrée ouvre ce qu'on a tapé
+    const exact = (x) => norm(String(x.titre || '')) === t; const devant = (X) => [...X.filter(exact), ...X.filter((x) => !exact(x))];
+    const L = [...conts, ...ech, ...devant(tr).slice(0, 12).map((x) => (x.type === 'lot' && codeEtapeCote(db, x.id) ? { ...x, sous: [codeEtapeCote(db, x.id), x.sous].filter(Boolean).join(' · ') } : x)), ...lp, ...docs]; return devant(L);
   }, [q, db, R, uid]);
   const parTexte = useDocsTexteRecherche(ouvert ? q : '', res0.filter((x) => x.type === 'doc').map((x) => x.id), 5); // 0.183.0-alpha.1 : documents trouvés par leur texte (déjà lu sur cet appareil)
   const res = useMemo(() => (parTexte.length ? [...res0, ...parTexte.map((x) => ({ ...x, sous: x.extrait || x.sous }))] : res0), [res0, parTexte]);
