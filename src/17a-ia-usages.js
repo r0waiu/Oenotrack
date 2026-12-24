@@ -193,6 +193,20 @@ function iaUniteFacteur(de, vers) {
   const a = iaUniteCle(de); const b = iaUniteCle(vers); if (a === b) return 1; const A = IA_UNITES[a]; const B = IA_UNITES[b];
   return A && B && A[0] === B[0] ? A[1] / B[1] : null;
 }
+/* 0.184.0-alpha.1 : nombre qui a son propre champ d'unité (clé `uniteDe` du schéma = nom de ce champ). « 4,3 t » avec l'unité « kg » à côté
+   → 4 300 ; unité absente à côté : celle écrite avec le nombre ; grandeurs différentes (« 12 kg » en litres) : nombre écarté et signalé.
+   Un mot qui n'est pas une unité connue (« 25 sacs ») ne change rien. */
+function iaUnitesCroisees(P, v, out, ch, ec) {
+  Object.keys(P).forEach((k) => {
+    const uk = P[k] && P[k].uniteDe; if (!uk || !P[uk] || typeof v[k] !== 'string' || typeof out[k] !== 'number') return;
+    const u = iaUniteSuffixe(v[k]); if (!u || !IA_UNITES[iaUniteCle(u)]) return;
+    if (out[uk] == null || out[uk] === '') { const r = iaSchemaValider(P[uk], u, uk); if (r.ok) out[uk] = r.valeur; else { ec.push(`${ch}.${k} : « ${v[k].trim().slice(0, 30)} », unité non prévue`); out[k] = null; } return; }
+    if (!IA_UNITES[iaUniteCle(out[uk])]) return;
+    const f = iaUniteFacteur(u, out[uk]);
+    if (f == null) { ec.push(`${ch}.${k} : « ${v[k].trim().slice(0, 30)} » n’est pas en ${out[uk]}`); out[k] = null; return; }
+    out[k] = Math.round(out[k] * f * 1e9) / 1e9;
+  });
+}
 function iaSchemaValider(schema, v, chemin) {
   const ch = chemin || 'réponse'; const S = schema || {}; const err = []; const ecartes = [];
   const types = Array.isArray(S.type) ? S.type : S.type ? [S.type] : [];
@@ -208,6 +222,7 @@ function iaSchemaValider(schema, v, chemin) {
         const r = iaSchemaValider(P[k], v[k], `${ch}.${k}`); ec.push(...r.ecartes); if (r.ok) cp.push(...(r.coupes || []));
         if (r.ok) out[k] = r.valeur; else if (req.includes(k) || S.toutOuRien) e2.push(...r.erreurs); else ec.push(...r.erreurs);
       });
+      iaUnitesCroisees(P, v, out, ch, ec);
       if (!e2.length) return { ok: true, valeur: out, erreurs: [], ecartes: ec, coupes: cp }; err.push(...e2); continue;
     }
     if (t === 'array' && Array.isArray(v)) {

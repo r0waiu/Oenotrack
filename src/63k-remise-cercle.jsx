@@ -55,7 +55,7 @@ function RemiseCercleForm({ editId, preset, onClose }) {
               return (<tr key={s.cle} data-remise-ligne={i} data-champ={`sources.${i}`}>
                 <td className="tc-titre" style={{ minWidth: 240 }}><span className="tc-l">Lot de flacons</span><span data-champ={`sources.${i}.lotId`}><SI value={remiseCle(s)} onChange={(v) => choisir(s.cle, v)} placeholder="Lot sur lattes, sur pointes ou dégorgé…" disabled={lect} aria-label={`Lot de flacons, ligne ${i + 1}`} data-remise-lot={i}
                   options={lots.map((l) => ({ value: `${l.kind === 'fini' ? 'f' : 't'}:${l.id}`, label: `${l.code} · ${fmt(l.nb)} ${l.kind === 'fini' ? 'flacons dégorgés' : 'flacons sur lattes ou sur pointes'}` }))} /></span></td>
-                <td style={{ minWidth: 110 }}><span className="tc-l">Flacons</span><span data-champ={`sources.${i}.nb`}><NI value={s.nb} onChange={(v) => majL(s.cle, { nb: v })} disabled={lect} aria-label={`Nombre de flacons, ligne ${i + 1}`} data-remise-nb={i} /></span></td>
+                <td style={{ minWidth: 110 }}><span className="tc-l">Flacons</span><span data-champ={`sources.${i}.nb`}><NI entier value={s.nb} onChange={(v) => majL(s.cle, { nb: v })} disabled={lect} aria-label={`Nombre de flacons, ligne ${i + 1}`} data-remise-nb={i} /></span></td>
                 <td style={{ minWidth: 200 }}><span className="tc-l">Flacons concernés</span><span className="grid gap-1">
                   {t ? <BtStock db={db} t={t} court /> : s.kind === 'fini' && s.finiId ? <Chip>dégorgés, non habillés</Chip> : null}
                   {nF > 1 ? <span data-champ={`sources.${i}.format`}><SI plain value={s.format || ''} onChange={(v) => majL(s.cle, { format: v })} options={[{ value: '', label: 'Format…' }, ...btOptionsFormat(t)]} disabled={lect} aria-label={`Format, ligne ${i + 1}`} /></span> : null}
@@ -138,7 +138,7 @@ function DeclRemiseForm({ id, preset, onClose }) {
             <td style={{ minWidth: 90 }}><span className="tc-l">Année de tirage</span><span data-champ={`lignes.${i}.anneeTirage`}><TI value={x.anneeTirage || ''} onChange={(v) => majL(x.cle, { anneeTirage: v })} aria-label={`Année de tirage, ligne ${i + 1}`} /></span></td>
             <td style={{ minWidth: 90 }}><span className="tc-l">Millésime</span><TI value={x.millesime || ''} onChange={(v) => majL(x.cle, { millesime: v })} aria-label={`Millésime, ligne ${i + 1}`} /></td>
             <td style={{ minWidth: 90 }}><span className="tc-l">Volume unitaire (L)</span><span data-champ={`lignes.${i}.volUnitaireL`}><NI value={x.volUnitaireL} onChange={(v) => majL(x.cle, { volUnitaireL: v })} aria-label={`Volume unitaire, ligne ${i + 1}`} /></span></td>
-            <td style={{ minWidth: 100 }}><span className="tc-l">Nombre de cols</span><span data-champ={`lignes.${i}.cols`}><NI value={x.cols} onChange={(v) => majL(x.cle, { cols: v })} aria-label={`Nombre de cols, ligne ${i + 1}`} data-decl-remise-cols={i} /></span></td>
+            <td style={{ minWidth: 100 }}><span className="tc-l">Nombre de cols</span><span data-champ={`lignes.${i}.cols`}><NI entier value={x.cols} onChange={(v) => majL(x.cle, { cols: v })} aria-label={`Nombre de cols, ligne ${i + 1}`} data-decl-remise-cols={i} /></span></td>
             <td className="tc-actions">{f.lignes.length > 1 ? <Btn size="sm" kind="ghost" onClick={() => setF((y) => ({ ...y, lignes: y.lignes.filter((l) => l.cle !== x.cle) }))} aria-label={`Retirer la ligne ${i + 1}`}>✕</Btn> : null}</td>
           </tr>))}</tbody>
         </table></div>

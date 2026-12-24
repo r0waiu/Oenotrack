@@ -237,7 +237,7 @@ const IA_FP_VALEURS = () => ({
 const ias = (n) => ({ type: 'string', nullable: true, maxLength: n });
 const IA_FP_SCHEMA = { type: 'object', properties: {
   domaine: ias(20), nom: ias(120), fabricant: ias(120), date: ias(20), version: ias(30), famille: ias(40), type: ias(30), forme: ias(20), couleur: ias(60), unite: ias(10), conditionnement: ias(200), usage: ias(300),
-  doseEmploi: ias(300), doseMax: { type: 'object', nullable: true, properties: { valeur: { type: 'number', nullable: true }, unite: ias(20), texte: ias(200) } }, modeEmploi: ias(2000),
+  doseEmploi: ias(300), doseMax: { type: 'object', nullable: true, properties: { valeur: { type: 'number', nullable: true, uniteDe: 'unite' }, unite: ias(20), texte: ias(200) } }, modeEmploi: ias(2000),
   concMin: { type: 'number', nullable: true }, concMax: { type: 'number', nullable: true }, concUnite: ias(10), temperature: ias(60), contact: ias(60), rincage: ias(10),
   nsfNumero: ias(20), nsfCategorie: ias(20), contactAlimentaire: { type: 'boolean', nullable: true }, bio: ias(10), conservation: ias(300), allergenes: { type: 'array', nullable: true, maxItems: 12, items: { type: 'string', maxLength: 20 } },
   composition: ias(600), stockage: ias(1000), mention: ias(20), pictos: { type: 'array', nullable: true, maxItems: 9, items: { type: 'string', maxLength: 8 } }, phrasesH: ias(4000),

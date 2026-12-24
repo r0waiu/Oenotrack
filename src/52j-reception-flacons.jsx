@@ -15,7 +15,7 @@ function FlaconsEditor({ db, f, upd, lecture, prefixe = '' }) { // prefixe : lig
         {L.map((x, i) => <div key={i} className="flex flex-wrap items-end gap-2" data-flacon={i} data-champ={`${prefixe}flacons.${i}`}>
           <div data-champ={`${prefixe}flacons.${i}.etat`}><SI plain value={x.etat || 'lattes'} onChange={(v) => etatChange(i, v)} options={RECEPTION_ETATS.map((s) => ({ value: s.id, label: s.label }))} aria-label={`État ${i + 1}`} data-flacon-etat={i} disabled={lecture} /></div>
           <div data-champ={`${prefixe}flacons.${i}.format`}><SI plain value={x.format || 'bouteille'} onChange={(v) => set(i, { format: v })} options={receptionFormatsPour(db, x.etat || 'lattes', x.format).map((t) => ({ value: t.id, label: t.label, ...(t.perso ? { donnee: true } : {}) }))} aria-label={`Format ${i + 1}`} data-flacon-format={i} disabled={lecture} /></div>
-          <div className="w-28" data-champ={`${prefixe}flacons.${i}.nb`}><NI value={x.nb} onChange={(v) => set(i, { nb: v })} placeholder="nombre" aria-label={`Nombre de flacons ${i + 1}`} data-flacon-nb={i} /></div>
+          <div className="w-28" data-champ={`${prefixe}flacons.${i}.nb`}><NI entier value={x.nb} onChange={(v) => set(i, { nb: v })} placeholder="nombre" aria-label={`Nombre de flacons ${i + 1}`} data-flacon-nb={i} /></div>
           {L.length > 1 && !lecture ? <Btn size="sm" kind="ghost" onClick={() => upd({ flacons: L.filter((y, k) => k !== i) })} aria-label="Retirer la ligne" data-flacon-retirer={i}>✕</Btn> : null}
           {receptionEtatFini(x.etat) ? null : <FlaconLigneRang db={db} f={f} x={x} i={i} set={set} lecture={lecture} prefixe={prefixe} />}
         </div>)}

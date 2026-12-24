@@ -45,7 +45,7 @@ function useNombre(value, onChange, opts) {
   useEffect(() => { if (nombreValeur(value) !== emis.current || lg !== lgRef.current) { emis.current = nombreValeur(value); lgRef.current = lg; NOMBRES_REFUS.delete(fiche.current); setE({ txt: versTexte(value), refus: null, montre: false }); } }, [value, lg]);
   useEffect(() => () => { NOMBRES_REFUS.delete(fiche.current); }, []);
   const changer = (t) => {
-    const r = nombreLire(t, lg);
+    const r = (opts && opts.entier ? entierLire : nombreLire)(t, lg);
     if (!r.ok) { NOMBRES_REFUS.add(fiche.current); setE((x) => ({ txt: t, refus: r, montre: !!(x.refus && x.montre) })); emis.current = ''; onChange(''); return; }
     NOMBRES_REFUS.delete(fiche.current); setE({ txt: t, refus: null, montre: false });
     const v = lire ? lire(r.canon) : r.canon; emis.current = v; onChange(v);
@@ -60,7 +60,9 @@ function NombreChamp({ n, className, onBlur, ...p }) {
     <NombreRefus n={n} />
   </>);
 }
-function NI({ value, onChange, ...p }) { return <NombreChamp n={useNombre(value, onChange)} {...p} />; }
+// entier (0.184.0-alpha.1) : nombre de flacons, de caisses… « 1,300 » et « 1.300 » y sont toujours 1300
+const NI_ENTIER = { entier: true };
+function NI({ value, onChange, entier, ...p }) { return <NombreChamp n={useNombre(value, onChange, entier ? NI_ENTIER : undefined)} inputMode={entier ? 'numeric' : 'decimal'} {...p} />; }
 // champ de nombre enregistré en le quittant (réglages en ligne) : onValide(texte canonique) ; rien pendant un refus
 function NIB({ valeur, onValide, ...p }) {
   const [v, setV] = useState(nombreValeur(valeur)); const n = useNombre(v, setV);

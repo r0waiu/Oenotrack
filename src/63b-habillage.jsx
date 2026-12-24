@@ -45,11 +45,11 @@ function HabillageForm({ type, editId, preset, onClose, source }) {
       <Field label="Date" champ="date"><DI value={f.date} onChange={(v) => upd({ date: v })} aria-label="Date" /></Field>
       <Field label="Heure"><TI value={f.heure || ''} onChange={(v) => upd({ heure: v })} placeholder="hh:mm" aria-label="Heure" /></Field>
       <Field label={T === 'carton' ? 'Lot mis en carton' : 'Lot habillé'} className="sm:col-span-2"><SI value={srcVal} onChange={choisirSource} placeholder="Lot…" options={sources} aria-label="Lot source" /></Field>
-      <Field label="Flacons" champ="nb"><NI value={f.nb} onChange={(v) => upd({ nb: v })} aria-label="Nombre de flacons" /></Field>
+      <Field label="Flacons" champ="nb"><NI entier value={f.nb} onChange={(v) => upd({ nb: v })} aria-label="Nombre de flacons" /></Field>
     </div>
     {T === 'carton' ? <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(160px,1fr))' }}>
-      <Field label="Flacons par carton"><NI value={f.parCarton} onChange={(v) => upd({ parCarton: v })} aria-label="Flacons par carton" /></Field>
-      <Field label="Cartons" help={num(f.parCarton) > 0 && num(f.nb) > 0 ? `Calculé : ${Math.ceil(num(f.nb) / num(f.parCarton))}` : undefined}><NI value={f.nbCartons} onChange={(v) => upd({ nbCartons: v })} aria-label="Nombre de cartons" /></Field>
+      <Field label="Flacons par carton"><NI entier value={f.parCarton} onChange={(v) => upd({ parCarton: v })} aria-label="Flacons par carton" /></Field>
+      <Field label="Cartons" help={num(f.parCarton) > 0 && num(f.nb) > 0 ? `Calculé : ${Math.ceil(num(f.nb) / num(f.parCarton))}` : undefined}><NI entier value={f.nbCartons} onChange={(v) => upd({ nbCartons: v })} aria-label="Nombre de cartons" /></Field>
       {expedie ? null : <><Field label="Destinataire" help="Avec un destinataire, les cartons sont expédiés à cette date. Laissez vide pour les garder en stock."><TI value={f.destinataire} onChange={(v) => upd({ destinataire: v })} aria-label="Destinataire" /></Field>
       <Field label="Référence (commande, DAE…)"><TI value={f.ref} onChange={(v) => upd({ ref: v })} aria-label="Référence" /></Field></>}
     </div> : null}

@@ -9,7 +9,7 @@ function FormatsEditor({ formats, onChange, label = 'Cols tirés par format', mi
   return (<Group label={label}><div className="grid gap-2" data-formats="">
     {F.map((x, i) => <div key={i} className="flex flex-wrap items-end gap-2">
       <SI plain value={x.format} onChange={(v) => set(i, { format: v })} options={(mise ? conditionnementsOptions(db, x.format) : TIRAGE_FORMATS.filter((t) => !t.mise || t.id === x.format)).map((t) => ({ value: t.id, label: t.label, ...(t.perso ? { donnee: true } : {}) }))} aria-label={`Format ${i + 1}`} />
-      <NI value={x.nb} onChange={(v) => set(i, { nb: v })} placeholder="cols" aria-label={`Cols format ${i + 1}`} />
+      <NI entier value={x.nb} onChange={(v) => set(i, { nb: v })} placeholder="cols" aria-label={`Cols format ${i + 1}`} />
       {F.length > 1 ? <Btn size="sm" kind="ghost" onClick={() => onChange(F.filter((y, k) => k !== i))} aria-label="Retirer le format">✕</Btn> : null}</div>)}
     <div className="flex flex-wrap items-center gap-2"><Btn size="sm" onClick={() => onChange([...F, { format: (mise ? conditionnementsOptions(db).find((t) => !F.some((y) => y.format === t.id)) || { id: 'magnum' } : { id: 'magnum' }).id, nb: '' }])}>{mise ? '＋ Format ou conditionnement' : '＋ Format'}</Btn><span className="text-sm text-ink2">{`${fmt(sum(F, (x) => x.nb))} cols · ${fmt(tirageEqBouteilles(F.map((x) => ({ ...x, L: (tirageFormat(x.format) || {}).L }))), 0)} équivalent bouteilles · ${fmtL(tirageVolFormats(F))}`}</span></div>
   </div></Group>);
@@ -24,7 +24,7 @@ function TiragePompeBox({ db, Rd, f, upd }) {
     <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))' }}>
       <Field label="Liqueur (% du volume)"><NI value={C.liqueurPct ?? ''} onChange={(v) => setC({ liqueurPct: v })} placeholder={fmt(tirageFractions(prof).fLiq * 100, 2)} aria-label="Consigne liqueur" /></Field>
       <Field label="Levain (% du volume)"><NI value={C.levainPct ?? ''} onChange={(v) => setC({ levainPct: v })} placeholder={fmt(num(prof.levainPct), 2)} aria-label="Consigne levain" /></Field>
-      <Field label="Débit (cols/h)"><NI value={P.debitColsH ?? ''} onChange={(v) => setP({ debitColsH: v })} aria-label="Débit" /></Field>
+      <Field label="Débit (cols/h)"><NI entier value={P.debitColsH ?? ''} onChange={(v) => setP({ debitColsH: v })} aria-label="Débit" /></Field>
       <Field label="Tolérance (%)"><NI value={P.tolerancePct ?? ''} onChange={(v) => setP({ tolerancePct: v })} placeholder="2" aria-label="Tolérance" /></Field>
     </div>
     {b.lignes.length ? <div className="tblwrap"><table className="tbl"><thead><tr><th>Dosé en ligne</th><th className="r">Consigne</th><th>mL par col</th><th className="r">Théorique</th><th className="r">Réel</th><th className="r">Écart</th></tr></thead><tbody>
@@ -34,7 +34,7 @@ function TiragePompeBox({ db, Rd, f, upd }) {
       {ctrl.map((c, i) => <div key={i} className="flex flex-wrap items-end gap-2">
         <Field label="Heure"><TI value={c.heure || ''} onChange={(v) => setK(i, { heure: v })} placeholder="hh:mm" aria-label={`Heure du contrôle ${i + 1}`} /></Field>
         <Field label="Contrôle"><SI plain value={c.type || 'eprouvette'} onChange={(v) => setK(i, { type: v })} options={POMPE_CONTROLES.map((x) => ({ value: x.id, label: x.label }))} aria-label={`Type du contrôle ${i + 1}`} /></Field>
-        <Field label="Cols"><NI value={c.nCols ?? ''} onChange={(v) => setK(i, { nCols: v })} aria-label={`Cols du contrôle ${i + 1}`} /></Field>
+        <Field label="Cols"><NI entier value={c.nCols ?? ''} onChange={(v) => setK(i, { nCols: v })} aria-label={`Cols du contrôle ${i + 1}`} /></Field>
         <Field label="Mesure (mL ou g)"><NI value={c.mesure ?? ''} onChange={(v) => setK(i, { mesure: v })} aria-label={`Mesure du contrôle ${i + 1}`} /></Field>
         <Field label="Cible par col"><NI value={c.cible ?? ''} onChange={(v) => setK(i, { cible: v })} aria-label={`Cible du contrôle ${i + 1}`} /></Field>
         <Field label="Densité"><NI value={c.densite ?? ''} onChange={(v) => setK(i, { densite: v })} /></Field>

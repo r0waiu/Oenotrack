@@ -13,7 +13,7 @@ function DegEcartees({ f, upd, lecture }) {
     {!E.length ? <p className="help" data-deg-ecartees-aide="">Couleuses, flacons sans pression, cols abîmés, flacons cassés au dégorgement : ils sortent du stock sans entrer dans le lot fini.</p> : null}
     {E.map((x, i) => (<div key={i} className="flex flex-wrap items-end gap-2" data-deg-ecart={i}>
       <span data-champ={`ecartees.${i}.motif`} style={{ minWidth: 220 }}><SI plain value={x.motif || ''} onChange={(v) => set(i, { motif: v })} options={[{ value: '', label: 'Motif…' }, ...BT_ECART_MOTIFS.map((m) => ({ value: m.id, label: m.label }))]} aria-label={`Motif des flacons écartés ${i + 1}`} disabled={lecture} /></span>
-      <span data-champ={`ecartees.${i}.nb`} style={{ width: 130 }}><NI value={x.nb} onChange={(v) => set(i, { nb: v })} placeholder="bouteilles" aria-label={`Flacons écartés ${i + 1}`} disabled={lecture} /></span>
+      <span data-champ={`ecartees.${i}.nb`} style={{ width: 130 }}><NI entier value={x.nb} onChange={(v) => set(i, { nb: v })} placeholder="bouteilles" aria-label={`Flacons écartés ${i + 1}`} disabled={lecture} /></span>
       {x.motif === 'autre' ? <span data-champ={`ecartees.${i}.precision`} style={{ minWidth: 200, flex: '1 1 200px' }}><TI value={x.precision || ''} onChange={(v) => set(i, { precision: v })} placeholder="Précisez le motif" aria-label={`Précision du motif ${i + 1}`} disabled={lecture} /></span> : null}
       {lecture ? null : <Btn size="sm" kind="ghost" onClick={() => upd({ ecartees: E.filter((y, k) => k !== i) })} aria-label={`Retirer le motif ${i + 1}`}>✕</Btn>}
     </div>))}
@@ -79,7 +79,7 @@ function TransvasageChamps({ db, Rd, f, upd, lecture }) {
       <div className="flex flex-wrap items-center gap-2"><span className="lbl" style={{ margin: 0 }}>Flacons remplis</span>{lecture || !libre || F.length >= TRANSVASAGE_FORMATS_MAX ? null : <Btn size="sm" onClick={() => set({ formats: [...F, { format: libre.id, nb: '' }] })} data-transvasage-format-ajouter="">＋ Format</Btn>}</div>
       {F.map((x, i) => (<div key={i} className="flex flex-wrap items-end gap-2" data-transvasage-format={i}>
         <span data-champ={`transvasage.formats.${i}.format`} style={{ minWidth: 200 }}><SI plain value={x.format} onChange={(v) => setF(i, { format: v })} options={TIRAGE_FORMATS.filter((y) => !y.mise || y.id === x.format).map((y) => ({ value: y.id, label: y.label }))} aria-label={`Format des flacons ${i + 1}`} disabled={lecture} /></span>
-        <span data-champ={`transvasage.formats.${i}.nb`} style={{ width: 130 }}><NI value={x.nb} onChange={(v) => setF(i, { nb: v })} placeholder="flacons" aria-label={`Flacons remplis ${i + 1}`} disabled={lecture} data-transvasage-nb={i} /></span>
+        <span data-champ={`transvasage.formats.${i}.nb`} style={{ width: 130 }}><NI entier value={x.nb} onChange={(v) => setF(i, { nb: v })} placeholder="flacons" aria-label={`Flacons remplis ${i + 1}`} disabled={lecture} data-transvasage-nb={i} /></span>
         {F.length > 1 && !lecture ? <Btn size="sm" kind="ghost" onClick={() => set({ formats: F.filter((y, k) => k !== i) })} aria-label={`Retirer le format ${i + 1}`}>✕</Btn> : null}
       </div>))}
       <p className="text-sm text-ink2" data-transvasage-volumes="">{avant > 0 && apres > 0 ? `Flacons vidés : ${fmtL(avant)} · flacons remplis : ${fmtL(apres)} · écart : ${fmtL(avant + liq - apres)}.` : `Flacons vidés : ${fmtL(avant)} · flacons remplis : ${fmtL(apres)}.`}</p>

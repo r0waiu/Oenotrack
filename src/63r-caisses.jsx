@@ -36,7 +36,7 @@ function CaisseMouvForm({ id, preset, onClose }) {
       <G><Field label="Référence" champ="refId"><SI plain value={f.refId} onChange={(v) => set('refId', v)} options={caisseRefsOptions(db, f.refId).map((x) => ({ value: x.id, label: x.nom }))} aria-label="Référence de caisse" /></Field>
         <Field label="Date" champ="date"><DI value={f.date} onChange={(v) => set('date', v)} /></Field></G>
       <G><Field label="Mouvement" champ="type"><SI plain value={f.type} onChange={(v) => set('type', v)} options={CAISSE_MOUV_TYPES.map((x) => ({ value: x.id, label: x.label }))} aria-label="Type de mouvement" /></Field>
-        {f.type === 'inventaire' ? <Field label="Caisses vides comptées" champ="compte" help="Les caisses occupées par des flacons sont comptées d’après la cave."><NI value={f.compte} onChange={(v) => set('compte', v)} aria-label="Caisses vides comptées" data-caisse-mouv-compte="" /></Field>
+        {f.type === 'inventaire' ? <Field label="Caisses vides comptées" champ="compte" help="Les caisses occupées par des flacons sont comptées d’après la cave."><NI entier value={f.compte} onChange={(v) => set('compte', v)} aria-label="Caisses vides comptées" data-caisse-mouv-compte="" /></Field>
           : <Field label="Nombre de caisses" champ="qty"><NI value={f.qty} onChange={(v) => set('qty', v)} aria-label="Nombre de caisses" data-caisse-mouv-qty="" /></Field>}</G>
       <Field label="Motif"><TI value={f.motif} onChange={(v) => set('motif', v)} placeholder="Achat, casse, prêt…" /></Field>
     </div>

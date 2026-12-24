@@ -98,7 +98,7 @@ function MiseForm({ id, preset, onClose, onSuivant }) {
     <CF k="formats" label="Cols mis par format" bare><FormatsEditor formats={f.formats} onChange={(v) => upd({ formats: v })} label="Cols mis par format" mise /></CF>
     <p className="help" data-mise-conditionnements-aide="">Bag-in-box, fûts, kegs et vos propres conditionnements se choisissent dans la liste des formats ; ils se règlent dans Mise en flacons › ⚙ Réglages.</p>
     <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(200px,1fr))' }}>
-      <CF k="casse" label="Casse"><NI value={f.casse} onChange={(v) => upd({ casse: v })} placeholder="cols" aria-label="Casse" /></CF>
+      <CF k="casse" label="Casse"><NI entier value={f.casse} onChange={(v) => upd({ casse: v })} placeholder="cols" aria-label="Casse" /></CF>
       <CF k="bouchage" label="Bouchage"><SI plain value={f.bouchage.type || ''} onChange={(v) => upd({ bouchage: { ...f.bouchage, type: v } })} options={[{ value: '', label: '—' }, ...MISE_BOUCHAGES.map((b) => ({ value: b.id, label: b.label }))]} aria-label="Type de bouchage" /></CF>
       <CF k="capsule" label="Capsule de surbouchage"><SI plain value={f.bouchage.capsule || ''} onChange={(v) => upd({ bouchage: { ...f.bouchage, capsule: v } })} options={MISE_CAPSULES.map((b) => ({ value: b.id, label: b.label }))} aria-label="Capsule de surbouchage" /></CF>
       <CF k="filtration" label="Filtration à la mise"><SI plain value={f.filtration} onChange={(v) => upd({ filtration: v })} options={MISE_FILTRATIONS.map((b) => ({ value: b.id, label: b.label }))} aria-label="Filtration à la mise" /></CF>

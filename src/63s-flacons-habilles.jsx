@@ -15,7 +15,7 @@ function HabExpedierSheet({ ids, expId, onClose }) {
     <div className="grid gap-3" data-hab-expedier={H.length}>
       <div className="grid gap-1" data-champ="cartons">{L.map((x) => <div key={x.h.id} className="flex flex-wrap items-center gap-2 text-sm" data-hab-expedier-ligne={x.h.id}><b translate="no">{x.h.code}</b>{x.h.designation ? <span className="text-ink2" translate="no">{x.h.designation}</span> : null}<HabQuantite h={x.h} nb={x.nb} /></div>)}</div>
       <G><Field label="Date de l’expédition" champ="date"><DI value={f.date} onChange={(v) => upd({ date: v })} aria-label="Date de l’expédition" /></Field>
-        {seul ? <Field label="Flacons expédiés" champ="nb" help={c ? `Soit ${fmt(c.cartons)} carton(s)${c.unites ? ` et ${fmt(c.unites)} flacon(s)` : ''}. Laissez vide pour tout expédier.` : 'Laissez vide pour tout expédier.'}><NI value={f.nb} onChange={(v) => upd({ nb: v })} placeholder={fmt(total)} aria-label="Flacons expédiés" data-hab-expedier-nb="" /></Field> : <div />}</G>
+        {seul ? <Field label="Flacons expédiés" champ="nb" help={c ? `Soit ${fmt(c.cartons)} carton(s)${c.unites ? ` et ${fmt(c.unites)} flacon(s)` : ''}. Laissez vide pour tout expédier.` : 'Laissez vide pour tout expédier.'}><NI entier value={f.nb} onChange={(v) => upd({ nb: v })} placeholder={fmt(total)} aria-label="Flacons expédiés" data-hab-expedier-nb="" /></Field> : <div />}</G>
       <G><Field label="Destinataire" champ="destinataire"><ComboLibre value={f.destinataire} onChange={(v) => upd({ destinataire: v })} options={noms} aria-label="Destinataire" /></Field>
         <Field label="Référence (commande, DAE…)" champ="ref"><TI value={f.ref} onChange={(v) => upd({ ref: v })} aria-label="Référence de l’expédition" /></Field></G>
     </div>

@@ -100,7 +100,7 @@ function PcTransfertForm({ tid, preset, onClose }) {
       <PcCatChamps value={f.cat} onChange={(v) => set('cat', v)} prefixe="cat" titre="Catégorie de vin" />
       <div className="grid2">
         <Field label="Volume (L)" champ="volL" help={solde != null ? `Compte du client qui cède à cette date : ${fmtL(solde)}.` : ''}><NI value={f.volL} onChange={(v) => set('volL', v)} aria-label="Volume transféré en litres" data-pc-transfert-vol="" /></Field>
-        {pcCatNorm(f.cat).nature === 'flacons' ? <Field label="Flacons (facultatif)" champ="nb"><TI value={f.nb} onChange={(v) => set('nb', v)} inputMode="numeric" aria-label="Nombre de flacons transférés" /></Field> : null}
+        {pcCatNorm(f.cat).nature === 'flacons' ? <Field label="Flacons (facultatif)" champ="nb"><NI entier value={f.nb} onChange={(v) => set('nb', v)} aria-label="Nombre de flacons transférés" /></Field> : null}
         <Field label="Motif (facultatif)" champ="motif"><TI value={f.motif} onChange={(v) => set('motif', v)} aria-label="Motif du transfert" /></Field>
         <Field label="Pièce (contrat, facture…)" champ="piece"><TI value={f.piece} onChange={(v) => set('piece', v)} aria-label="Pièce du transfert" /></Field>
       </div>
@@ -138,12 +138,12 @@ function PcMouvForm({ id, preset, onClose }) {
       <PcCatChamps value={f.cat} onChange={(v) => set('cat', v)} prefixe="cat" titre={deux ? 'Catégorie cédée' : 'Catégorie de vin'} />
       <div className="grid2">
         <Field label={f.type === 'ajustement' ? 'Volume (L, négatif pour diminuer)' : 'Volume (L)'} champ="volL" help={solde != null ? `Solde du compte à cette date : ${fmtL(solde)}.` : ''}><NI value={f.volL} onChange={(v) => set('volL', v)} aria-label="Volume en litres" data-pc-mouv-vol="" /></Field>
-        {pcCatNorm(f.cat).nature === 'flacons' ? <Field label="Flacons (facultatif)" champ="nb"><TI value={f.nb} onChange={(v) => set('nb', v)} inputMode="numeric" aria-label="Nombre de flacons" /></Field> : null}
+        {pcCatNorm(f.cat).nature === 'flacons' ? <Field label="Flacons (facultatif)" champ="nb"><NI entier value={f.nb} onChange={(v) => set('nb', v)} aria-label="Nombre de flacons" /></Field> : null}
       </div>
       {deux ? <>
         <PcCatChamps value={f.versCat} onChange={(v) => set('versCat', v)} prefixe="versCat" titre="Catégorie reçue" />
         <div className="grid2"><Field label="Volume reçu (L)" champ="versVolL"><NI value={f.versVolL} onChange={(v) => set('versVolL', v)} aria-label="Volume reçu en litres" data-pc-mouv-vers-vol="" /></Field>
-          {pcCatNorm(f.versCat).nature === 'flacons' ? <Field label="Flacons reçus (facultatif)" champ="versNb"><TI value={f.versNb} onChange={(v) => set('versNb', v)} inputMode="numeric" aria-label="Flacons reçus" /></Field> : null}</div>
+          {pcCatNorm(f.versCat).nature === 'flacons' ? <Field label="Flacons reçus (facultatif)" champ="versNb"><NI entier value={f.versNb} onChange={(v) => set('versNb', v)} aria-label="Flacons reçus" /></Field> : null}</div>
       </> : null}
       <div className="grid2">
         <Field label={f.type === 'ajustement' ? 'Motif' : 'Motif (facultatif)'} champ="motif"><TI value={f.motif} onChange={(v) => set('motif', v)} aria-label="Motif" data-pc-mouv-motif="" /></Field>

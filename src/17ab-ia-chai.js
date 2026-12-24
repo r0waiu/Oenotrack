@@ -50,7 +50,7 @@ const IA_SAISIE_SCHEMA = {
     destination: { type: 'string', nullable: true, maxLength: 12 },
     sources: { type: 'array', toutOuRien: true, maxItems: 12, items: { type: 'object', required: ['contenant'], properties: { contenant: { type: 'string', maxLength: 12 }, volumeL: { type: 'number', nullable: true, minimum: 0, unite: 'L' } } } },
     volumeL: { type: 'number', nullable: true, minimum: 0, unite: 'L' },
-    produits: { type: 'array', maxItems: 8, items: { type: 'object', required: ['produit'], properties: { produit: { type: 'string', maxLength: 12 }, dose: { type: 'number', nullable: true, minimum: 0 }, uniteDose: { type: 'string', nullable: true, enum: IA_SAISIE_UNITES_DOSE }, doseDe: { type: 'string', nullable: true, enum: ['produit', 'so2'] }, quantite: { type: 'number', nullable: true, minimum: 0 }, unite: { type: 'string', nullable: true, enum: IA_SAISIE_UNITES_QTE } } } },
+    produits: { type: 'array', maxItems: 8, items: { type: 'object', required: ['produit'], properties: { produit: { type: 'string', maxLength: 12 }, dose: { type: 'number', nullable: true, minimum: 0, uniteDe: 'uniteDose' }, uniteDose: { type: 'string', nullable: true, enum: IA_SAISIE_UNITES_DOSE }, doseDe: { type: 'string', nullable: true, enum: ['produit', 'so2'] }, quantite: { type: 'number', nullable: true, minimum: 0, uniteDe: 'unite' }, unite: { type: 'string', nullable: true, enum: IA_SAISIE_UNITES_QTE } } } },
     densite: { type: 'number', nullable: true, minimum: 0 },
     temperature: { type: 'number', nullable: true, minimum: -20, maximum: 80, unite: '°C' },
     notes: { type: 'string', nullable: true, maxLength: 300 },

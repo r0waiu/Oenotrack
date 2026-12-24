@@ -24,7 +24,7 @@ function TirageCalculateur({ onPreparer }) {
     {mode === 'vin' ? <Field label="Vin de base disponible (hL)"><VI value={vinL} onChange={setVinL} aria-label="Vin de base disponible" /></Field> : (
       <div className="grid gap-2">{formats.map((x, i) => (<div key={i} className="flex flex-wrap items-end gap-2">
         <Field label="Format"><SI plain value={x.format} onChange={(v) => setFormats(formats.map((y, k) => (k === i ? { ...y, format: v } : y)))} options={TIRAGE_FORMATS.filter((t) => !t.mise).map((t) => ({ value: t.id, label: t.label }))} aria-label="Format" /></Field>
-        <Field label="Cols"><NI value={x.nb} onChange={(v) => setFormats(formats.map((y, k) => (k === i ? { ...y, nb: v } : y)))} aria-label={`Cols ${i + 1}`} /></Field>
+        <Field label="Cols"><NI entier value={x.nb} onChange={(v) => setFormats(formats.map((y, k) => (k === i ? { ...y, nb: v } : y)))} aria-label={`Cols ${i + 1}`} /></Field>
         {formats.length > 1 ? <Btn size="sm" kind="ghost" onClick={() => setFormats(formats.filter((y, k) => k !== i))} aria-label="Retirer le format">✕</Btn> : null}</div>))}
         <div><Btn size="sm" onClick={() => setFormats([...formats, { format: 'magnum', nb: '' }])}>＋ Format</Btn></div></div>)}
     <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))' }}>
@@ -60,7 +60,7 @@ function LevainPlanEditeur({ plan, onSave, lect }) {
       <Field label="Alimentation (%)"><NI value={(sur.propagation || {}).alimPct ?? ''} onChange={(v) => setSur({ ...sur, propagation: { ...(sur.propagation || {}), alimPct: v } })} placeholder="profil" aria-label="Alimentation du plan" /></Field>
     </div>
     <div className="lbl">Jours de tirage prévus</div>
-    {J.map((x, i) => <div key={i} className="flex flex-wrap items-end gap-2"><Field label="Date"><DI value={x.date} onChange={(v) => set(i, { date: v })} aria-label={`Date du jour ${i + 1}`} /></Field><Field label="Cols (75 cL)"><NI value={x.cols} onChange={(v) => set(i, { cols: v })} aria-label={`Cols du jour ${i + 1}`} /></Field>{lect ? null : <Btn size="sm" kind="ghost" onClick={() => setJ(J.filter((y, k) => k !== i))} aria-label="Retirer le jour">✕</Btn>}</div>)}
+    {J.map((x, i) => <div key={i} className="flex flex-wrap items-end gap-2"><Field label="Date"><DI value={x.date} onChange={(v) => set(i, { date: v })} aria-label={`Date du jour ${i + 1}`} /></Field><Field label="Cols (75 cL)"><NI entier value={x.cols} onChange={(v) => set(i, { cols: v })} aria-label={`Cols du jour ${i + 1}`} /></Field>{lect ? null : <Btn size="sm" kind="ghost" onClick={() => setJ(J.filter((y, k) => k !== i))} aria-label="Retirer le jour">✕</Btn>}</div>)}
     {lect ? null : <div className="flex flex-wrap gap-2"><Btn size="sm" onClick={() => setJ([...J, { date: J.length ? addDays(J[J.length - 1].date, 1) : todayISO(), cols: J.length ? J[J.length - 1].cols : '' }])}>＋ Jour</Btn>
       <Btn size="sm" kind="primary" onClick={() => onSave({ mixTotalL: hasNum(mix) ? num(mix) : null, jours: J.filter((x) => isoOK(x.date) && num(x.cols) > 0).map((x) => ({ date: x.date, cols: num(x.cols) })), sur })}>Enregistrer le plan</Btn></div>}
   </div>);
