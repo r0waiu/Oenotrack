@@ -157,7 +157,7 @@ function TfDrmSec() {
       <span className="block" data-tf-drm-client={g.client}><Check checked={g.client === 'temporaires'} disabled={lectP} onChange={(v) => regler({ client: v ? 'temporaires' : 'inchange' })} label="Aussi pour le vin de vos clients (aucun texte lu ne le précise)" /></span></div>
     <details className="mt-2" data-tf-drm-postes=""><summary>Poste de la DRM par prestation</summary><div className="mt-2 grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))' }}>{TF_PRESTATIONS.map((p) => <Field key={p.id} label={p.label}><SI plain disabled={lectP} value={g.postes[p.id]} onChange={(v) => regler({ postes: { [p.id]: v } })} options={[...TF_CLES, TF_AUCUN].map((k) => ({ value: k, label: nom(k) }))} aria-label={`Poste : ${p.label}`} /></Field>)}</div></details>
     {L.length ? <div className="mt-3"><Tbl id="travail-facon-drm" dates={(x) => x.date} periodeDefaut="tout" rows={L.map((x) => ({ ...x, id: `${x.kind}:${x.id}` }))} cols={[{ h: 'Date', r: (x) => <span className="num whitespace-nowrap">{fmtDate(x.date)}</span> }, { h: 'Dossier', r: (x) => <span translate="no">{x.numero}</span> }, { h: 'Sens', r: (x) => (x.sens === 'S' ? 'Sortie temporaire' : 'Retour, entrée') }, { h: 'Poste', r: (x) => nom(x.poste) }, { h: 'Quantité', r: (x) => <TfQte q={x} /> },
-      { h: 'Dans la DRM', r: (x) => (x.compte ? <span data-tf-drm-ligne="oui"><Chip tone="ok">Reprise</Chip></span> : <span className="text-sm" data-tf-drm-ligne={x.raison}>{TF_RAISONS[x.raison]}</span>) }]} /></div> : <p className="help mt-3">Aucune saisie reliée à un dossier.</p>}
+      { h: 'Dans la DRM', r: (x) => (x.compte ? <span data-tf-drm-ligne="oui"><Chip tone="ok">Reprise dans la DRM</Chip></span> : <span className="text-sm" data-tf-drm-ligne={x.raison}>{TF_RAISONS[x.raison]}</span>) }]} /></div> : <p className="help mt-3">Aucune saisie reliée à un dossier.</p>}
   </Sec>);
 }
 
@@ -177,7 +177,7 @@ function TfReleveSheet({ id, partenaireId, onClose }) {
     </div></Sheet>);
 }
 function TfRapportDossier({ x }) {
-  const { db, R } = useApp(); const { d, bilan: b } = x; const legs = [['aller', 'Envoi'], ['retour', 'Retour']]; const lg = (l) => { const lot = l.lotId ? (db.lots || []).find((y) => y.id === l.lotId) : null; return [lot && lot.code, l.designation].filter(Boolean).join(' — '); };
+  const { db, R } = useApp(); const { d, bilan: b } = x; const legs = [['aller', 'À l’envoi'], ['retour', 'Au retour']]; const lg = (l) => { const lot = l.lotId ? (db.lots || []).find((y) => y.id === l.lotId) : null; return [lot && lot.code, l.designation].filter(Boolean).join(' — '); };
   const M = legs.flatMap(([leg, nom]) => [...tfRefs(db, d, leg).filter((r) => r.src).map((r) => ({ k: r.id, nom, date: r.src.date, quoi: r.kind === 'hab' ? 'Mise en carton' : opNom(r.src), q: tfRefQuantite(db, R, r.kind, r.src) })), ...(leg === 'retour' ? (d.retours || []).map((r) => ({ k: r.id, nom, date: r.date, quoi: 'Noté à la main', q: { volL: num(r.volL), nb: num(r.nb), kg: 0 } })) : [])]);
   return (<section className="rpt-section rpt-item" data-tf-rapport-dossier={d.id}><h3 className="font-semibold"><span translate="no">{d.numero} · {(x.partenaire || {}).nom || '?'}</span></h3>
     <p className="text-sm"><span>{tfSensLabel(d.sens)}</span>{' · '}<TfPrestations d={d} />{' · '}<span>{TF_ETATS[x.etat.id][0]}</span></p>
