@@ -519,6 +519,7 @@ function ContSheet({ id, onClose, onBack, backLabel, onCloseAll }) {
       footer={<><Btn kind="danger" onClick={del} className="mr-auto">Supprimer</Btn><Btn onClick={() => setEtiq(true)} title="Étiquette QR de ce contenant (fiche ouverte d’un scan)">🏷 Étiquette QR</Btn><Btn onClick={() => openReport({ kind: 'cont', ids: [id] })}>🖨 Rapport…</Btn><Btn onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); openMenu(id, r.left, r.top - 8, true); }}>Opérations ▾</Btn><Btn onClick={() => act((d) => contSave(d, { ...c, statut: c.statut === 'archive' ? 'actif' : 'archive' }, id), c.statut === 'archive' ? 'Contenant réactivé.' : 'Contenant archivé.')}>{c.statut === 'archive' ? 'Réactiver' : 'Archiver'}</Btn><Btn kind="primary" onClick={() => editCont(id)}>Modifier</Btn></>}>
       {c.statut !== 'archive' && !contEstCadre(db, c) ? <IaSaisieContenant contId={id} /> : null}
       <CadreFicheBloc c={c} />
+      <LiesCuveBloc contId={id} />{/* 0.170.0-alpha.1 */}
       <div className="mb-5 flex flex-wrap items-center gap-5">
         <ContainerGlyph db={db} R={R} c={c} width={Math.max(96, tileSize(db, c).sw)} />
         <dl className="kv"><dt>Contenu</dt><dd className="num">{fmtL(vol)} / {fmtL(c.volMax)} ({pct(vol / c.volMax)})</dd><dt>Statut</dt><dd>{c.statut === 'archive' ? 'Archivé' : 'Actif'}</dd>

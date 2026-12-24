@@ -192,6 +192,7 @@ function OpActions({ r, onEdit, onDel }) {
         {!nDocs ? <MenuItem ic="📎" onClick={() => { fermer(); openDocs({ type: 'op', id: op.id }, 'op', titre); }} aria-label={`Documents — ${titre}`}>Joindre des documents</MenuItem> : null}
         {fiche ? <MenuItem ic="🖨" onClick={() => { fermer(); openFiche([{ kind: 'op', id: op.id }]); }} aria-label="Fiche d’enregistrement" title="Fiche d’enregistrement à imprimer">Fiche d’enregistrement</MenuItem> : null}
         <TitreMenuOp op={op} fermer={fermer} />
+        <DistBonMenuItem op={op} fermer={fermer} />{/* 0.170.0-alpha.1 */}
         {suppr ? <MenuItem ic="🗑" tone="bad" onClick={() => { fermer(); onDel(); }} aria-label="Supprimer l’opération">Supprimer…</MenuItem> : null}
       </>)}</MenuDeroulant> : null}
     </div>
