@@ -2,6 +2,13 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.172.0-alpha.1 — 24/12/2026
+
+- Produits d’hygiène : « ＋ Réception… » enregistre une livraison (bon, lots, dates « à utiliser avant le »). Le stock baisse avec les quantités du journal d’hygiène et se recale par un inventaire ; stock minimal, stock négatif et lots périmés sont signalés.
+- Rappel d’un lot : le n° de lot d’un produit d’hygiène ou de maintenance se cherche dans Traçabilité et dans la recherche de l’en-tête. Sa page donne les réceptions, les cuves, le matériel et les lieux concernés, et le vin passé ensuite.
+- Mode audit : les fiches d’enregistrement imprimées pendant la période font partie des pièces à communiquer, avec les réceptions et le stock des produits d’hygiène.
+- Ajouts d’intrants et relevés : « Équipements utilisés » (replié). Un champ ajouté à un formulaire peut être de type « Équipement (parc) ».
+
 ## 0.171.0-alpha.1 — 24/12/2026
 
 - Le « Rapport de contenants » rejoint le rapport de traçabilité : ce que contient une cuve, d’où vient ce vin, les lots qui y sont passés, ses opérations, ses analyses et son hygiène, avec impression, PDF, tableur et pièce d’audit.
