@@ -34,7 +34,7 @@ function CaPrixLignesChamps({ f, set }) {
     {L.map((x, i) => <div key={x.cle || i} className="grid gap-2 rounded-md border border-line p-2" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))' }} data-ca-prix-ligne={i}>
       <Field label="Cru" champ={`prixLignes.${i}.cruId`}><CruSelect value={x.cruId} onChange={(v) => maj(i, { cruId: v })} allowAdd={false} placeholder="Tous les crus" /></Field>
       <Field label="Cépage"><SI plain value={x.cepageId} onChange={(v) => maj(i, { cepageId: v })} options={[{ value: '', label: 'Tous les cépages' }, ...(db.lists.cepages || []).filter((c) => !c.masque || c.id === x.cepageId).map((c) => ({ value: c.id, label: c.label, donnee: true }))]} aria-label={`Cépage du prix ${i + 1}`} data-ca-prix-ligne-cepage={i} /></Field>
-      <Field label={u ? `Prix (€ par ${u})` : 'Prix (€)'} champ={`prixLignes.${i}.valeur`}><NI value={x.valeur} onChange={(v) => maj(i, { valeur: v })} aria-label={`Prix ${i + 1}`} data-ca-prix-ligne-valeur={i} /></Field>
+      <Field label={u ? `Prix (€ par ${u})` : 'Prix (€)'} champ={`prixLignes.${i}.valeur`}><NI value={x.valeur} onChange={(v) => maj(i, { valeur: v })} aria-label={`Prix de la ligne ${i + 1}`} data-ca-prix-ligne-valeur={i} /></Field>
       <div className="self-end"><Btn size="sm" kind="ghost" onClick={() => set('prixLignes', L.filter((_, j) => j !== i))} aria-label={`Retirer le prix ${i + 1}`} data-ca-prix-ligne-retirer={i}>✕</Btn></div>
     </div>)}
     <Btn size="sm" onClick={() => set('prixLignes', [...L, { cle: `n${Date.now()}${L.length}`, cruId: '', cepageId: '', valeur: '' }])} data-ca-prix-ligne-ajouter="">＋ Prix d’un cru ou d’un cépage</Btn>
@@ -65,8 +65,9 @@ async function caExportExcel(db, annee, o, toast) {
 function CaExportSheet({ annee, onClose }) {
   const { db, toast } = useApp(); const [prix, setPrix] = useState(true); const F = useMemo(() => caExportFeuilles(db, annee, { prix }), [db, annee, prix]); const vend = uniq(caRattachement(db, annee).contrats.map((c) => c.partenaireId)).map((id) => (db.apporteurs || []).find((a) => a && a.id === id)).filter((a) => a && !a.siret);
   const exporter = async () => { if (await caExportExcel(db, annee, { prix }, toast)) onClose(); };
-  return (<Sheet title={`Exporter les contrats — vendanges ${annee}`} sub={CA_EXPORT_MENTION} onClose={onClose} footer={<><Btn onClick={onClose}>Fermer</Btn><Btn kind="primary" onClick={exporter} data-ca-export-ok="">⬇ Exporter (Excel)</Btn></>}>
+  return (<Sheet title={`Exporter les contrats — vendanges ${annee}`} onClose={onClose} footer={<><Btn onClick={onClose}>Fermer</Btn><Btn kind="primary" onClick={exporter} data-ca-export-ok="">⬇ Exporter (Excel)</Btn></>}>
     <div className="space-y-3" data-ca-export={F.length}>
+      <Notice tone="info">{CA_EXPORT_MENTION}</Notice>
       <span data-ca-export-prix=""><Check checked={prix} onChange={setPrix} label="Avec les prix, les échéances et les montants" /></span>
       <ul className="text-sm">{F.map((x) => <li key={x.nom}><span>{x.nom}</span></li>)}</ul>
       {vend.length ? <p className="help" data-ca-export-siret={vend.length}><span>{`${vend.length} vendeur(s) sans SIRET : complétez leur fiche (Paramètres › Partenaires).`}</span></p> : null}
