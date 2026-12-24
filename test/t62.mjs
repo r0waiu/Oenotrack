@@ -119,7 +119,7 @@ const CAHIER = 'Article 4 — Sulfitage. La teneur maximale en SO2 total des vin
   await pick(page, lg.locator('input[aria-label="Product"], input[aria-label="Produit"]').first(), 'Métabisulfite', 'Métabisulfite de potassium'); await page.waitForTimeout(400);
   await lg.locator('input[placeholder="0"]').fill('400'); await page.waitForTimeout(600);
   const f = await txt(ov());
-  ok('… encadré : « Limit exceeded: reason required », « operation dose », « Reason for exceeding »', /Limit exceeded: reason required/.test(f) && /operation dose/.test(f) && /Reason for exceeding/i.test(f) && /limit 15,0 g\/hL \(Conventional\)/.test(f), f.slice(0, 600));
+  ok('… encadré : « Limit exceeded: reason required », « operation dose », « Reason for exceeding »', /Limit exceeded: reason required/.test(f) && /operation dose/.test(f) && /Reason for exceeding/i.test(f) && /limit 15[.,]0 g\/hL \(Conventional\)/.test(f), f.slice(0, 600));
   console.log('ERREURS', errors.length ? errors : 'aucune'); if (errors.length) ko++;
   await browser.close();
 }

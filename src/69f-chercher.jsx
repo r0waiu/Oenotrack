@@ -138,7 +138,7 @@ function CherStockSec() {
 }
 
 /* ---------- le champ unique ---------- */
-function ChercherTout({ demande, question, setQuestion, onOrigine, iaAppliquer }) {
+function ChercherTout({ demande, question, setQuestion, onOrigine }) {
   const { db, R, openOp, openRapportTrace } = useApp(); const [q, setQ] = useState(demande.q || ''); const [cible, setCible0] = useState(demande.cible || null); const [hab, setHab] = useState(null); const tel = useTel(); const champ = useRef(null);
   const saisie = (type, id) => { if (type === 'hab') { setHab(habDe(db, id)); return; } const o = (db.ops || []).find((x) => x.id === id); if (o) openOp(o.type, null, o.id); };
   const res = useMemo(() => (q.trim() ? traceChercher(db, R, q) : []), [db, R, q]); const plus = useMemo(() => cherPlus(db, q), [db, q]); const lotsP = useMemo(() => lotsProduitsChercher(db, q), [db, q]);
@@ -147,7 +147,6 @@ function ChercherTout({ demande, question, setQuestion, onOrigine, iaAppliquer }
   const poser = (id) => { setQuestion(id); if (id !== 'stock' && !cible && champ.current) champ.current.focus(); };
   const vide = !q.trim() && !cible; const nom = cible ? traceNomCible(db, R, cible, res) : ''; const docs = useDocumentsImprimables(q.trim().length > 2 ? q : '');
   const depart = () => (cible.type === 'fini' ? rtDepartFinis([`f:${cible.id}`]) : cible.type === 'hab' ? rtDepartFinis([`h:${cible.id}`]) : { type: 'lots', ids: ch.base });
-  const ia = iaActive(null, 'traceRecherche').pret;
   return (
     <div data-trace-etapes="">
       <div className="card mb-3 p-3">
@@ -162,7 +161,6 @@ function ChercherTout({ demande, question, setQuestion, onOrigine, iaAppliquer }
       </div>
       {vide || stock ? <div className={cx('chercher-questions mb-3', stock && 'reponse')} data-chercher-questions="">{CHER_QUESTIONS.map((x) => <button key={x.id} type="button" className={cx('chercher-question', question === x.id && 'on')} aria-pressed={question === x.id} onClick={() => poser(x.id)} data-chercher-question={x.id}><b>{x.titre}</b><span>{x.aide}</span></button>)}</div> : null}
       {vide && Q && !stock ? <p className="help mb-3" data-chercher-attente={Q.id}>Écrivez un repère dans le champ : la réponse s’affiche ici.</p> : null}
-      {ia && !cible ? <IaRechercheChamp onAppliquer={iaAppliquer} /> : null}
       {stock ? <CherStockSec /> : ch ? <div data-chercher-reponse={question || 'chaine'}>
         <div className="mb-3 flex flex-wrap items-center gap-2"><div className="trace-filtres" role="group" aria-label="Ce que vous voulez savoir" data-chercher-vues="">{[{ id: '', titre: 'Toute la chaîne' }, ...CHER_QUESTIONS.filter((x) => x.id !== 'stock')].map((x) => <button key={x.id} type="button" className={cx('trf', (question || '') === x.id && 'on')} aria-pressed={(question || '') === x.id} onClick={() => setQuestion(x.id)} data-chercher-vue={x.id || 'chaine'}>{x.id === 'origine' ? 'D’où vient-il ?' : x.id === 'suivi' ? 'Où est-il parti ?' : x.id === 'fait' ? 'Qu’a-t-on fait ?' : x.titre}</button>)}</div>
           {ch.base.length ? <Btn size="sm" onClick={() => openRapportTrace({ depart: depart() })} data-chercher-rapport="">🖨 Rapport complet…</Btn> : null}</div>
@@ -187,8 +185,9 @@ function ChercherVue({ demande }) {
   return (
     <div data-page-trace="chercher">
       <div className="trace-filtres trace-filtres-ligne mb-3" role="group" aria-label="Filtre de la recherche" data-trace-filtres="">{L.map((x) => <button key={x.id} type="button" className={cx('trf', filtre === x.id && 'on')} aria-pressed={filtre === x.id} title={x.aide} onClick={() => setFiltre(x.id)} data-trace-filtre={x.id}>{x.id === 'echelle' ? ECH.nom : x.label}</button>)}</div>
-      {filtre === 'tout' ? <ChercherTout key={rep.n} demande={rep} question={question} setQuestion={setQuestion} onOrigine={origine} iaAppliquer={iaAppliquer} /> : <>
-        {iaActive(null, 'traceRecherche').pret ? <IaRechercheChamp onAppliquer={iaAppliquer} /> : null}
+      {/* 0.198.0-alpha.1 : un seul champ pour les deux pages, sinon « ce que l'assistant a compris » disparaissait au changement de filtre */}
+      {iaActive(null, 'traceRecherche').pret ? <IaRechercheChamp onAppliquer={iaAppliquer} /> : null}
+      {filtre === 'tout' ? <ChercherTout key={rep.n} demande={rep} question={question} setQuestion={setQuestion} onOrigine={origine} /> : <>
         <TraceOrigine mode={filtre} sel={sel} onSel={setSel} />
         {filtre === 'intrant' && sel.prod && typeof RappelVue === 'function' ? <RappelVue produitId={sel.prod} arrivageId={sel.arrs[0] || ''} numLot={sel.arrs.length ? (db.arrivages.find((a) => a.id === sel.arrs[0]) || {}).numLot || '' : ''} /> : null}
       </>}

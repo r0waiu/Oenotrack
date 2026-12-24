@@ -142,12 +142,12 @@ const choisi = async (page, id) => ongletChoisi(page, id); // 0.76.0-alpha.1
   const INTERDITS = /Plus ancien tirage|Reprise de|mise sur pointes|Mouvements en cave|Afficher aussi|remuées|prêtes à dégorger|Nouveau dégorgement|Nouvel(le)? analyse|Nouveau (paramètre|modèle|tirage)|Paramètres & modèles|Exports CSV \/ Excel des registres|État des stocks|Préparations disponibles|lots? de tirage|Issu du lot|Utilisée pour|Liqueurs disponibles|Imprimer|Recherche|Rapport de lots|Choisir les|Toutes les étapes|Aucun|Aucune|Mixtion en cuve|se suivent|soldés?|\bdont\b|\bdes\b|\bavec\b|\bpour\b|\bdans\b|\bune\b/;
   // données (noms de produits, de lots, de partenaires, aperçu des registres) : jamais traduites, donc écartées
   const restes = (donnees) => page.evaluate(([src, d]) => { const re = new RegExp(src); const out = []; const w = document.createTreeWalker(document.querySelector('main'), NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) { const s = n.textContent.trim(); const el = n.parentElement; if (s.length > 2 && re.test(s) && !el.closest(`[translate=no],select,option,[data-trace-resultats] b${d ? `,${d}` : ''}`) && el.getBoundingClientRect().width) out.push(s.slice(0, 100)); } return [...new Set(out)]; }, [INTERDITS.source, donnees]);
-  const vues = [['tirage', /Prepare/], ['tirage', /Tirer|Tirage$|^🍾/], ['cave'], ['degorgement'], ['analyses'], ['registres', null, 'tbody'], ['trace'], ['trace', /Printable reports/]];
+  const vues = [['tirage', /Prepare/], ['tirage', /Tirer|Tirage$|^🍾/], ['cave'], ['degorgement'], ['analyses'], ['registres', null, 'tbody'], ['trace'], ['trace', 'documents']];
   for (const [tab, s, donnees] of vues) {
     await page.click(`#tab-${tab}`); await page.waitForTimeout(500);
-    if (s) { await page.locator('main [role=tablist]').first().locator('[role=tab]', { hasText: s }).first().click(); await page.waitForTimeout(500); }
+    if (s === 'documents') await tracabilite(page, 'documents'); else if (s) { await page.locator('main [role=tablist]').first().locator('[role=tab]', { hasText: s }).first().click(); await page.waitForTimeout(500); }
     const r = await restes(donnees);
-    ok(`U23 : ${tab}${s ? ` (${s.source})` : ''} en anglais — aucun texte français interdit`, r.length === 0, r);
+    ok(`U23 : ${tab}${s ? ` (${s.source || s})` : ''} en anglais — aucun texte français interdit`, r.length === 0, r);
   }
   await page.click('#tab-cave'); await page.waitForTimeout(400); let t = await txt(page.locator('main'));
   ok('… Cave : « Oldest tirage », « Cellar movements », « Also show closed lots », « riddled, ready to disgorge », « sur lattes » gardé', /Oldest tirage/i.test(t) && /Cellar movements/i.test(t) && /Also show closed lots/.test(t) && /riddled, ready to disgorge/i.test(t) && /sur lattes/.test(t), t.slice(0, 600));

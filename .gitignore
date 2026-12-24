@@ -13,3 +13,4 @@ __pycache__/
 test/anciennes/
 # copies de travail à part des agents
 .claude/worktrees/
+test/.moteur-partie-*
