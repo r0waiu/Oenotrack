@@ -234,7 +234,7 @@ const pcHL = (v) => Math.round(num(v)) / 100;
 function pcReleveFeuilles(db, R, pid, du, au) {
   const r = pcReleve(db, R, pid, du, au); if (!r) return [];
   const cat = (c) => pcCatTexte(db, c);
-  const tete = [['Relevé de compte'], ['Client', r.partenaire.nom], ['Période', `${r.du ? fmtDate(r.du) : 'depuis le début'} au ${fmtDate(r.au)}`], ['Pertes convenues (% par an)', r.taux], ['Mention', r.mention], []];
+  const tete = [['Relevé de compte'], ['Client', r.partenaire.nom], ...[['Statut', partenaireStatutLabel(r.partenaire)], ['SIRET', partenaireSiret(r.partenaire)], ['N° de TVA', partenaireTva(r.partenaire)]].filter((x) => x[1]), ['Période', `${r.du ? fmtDate(r.du) : 'depuis le début'} au ${fmtDate(r.au)}`], ['Pertes convenues (% par an)', r.taux], ['Mention', r.mention], []];
   const cats = [['Catégorie', 'Ouverture (hL)', 'Entrées (hL)', 'Sorties (hL)', 'Clôture (hL)', 'Flacons à la clôture', 'Pertes convenues dues (hL)'],
     ...r.categories.map((c) => [cat(c.cat), pcHL(c.ouverture), pcHL(sum(c.mouvements.filter((x) => x.volL > 0), (x) => x.volL)), pcHL(-sum(c.mouvements.filter((x) => x.volL < 0), (x) => x.volL)), pcHL(c.cloture), c.nbCloture || '', pcHL(c.perte.volL)])];
   const mouv = [['Date', 'Mouvement', 'Catégorie', 'Volume (hL)', 'Flacons', 'Pièce', 'Motif', 'Saisie liée'],

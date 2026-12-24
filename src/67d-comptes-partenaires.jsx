@@ -184,6 +184,7 @@ function PcReleveRapport({ rel, refEl }) {
   const { db, R } = useApp(); const p = rel.partenaire;
   return (<div ref={refEl} className="report" data-pc-releve-rapport={p.id}>
     <ReportHead title={`Relevé du compte de ${p.nom}`} sub={`Du ${rel.du ? fmtDate(rel.du) : '—'} au ${fmtDate(rel.au)}`} />
+    <PartenaireIdents p={p} />{/* 0.185.0-alpha.1 */}
     <p className="text-sm"><span>{rel.taux ? `Pertes convenues : ${fmt(rel.taux, 2)} % par an.` : 'Sans taux de pertes convenu.'}</span></p>
     <p className="text-sm" data-pc-mention=""><b>{PC_MENTION}</b></p>
     {rel.categories.length ? rel.categories.map((c) => (<section key={c.cle} className="rpt-section" data-pc-releve-cat={c.cle}>

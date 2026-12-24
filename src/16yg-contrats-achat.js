@@ -130,9 +130,11 @@ function caControle(db, s) {
   const courtier = caTexte(x.courtierId, 40); if (courtier && !(db.apporteurs || []).some((a) => a.id === courtier)) return { msg: 'Courtier introuvable.', champ: 'courtierId' };
   const ro = caObjetNorm(db, x.objet); if (ro.msg) return ro;
   const rp = caPrixNorm(x.prix); if (rp.msg) return rp;
+  // 0.185.0-alpha.1 : prix par cru et par cépage (absent = gardé)
+  let pl = null; if (x.prixLignes !== undefined) { pl = caPrixLignesNorm(db, x.prixLignes, rp.prix); if (pl.msg) return pl; }
   return { contrat: { ...x, partenaireId: p.id, type, statut, campagneDebut: d.v, campagneFin: f.v, ...dates, parentId: parent, courtierId: courtier,
     numeroInterpro: caTexte(x.numeroInterpro, 60), centrePressurage: caTexte(x.centrePressurage, 120), tacite: !!x.tacite, preavis: caTexte(x.preavis, 200),
-    reserveProp: !!x.reserveProp, objet: ro.objet, prix: rp.prix, notes: caTexte(x.notes, 2000) } };
+    reserveProp: !!x.reserveProp, objet: ro.objet, prix: rp.prix, ...(pl ? { prixLignes: pl.lignes } : {}), notes: caTexte(x.notes, 2000) } };
 }
 function caSave(db, s, id, uid, maintenant) {
   const r = caControle(db, s); if (r.msg) return fail(r.msg, { champ: r.champ });
@@ -232,15 +234,18 @@ function caCorrespond(c, r) {
 // rattachement de toutes les réceptions de la campagne
 function caRattachement(db, a) {
   const C = caContrats(db).filter((c) => caCampagneDans(c, a)); const par = {}; C.forEach((c) => { par[c.id] = []; });
-  const hors = []; const sansContrat = [];
+  const hors = []; const sansContrat = []; const laisses = []; const M = caRattachesIndex(db); // 0.185.0-alpha.1 : choix à la main
   caReceptions(db, a).forEach((r) => {
     let best = null; let bs = -1;
     C.forEach((c) => { const s = caCorrespond(c, r); if (s != null && s > bs) { best = c; bs = s; } });
+    const m = M[caLivraisonCle(r)]; const cm = m && !m.aucun ? C.find((c) => c.id === m.contratId) : null; const y = m ? { ...r, manuel: { le: m.le, par: m.par }, calculId: best ? best.id : '' } : r;
+    if (m && m.aucun && C.some((c) => caRattachable(c, r))) { laisses.push(y); return; }
+    if (cm && caRattachable(cm, r)) { par[cm.id].push({ ...y, ecarts: caCorrespond(cm, r) == null ? caHorsEcarts(db, [cm], r) : [] }); return; }
     if (best) { par[best.id].push(r); return; }
     if (C.some((c) => c.partenaireId === r.partenaireId && ((c.objet || {}).produit) === r.produit)) hors.push({ ...r, ecarts: caHorsEcarts(db, C.filter((c) => c.partenaireId === r.partenaireId && c.objet.produit === r.produit), r) });
     else sansContrat.push(r);
   });
-  return { contrats: C, par, hors, sansContrat };
+  return { contrats: C, par, hors, sansContrat, laisses };
 }
 // écarts d'une livraison hors contrat : [{ k: cru | cepage | appellation | parcelle | revendication, v: noms }] (affichés par l'interface)
 function caHorsEcarts(db, C, r) {
@@ -268,7 +273,7 @@ function caSuivi(db, a, opts) {
     return { contrat: c, campagne: a, engage, unite: o.unite, suivi, recu, recuKg, recuHL, reste: suivi ? caRond(Math.max(0, engage - recu)) : null, depassement: suivi ? caRond(Math.max(0, recu - max)) : null,
       pct: suivi && engage > 0 ? recu / engage : null, min: caRond(min), max: caRond(max), tolerance: tol, etat, items, parCepage: parCle('cepageIds'), parCru: parCle('cruIds') };
   });
-  return { campagne: a, lignes, hors: R.hors, sansContrat: (opts && opts.sansContrat) ? R.sansContrat : undefined, alertes: caAlertes(db, lignes, R.hors) };
+  return { campagne: a, lignes, hors: R.hors, laisses: R.laisses, sansContrat: (opts && opts.sansContrat) ? R.sansContrat : undefined, alertes: caAlertes(db, lignes, R.hors) };
 }
 const CA_ETATS = { aucun: ['Rien reçu', ''], reste: ['Reste à livrer', 'info'], atteint: ['Engagement tenu', 'ok'], depasse: ['Au-delà de l’engagement', 'warn'], non_suivi: ['Non comparé (surface ou %)', ''] };
 function caAlertes(db, lignes, hors) {
@@ -293,6 +298,7 @@ function caContratAlertes(db, c) {
 const caPaiements = (c, a) => ((c && c.paiements && Array.isArray(c.paiements[a])) ? c.paiements[a] : []).filter((e) => e && e.id);
 // montant prévu d'une campagne d'après le prix fixe et le reçu (null s'il ne peut pas être calculé)
 function caMontant(c, l) {
+  if (caPrixLignes(c).length) { const d = caMontantDetail(c, l); return d ? d.montant : null; } // 0.185.0-alpha.1 : prix par cru et par cépage
   const p = (c && c.prix) || {}; if (!(p.mode === 'fixe' || p.mode === 'plancher') || p.valeur == null || !l) return null;
   if (p.unite === 'kg' && l.recuKg > 0) return caRond(p.valeur * l.recuKg);
   if (p.unite === 'hL' && l.recuHL > 0) return caRond(p.valeur * l.recuHL);

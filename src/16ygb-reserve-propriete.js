@@ -5,6 +5,8 @@
    - les échéances payées (contratsAchat[].paiements) : la réserve tombe quand toutes sont payées et font 100 % (ou le montant dû) ;
    - la composition des lots : part de chaque lot, sur lattes ou en flacons, qui vient de ces livraisons (pressurages, assemblages, réunions,
      ouillages, lies), au prorata des volumes réellement prélevés.
+   - 0.185.0-alpha.1 : le vin d'une liqueur ou d'un levain est suivi aussi (R.prepEntrees : ce qui est entré dans la préparation ; R.prepDans : ce
+     qui en est versé dans un lot ou dans des flacons dégorgés) ; ce qui reste de la préparation est compté avec le stock.
    Deux volumes sont donnés : « volume du contrat » (tout ce qui vient du vendeur) et « part non payée » (le même × ce qui reste à payer) ;
    ce que la clause permet vraiment se lit dans le contrat.
    - « Contrat payé » (rpContratPayer) règle la campagne en un geste : échéances non payées marquées payées, complément à 100 % ajouté ;
@@ -58,8 +60,21 @@ function rpPartsLot(db, R, O, lotId, memo) {
     if (o && o.type === 'entree_mout') { const l = moutLots(o).find((x) => x.lotId === lotId); if (l) m = rpMix(l.parts.map((p) => { const y = {}; ligneApporteurs(p.e, o).forEach((ap) => { const k = O.mouts[`${o.id}|${p.i}|${ap.id}`]; if (k) rpAdd(y, k, ap.part); }); return { m: y, w: p.vol }; })); }
     else { const V = (db.ops || []).filter((x) => x && x.type === 'reprise' && x.lotId === lotId && num(x.volL) > 0); m = rpMix(V.map((x) => ({ m: O.vins[x.id] ? { [O.vins[x.id]]: 1 } : {}, w: x.volL }))); }
   }
-  ((R.ouillages || {})[lotId] || []).forEach((x) => { if (x.lotId !== lotId && x.volL > 0) m = rpMix([{ m, w: Math.max(0, num(x.avantL)) }, { m: rpPartsLot(db, R, O, x.lotId, memo), w: x.volL }]); });
+  // ouillages, puis liqueurs et levains versés dans le lot (0.185.0-alpha.1), dans l'ordre des dates
+  const plus = [...((R.ouillages || {})[lotId] || []).filter((x) => x.lotId !== lotId), ...(R.prepDans || []).filter((x) => x.lotId === lotId)].filter((x) => x.volL > 0).sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  plus.forEach((x) => { m = rpMix([{ m, w: Math.max(0, num(x.avantL)) }, { m: x.prepId ? rpPartsPrep(db, R, O, x.prepId, memo) : rpPartsLot(db, R, O, x.lotId, memo), w: x.volL }]); });
   memo[lotId] = m; return m;
+}
+// part de chaque contrat dans une préparation : vins et préparations qui y sont entrés, rapportés à tout son volume (sucre, eau et levures compris)
+function rpPartsPrep(db, R, O, prepId, memo) {
+  const k = `prep:${prepId}`; if (memo[k]) return memo[k]; const p = (R.preps || {})[prepId]; memo[k] = {}; if (!p) return {};
+  const E = (R.prepEntrees || {})[prepId] || []; const v = sum(E, (x) => x.volL); const reste = Math.max(0, num(p.vol) - v);
+  memo[k] = rpMix([...E.map((x) => ({ m: x.prepId ? rpPartsPrep(db, R, O, x.prepId, memo) : rpPartsLot(db, R, O, x.lotId, memo), w: x.volL })), { m: {}, w: reste }]); return memo[k];
+}
+// part de chaque contrat dans un lot fini : flacons du lot de tirage et liqueur reçue au dégorgement
+function rpPartsFini(db, R, O, f, memo) {
+  let m = rpPartsLot(db, R, O, f.sourceLotId, memo);
+  (R.prepDans || []).filter((x) => x.finiId === f.id && x.volL > 0).forEach((x) => { m = rpMix([{ m, w: x.avantL }, { m: rpPartsPrep(db, R, O, x.prepId, memo), w: x.volL }]); }); return m;
 }
 /* ---------- « Contrat payé » : une campagne réglée en un geste ---------- */
 const rpSoldes = (c, a) => caPaiements(c, a).filter((e) => e.solde && typeof e.solde === 'object');
@@ -98,13 +113,14 @@ function rpEtat(db, R) {
   const c = RP_MEMO.get(R); if (c && c.db === db) return c.v;
   const L = rpLignes(db); const O = rpOrigines(L); const memo = {}; const par = {}; const parLot = {};
   if (L.some((x) => x.active)) {
-    const add = (e, lotId) => { if (!e || !(e.volL > PC_TOLERANCE_L)) return; const m = rpPartsLot(db, R, O, lotId, memo);
+    const add = (e, m) => { if (!e || !(e.volL > PC_TOLERANCE_L)) return;
       Object.keys(m).forEach((k) => { const x = L.find((y) => y.cle === k); if (!x || m[k] < 0.0005) return; const resL = pcRond(e.volL * m[k]); const y = { kind: e.kind, id: e.id, code: e.code, nature: e.cat.nature, volL: e.volL, nb: e.nb, part: m[k], resL, duL: pcRond(resL * x.reste) }; (par[k] = par[k] || []).push(y); (parLot[pcCibleCle(e)] = parLot[pcCibleCle(e)] || []).push({ ligne: x, ...y }); }); };
-    new Set([...Object.keys(pcVracParLot(R)), ...Object.keys((R && R.tir) || {}).filter((k) => num(R.tir[k].nb) > 0)]).forEach((id) => add(pcLotEtat(db, R, id), id));
-    ((db && db.lotsFinis) || []).forEach((f) => { if (f && f.id && f.sourceLotId) add(pcFiniEtat(db, R, f.id), f.sourceLotId); });
+    new Set([...Object.keys(pcVracParLot(R)), ...Object.keys((R && R.tir) || {}).filter((k) => num(R.tir[k].nb) > 0)]).forEach((id) => add(pcLotEtat(db, R, id), rpPartsLot(db, R, O, id, memo)));
+    ((db && db.lotsFinis) || []).forEach((f) => { if (f && f.id && f.sourceLotId) add(pcFiniEtat(db, R, f.id), rpPartsFini(db, R, O, f, memo)); });
+    Object.values((R && R.preps) || {}).forEach((p) => { if (p && p.remaining > PC_TOLERANCE_L) add({ kind: 'prep', id: p.id, code: p.code || '', cat: { nature: 'prep' }, volL: pcRond(p.remaining), nb: 0 }, rpPartsPrep(db, R, O, p.id, memo)); }); // 0.185.0-alpha.1
   }
   const lignes = L.map((x) => { const lots = (par[x.cle] || []).sort((a, b) => b.resL - a.resL);
-    // jamais plus que les moûts ou les vins livrés (alcool d'un mutage, liqueur ou levain ajoutés ensuite ne viennent pas du vendeur)
+    // jamais plus que les moûts ou les vins livrés (l'alcool d'un mutage ou le sucre d'une liqueur ne viennent pas du vendeur)
     const recu = num(x.ligne.recuHL) * 100; const enCaveL = pcRond(recu > 0 ? Math.min(recu, sum(lots, (y) => y.resL)) : sum(lots, (y) => y.resL)); return { ...x, lots, enCaveL, duL: pcRond(enCaveL * x.reste) }; });
   const v = { lignes, parLot }; RP_MEMO.set(R, { db, v }); return v;
 }
@@ -113,7 +129,11 @@ const rpDuLot = (db, R, kind, id) => (rpActif(db) ? rpEtat(db, R).parLot[`${kind
 const RP_OPS = ['assemblage', 'tirage', 'sortie', 'casse', 'degorgement'];
 function rpAlerteSaisie(db, R, type, s) {
   if (!RP_OPS.includes(type) || !rpActif(db)) return []; const x = s || {};
-  const T = opLotsVises(R, x).map((id) => ['lot', id]); if (x.finiId) T.push(['fini', x.finiId]); else if (x.sourceLotId) T.push(['lot', x.sourceLotId]);
+  const T = opLotsVises(R, x).map((id) => ['lot', id]); if (x.finiId) T.push(['fini', x.finiId]); else if (x.sourceLotId) T.push(['lot', x.sourceLotId]); (Array.isArray(x.prepUses) ? x.prepUses : []).forEach((u) => { if (u && u.prepId && num(u.volL) > 0) T.push(['prep', u.prepId]); });
   const m = new Map(); T.forEach(([k, id]) => rpDuLot(db, R, k, id).forEach((y) => { const z = m.get(y.ligne.cle) || { ligne: y.ligne, lots: [] }; if (!z.lots.some((l) => l.id === y.id)) z.lots.push(y); m.set(y.ligne.cle, z); }));
   return [...m.values()];
 }
+/* ---------- relevé remis au vendeur (0.185.0-alpha.1) ---------- */
+// réserves en cours ou levées d'un vendeur pour une campagne : [ligne de rpEtat]
+const rpDuVendeur = (db, R, pid, a) => (rpActif(db) ? rpEtat(db, R).lignes.filter((x) => x.contrat.partenaireId === pid && x.campagne === a) : []);
+const rpNature = (n) => (n === 'prep' ? 'Liqueur ou levain' : pcNatureLabel(n));
