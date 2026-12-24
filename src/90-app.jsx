@@ -510,7 +510,6 @@ function App() {
   }
   return (
     <Ctx.Provider value={ctx}>
-      <BlocageHote />
       {verrouille ? ReactDOM.createPortal(<div className="login-voile" data-verrou=""><EcranConnexion key={`verrou-${session.uid}`} verrou={session} onConnecte={connecter} onChanger={changerUtilisateur} onPresentation={revoirAccueil} />{toastMsg ? <ToastVue t={toastMsg} onFin={() => setToastMsg(null)} /> : null}</div>, document.body) : null}
       {uid && uSession.doitChanger ? <ChangerMdpSheet force onClose={() => {}} /> : null}
       <a className="saut-contenu" href="#contenu" onClick={(e) => { e.preventDefault(); const m = document.getElementById('contenu'); if (m) m.focus(); }}>Aller au contenu</a>
@@ -626,6 +625,7 @@ function App() {
       <SyncSheet />
       <DossierChoix />
       <SyncDepot />
+      <BlocageHote />
       {cfm ? <ConfirmDialog cfm={cfm} onClose={(v) => { const r = cfm.res; setCfm(null); r(v); }} /> : null}
       <IaApercuHote />
       {toastMsg ? <ToastVue t={toastMsg} onFin={() => setToastMsg(null)} /> : null}

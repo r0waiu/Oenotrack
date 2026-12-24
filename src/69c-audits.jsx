@@ -96,7 +96,7 @@ function AuditPiece({ piece, a, m, regs, imprime }) {
   if (piece === 'identite') { const e = db.entreprise || {}; const certifs = (db.docs || []).filter((d) => d && /certif|attest|habilit/i.test(`${d.cat || ''} ${d.nom || ''} ${d.titre || ''}`)); return (<div>
     <table className="tbl"><tbody>{[['Société', e.nom], ['Adresse', e.adresse], ['Identifiants officiels', entrepriseIdentTexte(db)], ['Sites', (db.sites || []).map((s) => s.nom).join(', ')]].filter((x) => x[1]).map(([k, v]) => <tr key={k}><th style={{ width: '30%' }}>{k}</th><td>{v}</td></tr>)}</tbody></table>
     <div className="lbl mt-3 mb-1">{`Certificats et attestations joints (${certifs.length})`}</div>
-    <RTable head={['Document', 'Catégorie', 'Date']} rows={certifs.map((d) => [docNom(d), d.cat || '', fmtDate(d.date || '')])} empty="Aucun certificat joint : ajoutez-les aux fiches (📎)." />
+    <RTable head={['Document', 'Catégorie', 'Date']} rows={certifs.map((d) => [docNom(d), d.cat ? docCatLabel((d.cible || {}).type, d.cat) : '', fmtDate(d.date || '')])} empty="Aucun certificat joint : ajoutez-les aux fiches (📎)." />
   </div>); }
   if (piece === 'bilan') { const B = bilanOf(db, { debut: a.debut, fin: a.fin, nom: '' }); return (<div>
     <RTable head={['Poste', 'Volume (hL)']} rows={bilanRows(db, B).map((r) => [r.label, fmtHL(r.v)])} />
