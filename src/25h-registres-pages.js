@@ -45,9 +45,8 @@ const REG_GROUPE_DEFAUT = {
 const regGroupe = (g) => (g && REG_GROUPES.some((x) => x.id === g.groupe) ? g.groupe : g && REG_GROUPE_DEFAUT.exiges.includes(g.id) ? 'exiges' : g && REG_GROUPE_DEFAUT.qualite.includes(g.id) ? 'qualite' : 'travail');
 const REG_COURTS = { operations: 'Journal des opérations', apports: 'Apports de raisins, moûts et vins', entrees_sorties: 'Entrées et sorties', intrants: 'Intrants et traitements', enrichissement: 'Enrichissement', lots: 'Lots et composition', transvasements: 'Transvasement', stocks: 'État des stocks', lotsfinis: 'Lots finis (dégorgements)', suivis: 'Densités et températures', stades: 'Stades des vins', intrants_fiches: 'Fiches techniques et FDS', stock_hygiene: 'Stock des produits d’hygiène', produits_hygiene: 'Produits d’hygiène', produits_maintenance: 'Produits de maintenance', replis: 'Replis de revendication', reserve_champagne: 'Réserve bloquée', pesees: 'Pesées', bilan: 'Bilan matière', bilan_liqueurs: 'Bilan des liqueurs', fiches: 'Fiches imprimées' };
 const regCourt = (g) => (g && (g.court || REG_COURTS[g.id])) || String((g && g.title) || '').replace(/ au \d.*$/, '');
-// registres douaniers et de comptabilité matières : expérimentaux (g.experimental, posé par le registre, l'emporte)
-const REG_DOUANIERS = ['entrees_sorties', 'sorties', 'enrichissement', 'stocks', 'bilan', 'bilan_liqueurs', 'mises', 'transvasements', 'reserve_champagne', 'declassements', 'replis'];
-const regExperimental = (g) => !!g && (g.experimental !== undefined ? !!g.experimental : REG_DOUANIERS.includes(g.id));
+// registres douaniers et de comptabilité matières : expérimentaux (REG_DOUANIERS de 25f, 0.187 ; g.experimental, posé par le registre, l'emporte)
+const regCarteExp = (g) => !!g && (g.experimental !== undefined ? !!g.experimental : regExperimental(g.id));
 // où saisir ce qui remplit un registre (état vide) : [module, sous-onglet, phrase]
 const REG_OU_SAISIR = {
   pesees: ['pressoir', 'pesees', 'Les pesées se saisissent au Pressoir.'], carnet: ['pressoir', 'marcs', 'Les marcs se saisissent au Pressoir.'], analyses: ['analyses', 'liste', 'Les analyses se saisissent dans Analyses.'],
@@ -140,7 +139,8 @@ function cherPlus(db, q) {
   add('apporteur', (db.apporteurs || []).filter((a) => a && (has(a.nom) || (a.numInterne && norm(a.numInterne) === t))).map((a) => ({ id: a.id, titre: a.nom, sous: a.commune || '' })));
   add('cru', (db.crus || []).filter((c) => c && has(c.nom) && (!c.masque || t.length > 3)).map((c) => ({ id: c.id, titre: c.nom, sous: eLabel(cruEchelle(db, c.id)) })));
   add('parcelle', (db.parcelles || []).filter((p) => p && (has(p.nom) || has(p.cadastre))).map((p) => ({ id: p.id, titre: p.nom, sous: ((db.crus || []).find((c) => c.id === p.cruId) || {}).nom || '' })));
-  add('echelle', ECHELLES.filter((e) => has(e.label)).map((e) => ({ id: e.id, titre: e.label, sous: '' })));
+  const sg = (x) => norm(String(x)).replace(/s(?= |$)/g, ''); // « grand cru » trouve « Grands Crus »
+  add('echelle', ECHELLES.filter((e) => sg(e.label).includes(sg(t))).map((e) => ({ id: e.id, titre: e.label, sous: '' })));
   return out;
 }
 const CHER_TYPES = { intrant: 'Intrants', apporteur: 'Partenaires', cru: 'Crus', parcelle: 'Parcelles', echelle: 'Échelle des crus' };

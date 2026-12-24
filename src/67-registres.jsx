@@ -117,15 +117,15 @@ function buildRegisters(db, R, { camp, scope, asOf, seul, P }) {
 const csvNum = (v) => (typeof v === 'number' ? String(v).replace('.', ',') : v);
 // 0.187.0-alpha.1 (T06) : m = { mentions, finCsv } — classeur : mentions au-dessus du tableau, totaux dessous ; CSV : première ligne = titres, mentions en fin de fichier seulement sur demande
 async function exportRegister(reg, fmtType, tag, toast, m) {
-  const base = `registre-${reg.id}-${tag}`;
-  if (fmtType === 'csv') { const r = await saveFile(`${base}.csv`, toCSV([reg.headers, ...reg.rows.map((row) => row.map(csvNum)), ...(m && m.finCsv ? [...regTotauxLignes(regTotaux(reg.id, reg.headers, reg.rows)).map((row) => row.map(csvNum)), [], ...regMentionsLignes(m.mentions(reg))] : [])]), 'text/csv;charset=utf-8'); return r.ok ? toast(`Export CSV : ${base}.csv`) : r.declined ? toast('Export annulé.') : toast(failMsg(r), 'bad'); }
+  const base = regNomFichier(reg.id, `registre-${reg.id}-${tag}`);
+  if (fmtType === 'csv') { const r = await saveFile(`${base}.csv`, toCSV([reg.headers, ...reg.rows.map((row) => row.map(csvNum)), ...(m && m.finCsv ? [...regTotauxLignes(regTotaux(reg.id, reg.headers, reg.rows)).map((row) => row.map(csvNum)), [], ...regMentionsLignes(m.mentions(reg), regExperimental(reg.id))] : [])]), 'text/csv;charset=utf-8'); return r.ok ? toast(`Export CSV : ${base}.csv`) : r.declined ? toast('Export annulé.') : toast(failMsg(r), 'bad'); }
   return exportWorkbook([reg], `${base}.xlsx`, toast, m);
 }
 async function exportWorkbook(regs, filename, toast, m) {
   try { await loadXlsx(); } catch (e) { /* message ci-dessous */ }
   if (!window.XLSX) { toast('Export Excel indisponible (bibliothèque non chargée, hors ligne ?). Utilisez l’export CSV, qui s’ouvre dans Excel.', 'bad'); return; }
   const wb = window.XLSX.utils.book_new(); const used = new Set();
-  regs.forEach((r) => { let n = r.title.replace(/[:\\/?*[\]]/g, ' ').slice(0, 28).trim() || r.id; while (used.has(n)) n += '_'; used.add(n); const ws = window.XLSX.utils.aoa_to_sheet([...(m && m.mentions ? [...regMentionsLignes(m.mentions(r)), []] : []), r.headers, ...r.rows, ...regTotauxLignes(regTotaux(r.id, r.headers, r.rows))]); ws['!cols'] = r.headers.map((h, i) => ({ wch: clamp(Math.max(String(h).length, ...r.rows.slice(0, 60).map((x) => String(x[i] ?? '').length)) + 2, 10, 50) })); window.XLSX.utils.book_append_sheet(wb, ws, n); });
+  regs.forEach((r) => { let n = r.title.replace(/[:\\/?*[\]]/g, ' ').slice(0, 28).trim() || r.id; while (used.has(n)) n += '_'; used.add(n); const ws = window.XLSX.utils.aoa_to_sheet([...(m && m.mentions ? [...regMentionsLignes(m.mentions(r), regExperimental(r.id)), []] : []), r.headers, ...r.rows, ...regTotauxLignes(regTotaux(r.id, r.headers, r.rows))]); ws['!cols'] = r.headers.map((h, i) => ({ wch: clamp(Math.max(String(h).length, ...r.rows.slice(0, 60).map((x) => String(x[i] ?? '').length)) + 2, 10, 50) })); window.XLSX.utils.book_append_sheet(wb, ws, n); });
   const buf = window.XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
   const r = await saveFile(filename, buf, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); r.ok ? toast(`Export Excel : ${filename}`) : r.declined ? toast('Export annulé.') : toast(failMsg(r), 'bad');
 }
@@ -152,7 +152,7 @@ function useRegistresNombres(db, R, camp, P, asOf, regs, actif) { // 0.188.0-alp
 /* 0.188.0-alpha.1 : cartes groupées (à présenter, qualité et sécurité, listes de travail) avec leur état, puis le registre choisi en pleine
    largeur avec un retour (67j-registres-pages.jsx). ouvert = identifiant du registre, '' = les cartes ; onOuvrir(id | '') */
 function RegistresView({ ouvert, onOuvrir }) {
-  const { db: dbT, R: RT, camp, toast, uid } = useApp();
+  const tel1 = useTel(); const { db: dbT, R: RT, camp, toast, uid } = useApp();
   // 0.143.0-alpha.1 : période commune (remplace « Campagne / Toutes ») ; colonnes, tri et filtres de l'aperçu repris par les exports
   const Tp = useTableau('registres', [], { dates: true }); const P = Tp.P; const [asOf, setAsOf] = useState(todayISO());
   // 0.173.0-alpha.1 : « Situation au » vaut pour tous les registres (lignes jusqu'à cette date, volumes, stades, restants et stocks de ce jour)
@@ -184,15 +184,17 @@ function RegistresView({ ouvert, onOuvrir }) {
   const O = regOuSaisir(reg.id);
   return (
     <div data-col-figee="" data-registre-ouvert={reg.id}>
-      <RegRetour onRetour={() => onOuvrir('')} titre={reg.title} experimental={regExperimental(reg)}>
+      <RegRetour onRetour={() => onOuvrir('')} titre={reg.title} experimental={regCarteExp(reg)}>
         <Btn onClick={() => exportRegister(regVu(), 'csv', tagS, toast, M)}>⬇ Exporter (CSV)</Btn><Btn onClick={() => exportRegister(regVu(), 'xlsx', tagS, toast, M)}>⬇ Exporter (Excel)</Btn><Btn onClick={imprimer} disabled={!reg.rows.length} data-registre-imprimer="">🖨 Imprimer / PDF</Btn></RegRetour>
       <p className="reg-desc mb-2 text-sm text-ink2">{reg.desc}</p>
+      {!tel1 && regExperimental(reg.id) ? <DocExpBandeau id={REG_EXP_ID} /> : null}{/* au téléphone : sous le tableau, le registre d’abord */}
       <RepliTel titre="Période et date" className="mb-3" ouvert={!reg.rows.length}><div className="mb-3 flex flex-wrap items-end gap-3">{periode}</div></RepliTel>
       {passee}
       {!reg.rows.length ? <VideAction data={`registre-${reg.id}`} titre="Aucune ligne pour cette période." texte={O.texte} /> : reg.vue === 'compte' && typeof RegistreCompte === 'function' ? <RegistreCompte reg={reg} periode={P} /> : <RegistreTableau key={reg.id} reg={reg} onVus={(x) => { vusRef.current = { id: reg.id, ...x }; }} />}
       {!reg.rows.length ? <RegAllerSaisir ou={O} /> : <div className="mt-2 text-sm" data-registre-fin-csv=""><Check checked={finCsv} onChange={setFinCsv} label="Ajouter les totaux et les mentions à la fin du fichier CSV" /></div>}
+      {tel1 && regExperimental(reg.id) ? <div className="mt-3"><DocExpBandeau id={REG_EXP_ID} /></div> : null}
       <p className="help mt-2" data-registres-mention="">{REG_MENTION}</p>
-      <Aide id="registres-exports" titre="ℹ Exports CSV / Excel des registres" resume="Aperçu de chaque registre, puis impression, PDF ou export en CSV et en Excel."><span>Un clic sur le titre d’une colonne la trie, la filtre ou la masque : l’export et l’impression reprennent les colonnes, l’ordre, le tri et les filtres de l’aperçu. Le fichier CSV (séparateur « ; ») s’ouvre dans Excel ; le classeur Excel porte les mentions en tête. Aucun format officiel n’est imposé.</span></Aide>
+      <Aide id="registres-exports" titre="ℹ Exports CSV / Excel des registres" resume="Aperçu de chaque registre, puis impression, PDF ou export en CSV et en Excel."><span>Un clic sur le titre d’une colonne la trie, la filtre ou la masque : l’export et l’impression reprennent les colonnes, l’ordre, le tri et les filtres de l’aperçu. Le fichier CSV (séparateur « ; ») s’ouvre dans Excel ; le classeur Excel porte les mentions en tête.</span></Aide>
       {feuille ? <RegistreFeuille {...feuille} onClose={() => setFeuille(null)} /> : null}
     </div>
   );
@@ -218,6 +220,7 @@ function BilanView() {
   const imprimer = () => setFeuille({ nom: `bilan-${c.nom || c.debut}${c.arrete ? `-au-${c.arrete}` : ''}`, titre: 'Bilan matière', mentions: regMentions(db, { titre: 'Bilan matière', P: { du: c.debut, au: c.fin, nom: c0.nom } }), tables: bilanTables(db, c, B) });
   return (
     <div>
+      <DocExpBandeau id={REG_EXP_ID} />
       <div className="mb-3 flex flex-wrap items-end gap-3"><Field label="Campagne" className="w-56"><SI value={c.id} onChange={(v) => { setCid(v); setArret(''); }} options={db.campagnes.map((x) => ({ value: x.id, label: `${x.nom}${x.figee ? ' 🔒' : ''}` }))} /></Field><Field label="Arrêté au (facultatif)" className="min-w-44"><span data-bilan-arrete={c.arrete || ''}><DI value={arret} min={c0.debut} max={c0.fin} onChange={setArret} aria-label="Arrêté au (facultatif)" /></span></Field><span className="pb-2 text-sm text-ink2">du {fmtDate(c.debut)} au {fmtDate(c.fin)}</span><span className="ml-auto flex flex-wrap gap-2"><Btn onClick={() => exportRegister(brut, 'csv', c.nom || c.debut, toast)}>⬇ Exporter (CSV)</Btn><Btn onClick={() => exportRegister(brut, 'xlsx', c.nom || c.debut, toast)}>⬇ Exporter (Excel)</Btn><Btn onClick={imprimer} data-bilan-imprimer="">🖨 Imprimer / PDF</Btn></span></div>
       <p className="help mb-3" data-registres-mention="">{REG_MENTION}</p>{feuille ? <RegistreFeuille {...feuille} onClose={() => setFeuille(null)} /> : null}
       <div className="grid gap-4 lg:grid-cols-2">

@@ -6,7 +6,7 @@ const PuceExperimental = () => <span className="chip chip-warn" title="À vérif
 // retour vers les cartes ou la liste, titre et boutons de la page ouverte
 function RegRetour({ onRetour, titre, texte, experimental, children }) {
   return (<div className="mb-2 flex flex-wrap items-center gap-2" data-reg-entete=""><Btn size="sm" onClick={onRetour} data-reg-retour="">{texte || '‹ Tous les registres'}</Btn>
-    {titre ? <h3 className="min-w-0 text-xl font-semibold">{titre}</h3> : null}{experimental ? <PuceExperimental /> : null}{children ? <span className="ml-auto flex flex-wrap gap-2">{children}</span> : null}</div>);
+    {titre ? <h3 className="min-w-0 text-xl font-semibold">{titre}</h3> : null}{experimental ? <span data-doc-exp-chip={REG_EXP_ID}><PuceExperimental /></span> : null}{children ? <span className="ml-auto flex flex-wrap gap-2">{children}</span> : null}</div>);
 }
 function RegAllerSaisir({ ou }) {
   const { db, uid, setTab } = useApp(); if (!moduleActif(db, ou.tab) || !moduleAutorise(db, uid, ou.tab)) return null;
@@ -44,7 +44,7 @@ function RegCartes({ regs, etats, q, setQ, onOuvrir, options, question, avis }) 
       <div className="mb-3"><input className="inp" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Chercher un registre" aria-label="Chercher un registre" data-reg-recherche="" /></div>
       {avis}
       {G.map((g) => (<section key={g.id} className="mb-5" data-reg-groupe={g.id}><div className="mb-2 flex flex-wrap items-baseline gap-x-3 gap-y-1"><h3 className="sec-t text-lg font-semibold">{g.label}</h3><span className="text-sm text-ink2 reg-groupe-aide">{g.aide}</span></div>
-        <div className={cx('reg-cartes', g.id === 'travail' && 'reg-cartes-liste')}>{g.propres.map((x) => <RegCarte key={x.id} id={x.id} titre={x.titre} aide={x.aide} etat={null} onOuvrir={onOuvrir} />)}{g.regs.map((r) => <RegCarte key={r.id} id={r.id} titre={regCourt(r)} aide={r.aide || r.desc} etat={etats[r.id]} experimental={regExperimental(r)} onOuvrir={onOuvrir} />)}</div></section>))}
+        <div className={cx('reg-cartes', g.id === 'travail' && 'reg-cartes-liste')}>{g.propres.map((x) => <RegCarte key={x.id} id={x.id} titre={x.titre} aide={x.aide} etat={null} onOuvrir={onOuvrir} />)}{g.regs.map((r) => <RegCarte key={r.id} id={r.id} titre={regCourt(r)} aide={r.aide || r.desc} etat={etats[r.id]} experimental={regCarteExp(r)} onOuvrir={onOuvrir} />)}</div></section>))}
       {!G.length && !docs.length ? <Empty>Aucun registre ne correspond : essayez un autre mot.</Empty> : null}
       {docs.length ? <section className="mb-5" data-reg-documents={docs.length}><h3 className="sec-t mb-2 text-lg font-semibold">Autres documents à imprimer</h3><DocumentsListe L={docs.slice(0, 8)} compact /></section> : null}
       {mots ? null : <><RepliTel titre="Période et export de tous les registres" className="mb-4" data-reg-options="">{options}</RepliTel>{question}</>}
@@ -99,7 +99,7 @@ function TabRegistres() {
   useRetourCouche(!!vue, () => aller(page, '')); // « retour » du téléphone : du registre ou de la déclaration vers la liste
   const nRetard = useMemo(() => declEcheances(db, R).filter((x) => x.etat === 'retard').length, [db, R]);
   const reste = page === 'registres'
-    ? vue === 'bilan' ? <><RegRetour onRetour={() => aller('registres')} titre="Bilan matière" experimental={regExperimental({ id: 'bilan' })} /><BilanView /></> : vue === 'comptes' ? <><RegRetour onRetour={() => aller('registres')} titre="Vins de vos clients" /><ComptesVue /></> : vue === 'ecritures' && typeof EcrituresVue === 'function' ? <><RegRetour onRetour={() => aller('registres')} titre="Écritures et corrections" /><EcrituresVue /></>
+    ? vue === 'bilan' ? <><RegRetour onRetour={() => aller('registres')} titre="Bilan matière" experimental={regCarteExp({ id: 'bilan' })} /><BilanView /></> : vue === 'comptes' ? <><RegRetour onRetour={() => aller('registres')} titre="Vins de vos clients" /><ComptesVue /></> : vue === 'ecritures' && typeof EcrituresVue === 'function' ? <><RegRetour onRetour={() => aller('registres')} titre="Écritures et corrections" /><EcrituresVue /></>
       : <RegistresView ouvert={vue} onOuvrir={(id) => aller('registres', id)} />
     : !vue ? <DeclarationsVue onVue={(v) => aller('declarations', v)} />
       : <><RegRetour onRetour={() => aller('declarations')} texte="‹ Toutes les déclarations" />{vue === 'drm' ? <DrmView /> : vue === 'titres' ? <TitresVue /> : vue === 'recolte' ? <RecolteVue /> : vue === 'production' ? <ProductionVue /> : typeof DeclarationsAnnuellesVue === 'function' ? <DeclarationsAnnuellesVue quoi={vue.replace(/^decl:/, '')} /> : null}</>;

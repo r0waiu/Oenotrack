@@ -13,6 +13,12 @@
 const REG_STOCKS = { lattes: 'Flacons sur lattes', finis: 'Flacons finis' };
 // ce que sont ces registres, dit à l'écran et sur chaque impression (choix de l'exploitation : « outil de préparation, dit clairement »)
 const REG_MENTION = 'Œnotrack prépare vos registres : il ne remplace pas une comptabilité matières informatisée déclarée à la douane.';
+// registres qui servent à la douane : expérimentaux tant que l'approbation n'est pas dans le code (16yb, « registresDouaniers »)
+const REG_EXP_ID = 'registresDouaniers';
+const REG_DOUANIERS = ['entrees_sorties', 'sorties', 'apports', 'enrichissement', 'transvasements', 'mises', 'stocks', 'bilan', 'bilan_liqueurs', 'reserve_champagne'];
+const REG_MENTION_EXP = 'Document expérimental : à vérifier avant tout usage officiel.';
+const regExperimental = (id) => REG_DOUANIERS.includes(String(id || '').replace(/-.*$/, '')) && docExpEstExperimental(REG_EXP_ID);
+const regNomFichier = (id, nom) => (regExperimental(id) ? docExpNomFichier(REG_EXP_ID, nom) : nom);
 const regLot = (db, R, id) => ((R && R.lots && R.lots[id]) || lotById(db, id) || {}).code || '';
 const regPrep = (R, id) => ((R && R.preps && R.preps[id]) || {}).code || '';
 const regPartenaire = (db, id) => (id ? (((db.apporteurs || []).find((a) => a && a.id === id)) || {}).nom || '' : '');
