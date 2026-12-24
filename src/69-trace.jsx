@@ -1,7 +1,6 @@
-/* ============ ONGLET TRAÇABILITÉ : rappel de lot d'intrant, crus, apporteurs, échelle ; conformité réglementaire (0.40.0-alpha.1) ============
-   0.48.0-alpha.1 : une seule recherche filtrée par pastilles (Tout · Intrant · Cru · Parcelle · Partenaire ; anciens sous-onglets repris par
-   setTab('trace', id)), recherche reprise de l'en-tête (TRACE_RECHERCHE_DEMANDE), « Rapports imprimables » = sommaire de tous les documents.
-   0.49.0-alpha.1 : « Poser la question… » (IA12, recherche en langage courant, exécutée sur l'appareil). */
+/* ============ TRAÇABILITÉ : pages Chercher et Contrôles (0.188.0-alpha.1) ============
+   Chercher : 69f-chercher.jsx. Ici : conformité réglementaire (0.40), documents à imprimer (DOCS_IMPRIMABLES : tout nouveau document
+   imprimable y reçoit sa ligne ; 0.188 : une recherche au lieu d'un sommaire) et page Contrôles (dossiers, conformité, documents). */
 // registre des alertes a posteriori : lots dont les intrants, les teneurs ou le SO₂ total ne respectent pas les référentiels de leur revendication et de leurs labels visés
 function ConformiteRegistre({ liste }) {
   const { db, R } = useApp(); const [tout, setTout] = useState(false); const [ecart, setEcart] = useState(null); /* 0.142.0-alpha.1 : alertes écartables, informations */
@@ -124,7 +123,7 @@ const DOCS_IMPRIMABLES = [
   ]],
   ['Registres', [
     { id: 'registres', titre: '📒 Registres et bilan matière', txt: 'Chaque registre avec sa page de garde, ses totaux et des pages numérotées : « 🖨 Imprimer / PDF » au-dessus du tableau ; de même pour le bilan matière.', tab: 'registres', sub: 'registres' }, // 0.187.0-alpha.1
-    { id: 'registre-mises', titre: '📑 Registre des mises en flacons', txt: 'N° de lot, DDM, bouchage et matières sèches de chaque mise : « Mises en flacons » dans la liste des registres (CSV / Excel).', tab: 'registres', sub: 'registres' }, // 0.58.0-alpha.2
+    { id: 'registre-mises', titre: '📑 Registre des mises en flacons', txt: 'N° de lot, DDM, bouchage et matières sèches de chaque mise : « Mises en flacons » dans la liste des registres (CSV / Excel).', tab: 'registres', sub: 'reg:mises' }, // 0.58.0-alpha.2
     { id: 'drm', titre: '📮 DRM', txt: 'Déclaration récapitulative mensuelle ou annuelle, à imprimer ou en XML.', tab: 'registres', sub: 'drm' },
   ]],
 ];
@@ -157,7 +156,7 @@ function DocumentsRecherche() {
   return (
     <div data-sommaire-impression={L.length}>
       <Field label="Quel document cherchez-vous ?" help={`${fmt(T.length)} documents à imprimer ou à enregistrer en PDF, dans tous les modules.`}><input className="inp" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="ex. carnet de pressoir, étiquettes, plan de nettoyage" aria-label="Chercher un document à imprimer" data-documents-recherche="" /></Field>
-      {q.trim() ? null : <div className="trace-filtres my-3" role="group" aria-label="Familles de documents" data-documents-familles="">{[['', 0], ...G].map(([n, k]) => <button key={n || 'rapports'} type="button" className={cx('trf', g === n && 'on')} aria-pressed={g === n} onClick={() => setG(n)} data-documents-famille={n || 'rapports'}><span>{n || 'Rapports à composer'}</span>{k ? ` (${k})` : ''}</button>)}</div>}
+      {q.trim() ? null : <div className="trace-filtres trace-filtres-ligne my-3" role="group" aria-label="Familles de documents" data-documents-familles="">{[['', 0], ...G].map(([n, k]) => <button key={n || 'rapports'} type="button" className={cx('trf', g === n && 'on')} aria-pressed={g === n} onClick={() => setG(n)} data-documents-famille={n || 'rapports'}><span>{n || 'Rapports à composer'}</span>{k ? ` (${k})` : ''}</button>)}</div>}
       <div className="mt-3">{L.length ? <DocumentsListe L={L} /> : <Empty>Aucun document ne correspond : essayez un autre mot.</Empty>}</div>
     </div>
   );

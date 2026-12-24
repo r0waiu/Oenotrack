@@ -62,6 +62,12 @@ function DeclLigne({ x, points, onOuvrir }) {
     <span className="decl-etat"><Chip tone={E.tone}>{E.label}</Chip>{n ? <span className="text-xs text-ink2">{`${fmt(n)} `}<span>{points != null ? 'point(s) à vérifier' : x.nTexte || 'point(s) à vérifier'}</span></span> : null}<PuceExperimental /></span>
   </button>);
 }
+// accès direct aux déclarations tenues dans Registres, même sans ligne à préparer (campagne précédente, réglages)
+const DECL_NOMS = { drm: 'DRM', titres: 'Titres de mouvement', recolte: 'Déclaration de récolte', production: 'Déclaration de production' };
+function DeclAcces({ onVue }) {
+  const { db } = useApp(); const L = Object.keys(REG_VUES_DECL).filter((v) => docExpActif(db, REG_VUES_DECL[v])); if (!L.length) return null;
+  return (<div className="mb-4" data-decl-acces={L.length}><div className="lbl mb-1">Ouvrir une déclaration</div><div className="trace-filtres" role="group" aria-label="Ouvrir une déclaration">{L.map((v) => <button key={v} type="button" className="trf" onClick={() => onVue(v)} data-decl-ouvrir={v}>{DECL_NOMS[v]}</button>)}</div></div>);
+}
 function DeclarationsVue({ onVue }) {
   const { db, R, uid, setTab } = useApp(); const auj = todayISO(); const L = useMemo(() => declEcheances(db, R, auj), [db, R, auj]); const off = declNonActives(db);
   const afaire = L.filter((x) => x.etat !== 'deposee'); const dep = L.filter((x) => x.etat === 'deposee'); const admin = !securiteActive(db) || estAdmin(db, uid);
@@ -72,11 +78,13 @@ function DeclarationsVue({ onVue }) {
   const [toutes, setToutes] = useState(false); const D = toutes ? dep : dep.slice(0, 5);
   return (
     <div data-page-registres="declarations">
-      {!L.length ? <VideAction data="declarations" titre={off.length ? 'Aucune déclaration activée.' : 'Rien à préparer pour l’instant.'} texte="Œnotrack peut préparer des déclarations à partir de vos saisies : DRM, titres de mouvement, récolte, production, tirage, remise en cercle, transvasement. Elles sont expérimentales et s’activent une par une." action={off.length && admin ? 'Choisir les déclarations' : ''} onAction={() => setTab('params', 'experimental')} /> : <>
+      {!L.length ? <VideAction data="declarations" titre={off.length ? 'Aucune déclaration activée.' : 'Rien à préparer pour l’instant.'} texte="Œnotrack peut préparer des déclarations à partir de vos saisies : DRM, titres de mouvement, récolte, production, tirage, remise en cercle, transvasement. Elles sont expérimentales et s’activent une par une." action={off.length && admin ? 'Choisir les déclarations' : ''} onAction={() => setTab('params', 'experimental')} /> : null}
+      {!L.length ? <div className="mt-4"><DeclAcces onVue={onVue} /></div> : <>
         <div className="mb-3" data-decl-avis=""><Notice tone="warn"><b>🧪 Expérimental.</b> <span>Dates et chiffres à vérifier : Œnotrack prépare, il n’envoie rien.</span></Notice></div>
         <section className="mb-5" data-decl-afaire={afaire.length}><div className="decl-tete" aria-hidden="true"><span>Avant le</span><span>Déclaration</span><span>État</span></div>
           {afaire.length ? <div className="decl-liste">{afaire.map((x) => <DeclLigne key={x.id} x={x} points={pts[x.id]} onOuvrir={ouvrir} />)}</div> : <Empty>Tout est déposé.</Empty>}</section>
         {dep.length ? <section className="mb-5" data-decl-deposees={dep.length}><h3 className="sec-t mb-2 text-lg font-semibold">Déposées</h3><div className="decl-liste">{D.map((x) => <DeclLigne key={x.id} x={x} onOuvrir={ouvrir} />)}</div>{dep.length > D.length ? <Btn size="sm" className="mt-2" onClick={() => setToutes(true)}>{`Voir les ${dep.length} déclarations déposées`}</Btn> : null}</section> : null}
+        <DeclAcces onVue={onVue} />
         {off.length ? <p className="help" data-decl-autres={off.length}><span>{`${off.length} autre(s) déclaration(s) à activer.`}</span>{admin ? <> <button type="button" className="linkish" onClick={() => setTab('params', 'experimental')}>Choisir les déclarations</button></> : null}</p> : null}
       </>}
     </div>

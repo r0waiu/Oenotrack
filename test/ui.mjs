@@ -185,3 +185,18 @@ export async function regleAjouter(f, quoi, type) {
   const page = f.page(); await f.locator(`[data-regle-ajouter-${quoi}-ouvrir]`).click(); await page.waitForTimeout(150);
   await page.locator(`[data-regle-ajouter-${quoi}="${type}"]`).first().click(); await page.waitForTimeout(150);
 }
+
+// 0.188.0-alpha.1 : pages Registres et Déclarations, Chercher et Contrôles (identifiants, aucune langue)
+export async function registre(page, id) {
+  await page.click('#tab-registres'); await page.waitForTimeout(400); await page.locator('main [role=tab]').first().click(); await page.waitForTimeout(300);
+  if (await page.locator('[data-reg-retour]').count()) { await page.locator('[data-reg-retour]').first().click(); await page.waitForTimeout(300); }
+  if (id) { await page.locator(`[data-reg-carte="${id}"]`).first().click(); await page.waitForTimeout(600); }
+}
+export async function declaration(page, vue) {
+  await page.click('#tab-registres'); await page.waitForTimeout(400); const t = page.locator('main [role=tab]').nth(1); await t.click(); await page.waitForTimeout(400);
+  if (vue) { await page.locator(`[data-decl-ouvrir="${vue}"]`).first().click(); await page.waitForTimeout(700); }
+}
+export async function tracabilite(page, vue) { // '' ou 'chercher' : la recherche ; 'audit', 'conformite', 'documents' : page Contrôles
+  await page.click('#tab-trace'); await page.waitForTimeout(400); const c = vue && vue !== 'chercher'; await page.locator('main [role=tab]').nth(c ? 1 : 0).click(); await page.waitForTimeout(400);
+  if (c) { await page.locator(`[data-controles-vue="${vue}"]`).first().click(); await page.waitForTimeout(500); }
+}

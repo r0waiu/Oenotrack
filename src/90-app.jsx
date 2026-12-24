@@ -16,8 +16,8 @@ const MODULE_DEFS = {
   intrants: { label: 'Intrants & Stocks', icone: '📦', desc: 'Produits œnologiques, arrivages, lots fournisseurs, DDM et stocks.' },
   hygiene: { label: 'Hygiène', icone: '🧽', desc: 'Journal des nettoyages, rinçages et désinfections.' },
   equipements: { label: 'Équipements', icone: '🛠', desc: 'Parc de matériel (fiches, documents), maintenance préventive et réglementaire, pannes, vérifications périodiques des balances et instruments.' },
-  trace: { label: 'Traçabilité', icone: '🔎', desc: 'Recherches ascendante et descendante, par intrant, par parcelle.' },
-  registres: { label: 'Registres', icone: '📑', desc: 'Registres à exporter (CSV / Excel) et bilan matière.' },
+  trace: { label: 'Traçabilité', icone: '🔎', desc: 'Chercher un lot, une cuve, un carton, un intrant ou un document ; préparer un contrôle.' },
+  registres: { label: 'Registres', icone: '📑', desc: 'Registres à présenter, à imprimer ou à exporter, et déclarations par date.' },
   params: { label: 'Paramètres', icone: '⚙', desc: 'Société & opérateurs, modules, sauvegarde & Drive, campagnes, listes et réglages.' },
 };
 // onglets regroupés (0.34.0-alpha.1, ONGLETS_GROUPES : 31-crud.js) : « Vinification » réunit trois modules en sous-onglets

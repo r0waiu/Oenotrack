@@ -186,8 +186,8 @@ function RegistresView({ ouvert, onOuvrir }) {
     <div data-col-figee="" data-registre-ouvert={reg.id}>
       <RegRetour onRetour={() => onOuvrir('')} titre={reg.title} experimental={regExperimental(reg)}>
         <Btn onClick={() => exportRegister(regVu(), 'csv', tagS, toast, M)}>⬇ Exporter (CSV)</Btn><Btn onClick={() => exportRegister(regVu(), 'xlsx', tagS, toast, M)}>⬇ Exporter (Excel)</Btn><Btn onClick={imprimer} disabled={!reg.rows.length} data-registre-imprimer="">🖨 Imprimer / PDF</Btn></RegRetour>
-      <p className="mb-2 text-sm text-ink2">{reg.desc}</p>
-      <div className="mb-3 flex flex-wrap items-end gap-3">{periode}</div>
+      <p className="reg-desc mb-2 text-sm text-ink2">{reg.desc}</p>
+      <RepliTel titre="Période et date" className="mb-3" ouvert={!reg.rows.length}><div className="mb-3 flex flex-wrap items-end gap-3">{periode}</div></RepliTel>
       {passee}
       {!reg.rows.length ? <VideAction data={`registre-${reg.id}`} titre="Aucune ligne pour cette période." texte={O.texte} /> : reg.vue === 'compte' && typeof RegistreCompte === 'function' ? <RegistreCompte reg={reg} periode={P} /> : <RegistreTableau key={reg.id} reg={reg} onVus={(x) => { vusRef.current = { id: reg.id, ...x }; }} />}
       {!reg.rows.length ? <RegAllerSaisir ou={O} /> : <div className="mt-2 text-sm" data-registre-fin-csv=""><Check checked={finCsv} onChange={setFinCsv} label="Ajouter les totaux et les mentions à la fin du fichier CSV" /></div>}

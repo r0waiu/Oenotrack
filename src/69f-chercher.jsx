@@ -151,7 +151,7 @@ function ChercherTout({ demande, question, setQuestion, onOrigine, iaAppliquer }
   return (
     <div data-trace-etapes="">
       <div className="card mb-3 p-3">
-        <Field label="Chercher" help="Lot, cuve, carton, flacon, intrant, partenaire, n° de pesée, de marc ou de document, date.">
+        <Field label="Chercher" help={vide ? 'Lot, cuve, carton, flacon, intrant, partenaire, n° de pesée, de marc ou de document, date.' : undefined}>
           <input ref={champ} className="inp" type="search" value={q} onChange={(e) => { setQ(e.target.value); if (stock) setQuestion(''); }} placeholder={Q && Q.ex ? Q.ex : 'ex. pesée 12, P26-03, LF-26-001, Cuve 07, DAE 26FR…'} aria-label="Rechercher une étape" autoFocus={!tel} data-chercher-champ="" />
         </Field>
         {q.trim() && !res.length && !lotsP.length && !plus.length && !docs.length ? <p className="help mt-2">Rien trouvé : essayez un autre repère.</p> : null}
