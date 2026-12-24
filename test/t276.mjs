@@ -2,12 +2,12 @@
 // avec son code, points à corriger avant le fichier, fichier JSON enregistré par l'utilisateur, impression « à recopier », motif d'une
 // déclaration rouverte après la date limite ; titres de mouvement : DAES (n° d'expéditeur certifié). Téléphone à 360 px, anglais.
 // Jeu d'exemple complet, données fictives.
-import { open } from './ui.mjs'; import fs from 'fs';
+import { open, declaration } from './ui.mjs'; import fs from 'fs';
 const SC = (process.env.OENOTRACK_TESTS || '/tmp/oenotrack-tests'); fs.mkdirSync(SC + '/shots', { recursive: true });
 let ko = 0; const ok = (n, c, x) => { if (!c) ko++; console.log(c ? '✓' : '✗ ÉCHEC', n, x !== undefined && !c ? String(typeof x === 'string' ? x : JSON.stringify(x)).slice(0, 1200) : ''); };
 const txt = async (l) => ((await l.count()) ? (await l.first().innerText()).replace(/\s+/g, ' ') : ''); const erreurs = [];
 const lire = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('oenotrack-db-v2'))); const haut = (page) => page.locator('.overlay').last();
-const onglet = async (page, re) => { await page.click('#tab-registres'); await page.waitForTimeout(400); await page.locator('main [role=tab]', { hasText: re }).first().click(); await page.waitForTimeout(700); };
+const onglet = (page, re) => declaration(page, re.source.includes('Récolte') || re.source.includes('Harvest') ? 'recolte' : re.source.includes('Produ') ? 'production' : 'titres');
 const recevoir = async (page, btn) => { const [dl] = await Promise.all([page.waitForEvent('download'), btn.click()]); return JSON.parse(fs.readFileSync(await dl.path(), 'utf8')); };
 {
   const { browser, page, errors } = await open({ jeu: 'complet', date: '2026-11-20T09:00:00', viewport: { width: 1500, height: 1000 } }); page.setDefaultTimeout(9000); const w = (n) => page.waitForTimeout(n || 400);
