@@ -32,8 +32,8 @@ const pdfTexte = (f, nom) => { const p = `${SC}/t268-${nom}.pdf`; fs.writeFileSy
   await page.click('[data-registre-imprimer]'); await page.waitForTimeout(900);
   t = await txt(page.locator('[data-reg-impression]'));
   ok('2. page de garde : société, identifiants, registre, période, sites, date d’édition, mention', /Maison Morel/.test(t) && /EVV FR5100000099/.test(t) && /Période/i.test(t) && /du 01\/08\/2026 au 31\/07\/2027/.test(t) && /Édité le/i.test(t) && /ne remplace pas/.test(t), t.slice(0, 700));
-  ok('2. totaux des entrées, des sorties et solde', (await page.locator('[data-reg-total]').count()) === 3 && /Total des entrées/.test(t) && /Solde/.test(t));
   ok('2. filigrane et mention « expérimental » sur le papier', (await page.locator('[data-reg-impression] [data-doc-exp-filigrane]').count()) === 1 && /Document expérimental : à vérifier avant tout usage officiel/.test(t));
+  ok('2. totaux des entrées, des sorties et solde', (await page.locator('[data-reg-total]').count()) === 3 && /Total des entrées/.test(t) && /Solde/.test(t));
   await page.locator('[data-reg-opt="signatures"] input').check(); await page.waitForTimeout(300); ok('2. place pour les signatures', (await page.locator('[data-reg-signatures]').count()) === 1);
   await page.screenshot({ path: `${SC}/shots/t268-impression.png` });
   await top().locator('[data-sortie-pdf]').click(); let f = await enregistre(page); let p = f ? pdfTexte(f, 'registre') : ''; const nP = (p.match(/page \d+ sur \d+/g) || []);
@@ -76,6 +76,7 @@ const pdfTexte = (f, nom) => { const p = `${SC}/t268-${nom}.pdf`; fs.writeFileSy
   await tracabilite(page, 'audit');
   await page.locator('[data-audit-type]', { hasText: /Douanes/ }).locator('button', { hasText: 'Préparer un audit' }).click(); await page.waitForTimeout(500); await top().locator('button.btn-primary').last().click(); await page.waitForTimeout(1500);
   if (!(await page.locator('[data-mode-audit]').count())) { await page.locator('[data-audit-ouvrir]').first().click(); await page.waitForTimeout(1200); }
+  ok('7. dossier « Douanes » : pastille et bandeau « expérimental »', (await page.locator('.overlay [data-doc-experimental="registresDouaniers"]').count()) === 1 && (await page.locator('.overlay [data-doc-exp-chip]').count()) >= 1);
   ok('7. liste déroulante des chapitres absente à l’ordinateur', !(await page.locator('[data-audit-chapitres-tel]').isVisible()) && (await page.locator('[data-chapitre="sorties"]').isVisible()));
   await page.click('[data-chapitre="sorties"]'); await page.waitForTimeout(700); t = await txt(page.locator('.overlay [data-audit-registre="sorties"]')); ok('7. sorties de cave du dossier : dates françaises, flacons, destinataires', /22\/10\/2026/.test(t) && !/\b20\d\d-\d\d-\d\d\b/.test(t) && /client fictif/.test(t), t.slice(0, 300));
   await page.screenshot({ path: `${SC}/shots/t268-audit.png` });

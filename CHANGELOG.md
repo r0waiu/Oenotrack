@@ -2,6 +2,16 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.187.0-alpha.1 — 24/12/2026
+
+- Registres justes : les flacons finis entrent dans « Registre des entrées / sorties » et « Sorties de cave » — dégorgements, mises, casses, prélèvements, ventes et chaque expédition de cartons, comptée une seule fois, avec le destinataire et le document. Nouvelles colonnes : volume des flacons, stock de flacons, provenance ou destinataire, document (nature et n°), cuve et site ; les anciennes colonnes restent.
+- Tout registre et le bilan matière s’impriment ou s’enregistrent en PDF (« 🖨 Imprimer / PDF ») : société et identifiants, période, sites, date d’édition, totaux, pages numérotées, titres de colonnes repris sur chaque page et, si vous le voulez, place des signatures. Le classeur Excel porte les mêmes mentions en tête ; le CSV les ajoute à la fin, sur demande.
+- Rapports et dossier d’audit : pages numérotées, dates françaises jamais coupées, virgule décimale, natures en clair ; le PDF du dossier d’audit, qui sortait vide, est réparé. Les fichiers exportés gardent leurs dates et leurs nombres d’avant.
+- Recherche en haut de l’écran : une mise en carton ou un habillage s’affiche en clair et s’ouvre ; un n° de bon, de DAE, de titre de mouvement ou de marc ouvre sa chaîne de traçabilité, et « ✎ » ouvre la saisie.
+- Rappel d’un lot d’intrant : la recherche et sa fiche imprimable donnent aussi les destinataires livrés, les quantités et les documents. Cette fiche a désormais son propre titre, distinct du rapport de traçabilité.
+- Bilan matière : le bilan des flacons sur lattes ne compte plus les mises en flacons des vins tranquilles ni les sorties de flacons finis, qui affichaient un écart à tort.
+- Registres douaniers et dossier « Douanes » : signalés « 🧪 expérimental » à l’écran, avec un filigrane sur les impressions et une mention dans les fichiers ; ils restent accessibles, à vérifier avant tout usage officiel.
+
 ## 0.186.0-alpha.1 — 24/12/2026
 
 - DRM : un contrôle avant envoi liste les points à vérifier (DRM d’un mois précédent non déposée, stock de début négatif, opérations modifiées depuis le dépôt, sorties sans destinataire ou à classer, lots sans produit, flacons expédiés non saisis), chacun avec un lien vers la saisie ; rien n’est jamais bloqué.
