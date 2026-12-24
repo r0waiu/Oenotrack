@@ -89,6 +89,9 @@ const pointRetourSuppr = async (id) => { try { await gardeRun('readwrite', (s) =
 // PDF au contenu actif était signalé « module de désarmement injoignable » même en ligne. Désormais : contenu actif → la copie de cet
 // appareil est remplacée par le document désarmé (noté au journal) ; module vraiment injoignable → document laissé « pas encore vérifié »
 // (jamais signalé pour cela) ; → { verdicts { id: résumé }, tailles { id }, desarmes [{ nom, taille, raisons }], injoignables }
+// 0.184.0-alpha.1 : documents désarmés ici, à renvoyer dans le dossier relié (30d, 33)
+const docsDesarmesLire = () => { try { return docsDesarmesNorm(JSON.parse(window.localStorage.getItem(DOCS_DESARMES_CLE) || '[]')); } catch (e) { return []; } };
+const docsDesarmesGarder = (L) => { try { if (L.length) window.localStorage.setItem(DOCS_DESARMES_CLE, JSON.stringify(L)); else window.localStorage.removeItem(DOCS_DESARMES_CLE); } catch (e) { /* ignoré */ } };
 async function gardeDocsVerifier(docs, opts) {
   const o = opts || {}; const out = { verdicts: {}, tailles: {}, desarmes: [], injoignables: 0 }; let n = 0;
   for (const d of docs) {
@@ -100,7 +103,7 @@ async function gardeDocsVerifier(docs, opts) {
     if (v.statut === 'nettoye' && v.octets) {
       let ecrit = false; try { await docPut(d.id, new Blob([v.octets], { type: v.type || blob.type || 'application/pdf' })); ecrit = true; } catch (e) { ecrit = false; }
       if (!ecrit) { out.verdicts[d.id] = { statut: 'suspect', le: todayISO(), famille: v.famille || '', notes: [`${v.raisons[0] || 'PDF avec contenu actif'} — la copie désarmée n’a pas pu être enregistrée sur cet appareil`] }; continue; }
-      out.tailles[d.id] = v.octets.length; out.desarmes.push({ nom: d.nom, taille: v.octets.length, raisons: v.raisons });
+      docsDesarmesGarder(docsDesarmesPlus(docsDesarmesLire(), [d.id])); out.tailles[d.id] = v.octets.length; out.desarmes.push({ nom: d.nom, taille: v.octets.length, raisons: v.raisons });
     }
     out.verdicts[d.id] = gardeResume(v);
     await new Promise((r) => setTimeout(r, 15)); // laisse respirer l'interface

@@ -110,3 +110,12 @@ function docsDemandeResume(oc, lie) {
   if (lie && oc.nonEnvoyes.n) out.push(`${oc.nonEnvoyes.n} document(s) pas encore envoyé(s) dans le dossier`);
   return out;
 }
+
+/* ---------- 0.184.0-alpha.1 : documents désarmés à renvoyer dans le dossier relié ----------
+   La garde des importations remplace la copie de l'appareil d'un PDF à contenu actif par sa copie désarmée ; le dossier relié gardait
+   l'original. L'appareil note ici ces documents (clé du navigateur, jamais dans la base) ; la synchronisation suivante réécrit le fichier du
+   dossier à la même place, puis les oublie. Un document gardé, déjà propre, n'est jamais renvoyé. */
+const DOCS_DESARMES_CLE = 'oenotrack-docs-desarmes'; const DOCS_DESARMES_MAX = 2000;
+const docsDesarmesNorm = (x) => [...new Set((Array.isArray(x) ? x : []).filter((i) => (typeof i === 'string' || typeof i === 'number') && String(i)).map(String))].slice(-DOCS_DESARMES_MAX);
+const docsDesarmesPlus = (L, ids) => docsDesarmesNorm([...docsDesarmesNorm(L), ...(ids || [])]);
+const docsDesarmesMoins = (L, ids) => { const S = new Set((ids || []).map(String)); return docsDesarmesNorm(L).filter((i) => !S.has(i)); };

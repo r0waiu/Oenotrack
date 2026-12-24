@@ -128,6 +128,9 @@ function syncRemplacementTexte(a, nomDossier) {
       : (quand ? `Le contenu du dossier « ${nom} » a été remplacé par les données d’un autre appareil le ${quand}. ${reste}` : `Le contenu du dossier « ${nom} » a été remplacé par les données d’un autre appareil. ${reste}`);
     return { titre: 'Le contenu du dossier a été remplacé depuis un autre appareil', texte };
   }
+  // 0.184.0-alpha.1 : « Ces données sont les miennes » — sur cet appareil (miennesIci), ou depuis un autre (miennes)
+  if (a.nature === 'miennesIci') return { titre: 'Le dossier contient d’autres données que cet appareil', texte: `Les données de cet appareil sont maintenant les vôtres, et le dossier « ${nom} » en contient d’autres : rien n’a été réuni.` };
+  if (a.nature === 'miennes') return { titre: 'Le contenu du dossier a été remplacé depuis un autre appareil', texte: `La base du dossier « ${nom} » a été saisie par-dessus le jeu d’exemple, sur un autre appareil. ${reste}` };
   const texte = a.nature === 'vide'
     ? (quand ? `La base du dossier « ${nom} » a été remise à zéro le ${quand} puis remplie de nouveau. ${reste}` : `La base du dossier « ${nom} » a été remise à zéro puis remplie de nouveau. ${reste}`)
     : (quand ? `La base du dossier « ${nom} » a été remplacée par une sauvegarde importée le ${quand}. ${reste}` : `La base du dossier « ${nom} » a été remplacée par une sauvegarde importée. ${reste}`);

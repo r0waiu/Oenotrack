@@ -43,8 +43,24 @@ const docIdDistant = (nom) => String(nom || '').split('.')[0];
  * 0.126.0-alpha.2 : le jeu d'exemple ne se réunit jamais et ne va jamais dans un dossier — res.attente.motif = « exempleDossier » (le dossier
  *   le porte, pas cet appareil : rien reçu) ou « exempleSeul » (cet appareil le porte, dossier vide ou d'exemple : rien envoyé)
  * 0.82.0-alpha.1 : vide(db) = baseVierge (30b) ; adoption au premier contact même avec une version commune connue
+ * 0.184.0-alpha.1 : copies désarmées renvoyées à la place de l'original (res.desarmes) — hôte : docsDesarmes, docsDesarmesFaits
  * → { recu: fusion|null, adopte: bool, envoye: bool, docsRecus, docsEnvoyes, essais }
  */
+// 0.184.0-alpha.1 : h.docsDesarmes() → [ids] notés par la garde des importations ; h.docsDesarmesFaits(ids) : à oublier
+async function cloudDocsDesarmes(f, dossier, e, h, docsR, res) {
+  if (!h.docsDesarmes || !f.remplacerDoc || (h.interrompu && h.interrompu())) return docsR;
+  const L = h.lireLocale(); if (L && L.meta && L.meta.exemple) return docsR; const parId = new Map((L.docs || []).filter((d) => d && d.id).map((d) => [String(d.id), d]));
+  const faits = []; res.desarmes = 0;
+  for (const id of h.docsDesarmes()) {
+    if (h.interrompu && h.interrompu()) break;
+    const d = parId.get(String(id)); if (!d) { faits.push(id); continue; }
+    if (e.docsLiberes && e.docsLiberes[id]) continue;
+    const b = await h.docLire(id); if (!b) continue; if (!docsR) docsR = await f.listerDocs(dossier);
+    const nom = h.docNom ? h.docNom(d) : docNomDistant(d); if (!docsR[nom]) { faits.push(id); continue; }
+    try { const ref = await f.remplacerDoc(dossier, nom, h.docEnvoi ? await h.docEnvoi(b) : b, docsR[nom]); docsR[nom] = ref; e.docsDistants[id] = ref; res.desarmes += 1; faits.push(id); } catch (er) { if (er && (er.auth || er.reseau || er.chiffre)) { if (faits.length) h.docsDesarmesFaits(faits); throw er; } /* refus du service : nouvel essai à la synchronisation suivante */ }
+  }
+  if (faits.length) h.docsDesarmesFaits(faits); return docsR;
+}
 async function cloudSynchroniser(f, dossier, e, h, opts) {
   opts = opts || {}; const res = { recu: null, adopte: false, envoye: false, docsRecus: 0, docsEnvoyes: 0, essais: 0, premier: false, quarantaine: null, docsRefuses: [], docsGardes: {}, clairEcrase: false, docsAutreCle: [], rechiffres: 0, rechiffreAbsents: 0, clairDocs: 0, clairHistorique: 0, clairEchecs: 0 };
   let souchePosee = false;
@@ -148,6 +164,9 @@ async function cloudSynchroniser(f, dossier, e, h, opts) {
         noter(); if (h.progres) h.progres(null);
       }
     }
+    // 1 quater. 0.184.0-alpha.1 : documents désarmés sur cet appareil (contenu actif retiré) dont le dossier garde encore la copie d'origine →
+    // la copie propre la remplace, au même nom ; jamais un document libéré, absent ou que le dossier n'a pas (il partira normalement)
+    docsR = await cloudDocsDesarmes(f, dossier, e, h, docsR, res);
     // 1 ter. 0.125.0-alpha.1 : copies en clair retirées du dossier une fois le chiffrement de l'équipe actif (33g) — documents (version chiffrée
     // envoyée d'abord, copie en clair à la corbeille du service) et copies de la base dans historique/ (rechiffrées)
     docsR = await cloudClairRetirer(f, dossier, e, h, docsR, res);

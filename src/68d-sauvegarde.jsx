@@ -194,7 +194,7 @@ function SauvegardeView() {
       <DocumentsJointsSec />
 
       <Sec title="Repartir de zéro">
-        <div className="card flex flex-wrap items-center gap-2 p-4"><Btn onClick={loadSample}>Recharger le jeu d’exemple</Btn><Btn kind="danger" onClick={resetEmpty} data-reinit-vide="">Réinitialiser à vide</Btn><span className="help">Réinitialiser efface toutes les données, les documents et les réglages de ce navigateur (comptes gardés). Pensez à exporter la base complète avant.</span></div>
+        <div className="card flex flex-wrap items-center gap-2 p-4"><Btn onClick={loadSample}>Recharger le jeu d’exemple</Btn><Btn kind="danger" onClick={resetEmpty} data-reinit-vide="">Réinitialiser à vide</Btn><BaseMienneBtn /><span className="help">Réinitialiser efface toutes les données, les documents et les réglages de ce navigateur (comptes gardés). Pensez à exporter la base complète avant.</span></div>
       </Sec>
     </div>
   );
