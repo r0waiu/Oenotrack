@@ -4,7 +4,7 @@
 
 Niveaux : **critique** (perte ou fausseté de données, faille utilisable, écran inutilisable) · **majeur** (fonction importante gênée) · **mineur**. État : **corrigé** en 0.198.0-alpha.1 · **à décider** (choix ou travail plus grand).
 
-@@RESUME@@
+**Résumé.** 3 constats critiques (S-01, E-C1, E-C2) : tous corrigés. Les constats majeurs sont corrigés, sauf quatre, améliorés ou laissés à votre décision : l'affichage de deux déclarations d'une même année (T-03), le temps de calcul sur une très grosse base (T-05), l'ouillage de plusieurs fûts en un geste (E-M8) et la place des indicateurs au téléphone (E-M9). Aucune perte de données n'a été trouvée sur les 252 bases d'essai.
 
 ## 1. Sécurité
 
@@ -39,7 +39,7 @@ Méthode : toute l'application chargée hors du navigateur, 252 bases d'essai de
 | T-04, T-09, T-10 | majeur, mineur | un élément abîmé pouvait fermer Registres ou Opérations | corrigé : élément vide retiré, liste illisible mise de côté sans rien effacer |
 | T-05 | majeur | aperçu d'une saisie lent sur une grosse base (3 à 7 calculs complets) | amélioré : un relevé passe de 440 à 240 ms, un transfert de 820 à 630 ms (3 000 opérations) ; le reste à décider |
 | T-06 | mineur | registres et contrôles d'hygiène : toutes les cuves relues à chaque relevé | corrigé : 1 140 → 710 ms, mêmes lignes vérifiées sur toutes les bases d'essai |
-| T-07 | mineur | Plan de nettoyage : 1,5 à 2 s à l'ouverture sur une grosse base | @@T07@@ |
+| T-07 | mineur | Plan de nettoyage : 1,5 à 2 s à l'ouverture sur une grosse base | corrigé : l’état des lignes s’affiche aussitôt, la prochaine échéance est cherchée ensuite sans bloquer la page |
 | T-08 | mineur | supprimer une opération ne disait pas les titres et déclarations déposés, le blocage, l'échantillon | corrigé |
 | T-11 | mineur | mise à jour des termes de la 0.47 : la base reçue était modifiée | corrigé |
 
@@ -71,7 +71,20 @@ Sain : refus sous le bon champ pour 69 opérations sur 70 ; clavier et focus ; p
 
 ## 4. Interfaces
 
-@@INTERF@@
+Méthode : 96 écrans et 48 pages de détail à six largeurs et en sept couples charte × mode, environ 170 fiches et formulaires, 17 documents imprimés relus en image, textes comparés en cinq langues.
+
+| n° | niveau | constat | état |
+|---|---|---|---|
+| I-01 | majeur | déclaration de production : colonnes perdues à l'impression, texte de 2 points dans le PDF ; récolte à peine lisible | corrigé : tableaux de sept colonnes au plus, sans colonne vide ; récapitulatif de l'eDR en deux tableaux |
+| I-02 | majeur | mention « EXPÉRIMENTAL » absente à partir de la deuxième feuille des documents déclaratifs | corrigé, avec le numéro de page |
+| I-03 | majeur | le PDF supprimait sans le dire les caractères rares (« Dvořák », « H₂SO₄ ») | corrigé |
+| I-04 | majeur | pastille « Ouverte / Figée » de la campagne illisible dans huit chartes sur neuf en clair | corrigé, contrôlé dans les neuf chartes |
+| I-05 | majeur | téléphone : nom de l'opération coupé dans le titre | corrigé |
+| I-06 | majeur | téléphone : fiche d'un équipement et aperçus plus larges que l'écran | corrigé |
+| I-07 à I-10, I-13, I-16, I-17, I-19 | mineurs | cartes de cuves larges, recherche écrasée, options de listes coupées, pastilles perdues dans le PDF, débordements en allemand, bas du menu latéral, contrastes de trois chartes, accords | corrigés |
+| I-11, I-12, I-14, I-15, I-18, I-20, I-21 | mineurs | mots coupés et largeurs dans certains tableaux imprimés, résumés d'opérations à moitié traduits, blocs collés, petites incohérences de style, espaces insécables | à décider |
+
+Sain : aucune page plus large que l'écran ailleurs ; mode sombre lisible ; registres et dossiers à présenter corrects ; aucune erreur dans la console ; aucun montant ni prix affiché.
 
 ## 5. Ce qui n'a pas été contrôlé
 
