@@ -363,9 +363,11 @@ const pndHex = (h) => { const m = /^#?([0-9a-f]{6})$/i.exec(String(h || '')); co
 const pndMele = (h, k) => { const [r, g, b] = pndHex(h); const f = (x) => Math.round(x * k + 255 * (1 - k)); return `rgb(${f(r)}, ${f(g)}, ${f(b)})`; };
 function pndCouleurs(db) { const c = (charteDef(db.settings && db.settings.charte).apercu || {}).accent || '#8C6E2F'; return { '--pnd': c, '--pnd-doux': pndMele(c, 0.07), '--pnd-ligne': pndMele(c, 0.35) }; }
 // texte d'une action : « • Action : texte » quand la fiche en a plusieurs ; lignes du texte gardées
+// 0.184.0-alpha.1 : fréquences réunies par « ; » → chacune dans son propre texte (la suite entière n'était pas traduite)
+const TexteJoint = ({ t }) => (<>{String(t || '').split(' ; ').map((x, i) => <React.Fragment key={i}>{i ? ' ; ' : ''}<span>{x}</span></React.Fragment>)}</>);
 const PndLignes = ({ L, k, nommer, donnee }) => {
   const A = L.filter((a) => String(a[k] || '').trim()); if (!A.length) return <div className="pnd-vide">—</div>;
-  return <>{A.map((a, i) => <div key={i} className="pnd-puce">{nommer ? <><b>{`• ${a.action}`}</b><span> : </span></> : null}{String(a[k]).split(/\n+/).map((t, j) => <span key={j} {...(donnee ? { translate: 'no' } : {})}>{j ? <br /> : null}{t}</span>)}</div>)}</>;
+  return <>{A.map((a, i) => <div key={i} className="pnd-puce">{nommer ? <><b>{`• ${a.action}`}</b><span> : </span></> : null}{String(a[k]).split(/\n+/).map((t, j) => <span key={j} {...(donnee ? { translate: 'no' } : {})}>{j ? <br /> : null}{k === 'frequence' ? <TexteJoint t={t} /> : t}</span>)}</div>)}</>;
 };
 function PlanImpPnd({ db, lignes, m }) {
   const P = useMemo(() => planImpFiches(db, lignes, m), [db, lignes, m]);
@@ -405,7 +407,7 @@ function PlanNettoyageImpression({ onClose, logigramme, frise }) {
   const declencheurs = () => planImpDeclencheurs(db, N).map((g, i, G) => <div key={g.cle} className="planimp-groupe" data-plan-imp-declencheur={g.cle}>{!i || G[i - 1].typo !== g.typo ? <h2 style={{ fontSize: 15, marginTop: i ? 14 : 4 }} data-plan-imp-typo={g.typo}>{g.typoTitre}</h2> : null}<h3 style={{ fontSize: 13, margin: '10px 0 4px' }}>⏱ {g.titre}</h3><table><thead><tr>{['Équipement ou local', 'Objectif', 'Produit(s)', 'Temps de contact', 'Contrôle', 'Responsable'].map((h) => <th key={h} style={th}>{h}</th>)}</tr></thead>
     <tbody>{g.lignes.map((e) => { const v = planImpLigne(db, e); const C = cpL(e); return <tr key={e.id}>{[v.libelle, v.action, v.produits, v.contact, v.controle, v.responsable].map((x, i) => <td key={i} style={{ ...td, ...cpStyle(C, c) }}>{i === 2 ? bande(C, x) : x || '—'}</td>)}</tr>; })}</tbody></table></div>);
   const etapes = () => { const L = planImpEtapes(db, N); return <table data-plan-imp-etapes=""><thead><tr>{['Étape', 'Équipement ou local', 'Fréquence', 'Produit', 'Concentration', 'Eau (température)', 'Temps de contact', 'Contrôle', 'Responsable'].map((h) => <th key={h} style={th}>{h}</th>)}</tr></thead>
-    <tbody>{L.map((x, i) => { const C = cpPlanDe(db, [x.ref], c); return <tr key={i}>{[x.etape, x.cible, x.frequence, x.produit, x.concentration, x.temperature, x.contact, x.controle, x.responsable].map((v, j) => <td key={j} style={{ ...td, ...cpStyle(C, c) }}>{j === 3 ? bande(C, v) : v || '—'}</td>)}</tr>; })}</tbody></table>; };
+    <tbody>{L.map((x, i) => { const C = cpPlanDe(db, [x.ref], c); return <tr key={i}>{[x.etape, x.cible, x.frequence ? <TexteJoint t={x.frequence} /> : '', x.produit, x.concentration, x.temperature, x.contact, x.controle, x.responsable].map((v, j) => <td key={j} style={{ ...td, ...cpStyle(C, c) }}>{j === 3 ? bande(C, v) : v || '—'}</td>)}</tr>; })}</tbody></table>; };
   const rendu = (forme) => <><CpLegende L={legende} c={c} />{forme === 'pnd' ? <PlanImpPnd db={db} lignes={N} m={m} /> : forme === 'logigramme' ? logigramme() : forme === 'frise' ? frise() : forme === 'fiches' ? fiches() : forme === 'declencheurs' ? declencheurs() : forme === 'etapes' ? etapes() : tableau()}<PlanImpHistorique m={m} /></>;
   return (<>
     <ImpressionVisuelle cle="plan-nettoyage" plan="nettoyage" formes={PLAN_IMP_FORMES_VIS()} formeDefaut={m.forme} titre="Plan de nettoyage et de désinfection" sous={`Mis en place le ${fmtDate(planDepuis(db))}`} nomFichier="plan-de-nettoyage" onClose={onClose} attrs={{ 'data-plan-impression': '' }} aide="À imprimer pour le classeur qualité"

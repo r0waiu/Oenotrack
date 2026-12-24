@@ -110,7 +110,7 @@ function PlanTypeSheet({ onClose }) {
   const basc = (id, on) => setCoches((C) => (on ? uniq([...C, id]) : C.filter((y) => y !== id)));
   const charger = () => { const r = act((d) => planTypeCharger(d, coches, remplacer, uid), remplacer ? 'Plan remplacé par le plan type (valeurs à vérifier).' : 'Lignes du plan type ajoutées (valeurs à vérifier).'); if (r && r.ok) onClose(); };
   return (
-    <FormSheet title="Charger un plan type" sub={types.length ? `Selon votre Vignoble : ${types.map((t) => hygLib(PROFIL_TYPES, t)).join(', ')}` : 'Aucun type de vin dans Paramètres › Vignoble : seules les lignes communes sont cochées.'} onClose={onClose} onSave={charger} saveLabel={remplacer ? 'Remplacer le plan' : 'Ajouter au plan'} wide>
+    <FormSheet title="Charger un plan type" sub={types.length ? <><span>Selon votre Vignoble :</span> <TypesTexte L={types} /></> : 'Aucun type de vin dans Paramètres › Vignoble : seules les lignes communes sont cochées.'} onClose={onClose} onSave={charger} saveLabel={remplacer ? 'Remplacer le plan' : 'Ajouter au plan'} wide>
       <div className="space-y-3" data-plan-type="">
         <Notice tone="warn" title="Valeurs génériques à vérifier">Concentrations, temps de contact et fréquences sont des exemples de bonnes pratiques : adaptez-les aux fiches techniques de vos produits et à votre matériel. Chaque ligne chargée reste « à vérifier ».</Notice>
         <div className="flex flex-wrap gap-4" data-plan-type-mode="">
