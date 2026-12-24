@@ -9842,8 +9842,8 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
     const i = L.CHANGELOG.findIndex((c) => c.v === '0.126.0-alpha.2'); const C = (x) => JSON.parse(JSON.stringify(x)); const trad = (x) => L.LANGUES_TRAD.every((lg) => L.traduire(x, lg) !== x);
     const RAC = path.join(__dirname, '..'); const lireR = (f) => fs.readFileSync(path.join(RAC, f), 'utf8');
     const X = (a) => L.syncRemplacementTexte(a, 'Œnotrack fictif'); const xd = X({ motif: 'exempleDossier' }); const xs = X({ motif: 'exempleSeul' });
-    const T = [xd.titre, xd.texte, xs.titre, xs.texte, 'Dossier « Œnotrack fictif » relié : données réunies avec celles de cet appareil. Pour revenir en arrière : Paramètres › Sauvegarde & Drive › Points de restauration, « Avant réunion sans version commune avec le dossier ».',
-      'Données réunies avec celles du dossier. Pour revenir en arrière : Paramètres › Sauvegarde & Drive › Points de restauration, « Avant réunion sans version commune avec le dossier ».', 'Réinitialiser à vide…',
+    const T = [xd.titre, xd.texte, xs.titre, xs.texte, 'Dossier « Œnotrack fictif » relié : données réunies avec celles de cet appareil. Pour revenir en arrière : Paramètres › Sécurité des importations › Points de restauration, « Avant réunion sans version commune avec le dossier ».',
+      'Données réunies avec celles du dossier. Pour revenir en arrière : Paramètres › Sécurité des importations › Points de restauration, « Avant réunion sans version commune avec le dossier ».', 'Réinitialiser à vide…',
       'Avant de réunir ou de reprendre, Œnotrack garde un point de restauration de cet appareil (Paramètres › Sauvegarde & Drive). Un dossier qui contient le jeu d’exemple n’est jamais réuni.',
       'Le jeu d’exemple d’Œnotrack (des données fictives) n’est jamais enregistré dans un dossier. Réinitialisez à vide ou importez vos données, puis reliez ce dossier.',
       'La synchronisation attend votre choix : rien n’est envoyé ni reçu. Si vous remplacez le contenu du dossier, l’ancien contenu est gardé dans son sous-dossier « historique ».',

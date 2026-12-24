@@ -24,7 +24,7 @@ function BaseMienneSheet({ onClose }) {
       {!bilan.nouveaux ? <Notice tone="info">Aucune donnée saisie par vous : cette base ne contient que le jeu d’exemple. Réinitialisez à vide pour commencer la vôtre.</Notice> : null}
       <p className="text-sm">Vérifiez ensuite l’identité de la société et les documents expérimentaux (Paramètres) : le jeu d’exemple les a remplis avec des valeurs fictives.</p>
       <span data-base-mienne-compris=""><Check checked={compris} disabled={!bilan.nouveaux} onChange={setCompris} label="J’ai compris que les données d’exemple restantes seront traitées comme les miennes" /></span>
-      <p className="help">Un point de restauration est gardé avant : Paramètres › Sauvegarde & Drive › Points de restauration.</p>
+      <p className="help">Un point de restauration est gardé avant : Paramètres › Sécurité des importations › Points de restauration.</p>
     </div>
   </Sheet>);
 }
