@@ -2,6 +2,13 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.189.0-alpha.1 — 24/12/2026
+
+- « Entrées et sorties par produit » : un compte par produit (nature, couleur, appellation) et par site, avec stock d’ouverture, chaque mouvement, son lot, son document, sa provenance ou son destinataire, sa cuve et le solde après chaque ligne. Les comptes sont comparés au bilan matière et à la DRM.
+- Nouveaux registres, tirés de vos saisies : manipulations (cuves, désignations et quantités avant et après), produits détenus (saccharose, moûts concentrés, acidifiants, désacidifiants, alcool), cuvées de vins mousseux, conditionnement, coupages comparés à 85 %, sous-produits ; l’enrichissement reçoit l’heure et la référence de la déclaration.
+- Une ligne d’un registre ouvre son opération, ses documents et ses lots ; « à compléter » dit ce qui manque et mène à la bonne saisie. Quatre informations facultatives s’ajoutent : adresse d’un fournisseur, n° du bon de livraison d’un arrivage, référence de la déclaration, échantillon conservé d’un tirage ou d’une mise.
+- Ces registres sont expérimentaux : un bandeau à l’écran, un filigrane sur le papier et le nom des fichiers le disent. Contrôlez-les avant de les présenter.
+
 ## 0.188.0-alpha.1 — 24/12/2026
 
 - La Traçabilité a deux pages. « Chercher » : un seul champ pour un lot, une cuve, un carton, un intrant, un partenaire, un n° de document ou une date, et quatre questions prêtes — d’où vient ce flacon, où est parti ce lot, qu’a-t-on fait à ce lot, que contenait la cave à une date. « Contrôles » : les dossiers par type de contrôle, la conformité des lots et les documents à imprimer.
