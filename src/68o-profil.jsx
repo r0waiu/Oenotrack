@@ -35,11 +35,13 @@ function ProfilViticoleView({ etape }) {
 }
 // 0.58.0-alpha.2 : vignobles affichés — ceux du profil, sinon la région de la base (settings.region) tant que le profil n'est pas défini
 const vignoblesAffiches = (pv) => (pv.defini ? pv.regions : [pv.region]).filter((g) => profilRegionDef(g));
+// 0.184.0-alpha.1 : chaque type de vin dans son propre texte (un libellé contient des virgules : la liste entière n'était pas traduite)
+const TypesTexte = ({ L }) => (<>{L.map((t, i) => <React.Fragment key={t}>{i ? ' ; ' : ''}<span>{typeLabel(t)}</span></React.Fragment>)}</>);
 const vignoblesNoms = (pv) => vignoblesAffiches(pv).map((g) => profilRegionDef(g).nom).join(', ');
 function VignobleDefautNote({ pv }) { return pv.defini ? null : <>{' '}<Chip tone="warn" title="Région de la base, pas encore confirmée dans le Vignoble" data-vignoble-defaut="">par défaut, à confirmer</Chip></>; }
 function VignobleResume() {
   const { db } = useApp(); const pv = profilViticole(db);
-  return (<p className="text-sm text-ink2" data-profil-actuel=""><span>Profil actuel :</span> <b translate="no">{vignoblesNoms(pv)}</b><VignobleDefautNote pv={pv} />{' · '}<span>{pv.types.map(typeLabel).join(', ')}</span>{pv.typesAuto ? <>{' '}<Chip tone="info">déduits des appellations</Chip></> : null}{pv.le ? <span>{` · ${fmtDate(pv.le)}`}</span> : null}</p>);
+  return (<p className="text-sm text-ink2" data-profil-actuel=""><span>Profil actuel :</span> <b translate="no">{vignoblesNoms(pv)}</b><VignobleDefautNote pv={pv} />{' · '}<TypesTexte L={pv.types} />{pv.typesAuto ? <>{' '}<Chip tone="info">déduits des appellations</Chip></> : null}{pv.le ? <span>{` · ${fmtDate(pv.le)}`}</span> : null}</p>);
 }
 
 /* ---------- 1. Région : carte de France schématique (sans réseau) + liste ---------- */
@@ -234,7 +236,7 @@ function VignobleAdaptations() {
 function ProfilResume() {
   const { db, setTab } = useApp(); const pv = profilViticole(db);
   return (<div className="flex flex-wrap items-center gap-3" data-profil-resume="">
-    <div className="text-sm"><b translate="no">{vignoblesNoms(pv)}</b><VignobleDefautNote pv={pv} />{pv.types.length ? <span className="text-ink2">{` · ${pv.types.map(typeLabel).join(', ')}`}</span> : null}
+    <div className="text-sm"><b translate="no">{vignoblesNoms(pv)}</b><VignobleDefautNote pv={pv} />{pv.types.length ? <span className="text-ink2"> · <TypesTexte L={pv.types} /></span> : null}
       <div className="help">{champenois(db) ? 'Spécificités champenoises actives (cahier des charges de l’AOC Champagne au pressoir, échelle des crus).' : 'Spécificités champenoises désactivées.'}</div></div>
     <Btn className="ml-auto" onClick={() => setTab('params', 'profil')} data-profil-regler="">🍇 Régler le vignoble</Btn>
   </div>);
