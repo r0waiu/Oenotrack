@@ -2,6 +2,14 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.171.0-alpha.1 — 24/12/2026
+
+- Le « Rapport de contenants » rejoint le rapport de traçabilité : ce que contient une cuve, d’où vient ce vin, les lots qui y sont passés, ses opérations, ses analyses et son hygiène, avec impression, PDF, tableur et pièce d’audit.
+- Rapport de traçabilité : un lot (ou un lot fini, un contenant) par page, graphiques de composition, colonnes à imprimer choisies bloc par bloc et gardées avec le modèle pour toute l’équipe.
+- Mode audit : le rapport de traçabilité de la période est préparé d’office à la création de l’audit ; les rapports préparés s’ouvrent depuis les points de contrôle.
+- La recherche de l’en-tête trouve aussi les documents joints par leur nom et les ouvre directement.
+- Deux lots qui portent le même numéro à deux étapes différentes : l’étape s’affiche à côté du numéro, et un avis apparaît sous le code de chaque fraction et de chaque lot de moût.
+
 ## 0.170.0-alpha.1 — 24/12/2026
 
 - Lies et bourbes : les bourbes d’un marc (carnet de pressoir) et le dépôt d’un dégorgement peuvent être gardés dans une cuve à lies, comme les pertes d’un soutirage. Ou envoyés directement en distillerie, sans passer par une cuve. Sans choix, rien ne change.
