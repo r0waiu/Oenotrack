@@ -150,7 +150,8 @@ function fdEtat(x, date) {
   return daysBetween(t, x.fin) <= FD_BIENTOT_JOURS ? 'bientot' : 'valide';
 }
 const fdValideLe = (x, date) => !!x && (!isoOK(x.debut) || x.debut <= date) && (!isoOK(x.fin) || x.fin >= date);
-const fdDocs = (db, d, fid) => (db.fournisseursDocs || []).filter((x) => x && (!d || x.domaine === d) && (!fid || x.fournisseurId === fid));
+// 0.197.0-alpha.1 : marque commune aux trois listes — ses documents, rangés dans une autre liste, valent ici aussi (16jzz)
+function fdDocs(db, d, fid) { const L = db.fournisseursDocs || []; if (!fid) return L.filter((x) => x && (!d || x.domaine === d)); const F = fdFichesDocs(db, fid); return F.length < 2 ? L.filter((x) => x && (!d || x.domaine === d) && x.fournisseurId === fid) : L.filter((x) => x && F.includes(x.fournisseurId)); }
 const fdDoc = (db, id) => (db.fournisseursDocs || []).find((x) => x && x.id === id) || null;
 const fdCouvre = (x, pid) => !!x && (x.portee !== 'produits' || (Array.isArray(x.produitIds) && x.produitIds.includes(pid)));
 const fdFichiers = (db, id) => (db.docs || []).filter((y) => y && y.cible && y.cible.type === 'fournisseurDoc' && y.cible.id === id);
