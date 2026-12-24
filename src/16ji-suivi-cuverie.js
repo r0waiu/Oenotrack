@@ -62,9 +62,9 @@ const SUIVI_REMPLI_PCT = [90, 98];
 /* 0.107.0-alpha.1 (choix validé « réglage commun ») — seuils du suivi et de « Ma journée », communs à toute l'équipe :
    settings.suiviSeuils = { releveJours, ouillageJours, ouillageRetard, analysesJours, analysesAncien, rempliMin, rempliPlein, par, le }
    (droit d'écriture des paramètres) ; absents ou invalides = valeurs d'origine. Une version antérieure les ignore (garde le champ). */
-const SUIVI_SEUILS_DEFAUT = { releveJours: 1, ouillageJours: SUIVI_OUILLAGE_JOURS[0], ouillageRetard: SUIVI_OUILLAGE_JOURS[1], analysesJours: SUIVI_ANALYSES_JOURS[0], analysesAncien: SUIVI_ANALYSES_JOURS[1], rempliMin: SUIVI_REMPLI_PCT[0], rempliPlein: SUIVI_REMPLI_PCT[1] };
-const SUIVI_SEUILS_BORNES = { releveJours: [1, 30], ouillageJours: [1, 90], ouillageRetard: [2, 365], analysesJours: [1, 365], analysesAncien: [2, 730], rempliMin: [50, 99], rempliPlein: [51, 100] };
-const SUIVI_SEUILS_LIBELLES = { releveJours: 'Relevé de fermentation tous les (jours)', ouillageJours: 'Ouillage tous les (jours)', ouillageRetard: 'Ouillage en retard après (jours)', analysesJours: 'Analyse récente pendant (jours)', analysesAncien: 'Analyse ancienne après (jours)', rempliMin: 'À compléter à partir de (%)', rempliPlein: 'Plein à partir de (%)' };
+const SUIVI_SEUILS_DEFAUT = { releveJours: 1, ouillageJours: SUIVI_OUILLAGE_JOURS[0], ouillageRetard: SUIVI_OUILLAGE_JOURS[1], analysesJours: SUIVI_ANALYSES_JOURS[0], analysesAncien: SUIVI_ANALYSES_JOURS[1], rempliMin: SUIVI_REMPLI_PCT[0], rempliPlein: SUIVI_REMPLI_PCT[1], resultatsJours: 7 /* 0.178.0-alpha.1 */ };
+const SUIVI_SEUILS_BORNES = { releveJours: [1, 30], ouillageJours: [1, 90], ouillageRetard: [2, 365], analysesJours: [1, 365], analysesAncien: [2, 730], rempliMin: [50, 99], rempliPlein: [51, 100], resultatsJours: [1, 90] };
+const SUIVI_SEUILS_LIBELLES = { releveJours: 'Relevé de fermentation tous les (jours)', ouillageJours: 'Ouillage tous les (jours)', ouillageRetard: 'Ouillage en retard après (jours)', analysesJours: 'Analyse récente pendant (jours)', analysesAncien: 'Analyse ancienne après (jours)', rempliMin: 'À compléter à partir de (%)', rempliPlein: 'Plein à partir de (%)', resultatsJours: 'Résultats du laboratoire attendus après (jours)' };
 const suiviSeuilOk = (k, v) => { const b = SUIVI_SEUILS_BORNES[k]; return !!b && Number.isInteger(v) && v >= b[0] && v <= b[1]; };
 // seuils en vigueur (valeurs gardées valides, sinon d'origine ; paires incohérentes ramenées à l'origine)
 function suiviSeuils(db) {
@@ -77,8 +77,8 @@ function suiviSeuils(db) {
 }
 // 0.128.0-alpha.1 (demande de l'exploitation : « et les désactiver dans les seuils ») — rappels de « Ma journée » désactivables, pour toute
 // l'équipe : settings.suiviSeuils.rappels = { <rubrique>: false } (seules les rubriques désactivées sont écrites ; absent = toutes rappelées)
-const JOURNEE_RAPPELS = ['previsions', 'releves', 'ouillages', 'hygiene'];
-const JOURNEE_RAPPELS_LIBELLES = { previsions: 'Opérations à réaliser', releves: 'Relevés de fermentation', ouillages: 'Ouillages', hygiene: 'Hygiène et maintenance' };
+const JOURNEE_RAPPELS = ['previsions', 'releves', 'ouillages', 'hygiene', 'echantillons', 'resultats', 'stock', 'nsf']; // 0.178.0-alpha.1 : quatre rubriques de plus
+const JOURNEE_RAPPELS_LIBELLES = { previsions: 'Opérations à réaliser', releves: 'Relevés de fermentation', ouillages: 'Ouillages', hygiene: 'Hygiène et maintenance', echantillons: 'Échantillons à envoyer', resultats: 'Résultats en attente', stock: 'Stock d’hygiène', nsf: 'Certificats NSF' };
 function suiviRappels(db) { const r = (((db && db.settings) || {}).suiviSeuils || {}).rappels; const o = {}; JOURNEE_RAPPELS.forEach((k) => { o[k] = !(r && typeof r === 'object' && r[k] === false); }); return o; }
 // contrôle d'une saisie complète → null | { msg, champ }
 function suiviSeuilsControle(s) {

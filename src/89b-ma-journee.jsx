@@ -7,10 +7,11 @@ const JOURNEE_PAR_SECTION = 8; // lignes montrées par section avant « Tout voi
 const JOURNEE_TON_TEXTE = { bad: 'urgent', warn: 'en retard', info: 'à faire' };
 
 // coche = { on, set } : case « à écarter » de la ligne (0.128.0-alpha.1), absente quand la ligne ne s'écarte pas ou en lecture seule
-function JourneeLigne({ l, children, titre, detail, chips, coche }) {
+// onVu (0.178.0-alpha.1) : « 👁 Vu », absent pour une non-conformité ou sans le droit d'écrire
+function JourneeLigne({ l, children, titre, detail, chips, coche, onVu }) {
   return (
     <div className="card journee-ligne flex flex-wrap items-center gap-2 p-3" data-journee-ligne={l.cle} data-journee-sorte={l.sorte} data-journee-ton={l.tone}>
-      {coche ? <input type="checkbox" className="h-5 w-5 shrink-0" style={{ accentColor: 'var(--accent)' }} checked={coche.on} onChange={(e) => coche.set(e.target.checked)} aria-label="Cocher cette ligne pour l’écarter" data-journee-choisir={l.cle} /> : null}
+      {coche ? <input type="checkbox" className="h-5 w-5 shrink-0" style={{ accentColor: 'var(--accent)' }} checked={coche.on} onChange={(e) => coche.set(e.target.checked)} aria-label="Cocher cette ligne" data-journee-choisir={l.cle} /> : null}
       <span className={cx('journee-point', `journee-${l.tone || 'info'}`)} aria-hidden="true" />
       <span className="min-w-0 flex-1" style={{ flexBasis: 200 }}>
         <span className="block font-semibold">{titre}</span>
@@ -18,21 +19,27 @@ function JourneeLigne({ l, children, titre, detail, chips, coche }) {
         {chips ? <span className="mt-1 flex flex-wrap gap-1">{chips}</span> : null}
       </span>
       <span className="sr-only">{JOURNEE_TON_TEXTE[l.tone] || ''}</span>
-      {children ? <span className="flex flex-wrap gap-1">{children}</span> : null}
+      {children || onVu ? <span className="flex flex-wrap gap-1">{children}{onVu ? <BoutonVu cle={l.cle} onVu={onVu} /> : null}</span> : null}
     </div>
   );
 }
 
 function MaJourneeSheet({ journee, autres, texte, visibles, onTab, onClose }) {
-  const { db, R, openOp, openGroupe, openHyg, showCont, showLot, camp, setTab, toast } = useApp();
+  const { db, R, openOp, openGroupe, openHyg, showCont, showLot, camp, setTab, toast, openEchFiche, openAnalyse } = useApp();
   const [tout, setTout] = useState({}); const [mt, setMt] = useState(null); const [eq, setEq] = useState(null);
   // 0.128.0-alpha.1 : lignes cochées pour être écartées (clés), fenêtre de confirmation avec la raison
   const [sel, setSel] = useState([]); const [ecarter, setEcarter] = useState(false);
   const lectOps = useLectureSeule('ops'); const lectPrev = useLectureSeule('previsions'); const lectHyg = useLectureSeule('hygiene'); const lectEq = useLectureSeule('equipements');
-  const J = journee || { sections: [], n: 0, tons: {} }; const A = journeeAutres(autres); const figee = camp.figee;
+  // 0.178.0-alpha.1 : « Vu », écartés et vus, filtre par lieu, impression, rubriques nouvelles (échantillons, résultats, stock d'hygiène, NSF)
+  const droit = useJourneeDroit(); const lectAna = useLectureSeule('analyses'); const vu = useJourneeVu({ visibles }); const [ecarts, setEcarts] = useState(false); const [imp, setImp] = useState(false); const [lieu, setLieu] = useState(''); const [autre, setAutre] = useState(null);
+  const J0 = journee || { sections: [], n: 0, tons: {} }; const lieuxDe = useMemo(() => new Map(J0.sections.flatMap((s) => s.lignes).map((l) => [l.cle, journeeLieux(db, R, l)])), [journee, db, R]);
+  const lieuOpts = useMemo(() => journeeLieuxOptions(db, [...lieuxDe.values()].flat()), [lieuxDe, db]); const lieuOk = lieuOpts.some((o) => o.value === lieu) ? lieu : '';
+  const J = useMemo(() => { if (!lieuOk) return J0; const sections = J0.sections.map((s) => { const L = s.lignes.filter((l) => (lieuxDe.get(l.cle) || []).includes(lieuOk)); return { ...s, lignes: L, n: L.length }; }); const tons = { bad: 0, warn: 0, info: 0 }; sections.forEach((s) => s.lignes.forEach((l) => { if (l.tone in tons) tons[l.tone] += 1; })); return { ...J0, sections, tons, n: sections.reduce((a, s) => a + s.n, 0) }; }, [journee, lieuxDe, lieuOk]);
+  const nEcarts = useMemo(() => journeeEcartsListe(db, todayISO()).length, [db]);
+  const A = journeeAutres(autres); const figee = camp.figee;
   const voirModule = (m, sub) => { onClose(); setTab(m, sub); };
-  // une ligne s'écarte avec le droit d'écrire dans son module (les vérifications périodiques ne s'écartent pas)
-  const ecartable = (l) => journeeEcartable(l) && (l.sorte === 'tache' ? !lectHyg : l.sorte === 'prevision' || l.sorte === 'groupe' ? !lectPrev : !lectOps);
+  // une ligne s'écarte ou se marque « vu » avec le droit d'écrire dans son module (0.178.0-alpha.1 : aussi les vérifications périodiques)
+  const ecartable = (l) => journeeEcartable(l) && droit(l.cle); const vuDe = (l) => (journeeVoyable(l) && droit(l.cle) ? vu : null);
   const toutes = J.sections.flatMap((s) => s.lignes); const selL = toutes.filter((l) => sel.includes(l.cle) && ecartable(l));
   const cocheDe = (l) => (ecartable(l) ? { on: sel.includes(l.cle), set: (v) => setSel((S) => (v ? uniq([...S, l.cle]) : S.filter((k) => k !== l.cle))) } : null);
   const prev = (id) => (db.previsions || []).find((p) => p && p.id === id);
@@ -43,21 +50,21 @@ function MaJourneeSheet({ journee, autres, texte, visibles, onTab, onClose }) {
       const p = prev(l.sorte === 'groupe' ? l.prevIds[0] : l.prevId); if (!p) return null;
       const titre = l.sorte === 'groupe' ? <span><span>{groupeLibelle(db, p) || opNom(p)}</span>{` · ${l.prevIds.length} opérations`}</span> : <span>{opNom(p)}</span>;
       const chips = <>{l.retard ? <Chip tone="warn">{`prévue le ${fmtDate(l.date)}`}</Chip> : <Chip tone="info">aujourd’hui</Chip>}<OperateursChips ids={operateursValides(db, (p.f || {}).operateurs)} vide="non attribuée" /></>;
-      return (<JourneeLigne key={l.cle} l={l} coche={cocheDe(l)} titre={titre} detail={l.sorte === 'groupe' ? 'Saisie groupée planifiée' : p.resume || ''} chips={chips}>
+      return (<JourneeLigne key={l.cle} l={l} coche={cocheDe(l)} onVu={vuDe(l)} titre={titre} detail={l.sorte === 'groupe' ? 'Saisie groupée planifiée' : p.resume || ''} chips={chips}>
         {!lectOps && !lectPrev && !figee ? <Btn size="sm" kind="primary" onClick={() => (l.sorte === 'groupe' ? openGroupe({ form: { prevGid: l.prevGid } }) : openOp(p.type, clone(p.f), null, { prevId: p.id }))} data-journee-action={l.cle}>{l.sorte === 'groupe' ? '✓ Valider le groupe…' : '✓ Valider…'}</Btn> : null}
       </JourneeLigne>);
     }
     if (l.sorte === 'releve') {
       const e = fermTableauEtatDef(l.etat); const lot = R.lots[l.lotId] || {};
       const detail = !l.dernier ? 'Aucun relevé de densité' : l.dernier.densite != null ? `Dernier relevé le ${fmtDate(l.dernier.date)} : densité ${fmt(l.dernier.densite, 3)}` : `Dernier relevé le ${fmtDate(l.dernier.date)}`;
-      return (<JourneeLigne key={l.cle} l={l} coche={cocheDe(l)} titre={<button type="button" className="linkish text-left" onClick={() => showCont(l.contId)} translate="no">{contName(db, l.contId)}</button>} detail={detail}
+      return (<JourneeLigne key={l.cle} l={l} coche={cocheDe(l)} onVu={vuDe(l)} titre={<button type="button" className="linkish text-left" onClick={() => showCont(l.contId)} translate="no">{contName(db, l.contId)}</button>} detail={detail}
         chips={<><Chip tone={e.tone}>{e.label}</Chip><button type="button" className="chip" onClick={() => showLot(l.lotId)} translate="no">{lot.code}</button></>}>
         {!lectOps && !figee ? <Btn size="sm" kind="primary" onClick={() => openOp('suivi', { portionId: l.portionId })} data-journee-action={l.cle}>＋ Relevé</Btn> : null}
       </JourneeLigne>);
     }
     if (l.sorte === 'ouillage') {
       const detail = l.depuis ? `Dernier ouillage ou remplissage le ${fmtDate(l.depuis)} (il y a ${l.jours} jour(s))` : 'Aucun ouillage ni remplissage enregistré';
-      return (<JourneeLigne key={l.cle} l={l} coche={cocheDe(l)} titre={<button type="button" className="linkish text-left" onClick={() => showCont(l.contId)} translate="no">{contName(db, l.contId)}</button>} detail={detail}
+      return (<JourneeLigne key={l.cle} l={l} coche={cocheDe(l)} onVu={vuDe(l)} titre={<button type="button" className="linkish text-left" onClick={() => showCont(l.contId)} translate="no">{contName(db, l.contId)}</button>} detail={detail}
         chips={<span className="text-xs text-ink2" translate="no">{lotsTexte(l.lotIds)}</span>}>
         {!lectOps && !figee ? <Btn size="sm" kind="primary" onClick={() => openOp('ouillage', { destId: l.contId })} data-journee-action={l.cle}>⤓ Ouiller</Btn> : null}
       </JourneeLigne>);
@@ -66,14 +73,28 @@ function MaJourneeSheet({ journee, autres, texte, visibles, onTab, onClose }) {
       const x = l.tache; const [tone, et] = ETAT_TACHE[x.etat] || ['', x.etat];
       const lect = x.origine === 'verif' ? lectEq : x.origine === 'maintenance' ? lectHyg && lectEq : lectHyg;
       const faire = () => (x.origine === 'verif' ? setEq(x.equipementId) : x.origine === 'maintenance' ? setMt(maintTacheOuvrir(db, x)) : openHyg(hygPresetTache(db, x)));
-      return (<JourneeLigne key={l.cle} l={l} coche={cocheDe(l)} titre={<span>{x.msg}</span>} detail={x.echeance && x.etat !== 'nonconforme' ? `échéance ${fmtDate(x.echeance)}` : ''}
+      return (<JourneeLigne key={l.cle} l={l} coche={cocheDe(l)} onVu={vuDe(l)} titre={<span>{x.msg}</span>} detail={x.echeance && x.etat !== 'nonconforme' ? `échéance ${fmtDate(x.echeance)}` : ''}
         chips={<><Chip tone={tone}>{et}</Chip><Chip>{x.origine === 'verif' ? '📏 vérification' : x.origine === 'maintenance' ? '🔧 maintenance' : '🧽 hygiène'}</Chip></>}>
         {!lect ? <Btn size="sm" kind={x.etat === 'nonconforme' ? '' : 'primary'} onClick={faire} data-journee-action={l.cle}>{x.origine === 'verif' ? 'Mettre à jour la vérification' : x.origine === 'maintenance' ? maintTacheLibelle(x) : 'Enregistrer'}</Btn> : null}
       </JourneeLigne>);
     }
+    if (l.sorte === 'echantillon' || l.sorte === 'resultat') {
+      const t = journeeTextes(db, R, l);
+      return (<JourneeLigne key={l.cle} l={l} coche={cocheDe(l)} onVu={vuDe(l)} titre={<button type="button" className="linkish text-left" onClick={() => openEchFiche(l.echId)} translate="no">{t.titre}</button>} detail={<JourneeDetail L={t.detail} />}>
+        {lectAna || figee ? null : l.sorte === 'echantillon' ? <Btn size="sm" kind="primary" onClick={() => setAutre({ k: 'envoi', ids: [l.echId] })} data-journee-action={l.cle}>📤 Marquer envoyé</Btn>
+          : <Btn size="sm" kind="primary" onClick={() => openAnalyse({ echantillonId: l.echId })} data-journee-action={l.cle}>＋ Saisir les résultats</Btn>}
+      </JourneeLigne>);
+    }
+    if (l.sorte === 'stock' || l.sorte === 'nsf') {
+      const t = journeeTextes(db, R, l); const lect = l.sorte === 'stock' ? lectHyg : lectHyg && lectEq; const seul = l.perimes && l.perimes.length && !l.negatif && !l.bas;
+      return (<JourneeLigne key={l.cle} l={l} coche={cocheDe(l)} onVu={vuDe(l)} titre={<span translate="no">{t.titre}</span>} detail={<JourneeDetail L={t.detail} />}>
+        {lect ? null : l.sorte === 'nsf' ? <Btn size="sm" kind="primary" onClick={() => setAutre({ k: 'nsf', id: l.produitId })} data-journee-action={l.cle}>Ouvrir la fiche</Btn>
+          : <Btn size="sm" kind="primary" onClick={() => setAutre({ k: l.negatif ? 'regul' : seul ? 'sortie' : 'reception', id: l.produitId })} data-journee-action={l.cle}>{l.negatif ? '📋 Compter' : seul ? 'Sortir le lot périmé' : '＋ Réception'}</Btn>}
+      </JourneeLigne>);
+    }
     return null;
   };
-  const lienSection = (s) => (s.id === 'previsions' ? ['previsions', ''] : s.id === 'releves' ? ['cuverie', 'fermentations'] : s.id === 'ouillages' ? ['cuverie', 'plan'] : [visibles.includes('hygiene') ? 'hygiene' : 'equipements', '']);
+  const lienSection = (s) => (s.id === 'previsions' ? ['previsions', ''] : s.id === 'releves' ? ['cuverie', 'fermentations'] : s.id === 'ouillages' ? ['cuverie', 'plan'] : s.id === 'echantillons' || s.id === 'resultats' ? ['analyses', 'echantillons'] : s.id === 'stock' ? ['hygiene', 'produits'] : [visibles.includes('hygiene') ? 'hygiene' : 'equipements', '']);
   const jourTxt = fmtDate(J.jour || todayISO());
   return (
     <Sheet title="Ma journée" sub={`Aujourd’hui, ${jourTxt}`} onClose={onClose}>
@@ -83,7 +104,10 @@ function MaJourneeSheet({ journee, autres, texte, visibles, onTab, onClose }) {
           {J.tons.warn ? <Chip tone="warn"><b>{J.tons.warn}</b> en retard</Chip> : null}
           {J.tons.info ? <Chip tone="info"><b>{J.tons.info}</b> à faire</Chip> : null}
           {!J.n && !A.length ? <Chip tone="ok">Rien à faire aujourd’hui</Chip> : null}
-          {visibles.includes('params') ? <Btn size="sm" kind="ghost" className="ml-auto" onClick={() => voirModule('params', 'calculs')} data-journee-seuils="">⚙ Seuils</Btn> : null}
+          <JourneeLieuFiltre options={lieuOpts} value={lieuOk} onChange={(v) => { setLieu(v); setSel([]); }} />
+          {J.n ? <Btn size="sm" className="ml-auto" onClick={() => setImp(true)} data-journee-imprimer="">🖨 Imprimer</Btn> : null}
+          {nEcarts ? <Btn size="sm" kind="ghost" className={J.n ? '' : 'ml-auto'} onClick={() => setEcarts(true)} data-journee-ecarts-ouvrir="">{`Écartés et vus (${nEcarts})`}</Btn> : null}
+          {visibles.includes('params') ? <Btn size="sm" kind="ghost" className={J.n || nEcarts ? '' : 'ml-auto'} onClick={() => voirModule('params', 'calculs')} data-journee-seuils="">⚙ Seuils</Btn> : null}
         </div>
         {J.sections.map((s) => {
           if (!s.n) return null; const montre = tout[s.id] ? s.lignes : s.lignes.slice(0, JOURNEE_PAR_SECTION); const [m, sub] = lienSection(s);
@@ -92,6 +116,7 @@ function MaJourneeSheet({ journee, autres, texte, visibles, onTab, onClose }) {
               <div className="mb-2 flex flex-wrap items-center gap-2">
                 <h3 className="disp text-lg leading-tight"><span aria-hidden="true">{s.icone} </span><span>{s.label}</span> <span className="num text-ink2">{`(${s.n})`}</span></h3>
                 <span className="ml-auto flex flex-wrap gap-1">
+                  {s.id === 'echantillons' && s.n > 1 && !lectAna && !figee ? <Btn size="sm" onClick={() => setAutre({ k: 'envoi', ids: s.lignes.map((l) => l.echId) })} data-journee-envoi="">{`📤 Envoyer ensemble (${s.n})`}</Btn> : null}
                   {s.id === 'releves' && s.n > 1 && !lectOps && !figee ? <Btn size="sm" onClick={() => relevesGroupe(s.lignes)} data-journee-releves="">{`＋ Relevés de ces cuves (${uniq(s.lignes.map((l) => l.contId)).length})`}</Btn> : null}
                   {(() => { const E = s.lignes.filter(ecartable); if (!E.length) return null; const tous = E.every((l) => sel.includes(l.cle));
                     return <Btn size="sm" kind="ghost" onClick={() => setSel((S) => (tous ? S.filter((k) => !E.some((l) => l.cle === k)) : uniq([...S, ...E.map((l) => l.cle)])))} aria-pressed={tous} data-journee-tout-choisir={s.id}>{tous ? 'Tout décocher' : `Tout cocher (${E.length})`}</Btn>; })()}
@@ -113,9 +138,15 @@ function MaJourneeSheet({ journee, autres, texte, visibles, onTab, onClose }) {
       </div>
       {selL.length ? <div className="journee-selbar no-print" role="region" aria-label="Lignes cochées" data-journee-selbar={selL.length}>
         <b><span className="num">{selL.length}</span> <span>ligne(s) cochée(s)</span></b>
-        <span className="ml-auto flex flex-wrap gap-1"><Btn size="sm" kind="ghost" onClick={() => setSel([])} data-journee-decocher="">Tout décocher</Btn><Btn size="sm" kind="primary" onClick={() => setEcarter(true)} data-journee-ecarter="">{`Écarter la sélection (${selL.length})…`}</Btn></span>
+        <span className="ml-auto flex flex-wrap gap-1"><Btn size="sm" kind="ghost" onClick={() => setSel([])} data-journee-decocher="">Tout décocher</Btn>{selL.some(journeeVoyable) ? <Btn size="sm" onClick={() => { const r = vu(selL.map((l) => l.cle)); if (r && r.ok) setSel([]); }} data-journee-vu-sel="">{`👁 Vu (${selL.filter(journeeVoyable).length})`}</Btn> : null}<Btn size="sm" kind="primary" onClick={() => setEcarter(true)} data-journee-ecarter="">{`Écarter la sélection (${selL.length})…`}</Btn></span>
       </div> : null}
       {ecarter && selL.length ? <JourneeEcarterSheet lignes={selL} jour={J.jour || todayISO()} visibles={visibles} onClose={() => setEcarter(false)} onFait={(n) => { setEcarter(false); setSel([]); toast(`${n} ligne(s) écartée(s) de « Ma journée ».`); }} /> : null}
+      {ecarts ? <JourneeEcartsSheet onClose={() => setEcarts(false)} /> : null}
+      {imp ? <JourneeImprimerSheet sections={J.sections} jour={J.jour || todayISO()} lieu={lieuOk ? (lieuOpts.find((o) => o.value === lieuOk) || {}).label : ''} onClose={() => setImp(false)} /> : null}
+      {autre && autre.k === 'envoi' ? <EchEnvoiSheet ids={autre.ids} onClose={() => setAutre(null)} /> : null}
+      {autre && autre.k === 'nsf' ? <MaintProduitFicheSeule id={autre.id} onClose={() => setAutre(null)} /> : null}
+      {autre && autre.k === 'reception' ? <HygReceptionSheet produitId={autre.id} onClose={() => setAutre(null)} /> : null}
+      {autre && (autre.k === 'sortie' || autre.k === 'regul') ? <HygMouvForm produitId={autre.id} type={autre.k} onClose={() => setAutre(null)} /> : null}
       <MaintDialogue mt={mt} onClose={() => setMt(null)} />
       {eq ? <EquipForm id={eq} onClose={() => setEq(null)} /> : null}
     </Sheet>
@@ -125,8 +156,8 @@ function MaJourneeSheet({ journee, autres, texte, visibles, onTab, onClose }) {
 // 0.128.0-alpha.1 — écarter les lignes cochées : ce qu'elles deviennent, raison proposée et modifiable (gardée avec la date et la personne)
 function JourneeEcarterSheet({ lignes, jour, visibles, onClose, onFait }) {
   // raison proposée dans la langue de l'interface (elle est gardée telle que validée)
-  const { uid } = useApp(); const act = useActFiche(); const [motif, setMotif] = useState(() => traduireAffiche(JOURNEE_MOTIF_DEFAUT)); const b = journeeEcartBilan(lignes);
-  const enr = () => { const r = act((d) => journeeEcarter(d, lignes.map((l) => l.cle), { motif, par: uid || '', jour, voir: (m) => visibles.includes(m) }), null); if (r && r.ok) { onFait(r.n); } };
+  const { uid, moi } = useApp(); const act = useActFiche(); const [motif, setMotif] = useState(() => traduireAffiche(JOURNEE_MOTIF_DEFAUT)); const b = journeeEcartBilan(lignes);
+  const enr = () => { const r = act((d) => journeeEcarter(d, lignes.map((l) => l.cle), { motif, par: uid || moi || '', jour, voir: (m) => visibles.includes(m) }), null); if (r && r.ok) { onFait(r.n); } };
   return (
     <FormSheet title={`Écarter ${b.n} ligne(s) de « Ma journée »`} sub="Rien n’est supprimé : chaque ligne garde sa trace." onClose={onClose} onSave={enr} saveLabel="Écarter ces lignes">
       <ul className="list-disc space-y-1 pl-5 text-sm" data-journee-ecart-bilan="">
@@ -134,6 +165,7 @@ function JourneeEcarterSheet({ lignes, jour, visibles, onClose, onFait }) {
         {b.previsions ? <li data-journee-ecart="previsions"><b className="num">{b.previsions}</b> <span>opération(s) à réaliser : annulées ; elles restent dans « À réaliser & fiches », filtre « Annulées », et peuvent être rétablies.</span></li> : null}
         {b.releves ? <li data-journee-ecart="releves"><b className="num">{b.releves}</b> <span>relevé(s) de fermentation : la ligne revient quand le relevé suivant est dû.</span></li> : null}
         {b.ouillages ? <li data-journee-ecart="ouillages"><b className="num">{b.ouillages}</b> <span>ouillage(s) : la ligne revient quand l’ouillage suivant est dû.</span></li> : null}
+        {b.autres ? <li data-journee-ecart="autres"><b className="num">{b.autres}</b> <span>échantillon(s), stock, certificat(s) ou vérification(s) : la ligne revient quand son échéance ou son état change.</span></li> : null}
       </ul>
       <Field label="Raison" champ="motif" help="Gardée avec la date et votre nom. Modifiez-la si ces lignes sont écartées pour une autre raison."><TI value={motif} onChange={setMotif} aria-label="Raison" data-journee-ecart-motif="" /></Field>
       {b.releves || b.ouillages ? <p className="help">Pour ne plus être rappelé du tout : Paramètres › Calculs œnologiques › seuils du suivi, « Rappels de « Ma journée » ».</p> : null}
