@@ -76,7 +76,7 @@ function DpTableau({ d, L, lect }) {
   return (<div className="space-y-3">
     <div className="overflow-x-auto"><table className="tbl" data-dp-tableau={L.length}>
       <thead><tr><th>{d.type === 'cooperative' ? 'Apporteur' : 'Fournisseur'}</th><th>N° EVV (CVI) ou TVA</th><th>Produit</th><th>Code produit</th><th>Mention valorisante</th><th>Zone</th><th className="num">Superficie (ha)</th>
-        {ch.map((c) => <th key={c[0]} className="num">{`${c[1]} (${dpUnite(c)})`}</th>)}<th>Code du produit associé</th>{etr ? <><th>Adresse (fournisseur hors de France)</th><th>Pays</th></> : null}<th /></tr></thead>
+        {ch.map((c) => <th key={c[0]} className="num">{`${c[1]} (${dpUnite(c)})`}</th>)}<th>Code du produit associé</th>{etr ? <><th style={{ minWidth: 200 }}>Adresse (fournisseur hors de France)</th><th style={{ minWidth: 140 }}>Pays</th></> : null}<th /></tr></thead>
       <tbody>{L.map((l) => <tr key={l.k} data-dp-ligne={l.k}>
         <td><span translate="no">{l.nom}</span>{d.type === 'cooperative' && l.associe ? <Chip tone="ok">associé</Chip> : null}</td>
         <td>{texte(l, 'ident', 'w-32', 'N° EVV (CVI) ou TVA')}</td>
