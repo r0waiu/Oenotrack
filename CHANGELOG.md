@@ -2,6 +2,14 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.185.0-alpha.1 — 24/12/2026
+
+- Contrats d’achat : une livraison se rattache à la main au contrat de votre choix, ou à aucun ; ce choix passe avant le calcul, il est signalé dans le suivi et se retire.
+- Contrats d’achat : prix par cru et par cépage en plus du prix de base, le plus précis s’applique ; le montant attendu et les échéances suivent. « ⬇ Exporter (Excel) » : contrats, avenants, engagé et reçu de la campagne, dans un document préparatoire.
+- Partenaires : statut (RM, NM, CM, RC, SR, ND, MA, récoltant, négociant, coopérative…), SIRET et n° de TVA contrôlés par leur clé, repris par les contrats, les relevés, les titres de mouvement et le tirage à façon.
+- Comptes des partenaires : chaque expédition d’une mise en carton se relie à part, au nom de son destinataire ; le client se choisit aussi à la main, même quand le destinataire écrit n’est pas un client.
+- Réserve de propriété : le vin entré dans une liqueur ou un levain est suivi jusque dans les lots et les flacons qui les reçoivent ; le relevé d’apports du vendeur indique ce qui reste sous réserve.
+
 ## 0.184.0-alpha.1 — 24/12/2026
 
 - « Ces données sont les miennes » : une base saisie par-dessus le jeu d’exemple peut devenir celle de l’exploitation (administrateur, confirmation, point de restauration gardé avant) ; elle se synchronise alors comme les autres. Les données d’exemple encore présentes sont comptées et annoncées avant.

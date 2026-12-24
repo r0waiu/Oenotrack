@@ -207,7 +207,9 @@ function apporteurSave(db, s, id) {
   if (s.apporteur === false && !s.vendeur && !client) return fail('Choisissez au moins un rôle : apporteur (raisins, moûts) ou vendeur de vins.');
   const crus = uniq((Array.isArray(s.crusDefaut) ? s.crusDefaut : []).filter((c) => c && db.crus.some((x) => x.id === c)));
   let numI; if (s.numInterne !== undefined) { const rn = partenaireNumControle(db, s.numInterne, id); if (!rn.ok) return rn; numI = rn.v; } // 0.59.0-alpha.1 : n° interne (unique), gardé quand il n'est pas envoyé
-  const item = { nom, commune: s.commune || '', ...(s.ident !== undefined ? { ident: String(s.ident || '').trim().slice(0, 120) } : {}), ...(numI !== undefined ? { numInterne: numI } : {}), contact: s.contact || '', notes: s.notes || '', apporteur: s.apporteur !== false, vendeur: !!s.vendeur, crusDefaut: crus, cruAuto: !!s.cruAuto && crus.length > 0, ...(compte ? { compte } : {}), ...(associe ? { associe } : {}) };
+  // 0.185.0-alpha.1 : statut, SIRET, n° de TVA (absents = gardés)
+  const rs = partenaireStatutNorm(s, id ? db.apporteurs.find((x) => x.id === id) : null); if (rs.msg) return fail(rs.msg, { champ: rs.champ });
+  const item = { ...rs.patch, nom, commune: s.commune || '', ...(s.ident !== undefined ? { ident: String(s.ident || '').trim().slice(0, 120) } : {}), ...(numI !== undefined ? { numInterne: numI } : {}), contact: s.contact || '', notes: s.notes || '', apporteur: s.apporteur !== false, vendeur: !!s.vendeur, crusDefaut: crus, cruAuto: !!s.cruAuto && crus.length > 0, ...(compte ? { compte } : {}), ...(associe ? { associe } : {}) };
   let rid = id; if (id) { const ex = db.apporteurs.find((x) => x.id === id); Object.assign(ex, item); if (associe === null) delete ex.associe; } else { rid = nid(db, 'apt'); db.apporteurs.push({ id: rid, ...item }); }
   db.apporteurs.sort((a, b) => a.nom.localeCompare(b.nom, 'fr')); return okr({ id: rid });
 }

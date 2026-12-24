@@ -6,7 +6,7 @@ function RpPaieChip({ x }) { return x.active ? <Chip tone="warn" data-rp-etat="e
 // tableau d'une réserve : lots, sur lattes ou en flacons, qui contiennent ce que le vendeur a livré
 function RpLots({ x, onLot }) {
   return (<Tbl perso={false} rows={x.lots.map((l) => ({ ...l, id0: l.id, id: `${l.kind}:${l.id}` }))} empty="Plus rien en cave ne vient de ces livraisons." rowProps={(l) => ({ 'data-rp-lot': l.id0 })} cols={[
-    { h: 'Lot', r: (l) => (l.kind === 'lot' && onLot ? <LotLink id={l.id0} /> : <b translate="no">{l.code}</b>) }, { h: 'État', r: (l) => <span>{pcNatureLabel(l.nature)}</span> },
+    { h: 'Lot', r: (l) => (l.kind === 'lot' && onLot ? <LotLink id={l.id0} /> : <b translate="no">{l.code}</b>) }, { h: 'État', r: (l) => <span>{rpNature(l.nature)}</span> },
     { h: 'Part du lot', cls: 'r', r: (l) => <span className="num" data-rp-part="">{rpPct(l.part)}</span> }, { h: 'Volume du contrat', cls: 'r', r: (l) => <span className="num">{fmtL(l.resL)}</span> }, { h: 'Part non payée', cls: 'r', r: (l) => <span className="num">{fmtL(l.duL)}</span> },
     { h: '', r: (l) => (l.part < 0.9995 ? <Chip data-rp-melange="">mélangé</Chip> : null) }]} />);
 }
@@ -52,7 +52,7 @@ function RpSheet({ onClose }) {
       <ReportHead title="Réserve de propriété — état des stocks" sub={`Au ${fmtDate(todayISO())}`} />
       {L.map((x) => <div key={x.cle} className="rpt-item"><h2><span translate="no">{`${x.contrat.numero} — ${apporteurName(db, x.contrat.partenaireId)}`}</span></h2>
         <p><span>{`Vendanges ${x.campagne}`}</span> · <span>{`Livré : ${rpRecu(x)}`}</span> · <span>{x.paye.sans ? 'Aucun paiement noté' : `Payé à ${rpPct(x.paye.part)}`}</span></p>
-        <RTable head={['Lot', 'État', 'Part du lot', 'Volume du contrat', 'Part non payée']} rows={[...x.lots.map((l) => [l.code, pcNatureLabel(l.nature), rpPct(l.part), fmtL(l.resL), fmtL(l.duL)]), ['Total', '', '', fmtL(x.enCaveL), fmtL(x.duL)]]} empty="Plus rien en cave ne vient de ces livraisons." /></div>)}
+        <RTable head={['Lot', 'État', 'Part du lot', 'Volume du contrat', 'Part non payée']} rows={[...x.lots.map((l) => [l.code, rpNature(l.nature), rpPct(l.part), fmtL(l.resL), fmtL(l.duL)]), ['Total', '', '', fmtL(x.enCaveL), fmtL(x.duL)]]} empty="Plus rien en cave ne vient de ces livraisons." /></div>)}
       {L.length ? null : <p>Aucune réserve en cours.</p>}
       <p className="muted">{RP_MENTION}</p>
     </div></div>
