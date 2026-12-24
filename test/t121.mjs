@@ -75,7 +75,10 @@ async function parcourir(page, cb) {
   const li = (await page.locator('main').textContent()).replace(/\s+/g, ' ');
   ok('… Paramètres › Listes : phrases complètes, plus d’hybrides (« Colour offered by default for musts », « Re-add white / rosé / red »)', /Colour offered by default for musts/.test(li) && /Re-add white \/ rosé \/ red/.test(li) && !/Colour proposée|Réajouter blanc|remaining au rang/.test(li));
   await page.locator('[data-params-item="ia"]').click(); await page.waitForTimeout(400);
-  const ia = (await page.locator('main').innerText()).replace(/\s+/g, ' ');
+  const ia0 = (await page.locator('main').innerText()).replace(/\s+/g, ' ');
+  // 0.169.0-alpha.1 : la liste des modèles est dans la fiche d'un assistant
+  await page.locator('[data-ia-assistant-ajouter]').first().click(); await page.waitForTimeout(400);
+  const ia = ia0 + ' ' + (await page.locator('[data-ia-assistant-form]').innerText()).replace(/\s+/g, ' '); await page.keyboard.press('Escape'); await page.waitForTimeout(300);
   ok('… Assistant IA : « Your AI, with your own account », « Load the list of models »', /Your AI, with your own account/.test(ia) && /Load the list of models/.test(ia));
   await page.locator('[data-params-item="base"]').click(); await page.waitForTimeout(400);
   const ba = (await page.locator('main').innerText()).replace(/\s+/g, ' ');
