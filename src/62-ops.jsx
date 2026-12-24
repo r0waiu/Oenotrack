@@ -25,7 +25,7 @@ const JOURNAL_COLS = ['Date', 'Opération', 'Lots', 'Contenants', 'Détail', 'Vo
 function journalTexte(db, R, r, k) {
   if (k === 'Date') return fmtDate(r.op.date); if (k === 'Opération') return opNom(r.op);
   if (k === 'Lots') return r.lots.map((l) => lotCode(db, R, l)).join(' '); if (k === 'Contenants') return r.conts.map((c) => contName(db, c)).join(' ');
-  if (k === 'Détail') return `${r.text || ''}${r.op.notes ? ` ${r.op.notes}` : ''}`; if (k === 'Volume') return r.vol != null ? fmtL(r.vol) : '';
+  if (k === 'Détail') return `${r.text || ''}${r.op.notes && !r.op.repli ? ` ${r.op.notes}` : ''}`; if (k === 'Volume') return r.vol != null ? fmtL(r.vol) : '';
   if (k === 'Opérateur(s)') return operateursNoms(db, r.op.operateurs) || ''; if (k === 'Contrôle') return r.warns.length ? (r.op.verifie ? 'vérifié' : 'à vérifier') : '';
   return '';
 }
@@ -253,13 +253,13 @@ function TabOps() {
   const celluleOp = (r, gid, k) => (k === 'Date' ? <td key={k} className="num whitespace-nowrap">{fmtDate(r.op.date)}</td>
     : k === 'Opération' ? <td key={k} className={gid ? 'journal-retrait' : undefined}><Chip tone={OP_TONE[r.op.type]}>{opNom(r.op)}</Chip>{(r.op.groupe && !gid) || r.op.schema || r.op.ia || r.op.lie || (r.op.depassement && r.op.depassement.motif) ? <div className="mt-1 flex flex-wrap gap-1">{gid ? null : <GroupeChip x={r.op} />}<LieeChip op={r.op} /><DepassementChip op={r.op} /><SchemaChip x={r.op} /><IaTrace ia={r.op.ia} /></div> : null}</td>
       : k === 'Lots' ? <td key={k}>{lotsOf(r)}</td> : k === 'Contenants' ? <td key={k}>{contsOf(r)}</td>
-        : k === 'Détail' ? <td key={k} className="max-w-md">{r.text}{r.op.notes ? <div className="text-xs text-ink2">{r.op.notes}</div> : null}</td>
+        : k === 'Détail' ? <td key={k} className="max-w-md">{r.text}{r.op.notes && !r.op.repli ? <div className="text-xs text-ink2">{r.op.notes}</div> : null}</td>
           : k === 'Volume' ? <td key={k} className="r num whitespace-nowrap">{r.vol != null ? `${fmtL(r.vol)}` : ''}</td>
             : k === 'Opérateur(s)' ? <td key={k}><OperateursChips ids={r.op.operateurs} />{r.op.saisiPar ? <div className="mt-0.5 text-xs text-ink2" title={r.op.modifiePar ? `corrigée par ${utilisateurNom(db, r.op.modifiePar)}` : undefined}>saisie : {utilisateurNom(db, r.op.saisiPar)}{r.op.modifiePar ? ' · corrigée' : ''}</div> : null}</td>
               : <td key={k}><OpWarns r={r} open={!!openW[r.id]} setOpen={(v) => setOpenW((s2) => ({ ...s2, [r.id]: v }))} /></td>);
   const ligneOp = (r, gid) => (<tr key={r.id} className={gid ? 'journal-membre' : undefined} data-groupe-membre={gid || undefined}>{visJ.map((k) => celluleOp(r, gid, k))}<td className="op-acts-td">{acts(r)}</td></tr>);
   const carteOp = (r, gid) => (<div key={r.id} className={cx('card p-3', gid && 'journal-carte-membre')} data-groupe-membre={gid || undefined}><div className="flex flex-wrap items-center gap-2"><Chip tone={OP_TONE[r.op.type]}>{opNom(r.op)}</Chip>{gid ? null : <GroupeChip x={r.op} />}<LieeChip op={r.op} /><DepassementChip op={r.op} /><SchemaChip x={r.op} /><IaTrace ia={r.op.ia} />{vj('Date') ? <span className="num text-sm" data-carte-col="Date">{fmtDate(r.op.date)}</span> : null}{r.vol != null && vj('Volume') ? <span className="num ml-auto text-sm" data-carte-col="Volume">{fmtL(r.vol)}</span> : null}</div>
-            {vj('Détail') ? <div className="mt-1 text-sm" data-carte-col="Détail">{r.text}{r.op.notes ? <div className="text-xs text-ink2">{r.op.notes}</div> : null}</div> : null}{vj('Lots') || vj('Contenants') ? <div className="mt-1 flex flex-wrap gap-x-3 text-sm">{vj('Lots') ? <span data-carte-col="Lots">{lotsOf(r)}</span> : null}{vj('Contenants') ? <span data-carte-col="Contenants">{contsOf(r)}</span> : null}</div> : null}
+            {vj('Détail') ? <div className="mt-1 text-sm" data-carte-col="Détail">{r.text}{r.op.notes && !r.op.repli ? <div className="text-xs text-ink2">{r.op.notes}</div> : null}</div> : null}{vj('Lots') || vj('Contenants') ? <div className="mt-1 flex flex-wrap gap-x-3 text-sm">{vj('Lots') ? <span data-carte-col="Lots">{lotsOf(r)}</span> : null}{vj('Contenants') ? <span data-carte-col="Contenants">{contsOf(r)}</span> : null}</div> : null}
             {r.op.saisiPar && vj('Opérateur(s)') ? <div className="mt-1 text-xs text-ink2">saisie : {utilisateurNom(db, r.op.saisiPar)}{r.op.modifiePar ? ` · corrigée par ${utilisateurNom(db, r.op.modifiePar)}` : ''}</div> : null}
             {r.warns.length && vj('Contrôle') ? <div className="mt-2" data-carte-col="Contrôle"><OpWarns r={r} open={!!openW[r.id]} setOpen={(v) => setOpenW((s) => ({ ...s, [r.id]: v }))} /></div> : null}
             <div className="journal-carte-pied mt-2 flex flex-wrap items-center gap-2">{vj('Opérateur(s)') && operateursValides(db, r.op.operateurs).length ? <OperateursChips ids={r.op.operateurs} /> : null}<div className="ml-auto">{acts(r)}</div></div></div>);
