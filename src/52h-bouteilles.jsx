@@ -44,7 +44,7 @@ function BtChamps({ db, Rd, type, f, upd, avec, lecture }) {
 }
 
 /* autres lots de la même saisie (étapes de cave, sorties de bouteilles) : une opération par lot, enregistrées ensemble */
-function BtAutres({ db, Rd, type, f, setF, lignesB, sim, lecture, principalKo, versPlace }) {
+function BtAutres({ db, Rd, type, f, setF, lignesB, sim, lecture, principalKo, versPlace, RdDe }) {
   const M = Array.isArray(f.btLots) ? f.btLots : []; const nb = btRemplies(f).length; const champ = btLotChamp(type);
   const maj = (cle, patch) => setF((x) => ({ ...x, btLots: (Array.isArray(x.btLots) ? x.btLots : []).map((m) => (m.cle === cle ? { ...m, ...patch } : m)) }));
   const ajouter = () => setF((x) => ({ ...x, btLots: [...(Array.isArray(x.btLots) ? x.btLots : []), btLigneVide()].slice(0, BT_MULTI_MAX) }));
@@ -52,6 +52,8 @@ function BtAutres({ db, Rd, type, f, setF, lignesB, sim, lecture, principalKo, v
   const lots = btLots(Rd).sort((a, b) => frCompareNum((Rd.lots[a.lotId] || {}).code, (Rd.lots[b.lotId] || {}).code));
   const optLots = () => lots.map((t) => ({ value: t.lotId, label: `${(Rd.lots[t.lotId] || {}).code || ''} · ${fmt(t.nb)} flacons` }));
   const aPlaces = emplacements(db).some((e) => !e.masque);
+  // 0.181.0-alpha.1 : date et heure propres à chaque lot, caisses propres à chaque lot (même type de caisse que le premier)
+  const TD = useLignesDatees(f, M); const enCaisses = type === 'etape' && !!f.rangement && f.rangement.mode === 'caisse';
   return (
     <div className="grid gap-2" data-bt-autres={nb} data-champ="btLots">
       <div className="flex flex-wrap items-center gap-2">
@@ -59,19 +61,22 @@ function BtAutres({ db, Rd, type, f, setF, lignesB, sim, lecture, principalKo, v
         {lecture ? null : <Btn size="sm" onClick={ajouter} title="La même opération sur un autre lot de flacons, enregistrée en même temps" data-bt-autre-ajouter="">＋ Autre lot</Btn>}
       </div>
       {!M.length ? <p className="help" data-bt-autres-aide="">La même opération sur plusieurs lots de flacons : une opération est enregistrée par lot, toutes ensemble.</p> : null}
+      {M.length ? <DatesLignesChoix T={TD} f={f} setF={setF} lecture={lecture} premier="Heure du premier lot" onEffacer={() => setF((x) => ({ ...x, btLots: (x.btLots || []).map((m) => { const y = { ...m }; delete y.date; delete y.heure; return y; }) }))} /> : null}
       {M.length ? <div className="tblwrap tbl-cartes"><table className="tbl" data-bt-autres-table="">
-        <thead><tr><th>Lot</th><th>Flacons</th><th>Flacons concernés</th>{versPlace && aPlaces ? <th>Destination</th> : null}<th /></tr></thead>
+        <thead><tr><th>Lot</th>{TD.actif ? <><th>Date</th><th>Heure</th></> : null}<th>{enCaisses ? 'Caisses' : 'Flacons'}</th><th>Flacons concernés</th>{versPlace && aPlaces ? <th>Destination</th> : null}<th /></tr></thead>
         <tbody>{M.map((m, i) => {
-          const y = lignesB.find((z) => z.a.cle === m.cle) || null; const t = m.lotId ? Rd.tir[m.lotId] : null; const rg = y ? lignesB.indexOf(y) + 1 : -1; const dep = sim && sim.ok && rg > 0 ? sim.parOp[rg] || [] : [];
+          const y = lignesB.find((z) => z.a.cle === m.cle) || null; const RL = RdDe ? RdDe(ligneDate(f, m)) : Rd; const t = m.lotId ? RL.tir[m.lotId] : null; const OR = t ? btDeRangOptions(db, t, btFiltreOp({ format: m.format, deStade: m.deStade, dePlace: m.dePlace })) : []; const rg = y ? lignesB.indexOf(y) + 1 : -1; const dep = sim && sim.ok && rg > 0 ? sim.parOp[rg] || [] : [];
           const nS = t ? btParStade(db, t).length : 0; const P = t ? btParPlace(db, t) : []; const nP = P.length > 1 || P.some((x) => x.place); const nF = t ? tirRestants(t).length : 0; const code = (Rd.lots[m.lotId] || {}).code || `lot ${i + 2}`;
           return (<tr key={m.cle} data-bt-autre={i} data-champ={`btLots.${i}`}>
-            <td className="tc-titre" style={{ minWidth: 210 }}><span className="tc-l">Lot</span><SI value={m.lotId} onChange={(v) => maj(m.cle, { lotId: v, format: '', deStade: '', dePlace: '' })} placeholder="Lot de bouteilles…" options={optLots()} disabled={lecture || !!m.editId} aria-label={`Lot ${i + 2}`} data-bt-autre-lot={i} /></td>
-            <td style={{ minWidth: 110 }}><span className="tc-l">Flacons</span><NI value={m.nb || ''} onChange={(v) => maj(m.cle, { nb: v })} placeholder={type === 'etape' ? 'toutes' : ''} disabled={lecture} aria-label={`Nombre de flacons, ${code}`} data-bt-autre-nb={i} /></td>
+            <td className="tc-titre" style={{ minWidth: 210 }}><span className="tc-l">Lot</span><SI value={m.lotId} onChange={(v) => maj(m.cle, { lotId: v, format: '', deStade: '', dePlace: '', deRangChoix: undefined })} placeholder="Lot de bouteilles…" options={optLots()} disabled={lecture || !!m.editId} aria-label={`Lot ${i + 2}`} data-bt-autre-lot={i} /></td>
+            {TD.actif ? <DateLigneCellules f={f} x={m} onChange={(v) => maj(m.cle, v)} lecture={lecture} nom={code} i={i} absent={!!m.lotId && !(t && t.nb > 0)} /> : null}
+            {enCaisses ? <td style={{ minWidth: 220 }}><span className="tc-l">Caisses</span><BtLigneCaisses db={db} f={f} m={m} t={t} maj={(x) => maj(m.cle, x)} lecture={lecture} code={code} i={i} /></td> : <td style={{ minWidth: 110 }}><span className="tc-l">Flacons</span><NI value={m.nb || ''} onChange={(v) => maj(m.cle, { nb: v })} placeholder={type === 'etape' ? 'toutes' : ''} disabled={lecture} aria-label={`Nombre de flacons, ${code}`} data-bt-autre-nb={i} /></td>}
             <td style={{ minWidth: 200 }}><span className="tc-l">Flacons concernés</span><span className="grid gap-1">
               {t ? <BtStock db={db} t={t} court /> : null}
               {nF > 1 ? <SI plain value={m.format || ''} onChange={(v) => maj(m.cle, { format: v })} options={[{ value: '', label: type === 'etape' ? 'Tous les formats' : 'Format…' }, ...btOptionsFormat(t)]} disabled={lecture} aria-label={`Format, ${code}`} /> : null}
               {nS > 1 ? <SI plain value={m.deStade || ''} onChange={(v) => maj(m.cle, { deStade: v })} options={btOptionsStade(db, t, 'État : indifférent')} disabled={lecture} aria-label={`État des flacons, ${code}`} /> : null}
               {nP ? <SI plain value={m.dePlace || ''} onChange={(v) => maj(m.cle, { dePlace: v })} options={btOptionsPlace(db, t).map((o, k) => (k ? o : { ...o, label: 'Emplacement : indifférent' }))} disabled={lecture} aria-label={`Emplacement d’origine, ${code}`} /> : null}
+              {OR.length > 1 && f.sousType !== 'mise_gyropalette' ? <SI plain value={m.deRangChoix || ''} onChange={(v) => maj(m.cle, { deRangChoix: v })} options={[{ value: '', label: 'Rangement : indifférent' }, ...OR.map((x) => ({ value: x.value, label: `${x.label} · ${fmt(x.nb)}` }))]} disabled={lecture} aria-label={`Rangement d’origine, ${code}`} data-bt-autre-rang={i} /> : null}
             </span></td>
             {versPlace && aPlaces ? <td style={{ minWidth: 190 }}><span className="tc-l">Destination</span><PlaceSelect value={m.versPlace || ''} onChange={(v) => maj(m.cle, { versPlace: v })} vide="Comme le premier lot" sans disabled={lecture} placeholder="Emplacement…" aria-label={`Emplacement de destination, ${code}`} /></td> : null}
             <td className="tc-actions"><span className="flex flex-wrap items-center gap-1">
@@ -82,6 +87,19 @@ function BtAutres({ db, Rd, type, f, setF, lignesB, sim, lecture, principalKo, v
           </tr>); })}</tbody>
       </table></div> : null}
     </div>);
+}
+
+// 0.181.0-alpha.1 : caisses d'un autre lot (type et contenance du premier lot, nombre propre au lot ; format par format s'il en a plusieurs)
+function BtLigneCaisses({ db, f, m, t, maj, lecture, code, i }) {
+  const r = btLigneRangement(f, m); const set = (p) => maj({ rangement: { ...(m.rangement || {}), ...p } }); const F = t ? tirRestants(t) : []; const multi = btFormatsConcernes(t, { ...m, newStade: f.newStade, sousType: f.sousType });
+  if (multi) return <BtCaissesFormats db={db} r={r} set={set} L={multi} lecture={lecture} />;
+  const fm = m.format || (F.length === 1 ? F[0].format : ''); const cont = r.refId && fm ? caisseContenance(db, r.refId, fm) : null; const par = hasNum(r.par) ? num(r.par) : cont;
+  const n = num(r.nbCaisses) > 0 && par > 0 ? btCaissesFlacons({ nbCaisses: num(r.nbCaisses), par, derniere: num(r.derniere) }) : 0;
+  return (<span className="grid gap-1" data-bt-autre-caisses={i} data-bt-autre-caisses-total={n}><span className="flex flex-wrap items-center gap-1">
+    <span style={{ width: 74 }}><NI value={r.nbCaisses || ''} onChange={(v) => set({ nbCaisses: v })} disabled={lecture} aria-label={`Nombre de caisses, ${code}`} data-bt-autre-caisses-nb={i} /></span><span>×</span>
+    <span style={{ width: 74 }}><NI value={(m.rangement || {}).par || ''} onChange={(v) => set({ par: v || undefined })} placeholder={par ? String(par) : ''} disabled={lecture} aria-label={`Flacons par caisse, ${code}`} /></span>
+    <span className="text-xs text-ink2">dernière</span><span style={{ width: 74 }}><NI value={r.derniere || ''} onChange={(v) => set({ derniere: v })} placeholder="pleine" disabled={lecture} aria-label={`Flacons dans la dernière caisse, ${code}`} /></span></span>
+    {n ? <span className="text-xs"><span className="num">{fmt(n)}</span><span> flacons</span></span> : null}</span>);
 }
 
 // dégorgement : rappel des bouteilles sur pointes (seules dégorgeables quand le remuage se saisit)
