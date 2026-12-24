@@ -2,6 +2,15 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.190.0-alpha.1 — 24/12/2026
+
+- Traçabilité › Contrôles : un dossier prêt pour chaque public — douane, répression des fraudes, organisme de contrôle, certificateur bio, Demeter, services d’hygiène, client, courtier, prestataire, expert-comptable, œnologue-conseil. Il se limite à ce qui concerne la personne ; ce qui manque est dit avant l’envoi. Douane et répression des fraudes sont expérimentaux, à vérifier avant tout usage.
+- Dossier en un geste : PDF avec page de garde, sommaire, pages numérotées, abréviations et signatures, ou tableur. Volumes et quantités seulement, jamais de prix.
+- Contrôle ouvert sur place : un écran de consultation sans saisie — recherche d’un lot, pièces, stock, demandes notées. Pour le fermer, il faut votre mot de passe ou le code choisi à l’ouverture. Il ne protège pas d’une personne laissée seule devant le poste.
+- Envoi à distance d’un dossier à un client, un courtier ou un contrôleur : une page chiffrée, avec un code à donner à part.
+- Rappel d’un lot : clients livrés, quantités, documents, reste en cave et en stock, liste à prévenir à imprimer, exercice de traçabilité gardé avec sa date.
+- Lots bloqués : un lot de vin, un lot fini ou un lot de fournisseur se bloque avec son motif ; l’expédier ou l’employer demande une confirmation gardée avec la saisie, jamais un refus.
+
 ## 0.189.0-alpha.1 — 24/12/2026
 
 - « Entrées et sorties par produit » : un compte par produit (nature, couleur, appellation) et par site, avec stock d’ouverture, chaque mouvement, son lot, son document, sa provenance ou son destinataire, sa cuve et le solde après chaque ligne. Les comptes sont comparés au bilan matière et à la DRM.
