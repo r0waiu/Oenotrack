@@ -15,8 +15,8 @@ const lab = (f, n) => f.getByLabel(n, { exact: true });
   const I = await page.evaluate(() => { const d = JSON.parse(localStorage.getItem('oenotrack-db-v2')); const S = d.ops.filter((o) => o.type === 'sortie'); const em = d.ops.find((o) => o.type === 'entree_mout'); return { sorties: S.map((o) => ({ id: o.id, date: o.date, volL: o.volL })), em: em.id, emDate: em.date }; });
   // ---------- A1 : la page, l'expéditeur
   await titres(); const main = page.locator('main');
-  ok('A1 : Registres › « Titres de mouvement » — bandeau expérimental, aide, expéditeur à compléter, trois boutons de création, rappel des sorties sans titre',
-    (await main.locator('[data-doc-experimental]').count()) >= 1 && (await main.locator('[data-titres-expediteur="incomplet"]').count()) === 1 && (await main.locator('[data-titre-nouveau]').count()) === 3 && /Aucun titre de mouvement/.test(await txt(main)), await txt(main));
+  ok('A1 : Registres › « Titres de mouvement » — bandeau expérimental, aide, expéditeur à compléter, quatre boutons de création, rappel des sorties sans titre',
+    (await main.locator('[data-doc-experimental]').count()) >= 1 && (await main.locator('[data-titres-expediteur="incomplet"]').count()) === 1 && (await main.locator('[data-titre-nouveau]').count()) === 4 && /Aucun titre de mouvement/.test(await txt(main)), await txt(main));
   await main.locator('[data-titres-reglages]').click(); await page.waitForTimeout(300); let f = ov();
   await lab(f, 'Nom de l’expéditeur').fill('Domaine Fictif'); await lab(f, 'Rue de l’expéditeur').fill('rue des Essais'); await lab(f, 'Code postal de l’expéditeur').fill('51200'); await lab(f, 'Commune de l’expéditeur').fill('Épernay');
   await lab(f, 'N° d’accise de l’expéditeur').fill('FR123'); await f.locator('button.btn-primary').click(); await page.waitForTimeout(300);

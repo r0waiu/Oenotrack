@@ -32,7 +32,7 @@ function VdFichierSheet({ quoi, d: d0, lect, onClose }) {
 
 // déclaration de récolte : lignes des produits associés (volume et code), sous les lignes A à T
 function drAssociesLignes({ cols, lect, set, vol }) {
-  return drColonnesAssocies(cols).map((x) => <tr key={x[0]} data-dr-associe={x[1]}><th className="text-left align-top"><span className="num">{x[0]}.</span> <span>{x[3]}</span> <span className="help">(produit associé, hL)</span></th>
+  return drColonnesAssocies(cols).map((x) => <tr key={x[0]} data-dr-associe={x[1]}><th className="text-left align-top" style={{ whiteSpace: 'normal', minWidth: '9rem', maxWidth: '20rem' }}><span className="num">{x[0]}.</span> <span>{x[3]}</span> <span className="help">(produit associé, hL)</span></th>
     {cols.map((c) => { const on = (c.associes || []).includes(x[1]) || num((c.v || {})[x[1]]) > 0; return <td key={c.cle}>{on ? <div className="space-y-1">{vol(c, x[1])}
       {num(c.v[x[1]]) > 0 ? <div>{lect ? <span translate="no">{c[x[2]] || '—'}</span> : <DrTexte value={c[x[2]]} onChange={(v) => set(c.cle, x[2], v)} aria-label={`Code du produit associé (${x[0]}) — ${c.libelle}`} placeholder="Code produit" className="inp w-28" translate="no" data-dr-associe-code={`${c.cle}:${x[1]}`} />}
         {x[1] !== 'cdr' ? null : lect ? <span translate="no">{c.cdrMention ? ` · ${c.cdrMention}` : ''}</span> : <DrTexte value={c.cdrMention} onChange={(v) => set(c.cle, 'cdrMention', v)} aria-label={`Mention du complément de rendement — ${c.libelle}`} placeholder="Mention valorisante" className="inp w-28 mt-1" translate="no" />}</div> : null}</div> : '—'}</td>; })}</tr>);

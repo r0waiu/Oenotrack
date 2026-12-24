@@ -103,7 +103,7 @@ function DrTableau({ d, cols, lect, onDest }) {
   const vol = (c, k) => (lect ? <span className="num">{drHLTexte(num(c.v[k]))}</span>
     : <span className="inline-flex items-center"><NIB valeur={drHLTxt(c.v[k])} onValide={(v) => set(c.cle, k, hasNum(v) ? Math.round(num(v) * 100) : '')} aria-label={`${k} — ${c.libelle} (hL)`} className={cx('inp num w-24', c.corrige[k] && 'dr-corrige')} data-dr-cellule={`${c.cle}:${k}`} data-dr-corrige={c.corrige[k] ? 'oui' : 'non'} />{retour(c, k)}</span>);
   const ligne = (k) => (DR_LIGNES.find((x) => x[0] === k) || [])[1];
-  const tr = (k, unite, cells) => <tr key={k} data-dr-ligne={k}><th className="text-left align-top"><span className="num">{k}.</span> <span>{ligne(k)}</span>{unite ? <span className="help">{` (${unite})`}</span> : null}</th>{cells}</tr>;
+  const tr = (k, unite, cells) => <tr key={k} data-dr-ligne={k}><th className="text-left align-top" style={{ whiteSpace: 'normal', minWidth: '9rem', maxWidth: '20rem' }}><span className="num">{k}.</span> <span>{ligne(k)}</span>{unite ? <span className="help">{` (${unite})`}</span> : null}</th>{cells}</tr>;
   const alertes = cols.flatMap((c) => c.alertes.map((x) => ({ ...x, c })));
   return (<div className="space-y-3">
     <div className="overflow-x-auto"><table className="tbl dr-tbl" data-dr-tableau={cols.length}>
