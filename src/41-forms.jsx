@@ -85,14 +85,14 @@ function PertesEditor({ db, pertes, onChange, defaultType, recup }) {
           <div className="min-w-0"><SI value={p.typeId} onChange={(v) => upd(i, { typeId: v })} options={opts(db, 'typesPerte')} aria-label={`Type de perte ${i + 1}`} /></div>
           <div className="min-w-0"><VI value={p.volL} onChange={(v) => upd(i, { volL: v })} placeholder="0" aria-label={`Volume (hL), perte ${i + 1}`} /></div>
           <Btn kind="danger" size="sm" aria-label="Retirer la perte" onClick={() => onChange(pertes.filter((_, k) => k !== i))}>✕</Btn>
-          {recup ? <div className="min-w-0" style={{ gridColumn: '1 / -1' }} data-champ={`pertes.${i}.recupId`}><ListeSelect className="inp" value={p.recupId || ''} onChange={(e) => { const v = e.target.value; const q = { ...p }; if (v) q.recupId = v; else delete q.recupId; onChange(pertes.map((x, k) => (k === i ? q : x))); }} aria-label={`Devenir de la perte ${i + 1}`} data-perte-recup={i}>{pertesRecupOptions(db, recup, p.recupId).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</ListeSelect></div> : null}
+          {recup ? <div className="min-w-0" style={{ gridColumn: '1 / -1' }}><DepotDevenir db={db} value={p} onChange={(v) => { const q = { ...p }; delete q.recupId; delete q.envoiDist; onChange(pertes.map((x, k) => (k === i ? { ...q, ...v } : x))); }} champ={`pertes.${i}`} recup={recup} label={`Devenir de la perte ${i + 1}`} n={i + 1} data-perte-recup={i} /></div> : null}{/* 0.170.0-alpha.1 : cuve à lies ou envoi direct en distillerie */}
         </div>
       ))}
       <Btn size="sm" onClick={() => onChange([...pertes, { typeId: defaultType || (db.lists.typesPerte[0] || {}).id, volL: '' }])}>＋ Ajouter une perte</Btn>
     </div>
   );
 }
-const cleanPertes = (p) => (p || []).filter((x) => num(x.volL) > 0).map((x) => ({ typeId: x.typeId, volL: num(x.volL), ...(x.recupId ? { recupId: x.recupId } : {}) })); // 0.102.0-alpha.1 : lies récupérées dans un contenant
+const cleanPertes = (p) => (p || []).filter((x) => num(x.volL) > 0).map((x) => ({ typeId: x.typeId, volL: num(x.volL), ...(x.recupId ? { recupId: x.recupId } : x.envoiDist ? { envoiDist: x.envoiDist } : {}) })); // 0.170.0-alpha.1 : envoi direct ; 0.102.0-alpha.1 : lies récupérées dans un contenant
 
 /* ---------- préparations consommées (liqueur, levain, pied de cuve…) ---------- */
 function PrepUsesEditor({ db, Rd, uses, onChange, types }) {

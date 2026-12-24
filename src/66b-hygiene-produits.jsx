@@ -70,13 +70,13 @@ async function lireFds(file, { onEtape, domaine } = {}) {
 // un scan sans texte part en images (choix validé) ; puis la FT et la FDS sont réunies selon la rubrique (hygReunir)
 async function fdsCompleterIa(r, { onEtape, nom, domaine } = {}) {
   // un texte court n'est un scan que dans un PDF ou une image (un .txt, un .docx de quelques lignes part en texte)
-  const A = iaActive(); const brut = String(r.texte || '').replace(/\s+/g, '').length; const scan = !!r.file && /pdf|image|\.(?:pdf|png|jpe?g|webp|heic)$/i.test(`${r.file.type || ''} ${r.file.name || ''}`); const court = brut < 400 && scan;
+  const A = iaPour('fdsHygiene'); const brut = String(r.texte || '').replace(/\s+/g, '').length; const scan = !!r.file && /pdf|image|\.(?:pdf|png|jpe?g|webp|heic)$/i.test(`${r.file.type || ''} ${r.file.name || ''}`); const court = brut < 400 && scan;
   if (!A.pret || !iaUsagePermis('fdsHygiene') || (brut < 80 && !court)) return r;
   if (onEtape) onEtape(`🤖 ${A.nom} complète la lecture de « ${r.fichier} »…`);
   try {
     let images = []; if ((r.ocr || court) && scan) { const I = await iaImagesDepuisFichiers([r.file], { pages: 6 }); images = (I && I.images) || (Array.isArray(I) ? I : []); }
     const P = iaPromptFicheProduit({ documents: [{ fichier: r.fichier, genre: r.genre, texte: court && images.length ? '' : r.texte, ocr: r.ocr, images: images.length }], nom, domaine: domaine || 'hygiene' });
-    const R = await iaUsage('fdsHygiene', { system: P.system, texte: P.texte, max: P.max, schema: P.schema, nom: P.nom, images });
+    const R = await iaUsage('fdsHygiene', { system: P.system, texte: P.texte, max: P.max, schema: P.schema, nom: P.nom, images }, { actif: A });
     const ia = iaLireFicheProduit(R.valeur || iaJson(R.texte)); if (!ia) throw new Error('réponse illisible');
     const F = fpFusion(r.vals, ia); return { ...r, vals: F.vals, src: F.src, ecarts: F.ecarts, ia: A.nom, trace: R.trace, date: r.genre === 'fds' || r.genre === 'ft' ? (FP_SCRIPT_D_ABORD.includes('date') && r.date) || ia.date || '' : r.date, version: r.version || ia.version || '' };
   } catch (e) { return { ...r, iaErr: (e && e.message) || String(e) }; }
@@ -98,14 +98,7 @@ function hygReunir(db, docs, type = 'produitHygiene') {
 }
 // nom de l'assistant IA qui a relu les documents, et raison quand il n'a pas pu (0.166.0-alpha.1)
 const lectureIaDe = (docs) => ({ ia: ((docs || []).find((d) => d.ia) || {}).ia || '', iaErr: ((docs || []).find((d) => d.iaErr) || {}).iaErr || '' });
-/* 0.166.0-alpha.1 (demande de l'exploitation du 23/12/2026) : dit avant le dépôt si l'assistant IA complétera la lecture, et laisse le choix sur
-   place (réglage de l'usage sur cet appareil, le même que Paramètres › Assistant IA) ; sans assistant : lecture sur l'appareil seule */
-function LectureIaChoix({ lien, onChange }) {
-  const { setTab } = useApp(); const [, maj] = useState(0); const A = iaActive(); const on = A.pret && iaUsageActif(A, 'fdsHygiene');
-  if (!A.pret) return (<p className="mt-2 flex flex-wrap items-center gap-2 text-sm text-ink2" data-lecture-ia="absente"><span>Lecture automatique sur cet appareil. Un assistant IA peut la compléter, surtout pour un scan ou une mise en page inhabituelle.</span>{lien ? <Btn size="sm" onClick={() => setTab('params', 'ia')} data-lecture-ia-regler="">Connecter un assistant IA</Btn> : <span>Il se règle dans Paramètres › Assistant IA.</span>}</p>);
-  const choisir = (v) => { const x = iaConfigLire(); iaConfigEcrire({ ...x, usages: { ...(x.usages || {}), fdsHygiene: v } }); maj((n) => n + 1); if (onChange) onChange(); };
-  return (<div className="mt-2 text-sm" data-lecture-ia={on ? 'oui' : 'non'}><Check checked={on} onChange={choisir} label={`Compléter la lecture avec l’assistant IA (${A.nom})`} /><p className="help">{on ? 'Les documents sont d’abord lus sur cet appareil, puis leur texte (ou l’image d’un scan) est envoyé à l’assistant, qui complète la fiche.' : 'Les documents sont lus sur cet appareil seulement : rien n’est envoyé.'}</p></div>);
-}
+// 0.169.0-alpha.1 : LectureIaChoix (choix de l'assistant ou « Sans IA » avant le dépôt) est commun à tous les dépôts (68kc)
 const hygDocCat = (g) => (g === 'ft' ? 'ft' : g === 'fds' ? 'fds' : g === 'certificat' || g === 'nsf' ? 'certif' : 'autre');
 // fichier choisi avant que le produit existe : rangé tout de suite dans ce navigateur, rattaché à l'enregistrement (docsJoindre)
 async function pieceEnAttente(file, cat) { const id = newDocId(); try { await docPut(id, file); } catch (e) { throw { doc: true, message: await docErreurTexte(e, file.name) }; } /* 0.100.0-alpha.1 : cause exacte */ return { id, nom: file.name || 'document', mime: file.type || '', taille: file.size || 0, cat, date: todayISO() }; }

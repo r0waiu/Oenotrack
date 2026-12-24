@@ -34,10 +34,10 @@ async function bulletinLireFichier(file, { onEtape } = {}) {
 async function bulletinLireAnalyser(db, R, f, { onEtape, candidats } = {}) {
   const et = (t) => { if (onEtape) onEtape(t); };
   const L = await bulletinLireFichier(f, { onEtape: et }); const cands = candidats || bulletinCandidats(db, R);
-  let res = bulletinAnalyser(db, R, L.lignes, { candidats: cands }); let ia = null; const c = iaActive();
+  let res = bulletinAnalyser(db, R, L.lignes, { candidats: cands }); let ia = null; const c = iaPour('bulletins');
   if (c.pret && iaUsagePermis('bulletins', db) && L.texte.trim()) { // 0.67.0-alpha.2 : par le socle des usages (interrupteur, journal)
     et(`${c.nom} complète la lecture…`);
-    try { const p = iaPromptBulletin(db, L.texte, L.ocr); const r = await iaUsage('bulletins', p, { db }); const o = iaJson(r.texte); const x = iaLireBulletin(db, o); if (x) { res = bulletinFusion(db, R, res, x, cands); ia = { ok: true, n: x.echantillons.length }; } else ia = { ok: false, msg: 'réponse illisible' }; }
+    try { const p = iaPromptBulletin(db, L.texte, L.ocr); const r = await iaUsage('bulletins', p, { db, actif: c }); const o = iaJson(r.texte); const x = iaLireBulletin(db, o); if (x) { res = bulletinFusion(db, R, res, x, cands); ia = { ok: true, n: x.echantillons.length }; } else ia = { ok: false, msg: 'réponse illisible' }; }
     catch (e) { ia = { ok: false, msg: (e && e.message) || 'échec' }; }
   }
   return { res, ocr: L.ocr, ia, lignes: L.tableur ? L.lignes : null }; // 0.108.0-alpha.1 : lignes d'un tableur gardées en mémoire (colonnes à indiquer)
@@ -101,6 +101,7 @@ function BulletinsImport() {
   return (
     <div className="mb-4" data-bulletins="">
       <ZoneDepot onFiles={lire} accept={BULLETIN_ACCEPT} garde="bulletin" icon="🧪" kind="primary" busy={!!busy} disabled={camp.figee} label="Importer des bulletins d’analyses" sub={busy || 'PDF, scan, photo, tableur ou CSV du laboratoire : lus et rattachés aux lots automatiquement, à vérifier avant d’enregistrer'} inputLabel="Bulletins d’analyses à importer" />
+      {camp.figee ? null : <LectureIaChoix usage="bulletins" />}
       {lus ? <BulletinRevue key={tour} lus={lus} onClose={() => setLus(null)} onRelire={(fi, res) => { setLus((L) => L.map((x, i) => (i === fi ? { ...x, res } : x))); setTour((t) => t + 1); }} /> : null}
     </div>
   );
@@ -158,7 +159,7 @@ function BulletinRevue({ lus, onClose, onRelire }) {
           <div key={fi} className="space-y-3">
             <div className="flex flex-wrap items-center gap-2"><b className="break-all">📄 {x.file.name}</b>{x.res && x.res.labo ? <Chip>{x.res.labo}</Chip> : null}{x.res && x.res.numero ? <Chip>{`n° ${x.res.numero}`}</Chip> : null}{x.res && x.res.echantillons.length > 1 ? <Chip tone="info">{`${x.res.echantillons.length} échantillons`}</Chip> : null}{x.ocr ? <Chip tone="info" title="Texte reconnu sur un scan ou une photo : vérifiez les chiffres">reconnaissance de caractères</Chip> : null}
               {x.ia ? (x.ia.ok ? <Chip tone="ok">🤖 lecture complétée par l’IA</Chip> : <Chip tone="warn" title={x.ia.msg}>🤖 IA indisponible</Chip>) : null}</div>
-            {x.erreur ? <Notice tone="bad">{x.erreur}</Notice> : !rows.some((r) => r.fi === fi) ? <Notice tone="warn"><div>Aucun résultat reconnu dans ce bulletin.</div>{iaActive().pret ? null : <div>Configurez l’assistant IA (Paramètres › 🤖 Assistant IA) pour compléter la lecture.</div>}</Notice> : null}
+            {x.erreur ? <Notice tone="bad">{x.erreur}</Notice> : !rows.some((r) => r.fi === fi) ? <Notice tone="warn"><div>Aucun résultat reconnu dans ce bulletin.</div>{iaPour('bulletins').pret ? null : <div>Configurez l’assistant IA (Paramètres › 🤖 Assistant IA) pour compléter la lecture.</div>}</Notice> : null}
             {x.lignes ? <div className="flex flex-wrap items-center gap-2 text-sm">{x.res && x.res.formatNom ? <Chip tone="ok" data-bulletin-format={x.res.formatNom}><span translate="no">{`format retenu : ${x.res.formatNom}`}</span></Chip> : null}<Btn size="sm" onClick={() => setColonnes(fi)} data-bulletin-colonnes={fi}>Indiquer les colonnes…</Btn></div> : null}
             {inconnusDe(fi).length ? <div className="card space-y-2 p-3" data-bulletin-inconnus={inconnusDe(fi).length}><b className="text-sm">Paramètres non reconnus</b>
               <p className="help">Rattachez chaque libellé du laboratoire à l’un de vos paramètres, créez-le, ou ignorez-le.</p>

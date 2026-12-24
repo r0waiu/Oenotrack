@@ -90,6 +90,7 @@ const DOCS_IMPRIMABLES = [
   ]],
   ['Tirage, cave et dégorgement', [
     { id: 'levain', titre: '🧫 Plan du levain', txt: 'Préparation et propagation d’un levain (fiche du levain).', tab: 'tirage', sub: 'preparer' },
+    { id: 'bon-distillerie', titre: '⚗ Bon d’envoi en distillerie', txt: 'Lies et bourbes envoyées : destinataire, document, volume et TAV de chaque lot, origine et signatures. Journal des opérations › « ⋯ » d’un envoi, ou fiche du lot de lies.', tab: 'ops', sub: 'journal' }, // 0.170.0-alpha.1
     { id: 'fiche-fonte', titre: '🖨 Fiche de fonte', txt: 'Recette et quantités, lots des ingrédients et signatures d’une liqueur (« 🖨 Fiche » dans la liste des liqueurs de tirage, d’expédition ou de chaptalisation).', tab: 'tirage', sub: 'preparer' }, // 0.111.0-alpha.1
     { id: 'ordre', titre: '🍾 Ordre de tirage', txt: 'Lots, vin, liqueur, levain, formats et fournitures d’un chantier (fiche du chantier).', tab: 'tirage', sub: 'tirer' },
     { id: 'releve-compte', titre: '🤝 Relevé du compte d’un client', txt: 'Vins confiés par un partenaire : mouvements et soldes par catégorie, pertes convenues, opérations et intrants des lots attribués (document préparatoire).', tab: 'registres', sub: 'comptes', si: (db) => pcActif(db) }, // 0.134.0-alpha.1

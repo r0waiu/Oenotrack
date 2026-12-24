@@ -26,7 +26,8 @@ function traceChercher(db, R, q) {
     if (o.type === 'apport' && o.pesee) { const parc = (db.parcelles || []).find((x) => x.id === o.parcelleId); if ((mP && Number(mP[1]) === o.pesee.num) || (nb !== null && !mM && nb === o.pesee.num) || has(o.ref) || has(nomAp(o.apporteurId)) || has(nomCru(o.cruId)) || has(o.pesee.mention) || has(parc && parc.nom) || dq === o.date) add({ etape: 'raisin', type: 'op', id: o.id, titre: `Pesée n° ${o.pesee.num}`, sous: [nomAp(o.apporteurId), nomCru(o.cruId), `${fmt(o.kg)} kg`].filter(Boolean).join(' · '), date: o.date }); }
     else if (o.type === 'pressurage') { const codes = [(o.parentSpec || {}).code, ...(o.fractions || []).map((f) => f.code)]; if ((o.marc && ((mM && Number(mM[1]) === o.marc.num) || (nb !== null && !mP && nb === o.marc.num))) || codes.some(has) || dq === o.date) add({ etape: 'pressurage', type: 'op', id: o.id, titre: o.marc ? `Marc n° ${o.marc.num}` : 'Pressurage', sous: [(o.parentSpec || {}).code, (o.parentSpec || {}).designation].filter(Boolean).join(' · '), date: o.date }); }
     else if (o.type === 'sortie') { if (has(o.ref) || has(o.destinataire) || dq === o.date) add({ etape: 'sortie', type: 'op', id: o.id, titre: o.ref || opNom(o), sous: [o.destinataire, `${fmtHL(o.volL)}`].filter(Boolean).join(' · '), date: o.date }); }
-    else if (o.type === 'entree_mout') { if (has(o.ref) || has(o.immat) || has(nomAp(o.apporteurId)) || moutPartenaires(o).some((p) => has(p.ref) || has(nomAp(p.apporteurId))) || (o.entrees || []).some((e) => ligneApporteurs(e, o).some((a) => has(nomAp(a.id)))) || (o.entrees || []).some((e) => has(e.numLot)) || dq === o.date) add({ etape: 'mout', type: 'op', id: o.id, titre: `Réception de moûts${o.ref ? ` ${o.ref}` : ''}`, sous: nomAp(o.apporteurId), date: o.date }); }
+    { const ed = liesEnvoisDirects(o).find((d) => has(d.envoiDist.destinataire) || has(d.envoiDist.ref)); if (ed) add({ etape: 'sortie', type: 'op', id: o.id, titre: ed.envoiDist.ref || opNom(o), sous: [ed.envoiDist.destinataire, `${fmtHL(ed.volL)}`].filter(Boolean).join(' · '), date: o.date }); } // 0.170.0-alpha.1 : envoi direct en distillerie
+    if (o.type === 'entree_mout') { if (has(o.ref) || has(o.immat) || has(nomAp(o.apporteurId)) || moutPartenaires(o).some((p) => has(p.ref) || has(nomAp(p.apporteurId))) || (o.entrees || []).some((e) => ligneApporteurs(e, o).some((a) => has(nomAp(a.id)))) || (o.entrees || []).some((e) => has(e.numLot)) || dq === o.date) add({ etape: 'mout', type: 'op', id: o.id, titre: `Réception de moûts${o.ref ? ` ${o.ref}` : ''}`, sous: nomAp(o.apporteurId), date: o.date }); }
     else if (o.type === 'degorgement' && dq === o.date && opFiniId(o)) { const f = (db.lotsFinis || []).find((x) => x.id === opFiniId(o)); if (f) add({ etape: etapeFini(f), type: 'fini', id: f.id, titre: f.code, sous: f.designation, date: f.date }); }
   });
   const anc = (x) => (x.codesPrecedents || []).some((p) => p && has(p.code)) || has(x.codeFournisseur); // anciens codes, code du fournisseur (0.41.0-alpha.1)
@@ -90,6 +91,8 @@ function traceChaine(db, R, cible) {
   const sorties = (db.ops || []).filter((o) => o && o.type === 'sortie' && (enAval.includes(((R.pinfo || {})[o.portionId] || {}).lotId) || (o.lotFiniId && finis.some((f) => f.id === o.lotFiniId))));
   // 0.165.0-alpha.1 : flacons prélevés, vendus ou cédés, détruits (sur lattes, dégorgés, habillés ou en carton), avec leur destinataire
   (db.ops || []).forEach((o) => { if (!o || o.type !== 'casse' || btInventaireAjout(o) || finiAjout(o)) return; const nat = btSortieNature(db, o); if (nat === 'casse' || nat === 'inventaire') return; if (o.finiId ? finis.some((f) => f.id === o.finiId) : enAval.includes(o.sourceLotId)) sorties.push(o); });
+  // 0.170.0-alpha.1 : bourbes, lies ou dépôts envoyés directement en distillerie depuis un marc, un mouvement ou un dégorgement
+  distDirects(db, R).forEach((x) => { if (x.lots.some((s) => enAval.includes(s.lotId)) && !sorties.includes(x.op)) sorties.push(x.op); });
   const cibleOp = cible.type === 'op' ? opById(cible.id) : null;
   return {
     cible, base, lots, amont: [...amont], aval: [...aval], pesees, press, entrees, finis, sorties, habillages: habs,
@@ -101,7 +104,7 @@ function traceChaine(db, R, cible) {
       tirage: lots.filter((l) => etapeLot(l) === 'tirage').map((l) => ({ type: 'lot', id: l.id, l, cible: cible.type === 'lot' && cible.id === l.id })),
       mise: [...lots.filter((l) => etapeLot(l) === 'mise').map((l) => ({ type: 'lot', id: l.id, l, cible: cible.type === 'lot' && cible.id === l.id })), ...finis.filter((f) => f.mise).map((f) => ({ type: 'fini', id: f.id, f, cible: cible.type === 'fini' && cible.id === f.id }))],
       fini: finis.filter((f) => !f.mise).map((f) => ({ type: 'fini', id: f.id, f, cible: cible.type === 'fini' && cible.id === f.id })),
-      sortie: [...sorties.map((o) => ({ type: 'op', id: o.id, o, cible: !!(cibleOp && cibleOp.id === o.id) })), ...habs.map((h) => ({ type: 'hab', id: h.id, h, cible: cible.type === 'hab' && cible.id === h.id }))],
+      sortie: [...sorties.map((o) => ({ type: 'op', id: o.id, o, ...(o.type !== 'sortie' && liesEnvoisDirects(o).length ? { envoi: true } : {}), cible: !!(cibleOp && cibleOp.id === o.id) })), ...habs.map((h) => ({ type: 'hab', id: h.id, h, cible: cible.type === 'hab' && cible.id === h.id }))],
     },
   };
 }

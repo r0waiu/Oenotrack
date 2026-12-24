@@ -3,13 +3,13 @@
    système, installation, modèle conseillé, autorisation d'Œnotrack avec la commande à copier, détection, choix du modèle, test).
    Réglage de cet appareil seulement (iaConfigEcrire) ; l'assistant commun « modèle de chaque poste » se règle dans IaEspaceCard. */
 function IaLocalCarte({ config, onConfig, poste }) {
-  const [ouvert, setOuvert] = useState(false); const L = iaLocalDeConfig(config); const actif = L && config.fournisseur === 'perso' && String(config.url || '').replace(/\/+$/, '') === L.url;
+  const [ouvert, setOuvert] = useState(false); const L = iaLocalDeConfig(config); const actif = L && config.source !== 'espace' && iaActivePerso(config).url === L.url;
   return (
     <div className="card space-y-2 p-4" data-ia-local="">
       <div className="flex flex-wrap items-center gap-2"><h3 className="font-semibold">🖥 Modèle d’IA installé sur cet ordinateur</h3>{L ? <Chip tone={actif || poste ? 'ok' : ''}><span>{actif || poste ? 'relié' : 'réglé, non utilisé'}</span><span translate="no">{` · ${(iaLocalDef(L.outil) || { nom: '' }).nom} · ${L.modele}`}</span></Chip> : null}</div>
       <p className="text-sm">{poste ? 'Votre administrateur a choisi un modèle installé sur chaque ordinateur : installez-le ici en suivant le guide (gratuit, sans compte ni clé).' : 'Sans compte ni clé : un logiciel gratuit (Ollama ou LM Studio) fait tourner l’IA sur votre ordinateur. Rien ne sort de l’exploitation ; il faut un ordinateur assez récent (8 Go de mémoire au moins) et quelques Go d’espace disque.'}</p>
       <div className="flex flex-wrap gap-2"><Btn kind={L ? undefined : 'primary'} onClick={() => setOuvert(true)} data-ia-local-guide="">{L ? 'Revoir le guide pas à pas…' : 'Installer et relier pas à pas…'}</Btn>
-        {L && !actif && !poste ? <Btn onClick={() => onConfig({ fournisseur: 'perso', url: L.url, modeles: { ...(config.modeles || {}), perso: L.modele } })} data-ia-local-utiliser="">Utiliser ce modèle</Btn> : null}</div>
+        {L && !actif && !poste ? <Btn onClick={() => { const r = iaLocalAppliquer(iaConfigLire(), L.outil || 'ollama', L.url, L.modele, L.le); if (r.ok) onConfig(r.config); }} data-ia-local-utiliser="">Utiliser ce modèle</Btn> : null}</div>
       {ouvert ? <IaLocalGuide config={config} onConfig={onConfig} onClose={() => setOuvert(false)} /> : null}
     </div>
   );
@@ -23,7 +23,7 @@ function IaLocalGuide({ config, onConfig, onClose }) {
   const copier = async (t) => { try { await navigator.clipboard.writeText(t); toast('Commande copiée : collez-la dans le terminal.'); } catch (e) { toast('Copie impossible : sélectionnez la commande et copiez-la.', 'bad'); } };
   const detecter = async () => { setBusy('det'); setTest(null); try { const r = await iaLocalDetecter(); setDet(r); const x = r.find((y) => y.outil === outil && y.etat === 'ok') || r.find((y) => y.etat === 'ok'); if (x) { setOutil(x.outil); if (!x.modeles.includes(modele)) setModele(x.modeles[0] || ''); } } finally { setBusy(''); } };
   const utiliser = async () => {
-    const r = iaLocalAppliquer(config, outil, (trouve && trouve.url) || T.url, modele); if (!r.ok) { toast(r.msg, 'bad'); return; }
+    const r = iaLocalAppliquer(iaConfigLire(), outil, (trouve && trouve.url) || T.url, modele); if (!r.ok) { toast(r.msg, 'bad'); return; }
     onConfig(r.config); setBusy('test'); setTest(null);
     try { const R = await iaDemander({ ...iaActivePerso(r.config), pret: true }, { system: 'Tu réponds en français, en une phrase courte.', texte: 'Test de connexion depuis Œnotrack : réponds « Connexion réussie ».', max: 60, delai: 120000 }); setTest({ ok: true, msg: R.texte.slice(0, 240) || 'Connexion établie.' }); }
     catch (e) { setTest({ ok: false, msg: (e && e.message) || String(e) }); }

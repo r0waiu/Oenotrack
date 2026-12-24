@@ -228,9 +228,10 @@ function coffreSecretEcrire(nom, valeur) {
 function coffreMigrerSecrets() {
   if (!coffrePret()) return false; let n = 0;
   const ia = (() => { try { return JSON.parse(coffreLsLire(IA_KEY) || 'null'); } catch (e) { return null; } })();
-  if (ia && typeof ia === 'object' && ia.cles && typeof ia.cles === 'object') {
-    const cles = { ...(coffreSecret('iaCles') || {}) }; Object.keys(ia.cles).forEach((f) => { if (ia.cles[f]) cles[f] = String(ia.cles[f]); });
-    coffreSecretEcrire('iaCles', cles); const reste = { ...ia }; delete reste.cles; coffreLsEcrire(IA_KEY, JSON.stringify(reste)); n += 1;
+  if (ia && typeof ia === 'object' && ((ia.cles && typeof ia.cles === 'object') || (ia.clesAssistants && typeof ia.clesAssistants === 'object'))) {
+    if (ia.clesAssistants) coffreSecretEcrire('iaClesAssistants', { ...(coffreSecret('iaClesAssistants') || {}), ...ia.clesAssistants }); // 0.169.0-alpha.1
+    const cles = { ...(coffreSecret('iaCles') || {}) }; Object.keys(ia.cles || {}).forEach((f) => { if (ia.cles[f]) cles[f] = String(ia.cles[f]); });
+    coffreSecretEcrire('iaCles', cles); const reste = { ...ia }; delete reste.cles; delete reste.clesAssistants; coffreLsEcrire(IA_KEY, JSON.stringify(reste)); n += 1;
   }
   const ch = (() => { try { return JSON.parse(coffreLsLire(CHIFFRE_CLE_KEY) || 'null'); } catch (e) { return null; } })();
   if (ch && ch.brut && ch.cleId) { coffreSecretEcrire('chiffrementCle', ch); coffreLsEcrire(CHIFFRE_CLE_KEY, null); n += 1; }
