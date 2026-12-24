@@ -4423,6 +4423,7 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
       vc.settings.domaine = 'Domaine fictif 252'; const nc = Cc(dc); nc.contenants[0].notes = 'changé ici (fictif)'; const f1 = L.syncFusion(dc, nc, vc, {}).db; const f2 = Vc.syncFusion(dc, vc, nc, {}).db; t('252. … synchronisation dans les deux sens', [f1, f2].every((y) => garde(y) && y.settings.domaine === 'Domaine fictif 252' && y.contenants[0].notes === 'changé ici (fictif)')); L.syncConfig(dc); }
   }
   { /* 251. 0.185.0-alpha.1 : partenaires et contrats — livraison rattachée à la main, prix par cru et par cépage, export, statuts et identifiants des partenaires, expéditions reliées une par une, client choisi à la main, réserve de propriété des liqueurs et du relevé */
+    L.finEssai(true); // 0.194.0-alpha.1 : prix et échéances masqués à l'écran, le moteur garde ses calculs
     const J = (x) => JSON.parse(JSON.stringify(x)); const NOW = '2026-12-20T09:00:00.000Z'; const src = (f) => fs.readFileSync(path.join(__dirname, '..', 'src', f), 'utf8');
     const base = () => { const d = L.normalizeDb(L.exempleDonnees()); L.syncConfig(d); return d; }; const T4 = (s) => ['en', 'es', 'it', 'de', 'pt'].filter((lg) => { const x = L.traduire(s, lg); return x && x !== s; }).length >= 4;
     { const X = [...L.PARTENAIRE_STATUTS.filter((s) => s.champagne || s.id === 'cooperative' || s.id === 'recoltant').map((s) => s.label), ...Object.values(L.CA_PRIX_REGLES), L.CA_EXPORT_MENTION, L.PC_APRES_RAISONS.client, 'Liqueur ou levain', 'Aucun contrat (achat à part)', 'Rattacher…', 'Livraisons laissées hors contrat à votre demande (2)', 'dont 1 livraison(s) choisie(s) à la main', '2 livraison(s) sans prix : le montant ne peut pas être calculé.', 'Exporter les contrats — vendanges 2026', '1 vendeur(s) sans SIRET : complétez leur fiche (Paramètres › Partenaires).', 'Voir aussi les expéditions dont le destinataire n’est pas un client connu (6)', 'SIRET : 14 chiffres attendus.', 'Prix 2 : indiquez le prix.', 'Prix (€ par kg)', 'Choisir le client…', 'Choisissez un contrat du même vendeur, pour le même produit et la même campagne.'];
@@ -4501,6 +4502,7 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
       const Vc = new Function('React', srcC + '\n;return { normalizeDb, syncConfig, syncFusion, replay, APP_VERSION };')({}); const vc = Vc.normalizeDb(Cc(dc)); Vc.syncConfig(vc); const volsC = (R) => Object.values(R.portions).filter((p) => p.vol > 0.005).reduce((s, p) => s + p.vol, 0); const garde = (y) => ['ops', 'lots', 'apporteurs', 'contratsAchat'].every((k) => Jc(k.split('.').reduce((o, x) => (o || {})[x], y)) === Jc(k.split('.').reduce((o, x) => (o || {})[x], dc)));
       t('251. la 0.184.0-alpha.1 ouvre la base sans rien perdre et rejoue les mêmes volumes', Vc.APP_VERSION === '0.184.0-alpha.1' && garde(vc) && Math.abs(volsC(Vc.replay(Cc(vc))) - volsC(L.replay(Cc(dc)))) < 0.5 && (true), [['ops', 'lots', 'apporteurs', 'contratsAchat'].filter((k) => Jc(vc[k]) !== Jc(dc[k]))]);
       vc.settings.domaine = 'Domaine fictif 251'; const nc = Cc(dc); nc.contenants[0].notes = 'changé ici (fictif)'; const f1 = L.syncFusion(dc, nc, vc, {}).db; const f2 = Vc.syncFusion(dc, vc, nc, {}).db; t('251. … synchronisation dans les deux sens', [f1, f2].every((y) => garde(y) && y.settings.domaine === 'Domaine fictif 251' && y.contenants[0].notes === 'changé ici (fictif)')); L.syncConfig(dc); }
+    L.finEssai(null);
   }
   { /* 250. 0.184.0-alpha.1 : « Ces données sont les miennes », copie désarmée renvoyée, premières lignes d'abord, nombres entiers selon la langue, unité croisée, ordre des assistants, autre assistant, jetons, traductions */
     const C = (x) => JSON.parse(JSON.stringify(x)); const J = JSON.stringify; const trad = (x) => L.LANGUES_TRAD.every((lg) => L.traduire(x, lg) !== x); const RAC = path.join(__dirname, '..'); const lireR = (f) => fs.readFileSync(path.join(RAC, f), 'utf8');
@@ -4577,6 +4579,7 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
       vc.settings.domaine = 'Domaine fictif 250'; const nc = Cc(dc); nc.contenants[0].notes = 'changé ici (fictif)'; const f1 = L.syncFusion(dc, nc, vc, {}).db; const f2 = Vc.syncFusion(dc, vc, nc, {}).db; t('250. … synchronisation dans les deux sens', [f1, f2].every((y) => garde(y) && y.settings.domaine === 'Domaine fictif 250' && y.contenants[0].notes === 'changé ici (fictif)')); L.syncConfig(dc); }
   }
   { /* 249. 0.183.0-alpha.1 : impressions, documents, question aux registres et audit */
+    L.finEssai(true); // 0.194.0-alpha.1 : prix et échéances masqués à l'écran, le moteur garde ses calculs
     const C = (x) => JSON.parse(JSON.stringify(x)); const J = (x) => JSON.stringify(x); const LG = ['en', 'es', 'it', 'de', 'pt'];
     const trad = (s) => LG.every((lg) => { const x = L.traduire(s, lg); return !!x && x !== s; }); const lire = (f) => fs.readFileSync(path.join(__dirname, '..', 'src', f), 'utf8');
     const base = () => { const d = L.normalizeDb(L.exempleDonnees()); L.syncConfig(d); return d; }; const d0 = base(); const R0 = L.getR(d0);
@@ -4657,6 +4660,7 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
       const Vc = new Function('React', srcC + '\n;return { normalizeDb, syncConfig, syncFusion, replay, APP_VERSION };')({}); const vc = Vc.normalizeDb(Cc(dc)); Vc.syncConfig(vc); const volsC = (R) => Object.values(R.portions).filter((p) => p.vol > 0.005).reduce((s, p) => s + p.vol, 0); const garde = (y) => ['ops', 'lots', 'impressionsPlans', 'rapportsTrace'].every((k) => Jc(k.split('.').reduce((o, x) => (o || {})[x], y)) === Jc(k.split('.').reduce((o, x) => (o || {})[x], dc)));
       t('249. la 0.182.0-alpha.1 ouvre la base sans rien perdre et rejoue les mêmes volumes', Vc.APP_VERSION === '0.182.0-alpha.1' && garde(vc) && Math.abs(volsC(Vc.replay(Cc(vc))) - volsC(L.replay(Cc(dc)))) < 0.5 && (true), [['ops', 'lots', 'impressionsPlans', 'rapportsTrace'].filter((k) => Jc(vc[k]) !== Jc(dc[k]))]);
       vc.settings.domaine = 'Domaine fictif 249'; const nc = Cc(dc); nc.contenants[0].notes = 'changé ici (fictif)'; const f1 = L.syncFusion(dc, nc, vc, {}).db; const f2 = Vc.syncFusion(dc, vc, nc, {}).db; t('249. … synchronisation dans les deux sens', [f1, f2].every((y) => garde(y) && y.settings.domaine === 'Domaine fictif 249' && y.contenants[0].notes === 'changé ici (fictif)')); L.syncConfig(dc); }
+    L.finEssai(null);
   }
   { /* 248. 0.182.0-alpha.1 : produits, marques, lieux et maintenance — les restes */
     const d = L.normalizeDb(L.sampleDb()); d.campagnes.forEach((c) => { c.figee = false; });
@@ -5110,6 +5114,7 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
   { /* 242. 0.177.0-alpha.1 */
 /* ---------- bloc 242 (0.177.0-alpha.1) : saisies d'avant reliées après coup aux comptes ; réserve de propriété suivie dans les lots ---------- */
 {
+  L.finEssai(true); // 0.194.0-alpha.1 : prix et échéances masqués à l'écran, le moteur garde ses calculs
   const J = (x) => JSON.parse(JSON.stringify(x)); const NOW = '2026-12-20T09:00:00.000Z';
   const base = () => { const d = L.normalizeDb(L.exempleDonnees()); L.syncConfig(d); return d; };
   const T4 = (s) => ['en', 'es', 'it', 'de', 'pt'].every((lg) => { const x = L.traduire(s, lg); return x && x !== s; });
@@ -5219,6 +5224,7 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
   // 8. interface
   { const src = (f) => fs.readFileSync(path.join(__dirname, '..', 'src', f), 'utf8');
     t('242.8 — encadrés branchés (Comptes, Contrats, fiche d’un lot et d’un lot fini, formulaires, sommaire)', /<PcApresCoupSec \/>/.test(src('67d-comptes-partenaires.jsx')) && /<RpSec \/>/.test(src('60m-contrats-achat.jsx')) && /<RpLotNotice id=\{id\} \/>/.test(src('61-lotsheet.jsx')) && /<RpLotNotice kind="fini"/.test(src('61-lotsheet.jsx')) && /<RpSaisieNotice /.test(src('52-opform.jsx')) && /reserve-propriete/.test(src('69-trace.jsx'))); }
+  L.finEssai(null);
 }
     { // 0.177.0-alpha.1 : notes, compatibilité avec la 0.176.0-alpha.1 gelée
       const Jc = JSON.stringify; const E0 = L.CHANGELOG.find((c) => c.v === '0.177.0-alpha.1'); const tradN = (x) => ['en', 'es', 'it', 'de', 'pt'].every((l) => L.traduire(x, l) !== x);
@@ -7884,6 +7890,7 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
   // prix et échéances de paiement ; écran Pressoir et fiche du partenaire ; fiche associé, relevé d'apports, document récapitulatif) ;
   // compatibilité avec la 0.134.0-alpha.1 gelée
   await (async () => {
+    L.finEssai(true); // 0.194.0-alpha.1 : prix et échéances masqués à l'écran, le moteur garde ses calculs
     const i = L.CHANGELOG.findIndex((c) => c.v === '0.135.0-alpha.1'); const C = (x) => JSON.parse(JSON.stringify(x)); const J = (x) => JSON.stringify(x);
     const trad = (x) => L.LANGUES_TRAD.every((lg) => L.traduire(x, lg) !== x); const RAC = path.join(__dirname, '..'); const lireR = (f) => fs.readFileSync(path.join(RAC, f), 'utf8');
     t('197. version 0.135.0-alpha.1 : quatre notes traduites dans les cinq langues', L.APP_NUM >= L.versionNum('0.135.0-alpha.1') && i >= 0 && L.CHANGELOG[i].notes.length === 4 && L.CHANGELOG[i].notes.every(trad));
@@ -8005,6 +8012,7 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
       const F1 = L.syncFusion(C(fx), a, C(b), { maintenant: '2027-03-03T00:00:00Z' }); const F2 = V.syncFusion(V.clone(o), V.clone(b), C(a), { maintenant: '2027-03-03T00:00:00Z' });
       t('197. … associé corrigé en 0.134.0-alpha.1 : sa fiche associé est gardée ; synchronisation dans les deux sens : avenant et correction gardés',
         r.ok && b.apporteurs.find((x) => x.id === GA.id).associe.numero === '12' && [F1.db, F2.db].every((y) => y.apporteurs.find((x) => x.id === GA.id).notes === 'Corrigé par la 0.134.0-alpha.1' && y.apporteurs.find((x) => x.id === GA.id).associe.numero === '12' && y.contratsAchat.find((x) => x.id === C1.id).avenants.length === 2)); }
+    L.finEssai(null);
   })();
   // ---- 196. comptes de propriété des partenaires (0.134.0-alpha.1, choix de l'exploitation : la propriété n'est pas une donnée du vin ;
   // compte par catégorie ; lots attribués facultatifs ; pertes en % par an du solde ; changement de nature proposé, à valider) ;

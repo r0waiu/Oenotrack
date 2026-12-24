@@ -26,9 +26,9 @@ function rtBlocReserves(db, R, P, C) {
       rows: O.map((o) => { const r = o.reserve; return [o.date, RESERVE_MOTIFS[r.action] || '', C.code(r.lotId), r.versLotId ? C.code(r.versLotId) : '', String(r.annee || ''), num(r.volL), r.decision || '', operateursNoms(db, o.operateurs)]; }), vide: 'Aucun mouvement de réserve.' });
   }
   if (rpActif(db)) {
-    const E = rpEtat(db, R).parLot; const rows = []; const lignes = (cle, code, nature) => (E[cle] || []).forEach((y) => rows.push([code, nature, rtNomDe(db.apporteurs, y.ligne.contrat.partenaireId), y.ligne.contrat.numero || '', String(y.ligne.campagne), y.part, y.resL, y.ligne.paye.part, y.duL]));
+    const E = rpEtat(db, R).parLot; const rows = []; const lignes = (cle, code, nature) => (E[cle] || []).forEach((y) => rows.push([code, nature, rtNomDe(db.apporteurs, y.ligne.contrat.partenaireId), y.ligne.contrat.numero || '', String(y.ligne.campagne), y.part, y.resL, ...(financesAffichees() ? [y.ligne.paye.part, y.duL] : [])]));
     P.lots.forEach((l) => lignes(`lot:${l.id}`, l.code || '', 'lot')); P.finis.forEach((f) => lignes(`fini:${f.id}`, f.code || '', 'lot fini'));
-    T.push({ titre: 'Réserve de propriété des vendeurs', note: RP_MENTION, cols: [['N° de lot'], ['Nature'], ['Vendeur'], ['Contrat'], ['Vendange'], ['Part du lot', 'p'], ['Volume du contrat', 'L'], ['Payé', 'p'], ['Part non payée', 'L']], rows, vide: 'Aucun vin sous réserve de propriété dans ces lots.' });
+    T.push({ titre: 'Réserve de propriété des vendeurs', note: rpMention(), cols: [['N° de lot'], ['Nature'], ['Vendeur'], ['Contrat'], ['Vendange'], ['Part du lot', 'p'], ['Volume du contrat', 'L'], ...(financesAffichees() ? [['Payé', 'p'], ['Part non payée', 'L']] : [])], rows, vide: 'Aucun vin sous réserve de propriété dans ces lots.' });
   }
   return T;
 }
