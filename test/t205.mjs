@@ -87,7 +87,7 @@ const routes = async (route, u) => { if (u.includes('xlsx')) { await route.fulfi
   ok('A10 : le dernier modèle choisi est proposé à l’ouverture (retenu sur l’appareil)', (await f.locator(`[data-rt-modele="${mod.id}"]`).getAttribute('aria-pressed')) === 'true' && (await blocsCoches()).join() === ordre.join());
   await page.keyboard.press('Escape'); await page.waitForTimeout(300);
   // ---------- A11 : pièce d'un audit
-  await page.locator('main [role=tab]', { hasText: 'Mode audit' }).first().click(); await page.waitForTimeout(400);
+  await tracabilite(page, 'audit');
   await page.locator('[data-audit-type="bio"] button', { hasText: 'Préparer un audit' }).click(); await page.waitForTimeout(400);
   await ov().locator('.btn-primary', { hasText: 'Ouvrir le mode audit' }).click(); await page.waitForTimeout(1000);
   await page.locator('[data-chapitre="partage"]').click(); await page.waitForTimeout(400);

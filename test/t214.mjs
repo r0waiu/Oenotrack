@@ -1,7 +1,7 @@
 // 0.137.0-alpha.1 : jeu d'exemple complété — Crémant de Loire et liqueur de chaptalisation, client qui confie son vin, contrats d'achat et
 // coopérative, déclaration de récolte 2026 (eDR, relevés), six documents joints fictifs écrits sur l'appareil à l'ouverture (jamais
 // réécrits), rechargement du jeu, anglais. Données fictives.
-import { open } from './ui.mjs'; import fs from 'fs';
+import { open, declaration, registre } from './ui.mjs'; import fs from 'fs';
 const SC = (process.env.OENOTRACK_TESTS || '/tmp/oenotrack-tests'); fs.mkdirSync(SC + '/shots', { recursive: true });
 let ko = 0; const ok = (n, c, x) => { if (!c) ko++; console.log(c ? '✓' : '✗ ÉCHEC', n, x !== undefined && !c ? JSON.stringify(x).slice(0, 900) : ''); };
 const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
@@ -38,9 +38,9 @@ const docs = (page) => page.evaluate(async (ids) => { const out = {}; for (const
   ok('2 : Opérations › Liqueurs de chaptalisation — LCH-26-01 en cuve S11', await page.locator('[data-liqueurs-chaptal]').count() === 1 && /LCH-26-01/.test(t) && /S11/.test(t), t.slice(0, 500));
   await aller(page, 'pressoir'); t = await sous(page, /Contrats/);
   ok('2 : Pressoir › Contrats & apports — trois contrats atteints, une livraison hors contrat, un associé', /CA-2024-01/.test(t) && /CA-2026-01/.test(t) && /CA-2026-02/.test(t) && (await page.locator('[data-ca-hors="1"]').count()) === 1 && /A-0007/.test(t), t.slice(0, 600));
-  await aller(page, 'registres'); t = await sous(page, /Comptes des partenaires/);
+  await registre(page, 'comptes'); await page.waitForTimeout(500); t = await txt(page.locator('main'));
   ok('2 : Registres › Comptes des partenaires — le client et ses 18,00 hL confiés', (await page.locator('[data-comptes="1"]').count()) === 1 && /Coteaux Gris/.test(t) && /18,00 hL/.test(t), t.slice(0, 600));
-  t = await sous(page, /Récolte/);
+  await declaration(page, 'recolte'); t = await txt(page.locator('main'));
   ok('2 : Registres › Récolte — déclaration 2026 en brouillon, Crémant de Loire dans le tableau, eDR Champagne', (await page.locator('[data-recolte="2026"]').count()) === 1 && (await page.locator('[data-dr-statut="brouillon"]').count()) === 1 && /Crémant de Loire/.test(t) && (await page.locator('[data-edr-section]').count()) === 1, [await page.locator('[data-dr-statut]').count(), /Crémant de Loire/.test(t), await page.locator('[data-recolte="2026"]').count(), await page.locator('[data-edr-section]').count()]);
   ok('2 : aucune erreur de la page', errors.length === 0, errors);
   await page.screenshot({ path: SC + '/shots/t214-recolte.png' });
@@ -48,7 +48,7 @@ const docs = (page) => page.evaluate(async (ids) => { const out = {}; for (const
 }
 { // ---- téléphone, en anglais ----
   const { browser, page, errors } = await open({ jeu: 'complet', date: '2026-12-16T09:00:00', viewport: { width: 390, height: 800 }, mobile: true, init: { content: "try { if (!localStorage.getItem('oenotrack-langue')) localStorage.setItem('oenotrack-langue', 'en'); } catch (e) {}" } });
-  await aller(page, 'registres'); const t = await sous(page, /Harvest|Récolte/); const w = await page.evaluate(() => document.documentElement.scrollWidth);
+  await declaration(page, 'recolte'); const t = await txt(page.locator('main')); const w = await page.evaluate(() => document.documentElement.scrollWidth);
   ok('3 : téléphone, en anglais — Registres › Récolte affichée, jamais plus large que l’écran', /Crémant de Loire/.test(t) && w <= 392, [w, t.slice(0, 300)]);
   ok('3 : notes de la version traduites', await page.evaluate(() => CHANGELOG.find((c) => c.v === '0.137.0-alpha.1').notes.every((n) => traduire(n, 'en') !== n)));
   ok('3 : aucune erreur de la page', errors.length === 0, errors);

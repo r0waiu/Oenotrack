@@ -90,7 +90,7 @@ const contenu = (b) => (b ? `${b.system}\n${b.messages[0].content}` : '');
   if (await page.locator('[data-cfm-ok]').count()) { await page.locator('[data-cfm-ok]').click(); await page.waitForTimeout(200); }
   await page.locator('#tab-vinification').click().catch(() => {}); await page.waitForTimeout(150); await page.locator('#tab-ops').click(); await page.waitForTimeout(300);
   if (!(await page.locator('[data-nouvelle-op-panneau]').count())) await page.locator('main [data-nouvelle-op]').click(); await page.waitForTimeout(300);
-  await page.locator('[data-nouvelle-op-recherche]').fill('Assemblage'); await page.waitForTimeout(200); await page.locator('[data-nouvelle-op-trouves] [data-op-choix]').first().click(); await page.waitForTimeout(500);
+  await page.locator('[data-nouvelle-op-recherche]').fill('Assemblage'); await page.waitForTimeout(200); await page.locator('[data-nouvelle-op-trouves] [data-op-choix="assemblage"]').first().click(); await page.waitForTimeout(500);
   ok('Assemblage daté avant la date d’effet de la règle : signalé (règle à partir du 15/12/2026), code d’Œnotrack', /15\/12\/2026/.test(await txt(ov().locator('[data-codif-a-venir="assemblage"]'))));
   await page.keyboard.press('Escape'); await page.waitForTimeout(300); if (await page.locator('[data-cfm-ok]').count()) { await page.locator('[data-cfm-ok]').click(); await page.waitForTimeout(200); }
   await page.locator('[data-params-item]').first().count();
