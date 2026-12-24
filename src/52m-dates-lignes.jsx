@@ -29,9 +29,9 @@ function DatesLignesChoix({ T, f, setF, lecture, premier, onEffacer }) {
 function DateLigneCellules({ f, x, onChange, lecture, nom, i, absent }) {
   const d = ligneDate(f, x); const autre = d !== f.date;
   return (<>
-    <td style={{ minWidth: 150 }}><span className="tc-l">Date</span><DI value={d} disabled={lecture} onChange={(v) => onChange({ date: v === f.date ? '' : v })} aria-label={`Date — ${nom}`} data-ligne-date={i} data-ligne-date-propre={autre ? '1' : '0'} />
+    <td style={{ minWidth: 138 }}><span className="tc-l">Date</span><DI value={d} disabled={lecture} onChange={(v) => onChange({ date: v === f.date ? '' : v })} aria-label={`Date — ${nom}`} data-ligne-date={i} data-ligne-date-propre={autre ? '1' : '0'} />
       {absent ? <div className="mt-1" data-ligne-absent={i}><Chip tone="warn">pas de vin à cette date</Chip></div> : null}</td>
-    <td style={{ minWidth: 110 }}><span className="tc-l">Heure</span><input className="inp num" type="time" value={(x && x.heure) || ''} disabled={lecture} onChange={(e) => onChange({ heure: e.target.value })} aria-label={`Heure — ${nom}`} data-ligne-heure={i} /></td>
+    <td style={{ minWidth: 98 }}><span className="tc-l">Heure</span><input className="inp num" type="time" value={(x && x.heure) || ''} disabled={lecture} onChange={(e) => onChange({ heure: e.target.value })} aria-label={`Heure — ${nom}`} data-ligne-heure={i} /></td>
   </>);
 }
 // registres : date à laquelle tout est calculé (aujourd'hui : situation actuelle)
