@@ -47,12 +47,12 @@ function EmplacementsSerieForm({ preset, onClose, entete }) {
   </FormSheet>);
 }
 // bouteilles d'un emplacement (et de ses sous-emplacements) : tas, déplacement
-function EmplacementSheet({ id, onClose, onForm }) {
-  const { db, R, camp } = useApp(); const lect = useLectureSeule('cave'); const [rang, setRang] = useState(null); const [etq, setEtq] = useState(false); const e = emplacementDe(db, id); const occ = useMemo(() => emplacementsOccupation(db, R), [db, R]);
+function EmplacementSheet({ id, date, onClose, onForm }) {
+  const { db, R: R0, camp } = useApp(); const R = useMemo(() => (date ? getR(db, date) : R0), [db, R0, date]); const lect0 = useLectureSeule('cave'); const lect = lect0 || !!date; /* 0.181.0-alpha.1 : contenu à une date passée */ const [rang, setRang] = useState(null); const [etq, setEtq] = useState(false); const e = emplacementDe(db, id); const occ = useMemo(() => emplacementsOccupation(db, R), [db, R]);
   if (!e) return <Sheet title="Emplacement introuvable" onClose={onClose}><Empty>Cet emplacement n’existe plus.</Empty></Sheet>;
   const ids = [id, ...emplacementDescendants(db, id)]; const rows = ids.flatMap((p) => ((occ.par[p] || {}).tas || []).map((c, k) => ({ id: `${p}|${k}`, place: p, ...c }))).sort((a, b) => frCompareNum(emplacementChemin(db, a.place), emplacementChemin(db, b.place)));
-  return (<Sheet title={emplacementChemin(db, id)} sub={[emplacementGenreNom(e.genre), `${fmt(occ.total(id))} flacon(s)`, hasNum(e.capacite) ? `capacité ${fmt(e.capacite)}` : ''].filter(Boolean).join(' · ')} onClose={onClose} footer={<><Btn onClick={() => setEtq(true)} data-emplacement-etiquette="">🏷 Étiquette QR</Btn><Btn onClick={onClose}>Fermer</Btn></>}>
-    <div data-emplacement-fiche={id}><EmplacementPlus id={id} />
+  return (<Sheet title={emplacementChemin(db, id)} sub={[date ? fmtDate(date) : '', emplacementGenreNom(e.genre), `${fmt(occ.total(id))} flacon(s)`, hasNum(e.capacite) ? `capacité ${fmt(e.capacite)}` : ''].filter(Boolean).join(' · ')} onClose={onClose} footer={<><Btn onClick={() => setEtq(true)} data-emplacement-etiquette="">🏷 Étiquette QR</Btn><Btn onClick={onClose}>Fermer</Btn></>}>
+    <div data-emplacement-fiche={id}>{date ? null : <EmplacementPlus id={id} />}
       <TblCartes rows={rows} empty="Aucun flacon rangé ici à ce jour." cols={[
         { h: 'Emplacement', r: (c) => <span translate="no">{emplacementChemin(db, c.place)}</span> }, { h: 'Lot', r: (c) => <span className="inline-flex flex-wrap items-center gap-1"><LotLink id={c.lotId} />{c.fini ? <Chip tone="info"><span data-emplacement-fini={c.fini.id}>{flaconsRangGenre(c.fini)}</span> <span translate="no">{c.fini.code}</span></Chip> : null}</span> }, { h: 'État', r: (c) => <StadeChip id={c.stade} compact /> },
         { h: 'Rangement', r: (c) => (c.cartons ? <span className="num">{`${fmt(c.cartons)} carton(s)`}</span> : c.cond === 'caisse' ? <span><span className="num">{fmt(btTasCaisses(c))}</span>{' × '}<span translate="no">{caisseCleNom(db, c)}</span></span> : c.cond ? <span>{btTasRangTexte(db, c)}</span> : '—') }, { h: 'Format', r: (c) => btFormatNom(c.format) || '—' }, { h: 'Flacons', cls: 'r', r: (c) => <b className="num">{fmt(c.nb)}</b> },

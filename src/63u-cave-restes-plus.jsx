@@ -64,3 +64,13 @@ function EmplacementsEtiquettesSheet({ ids, onClose }) {
       <div key={e.id} className="etq etq-a4" data-emp-etiquette={e.id}><QrImage texte={qrTexteEmplacement(db, e.id, qrBaseDefaut())} titre={`QR ${e.nom}`} className="etq-qr" /><div className="etq-txt"><div className="etq-nom" translate="no">{e.nom}</div>{P ? <div className="etq-sub" translate="no">{P}</div> : null}<div className="etq-sub">{emplacementGenreNom(e.genre)}</div></div></div>); })}</div>)}</div></div>
   </Sheet>);
 }
+
+/* ---------- contenant masqué du plan sur cet appareil ---------- */
+function ContPlanIci({ id }) {
+  const { toast } = useApp(); const [ici, basculer] = usePlanMasquesIci(); const m = ici.has(id);
+  return <Btn size="sm" kind="ghost" className="no-print" onClick={() => { basculer([id], !m); toast(m ? 'Contenant remis sur le plan de cet appareil.' : 'Contenant masqué du plan sur cet appareil seulement.'); }} data-cont-plan-ici={m ? 'masque' : 'affiche'}>{m ? '👁 Remettre sur cet appareil' : '🙈 Masquer sur cet appareil'}</Btn>;
+}
+function MenuPlanIci({ id, onFait }) {
+  const { toast } = useApp(); const [ici, basculer] = usePlanMasquesIci(); const m = ici.has(id);
+  return <MenuItem ic={m ? '👁' : '🙈'} onClick={() => { onFait(); basculer([id], !m); toast(m ? 'Contenant remis sur le plan de cet appareil.' : 'Contenant masqué du plan sur cet appareil seulement.'); }} data-menu-plan-ici={m ? 'remettre' : 'masquer'}>{m ? 'Remettre sur cet appareil' : 'Masquer sur cet appareil'}</MenuItem>;
+}

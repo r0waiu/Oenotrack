@@ -119,3 +119,16 @@ function flaconsRangSeul(av, ap) {
   const A = Array.isArray(av) ? av : []; const B = Array.isArray(ap) ? ap : []; if (A.length !== B.length) return false; const M = new Map(A.map((x) => [x && x.id, x])); const nu = (x) => { const y = { ...(x || {}) }; ['placements', 'placeId'].forEach((k) => delete y[k]); return JSON.stringify(Object.keys(y).sort().map((k) => [k, y[k]])); };
   return B.every((x) => M.has(x && x.id) && (M.get(x.id) === x || nu(M.get(x.id)) === nu(x)));
 }
+
+/* ---------- 7. contenants masqués du plan sur cet appareil, compartiments en série ou d'après un cahier d'épalement ---------- */
+const PLAN_MASQUES_ICI_CLE = 'oenotrack-plan-masques'; const PLAN_MASQUES_ICI_MAX = 2000;
+const planMasquesIciNorm = (x) => uniq((Array.isArray(x) ? x : []).filter((id) => typeof id === 'string' && /^[\w.-]{1,80}$/.test(id))).slice(0, PLAN_MASQUES_ICI_MAX);
+// compartiments identiques pour chaque contenant créé en série : capacités en litres → lignes de contSave
+const compartimentsSerie = (nom, volumes) => volumes.map((v, i) => ({ nom: `${nom} · ${i + 1}`, volMax: v }));
+// un contenant à compartiments d'après les réservoirs d'un cahier d'épalement : s = { nom, type, siteId, lignes [{ nom, points, capacite, constructeur, materiau }] } → { id, ids (compartiments, dans l'ordre) }
+function contDepuisReservoirs(db, s) {
+  const L = Array.isArray(s && s.lignes) ? s.lignes : []; if (L.length < 2) return fail('Au moins deux réservoirs pour un contenant à compartiments.', { champ: 'cadreNom' }); const m = matierePourBareme(db, (L.find((l) => l.materiau) || {}).materiau) || (db.lists.matieres || [])[0] || {};
+  const vol = (l) => Math.round(Math.max(num(l.capacite) || 0, 0, ...(l.points || []).map((p) => num(p[1])))); const co = (L.find((l) => l.constructeur && l.constructeur !== '-') || {}).constructeur || '';
+  const r = contSave(db, { nom: String(s.nom || '').trim(), type: s.type, matiere: m.id, annee: '', volMax: sum(L, vol), statut: 'actif', notes: '', siteId: s.siteId, fabricant: co, compartiments: L.map((l) => ({ nom: String(l.nom || '').trim(), volMax: vol(l) })) }, null); if (!r.ok) return r;
+  return okr({ id: r.id, ids: compDe(db, r.id).map((c) => c.id) });
+}
