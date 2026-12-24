@@ -9,7 +9,7 @@
 const CODE_ETAPES = {
   marc: 'Pressurage', fraction: 'Fraction de pressurage', mout: 'Entrée de moûts', cuve: 'Lot de cuve', vin: 'Réception de vin',
   vendange_cuve: 'Encuvage', goutte: 'Écoulage', presse: 'Pressurage des marcs',
-  assemblage: 'Assemblage', tirage: 'Tirage', mise: 'Mise en flacons', lattes_achat: 'Réception de flacons', remise: 'Remise en cercle', lies: 'Lies et bourbes',
+  assemblage: 'Assemblage', tirage: 'Tirage', mise: 'Mise en flacons', lattes_achat: 'Réception de flacons', remise: 'Remise en cercle', lies: 'Lies et bourbes', jus: 'Filtration des bourbes',
 };
 const CODE_ETAPE_TYPE = { pressee: 'marc', fraction: 'fraction', mout: 'mout', assemblage: 'assemblage', cuvee_tirage: 'tirage', mise_bouteille: 'mise', vendange: 'vendange_cuve', goutte: 'goutte', presse: 'presse', lies: 'lies', vin_clair: 'vin', vin_reserve: 'vin' };
 const codeEtapeConnue = (e) => !!e && (!!CODE_ETAPES[e] || String(e).startsWith('op:'));

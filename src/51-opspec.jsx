@@ -30,7 +30,7 @@ function nextCode(db, prefix, date) {
 const pickPerte = (db, id) => (db.lists.typesPerte.some((x) => x.id === id) ? id : (db.lists.typesPerte[0] || {}).id);
 const LGN = (l) => (l || []).map((x) => ({ produitId: x.produitId, arrivageId: x.arrivageId || '', qty: S_(x.qty) }));
 const PRU = (u) => (u || []).map((x) => ({ prepId: x.prepId, volL: S_(x.volL) }));
-const PRT = (p) => (p || []).map((x) => ({ typeId: x.typeId, volL: S_(x.volL), ...(x && x.recupId ? { recupId: x.recupId } : x && x.envoiDist ? { envoiDist: { ...x.envoiDist } } : {}) }));
+const PRT = (p) => (p || []).map((x) => ({ typeId: x.typeId, volL: S_(x.volL), ...(x && x.recupId ? { recupId: x.recupId, ...liesChoixChamp(x) } : x && x.envoiDist ? { envoiDist: { ...x.envoiDist } } : {}) }));
 
 // code / désignation des moûts : le suffixe suit la fraction choisie (M26-02-C → M26-02-T1)
 // Ligne de moût reçu (compartiment de citerne) : cépage, fraction, cru, revendication, et répartition sur une ou plusieurs cuves
