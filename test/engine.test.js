@@ -7708,7 +7708,7 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
         && L.tmOpTexte(c, c.ops.find((o) => o.id === s.id)) === '' && fx.ops.filter((o) => o.type === 'apport').every((o) => L.tmOpTexte(fx, o) === '') && !!R, [s && L.tmOpTexte(fx, s)]); }
     { const v = lireR('src/53-opview.jsx'); const g = lireR('src/68g-stockage.jsx');
       t('194. interface : le résumé d’une opération porte son titre ; le choix d’un dossier lit le dossier rempli et le signale au jeu d’exemple (ni « Réunir » ni « Utiliser »)',
-        /const tm = tmOpTexte\(db, op\)/.test(v) && /P\.lireBase\(courant\)/.test(g) && /syncExempleDossier\(db, s\.db\)/.test(g) && /data-dossier-contient-exemple/.test(g) && /info && dosEx \?/.test(g)); }
+        /const tm = (rX\()?tmOpTexte\(db, op\)/.test(v) && /P\.lireBase\(courant\)/.test(g) && /syncExempleDossier\(db, s\.db\)/.test(g) && /data-dossier-contient-exemple/.test(g) && /info && dosEx \?/.test(g)); }
     // ---------- compatibilité avec la 0.132.0-alpha.1 gelée
     const dirV = path.join(__dirname, 'anciennes', '0.132.0-alpha.1');
     const V = new Function('React', files.filter((x) => fs.existsSync(path.join(dirV, x))).map((x) => fs.readFileSync(path.join(dirV, x), 'utf8')).join('\n').replace(/const \{ useState[^\n]*\n/, '') + '\n;return {normalizeDb, syncConfig, clone, getR, syncFusion, opSave, planTaches, APP_VERSION, APP_NUM};')({});
