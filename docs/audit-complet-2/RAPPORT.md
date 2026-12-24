@@ -49,7 +49,23 @@ Sain : 252 bases ouvertes sur 252 sans perte ; volumes identiques après 206 op�
 
 Méthode : parcours réels au bureau et au téléphone, clics comptés, base contrôlée après chaque saisie, 70 opérations ouvertes, 110 écrans mesurés, chemins cités par les guides et les messages comparés aux menus.
 
-@@ERGO@@
+| n° | niveau | constat | état |
+|---|---|---|---|
+| E-C1 | critique | le choix d'une cuve de destination ne disait pas ce qu'elle contient ; un vin versé sur un autre était annoncé « sans avertissement » | corrigé : contenu écrit dans la liste, différences de couleur, de millésime et de revendication dites sous la destination et dans l'aperçu |
+| E-C2 | critique | l'ouillage proposait tout le contenu de la cuve source | corrigé : volume qui manque pour faire le plein, jamais plus ; volume au-delà de la place dit au-dessus de « Valider » |
+| E-M1 | majeur | valeurs impossibles acceptées (densité « 1045 », pH 34) | corrigé : 1045 lu 1,045 ; valeur hors de toute mesure refusée sous le champ |
+| E-M2 | majeur | « ＋ Opération » ne trouvait ni dégorgement, ni pesée, ni « SO2 » | corrigé : renvoi vers le module qui les saisit, synonymes |
+| E-M3 | majeur | téléphone : boutons de la sélection multiple cachés sous la barre du bas | corrigé |
+| E-M4 | majeur | une saisie fermée était perdue | corrigé : « Saisie fermée · Reprendre » |
+| E-M5 | majeur | bloquer un lot : huit clics, par le rappel seulement | corrigé : pastille « bloqué » cliquable, « Bloquer ce lot… » sur l'arrivage |
+| E-M6 | majeur | première configuration préremplie avec l'exemple fictif | corrigé |
+| E-M7 | majeur | arrivage d'un produit inconnu : impasse | corrigé : produit créé sans quitter l'arrivage |
+| E-M8 | majeur | ouiller plusieurs fûts : laborieux | amélioré (les fûts non vides sont proposés) ; un seul geste « Ouiller ces fûts » à décider |
+| E-M9 | majeur | il faut défiler avant de voir l'objet de la page (Cuverie, Journal, Cave au téléphone) | à décider (choix de présentation) |
+| E-M10 | majeur | messages qui citent d'anciens noms de pages | corrigé |
+| E-M11 | majeur | aucun moyen de chercher un réglage | corrigé : recherche dans Paramètres et dans l'en-tête ; « Comment faire ? » classe ses réponses |
+| E-m3 à E-m5, E-m7 à E-m17 | mineurs | flacons préremplis au dégorgement, refus sans champ, base vide, noms de pages, cibles tactiles, noms accessibles, clavier… | corrigés |
+| E-m1, E-m2, E-m6 | mineurs | sulfitage saisi en quantité seulement ; fournisseur demandé avant le produit ; tâches annoncées sur une base vide | à décider |
 
 Sain : refus sous le bon champ pour 69 opérations sur 70 ; clavier et focus ; pas de débordement à 390 px ni à 400 % de zoom ; suppression confirmée et annulable ; recherche d'un lot, rappel et dossier de contrôle en un à trois clics.
 

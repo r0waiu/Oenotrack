@@ -60,6 +60,7 @@ const preparer = async (page) => {
   await page.screenshot({ path: `${SC}/shots/t259-impression.png` }); await page.keyboard.press('Escape'); await page.waitForTimeout(400); f = ov(page);
   // ---------- E. envoi au laboratoire depuis « Ma journée »
   await page.keyboard.press('Escape'); await page.waitForTimeout(400); f = await ouvrir();
+  await f.locator('[data-journee-lieu] button').first().click(); await page.waitForTimeout(500); // 0.196.0-alpha.1 : le lieu choisi est retenu sur l'appareil, « × » le retire
   await f.locator('[data-journee-envoi]').click(); await page.waitForTimeout(500); g = ov(page);
   await g.locator('[data-ech-envoi-commande] input').or(g.locator('input[data-ech-envoi-commande]')).first().fill('LAB-259-01'); await g.locator('.sheet-f .btn-primary').last().click(); await page.waitForTimeout(800); d = await db(page);
   ok('E1 : « 📤 Envoyer ensemble (2) » — n° de commande noté sur les deux, rubrique vide', D.ids.slice(0, 2).every((id) => { const e = d.echantillons.find((x) => x.id === id); return e.statut === 'envoye' && e.commande === 'LAB-259-01'; }) && (await ov(page).locator('[data-journee-section="echantillons"]').count()) === 0);

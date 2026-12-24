@@ -10,8 +10,8 @@ GUIDES.push(
     ] },
   { id: 'materiel-plans', theme: 'donnees', modules: ['params'], titre: 'Matériel et contenants sur les plans des bâtiments', resume: 'Placer un matériel ou un contenant sur un plan, choisir son icône et son numéro, reprendre un dessin pour la cuverie.', mots: 'plan bâtiment lieu matériel contenant icône numéro fond cuverie',
     etapes: [
-      { titre: 'Placer un matériel ou un contenant', texte: 'Paramètres › Lieux › plan d’un bâtiment : le panneau « Éléments » propose, après les éléments à nettoyer, le matériel et les contenants du site. Choisissez-en un, puis touchez le plan.', module: 'params', sub: 'lieux', cible: '[data-lieux]' },
-      { titre: 'Icône et numéro', texte: 'Touchez un élément placé : une icône au choix, et un numéro fixe qui ne change plus quand d’autres éléments sont ajoutés.', module: 'params', sub: 'lieux', cible: '[data-lieux]' },
+      { titre: 'Placer un matériel ou un contenant', texte: 'Paramètres › Lieux › plan d’un bâtiment : le panneau « Éléments » propose, après les éléments à nettoyer, le matériel et les contenants du site. Choisissez-en un, puis touchez le plan.', module: 'params', sub: 'sites', cible: '[data-lieux]' },
+      { titre: 'Icône et numéro', texte: 'Touchez un élément placé : une icône au choix, et un numéro fixe qui ne change plus quand d’autres éléments sont ajoutés.', module: 'params', sub: 'sites', cible: '[data-lieux]' },
       { titre: 'Reprendre le dessin pour la cuverie', texte: 'Cuverie, plan déverrouillé : le fond peut reprendre le dessin d’un bâtiment. C’est une copie : modifier l’un ne change pas l’autre.', module: 'cuverie', cible: '[data-plan-fond-ouvrir] || .planwrap' },
     ] },
 );
