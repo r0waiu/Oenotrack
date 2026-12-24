@@ -177,17 +177,22 @@ function IaReflexionChoix({ valeur, onChange }) {
   );
 }
 function IaJournalCard() {
-  const [L, setL] = useState(iaJournalLire); const nomU = (id) => (iaUsageDef(id) || { nom: id }).nom;
+  const [L, setL] = useState(iaJournalLire); const B = useMemo(() => iaJournalBilan(L), [L]); const nomU = (id) => (iaUsageDef(id) || { nom: id }).nom;
   return (
     <section className="card p-4 space-y-3" data-ia-journal="">
       <div className="flex flex-wrap items-center gap-2"><h3 className="text-lg font-semibold">Journal des envois</h3><span className="text-sm text-ink2">{`${L.length} envoi(s) gardé(s) sur cet appareil`}</span>
         <span className="ml-auto"><Btn size="sm" disabled={!L.length} onClick={() => { iaJournalVider(); setL([]); }}>Vider le journal</Btn></span></div>
       <p className="help">Date, usage, niveau, service, modèle et taille de chaque envoi ; jamais son contenu. Ce journal reste sur cet appareil (300 envois au plus).</p>
+      {B.length ? <div data-ia-journal-bilan={B.length}><div className="lbl">Quantités par assistant</div>
+        <Tbl perso={false} rows={B} cols={[{ h: 'Assistant', r: (x) => <span translate="no">{[x.nom, norm(x.nom) !== norm(iaFournisseur(x.fournisseur).court) ? iaFournisseur(x.fournisseur).court : '', x.modele].filter(Boolean).join(' · ')}</span> }, { h: 'Envois', cls: 'num', r: (x) => fmt(x.n) },
+          { h: 'Jetons lus', cls: 'num', r: (x) => (x.lus || x.ecrits ? fmt(x.lus) : '—') }, { h: 'Jetons écrits', cls: 'num', r: (x) => (x.lus || x.ecrits ? fmt(x.ecrits) : '—') }, { h: 'Sans quantité', cls: 'num', r: (x) => (x.sans ? fmt(x.sans) : '—') }]} />
+        <p className="help mt-1">Quantités rendues par le service (un jeton : quelques lettres). Œnotrack ne calcule pas de prix : comparez avec le tarif de votre compte.</p></div> : null}
       <Tbl rows={L.slice(0, 60).map((x, i) => ({ ...x, id: `${x.le}-${i}` }))} empty="Aucun envoi pour l’instant." cols={[
         { h: 'Quand', r: (x) => fmtQuand(x.le) }, { h: 'Usage', r: (x) => nomU(x.usage) },
         { h: 'Niveau', r: (x) => <span className={cx('chip', x.niveau === 0 ? 'chip-ok' : x.niveau === 1 ? 'chip-info' : 'chip-warn')}>{(IA_NIVEAUX[x.niveau] || IA_NIVEAUX[0]).court}</span> },
         { h: 'Service', r: (x) => <span translate="no">{`${x.assistant && norm(x.assistant) !== norm(iaFournisseur(x.fournisseur).court) ? `${x.assistant} (${iaFournisseur(x.fournisseur).court})` : iaFournisseur(x.fournisseur).court}${x.modele ? ` · ${x.modele}` : ''}${x.local ? ' (local)' : ''}`}</span> },
         { h: 'Taille', cls: 'num', r: (x) => `${Math.max(1, Math.round(x.taille / 1024))} ko${x.images ? ` · ${x.images} image(s)` : ''}` },
+        { h: 'Jetons (lus / écrits)', cls: 'num', r: (x) => (x.jetons ? `${fmt(x.jetons.lus)} / ${fmt(x.jetons.ecrits)}` : '—') },
         { h: 'Résultat', r: (x) => <span className="flex flex-wrap gap-1">{x.ok ? <Chip tone="ok">reçu</Chip> : <Chip tone="bad" title={x.erreur}>échec</Chip>}{x.relance ? <Chip tone="warn" data-ia-journal-relance={x.relance}>{x.relance === 'coupee' ? 'relancé : réponse coupée' : 'relancé : réponse illisible'}</Chip> : null}{x.ecartes ? <Chip tone="warn">{`${x.ecartes} écarté(s)`}</Chip> : null}</span> },
       ]} />
     </section>

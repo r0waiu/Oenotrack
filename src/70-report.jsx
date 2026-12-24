@@ -55,9 +55,9 @@ function useReportOutput(ref, filename, opts = {}) {
   const { toast, db } = useApp();
   // opts : { orientation, format (zone d'impression : 'etiq-a4', 'etiq-a6'…), units(racine) → pages du PDF (0.29.0-alpha.1 : étiquettes) }
   // 0.101.0-alpha.1 : mise en page d'un plan — affiche (PDF découpé en feuilles), zoneEl (élément prêt pour l'impression directe), zoom, pageCss (HTML exporté)
-  const meta = () => ({ units: opts.units ? opts.units(ref.current) : [{ el: ref.current, orientation: opts.orientation || 'portrait', fit: 'width' }], root: ref.current, filename: `${nomFichierPropre(filename)}.pdf`, title: filename, author: (db.entreprise || {}).nom, toast, affiche: opts.affiche });
+  const meta = () => ({ units: opts.units ? opts.units(ref.current) : [{ el: ref.current, orientation: opts.orientation || 'portrait', fit: 'width' }], root: ref.current, filename: `${nomFichierPropre(filename)}.pdf`, title: filename, author: (db.entreprise || {}).nom, toast, affiche: opts.affiche, entete: opts.entete });
   const pdf = async () => { if (!ref.current) return; await printPdf(meta()); };
-  const print = async () => { if (!ref.current) return; const r = await imprimerZone(opts.zoneEl ? opts.zoneEl(ref.current) : ref.current, { titre: filename, orientation: opts.orientation, format: opts.format, zoom: opts.zoom }); if (r === 'bloque') await pdfRepli(meta()); };
+  const print = async () => { if (!ref.current) return; const r = await imprimerZone(opts.zoneEl ? opts.zoneEl(ref.current) : ref.current, { titre: filename, orientation: opts.orientation, format: opts.format, zoom: opts.zoom, feuilleCss: opts.feuilleCss }); if (r === 'bloque') await pdfRepli(meta()); };
   const direct = print;
   const download = async () => {
     const css = Array.from(document.querySelectorAll('style')).map((s) => s.textContent).join('\n').split('/* rapports imprimables */')[1] || '';
@@ -76,13 +76,17 @@ function ImprimerListe({ nom, titre, sub, sections, orientation = 'paysage', lab
   const [ouvert, setOuvert] = useState(false);
   return <><Btn onClick={() => setOuvert(true)} data-imprimer-liste={nom} title="Aperçu à imprimer ou à enregistrer en PDF">{label}</Btn>{ouvert ? <ImprimerListeFeuille nom={nom} titre={titre} sub={sub} sections={sections} orientation={orientation} onClose={() => setOuvert(false)} /> : null}</>;
 }
+// 0.183.0-alpha.1 : mise en page des listes (papier, marges, en-tête répété…) — sans réglage, l'impression d'avant
 function ImprimerListeFeuille({ nom, titre, sub, sections, orientation, onClose }) {
-  const ref = useRef(null); const out = useReportOutput(ref, `oenotrack-${nom}-${todayISO()}`, { orientation });
+  const ref = useRef(null); const boite = useRef(null); const mp = useMiseEnPage('listes', ref, boite, nom, orientation === 'portrait' ? 'portrait' : 'paysage', titre);
+  const out = useReportOutput(ref, `oenotrack-${nom}-${todayISO()}`, { orientation, ...mp.sortie });
   const S = typeof sections === 'function' ? sections() : sections || [];
-  return (<Sheet wide title={titre} sub={`${sub ? `${sub} · ` : ''}A4 ${orientation === 'portrait' ? 'portrait' : 'paysage'}`} onClose={onClose} footer={<><Btn onClick={onClose}>Fermer</Btn><BoutonsSortie out={out} /></>}>
-    <div className="fiche-scroll"><div ref={ref} className="report" data-liste-impression={nom}><ReportHead title={titre} sub={sub || titre} />
-      {S.map((x, i) => <div key={i}>{x.titre ? <h3>{x.titre}</h3> : null}<RTable id={`imp:${nom}:${i}`} dates head={x.head} rows={x.rows} empty={x.vide || 'Aucun.'} /></div>)}</div></div>
+  return (<Sheet wide title={titre} sub={mp.actif ? sub || titre : `${sub ? `${sub} · ` : ''}A4 ${orientation === 'portrait' ? 'portrait' : 'paysage'}`} onClose={onClose} footer={<><Btn onClick={onClose}>Fermer</Btn><BoutonsSortie out={out} /></>}>
+    <MiseEnPagePanneau mp={mp} />
+    <div className="fiche-scroll" ref={boite}><MiseEnPageApercu mp={mp}><div ref={ref} className={cx('report', ...mp.classes)} style={mp.style} data-liste-impression={nom}><ReportHead title={titre} sub={sub || titre} noir={mp.noir} />
+      {S.map((x, i) => <div key={i}>{x.titre ? <h3>{x.titre}</h3> : null}<RTable id={`imp:${nom}:${i}`} dates head={x.head} rows={x.rows} empty={x.vide || 'Aucun.'} /></div>)}</div></MiseEnPageApercu></div>
   </Sheet>);
 }
-const ReportHead = ({ title, sub, sansLogo, aucunLogo, noir }) => { const { db } = useApp(); const e = db.entreprise || {}; return (<div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 14 }}>{aucunLogo ? null : e.logo && !sansLogo ? <img src={e.logo} alt={e.nom || 'Logo'} style={{ maxHeight: 54, maxWidth: 170, objectFit: 'contain' }} /> : <LogoOenotrack variante="complet" hauteur={28} statique={noir ? 'noir' : true} />}<div><h1>{title}</h1><div className="muted" style={{ fontSize: 12 }}>{e.nom ? `${e.nom} · ` : ''}Œnotrack · {sub} · édité le {fmtDate(todayISO())}{db.sites.length ? ` · ${db.sites.map((s) => s.nom).join(', ')}` : ''}</div></div></div>); };
+// 0.184.0-alpha.1 : chaque partie du sous-titre dans son propre texte (traduite seule) ; noms de la société et des sites jamais traduits
+const ReportHead = ({ title, sub, sansLogo, aucunLogo, noir }) => { const { db } = useApp(); const e = db.entreprise || {}; return (<div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 14 }}>{aucunLogo ? null : e.logo && !sansLogo ? <img src={e.logo} alt={e.nom || 'Logo'} style={{ maxHeight: 54, maxWidth: 170, objectFit: 'contain' }} /> : <LogoOenotrack variante="complet" hauteur={28} statique={noir ? 'noir' : true} />}<div><h1>{title}</h1><div className="muted" style={{ fontSize: 12 }}><span translate="no">{`${e.nom ? `${e.nom} · ` : ''}Œnotrack · `}</span>{typeof sub === 'string' ? sub.split(' · ').map((x, i) => <React.Fragment key={i}><span>{x}</span> · </React.Fragment>) : <>{sub} · </>}<span>{`édité le ${fmtDate(todayISO())}`}</span>{db.sites.length ? <span translate="no">{` · ${db.sites.map((s) => s.nom).join(', ')}`}</span> : null}</div></div></div>); };
 // 0.171.0-alpha.1 : l'ancien « Rapport de contenants » (ReportDialog) est un point de départ du rapport de traçabilité (25d, 70b)

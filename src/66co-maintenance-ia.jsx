@@ -1,5 +1,5 @@
 /* ============ PLAN ET PRODUITS DE MAINTENANCE DEPUIS VOS DOCUMENTS (0.161.0-alpha.1) ============
-   Moteur : 17aj-ia-maintenance-docs.js ; lecture des fichiers : nettoyageDocLire (66g, sur l'appareil, jamais gardés) ; envoi par parties.
+   Moteur : 17aj-ia-maintenance-docs.js ; lecture des fichiers : nettoyageDocLire (66g, sur l'appareil, gardés seulement si on les joint au matériel, 0.182) ; envoi par parties.
    - MaintPlanIa : documents (plan, carnet, notices…) ou proposition sans document → relecture MaintPlanRevue : lignes (nouvelles ou qui
      complètent une ligne, champ par champ), matériel et produits à créer, interventions passées — PROPOSÉES SEULEMENT, décochées ;
    - MaintProduitsImport : une liste (tableur, facture, photo) → produits à cocher. */
@@ -8,7 +8,7 @@
 function useDocsIa({ usage, construire, lire }) {
   const { toast } = useApp(); const ia = useIaUsage(); const verifier = useGarde(); const [docs, setDocs] = useState([]); const [busy, setBusy] = useState(''); const [lecture, setLecture] = useState(false); const [prog, setProg] = useState(null); const E0 = useRef(null);
   const ajouter = async (fs) => {
-    setLecture(true); try { let D = docs.slice(); for (const f of fs) { let r; try { r = await nettoyageDocLire(f, IA_IMAGES_MAX - D.reduce((s, d) => s + (d.images || []).length, 0)); } catch (e) { r = { erreur: (e && e.message) || `« ${f.name} » n’a pas pu être lu.` }; } D = [...D, { cle: `${f.name}|${f.size}|${D.length}|${Date.now()}`, nom: f.name, ...r }]; } setDocs(D); } finally { setLecture(false); }
+    setLecture(true); try { let D = docs.slice(); for (const f of fs) { let r; try { r = await nettoyageDocLire(f, IA_IMAGES_MAX - D.reduce((s, d) => s + (d.images || []).length, 0)); } catch (e) { r = { erreur: (e && e.message) || `« ${f.name} » n’a pas pu être lu.` }; } D = [...D, { cle: `${f.name}|${f.size}|${D.length}|${Date.now()}`, nom: f.name, fichier: f, ...r }]; } setDocs(D); } finally { setLecture(false); }
   };
   const deposer = async (fs, verifies) => { const ok = verifies ? fs : await verifier(fs, 'maintenanceDoc'); if (ok.length) await ajouter(ok); };
   const dep = useDepot((fs) => deposer(fs, true), { multiple: true, accept: ND_ACCEPT, refus: 'Joignez un document Word (.docx), OpenDocument (.odt), PDF, un tableur (.xlsx, .xls, .ods), un texte ou une photo.', garde: 'maintenanceDoc' });
@@ -57,22 +57,24 @@ function MaintIaProduits({ L, coches, basc }) {
 
 /* ---------- plan de maintenance ---------- */
 function MaintPlanIa({ onClose }) {
-  const { db, act, uid } = useApp(); const [consigne, setConsigne] = useState(''); const [prop, setProp] = useState(null); const [coches, setCoches] = useState(iaMdCochesDefaut(null));
+  const { db, act, uid, toast } = useApp(); const [consigne, setConsigne] = useState(''); const [prop, setProp] = useState(null); const [coches, setCoches] = useState(iaMdCochesDefaut(null));
   const D = useDocsIa({ usage: 'maintenanceDocs', construire: (o) => iaMdPrompt(db, o), lire: (v) => iaMdLire(db, v) });
   const revue = (x, usage) => { setProp({ ...x, usage }); setCoches(iaMdCochesDefaut(x)); };
   const generique = async () => { if (D.busy) return; D.setBusy('generique'); try { const r = await D.ia.demander('maintenancePlan', iaMdGeneriquePrompt(db)); if (r) { const x = iaMdLire(db, { ...r.valeur, interventions: [] }); x.trace = r.trace; revue(x, 'maintenancePlan'); } } finally { D.setBusy(''); } };
   const basc = (k, v, on) => setCoches((C) => ({ ...C, [k]: on ? uniq([...(C[k] || []), v]) : (C[k] || []).filter((y) => y !== v) })); const bascChamp = (i, cle, on) => setCoches((C) => { const L = (C.champs || {})[i] || []; return { ...C, champs: { ...(C.champs || {}), [i]: on ? uniq([...L, cle]) : L.filter((y) => y !== cle) } }; });
-  const ajouter = () => {
+  const [joints, setJoints] = useState({}); // 0.182.0-alpha.1 : document lu → matériel à qui le joindre
+  const ajouter = async () => {
+    const documents = []; try { for (const x of D.docs.filter((y) => joints[y.cle] && y.fichier)) documents.push({ materiel: joints[x.cle], piece: await pieceEnAttente(x.fichier, iaMdDocCat(x.nom)) }); } catch (e) { toast(e && e.message ? e.message : 'Document non enregistré.', 'bad'); return; }
     const pris = (k, f) => prop[k].filter((x) => x.ok && (coches[k] || []).includes(f ? x[f] : x.i)); const L = pris('lignes').map((x) => ({ i: x.i, spec: x.spec, ...(x.complete ? { completer: x.complete.id, champs: (coches.champs || {})[x.i] || [] } : {}) })).filter((x) => !x.completer || x.champs.length);
-    const o = { lignes: L, materiels: pris('materiels', 'code').map((x) => ({ code: x.code, spec: x.spec, source: x.source })), produits: pris('produits', 'code').map((x) => ({ code: x.code, spec: x.spec, source: x.source })), interventions: pris('interventions').map((x) => ({ spec: x.spec })), trace: prop.trace,
+    const o = { lignes: L, materiels: pris('materiels', 'code').map((x) => ({ code: x.code, spec: x.spec, source: x.source })), produits: pris('produits', 'code').map((x) => ({ code: x.code, spec: x.spec, source: x.source })), interventions: pris('interventions').map((x) => ({ spec: x.spec })), trace: prop.trace, documents,
       identiques: Object.fromEntries(prop.lignes.filter((x) => x.identique || x.complete).map((x) => [x.i, (x.identique || x.complete).id])), nomsMateriels: Object.fromEntries(prop.materiels.map((x) => [`@${x.code}`, x.spec.label])) };
-    const nC = L.filter((x) => x.completer).length; const r = act((d) => iaMdAppliquer(d, o, uid), `Ajouté : ${L.length - nC} ligne(s) nouvelle(s), ${nC} ligne(s) complétée(s), ${o.materiels.length} matériel(s), ${o.produits.length} produit(s), ${o.interventions.length} intervention(s) passée(s).`); if (r && r.ok) onClose();
+    const nC = L.filter((x) => x.completer).length; const r = act((d) => iaMdAppliquer(d, o, uid), `Ajouté : ${L.length - nC} ligne(s) nouvelle(s), ${nC} ligne(s) complétée(s), ${o.materiels.length} matériel(s), ${o.produits.length} produit(s), ${o.interventions.length} intervention(s) passée(s).`); if (r && r.ok) onClose(); else documents.forEach((x) => docDel(x.piece.id).catch(() => { /* déjà absent */ }));
   };
-  if (prop) return <MaintPlanRevue prop={prop} coches={coches} basc={basc} bascChamp={bascChamp} tout={(k, L) => setCoches((C) => ({ ...C, [k]: L }))} D={D} onRetour={() => setProp(null)} onClose={onClose} onAjouter={ajouter} />;
+  if (prop) return <MaintPlanRevue prop={prop} coches={coches} basc={basc} bascChamp={bascChamp} tout={(k, L) => setCoches((C) => ({ ...C, [k]: L }))} D={D} onRetour={() => setProp(null)} onClose={onClose} onAjouter={ajouter} joints={joints} setJoints={setJoints} />;
   return (<Sheet wide title="Importer ou proposer un plan de maintenance" sub="L’assistant IA lit vos documents ; vous cochez ce qui entre dans Œnotrack." onClose={onClose} footer={<Btn onClick={onClose}>Fermer</Btn>}>
     <div className="grid min-w-0 gap-3" data-maint-ia-saisie="">
       <Aide id="plan-maintenance-docs" resume="Joignez votre plan d’entretien (même en tableur), un carnet, des notices ou des rapports : l’IA en reprend les échéances, le matériel, les produits et les interventions passées.">
-        <p>Les documents sont lus sur cet appareil, montrés avant l’envoi et jamais gardés. Rien n’est ajouté sans votre relecture : chaque ligne, matériel, produit et intervention se coche un par un. Les interventions passées sont seulement proposées : aucune n’est cochée au départ. Une ligne qui précise une ligne de votre plan la complète, champ par champ.</p></Aide>
+        <p>Les documents sont lus sur cet appareil, montrés avant l’envoi ; aucun n’est gardé, sauf ceux que vous choisissez ensuite de joindre à la fiche d’un matériel. Rien n’est ajouté sans votre relecture : chaque ligne, matériel, produit et intervention se coche un par un. Les interventions passées sont seulement proposées : aucune n’est cochée au départ. Une ligne qui précise une ligne de votre plan la complète, champ par champ.</p></Aide>
       <DocsIaZone D={D} texte="📎 Plan ou carnet d’entretien, notices, contrats, rapports (Word, PDF, tableur, photo) : glissez-les ici ou" nom="Documents pour le plan de maintenance" />
       <Field label="Consigne (facultative)" help="Ex. « Pressoirs et pompes seulement » ou « ne pas reprendre l’historique avant 2024 »."><TA value={consigne} onChange={setConsigne} rows={2} aria-label="Consigne pour l’assistant IA" data-maint-ia-consigne="" /></Field>
       <div className="flex flex-wrap items-start gap-2"><IaBouton usage="maintenanceDocs" explique busy={D.busy === 'docs'} disabled={!D.lisibles.length || D.lecture || !!D.busy} onClick={() => D.envoyer(consigne, (x) => revue(x, 'maintenanceDocs'))}>Lire vos documents</IaBouton><IaBouton usage="maintenancePlan" busy={D.busy === 'generique'} disabled={D.lecture || !!D.busy} onClick={generique}>Proposer sans document</IaBouton></div>
@@ -80,9 +82,16 @@ function MaintPlanIa({ onClose }) {
       <p className="help">Sans document, l’IA propose un plan usuel d’après les noms et les catégories de votre matériel, à vérifier avec les notices des constructeurs.</p>
     </div></Sheet>);
 }
-function MaintPlanRevue({ prop, coches, basc, bascChamp, tout, D, onRetour, onClose, onAjouter }) {
+// 0.182.0-alpha.1 : les documents lus peuvent aussi rester joints à la fiche d'un matériel (jamais d'office)
+function MaintIaDocsJoindre({ D, prop, coches, joints, setJoints }) {
+  const { db, uid } = useApp(); const F = D.docs.filter((d) => d.fichier); if (!F.length || niveauModule(db, uid, 'equipements') !== 'ecriture') return null;
+  const options = (d) => { const P = iaMdDocMateriels(db, prop, d.nom); const O = [...prop.materiels.filter((m) => m.ok && coches.materiels.includes(m.code)).map((m) => ({ value: `@${m.code}`, label: m.spec.label, donnee: true })), ...equipementsProposes(db, []).map((e) => ({ value: e.id, label: equipLibelle(e), donnee: true }))]; return [{ value: '', label: '— ne pas joindre —' }, ...O.filter((o) => P.includes(o.value)), ...O.filter((o) => !P.includes(o.value))]; };
+  return (<Sec title="Documents à garder sur la fiche d’un matériel"><div className="space-y-2" data-maint-ia-joindre={F.length}>{F.map((d) => <div key={d.cle} className="flex flex-wrap items-center gap-2"><span className="min-w-0 flex-1 truncate" style={{ flexBasis: 180 }} translate="no">{d.nom}</span><span style={{ width: 280, maxWidth: '100%' }}><SI value={joints[d.cle] || ''} onChange={(v) => setJoints((x) => ({ ...x, [d.cle]: v }))} options={options(d)} placeholder="— ne pas joindre —" aria-label={`Matériel pour ${d.nom}`} /></span></div>)}
+    <p className="help">Facultatif : le document choisi est enregistré sur la fiche du matériel (Équipements › Parc). Les autres ne sont pas gardés.</p></div></Sec>);
+}
+function MaintPlanRevue({ prop, coches, basc, bascChamp, tout, D, onRetour, onClose, onAjouter, joints, setJoints }) {
   const { db } = useApp(); const nomM = (id) => (String(id).startsWith('@') ? ((prop.materiels.find((x) => `@${x.code}` === id) || {}).spec || {}).label || id : lbl(db, 'equipements', id)); const nomP = (id) => (String(id).startsWith('@') ? ((prop.produits.find((x) => `@${x.code}` === id) || {}).spec || {}).nom || id : (maintProdDef(db, id) || {}).nom || id);
-  const L = prop.lignes; const IT = prop.interventions; const okI = IT.filter((x) => x.ok).map((x) => x.i); const n = ['lignes', 'materiels', 'produits', 'interventions'].reduce((s, k) => s + (coches[k] || []).length, 0); const nI = (coches.interventions || []).length;
+  const L = prop.lignes; const IT = prop.interventions; const okI = IT.filter((x) => x.ok).map((x) => x.i); const n = ['lignes', 'materiels', 'produits', 'interventions'].reduce((s, k) => s + (coches[k] || []).length, 0) + Object.values(joints).filter(Boolean).length; const nI = (coches.interventions || []).length;
   const Dit = ({ t, children }) => (children ? <span><span className="text-ink2">{t}</span>{' '}{children}</span> : null);
   return (<Sheet wide title="Plan de maintenance proposé" sub={prop.usage === 'maintenanceDocs' ? 'D’après vos documents, à vérifier : cochez ce qui entre dans Œnotrack.' : 'Proposé par l’IA d’après votre matériel, à vérifier : cochez les lignes à ajouter.'} onClose={onClose}
     footer={<><Btn onClick={onRetour} data-maint-ia-retour="">← Documents</Btn><Btn onClick={onClose}>Fermer sans ajouter</Btn><Btn kind="primary" disabled={!n || !!D.busy} onClick={onAjouter} data-maint-ia-ajouter={n}>{`Ajouter la sélection (${n})`}</Btn></>}>
@@ -105,6 +114,7 @@ function MaintPlanRevue({ prop, coches, basc, bascChamp, tout, D, onRetour, onCl
         {IT.map((x) => { const s = x.spec; return (<div key={x.i} className={cx('card p-3', !x.ok && 'estompe')} data-maint-ia-intervention={x.i}>
           <div className="flex flex-wrap items-center gap-2"><Check disabled={!x.ok} checked={x.ok && (coches.interventions || []).includes(x.i)} onChange={(v) => basc('interventions', x.i, v)} label={<b><span className="num">{s.date ? fmtDate(s.date) : '—'}</span>{' — '}<span translate="no">{s.equipementId ? nomM(s.equipementId) : s.libelle}</span></b>} /><Chip>{hygLib(MAINT_TYPES, s.type)}</Chip>{s.resultat !== 'conforme' ? <Chip tone="warn">{hygLib(MAINT_RESULTATS, s.resultat)}</Chip> : null}{x.msg ? <Chip tone="bad">{x.msg}</Chip> : null}</div>
           <div className="mt-1 text-sm" translate="no">{[s.probleme, s.interventions].filter(Boolean).join(' — ')}</div><div className="flex flex-wrap gap-x-4 text-xs text-ink2">{s.intervenant ? <span translate="no">{s.intervenant}</span> : null}{s.compteur != null ? <span>{`Compteur : ${maintCptTxt(s.compteur)}`}</span> : null}{s.produits.length ? <span translate="no">{s.produits.map(nomP).join(', ')}</span> : null}</div><MaintIaSource s={s.source} /><MaintIaAvert L={x.avert} /></div>); })}</div></Sec> : null}
+      {prop.usage === 'maintenanceDocs' ? <MaintIaDocsJoindre D={D} prop={prop} coches={coches} joints={joints} setJoints={setJoints} /> : null}
       <MaintIaRemarques L={prop.remarques} /><p className="help">Vérifiez les échéances avec les notices des constructeurs et les obligations de vérification de votre matériel.</p>
     </div></Sheet>);
 }

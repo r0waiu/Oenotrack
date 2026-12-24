@@ -178,6 +178,7 @@ function iaPromptFdVersions(db, d, fid, o) {
   const texte = [
     `Fournisseur : ${iaDonnee(f ? f.nom : '', 'note')}`,
     M.length ? `Marques qu'il revend (chercher aussi leurs certificats et leurs listes de produits agréés) : ${iaDonnee(M.map((m) => m.nom).join(' ; '), 'note')}` : 'Marques revendues : aucune indiquée.',
+    ...(o.docId && D.length ? ['Cherche seulement la version en cours du document D1 (même titulaire, même type) : ne rapporte rien d’autre.'] : []), // 0.182.0-alpha.1
     D.length ? `Documents à renouveler (code, type, organisme, numéro, validité) :\n${D.map((x, i) => `D${i + 1} | ${fdTypeNom(x.type)} | ${x.organisme || '—'} | ${x.numero || '—'} | ${x.debut || '?'} → ${x.fin || '?'}`).join('\n')}` : 'Aucun document à renouveler : cherche les certificats en cours du fournisseur et de ses marques.',
     `Types connus (code = libellé) : ${FD_TYPES.filter((x) => !(x[2] && x[2].masque)).map((x) => `${x[0]} = ${x[1]}`).join(' ; ')}`,
     `Pour chaque document trouvé : ref = code D… du document qu'il remplace (sinon null) ; titulaire = nom du fournisseur ou de la marque ; type = code de la liste (sinon null) ; organisme ; numero ; debut et fin au format AAAA-MM-JJ ; url = adresse exacte de la page ou du PDF ; source = nom du site ; remarque courte. Aujourd'hui : ${t}.`,
@@ -201,6 +202,11 @@ function iaLireFdVersions(db, d, fid, v, codes) {
   return { propositions: out, ecartes, remarques: (v && Array.isArray(v.remarques) ? v.remarques : []).map(String).slice(0, 6) };
 }
 
+// 0.182.0-alpha.1 : même marque (ou même fournisseur) dans une autre liste : ses documents en cours, seulement montrés — les listes restent séparées
+function fdMemesFiches(db, d, fid) {
+  const f = fdFournisseurDe(db, d, fid); const c = f && fdCleNom(f.nom); if (!c) return [];
+  return FD_DOMAINES.filter((x) => x[0] !== d).map((x) => { const g = fdListeTous(db, x[0]).find((y) => fdCleNom(y.nom) === c); return g ? { domaine: x[0], label: x[1], fiche: g, docs: fdDocsFiche(db, x[0], g.id).actuels } : null; }).filter(Boolean);
+}
 // ---------- 0.154.0-alpha.1 : fabricant d'un produit relié à la fiche de sa marque ; marques rangées sous leur revendeur ----------
 // produits de chaque liste ; le champ texte « fabricant » reste écrit (lu par les versions antérieures), `fabricantId` désigne la fiche
 const FD_PRODUITS_COLL = { intrants: 'produits', hygiene: 'produitsHygiene', maintenance: 'produitsMaintenance' };

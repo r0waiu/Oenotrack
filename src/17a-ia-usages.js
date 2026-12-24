@@ -40,6 +40,7 @@ const IA_USAGES = [
   { id: 'audit', nom: 'Préparer un audit', niveau: 2, module: 'trace', envoie: 'Les points de contrôle, réponses, pièces et notes de l’audit.' },
   { id: 'aide', nom: 'Assistant « Comment faire… ? »', niveau: 0, module: null, envoie: 'La question, les trois derniers échanges de la conversation et la documentation d’Œnotrack.' },
   { id: 'traceRecherche', nom: 'Recherche de traçabilité en langage courant', niveau: 0, module: 'trace', envoie: 'La question et la liste des filtres possibles ; jamais les résultats.' },
+  { id: 'registresQuestion', nom: 'Question en langage courant sur les registres', niveau: 2, module: 'registres', envoie: 'La question et les titres des registres et de leurs colonnes ; jamais leurs lignes.' }, // 0.183.0-alpha.1
   { id: 'histoireLot', nom: 'Histoire d’un lot rédigée', niveau: 2, module: 'cuverie', envoie: 'La chaîne de traçabilité du lot (étapes, volumes, intrants, dates).' },
   { id: 'codification', nom: 'Règle de codification dictée', niveau: 0, module: 'params', envoie: 'La phrase et les noms des tables de codification.' },
   { id: 'codificationDocs', nom: 'Codification des lots depuis une description (documents facultatifs)', niveau: 2, chaqueFois: true, module: 'params', envoie: 'La description saisie, le texte des documents joints (procédures de codification), les noms des stades et des tables de codification, les libellés des cépages, fractions, revendications, couleurs et stades.' }, // 0.60.0-alpha.1 : aperçu et accord à chaque envoi
@@ -55,6 +56,9 @@ const IA_USAGES = [
   { id: 'planCuverie', nom: 'Redessiner le fond du plan de cuverie', niveau: 1, module: 'cuverie', envoie: 'L’image du plan que vous avez importé, sans aucune donnée de vos cuves.' }, // 0.164.0-alpha.1
   { id: 'planImpressionModele', nom: 'Modèle d’impression du plan de nettoyage d’après votre document', niveau: 1, module: 'hygiene', envoie: 'Le texte ou les images du document de référence joint (plan de nettoyage déjà mis en forme) ; jamais le plan de la cave.' },
   { id: 'bulletinCommentaire', nom: 'Commentaire d’un bulletin d’analyses', niveau: 2, module: 'analyses', envoie: 'Les résultats du bulletin, le stade et la revendication du lot.' },
+  // 0.180.0-alpha.1 : dégustation et projets d'assemblage — l'IA ne décide rien et n'enregistre rien
+  { id: 'degustationSynthese', nom: 'Synthèse des avis d’une dégustation', niveau: 2, module: 'degustation', envoie: 'Pour chaque essai (désigné par un code) : notes, avis, critères, descripteurs et commentaires. Ni les noms des dégustateurs, ni ceux des lots et des cuves.' },
+  { id: 'planMouvements', nom: 'Variante du plan des mouvements d’un projet d’assemblage', niveau: 2, module: 'degustation', envoie: 'Pour chaque lot (désigné par un code) : le volume à prélever, le contenu de ses cuves et leur site, désignés par des codes. Aucun nom.' },
 ];
 const iaUsageDef = (id) => IA_USAGES.find((u) => u.id === id) || null;
 // usage activé sur cet appareil ? (niveau 0 et 1 : oui par défaut ; niveau 2 : non par défaut) ; anciens réglages « completer » et « bulletins » repris
@@ -102,9 +106,15 @@ function iaConsentRequis(c, id, A) {
 const IA_JOURNAL_KEY = 'oenotrack-ia-journal'; const IA_JOURNAL_MAX = 300;
 function iaJournalLire() { try { const L = JSON.parse(window.localStorage.getItem(IA_JOURNAL_KEY) || '[]'); return Array.isArray(L) ? L.filter((x) => x && typeof x === 'object') : []; } catch (e) { return []; } }
 function iaJournalAjouter(e) {
-  const x = { le: new Date().toISOString(), usage: String(e.usage || ''), niveau: Number(e.niveau) || 0, fournisseur: String(e.fournisseur || ''), modele: String(e.modele || ''), ...(e.assistant ? { assistant: String(e.assistant).slice(0, 40) } : {}), local: !!e.local, taille: Math.max(0, Math.round(Number(e.taille) || 0)), images: Math.max(0, Math.round(Number(e.images) || 0)), ok: e.ok !== false, erreur: e.ok === false ? String(e.erreur || '').slice(0, 160) : '', ...(e.relance === 'coupee' || e.relance === 'illisible' ? { relance: e.relance } : {}), ...(Number(e.ecartes) > 0 ? { ecartes: Math.round(Number(e.ecartes)) } : {}) }; // 0.68.0-alpha.1 : relance et éléments écartés
+  const x = { le: new Date().toISOString(), usage: String(e.usage || ''), niveau: Number(e.niveau) || 0, fournisseur: String(e.fournisseur || ''), modele: String(e.modele || ''), ...(e.assistant ? { assistant: String(e.assistant).slice(0, 40) } : {}), local: !!e.local, taille: Math.max(0, Math.round(Number(e.taille) || 0)), images: Math.max(0, Math.round(Number(e.images) || 0)), ok: e.ok !== false, erreur: e.ok === false ? String(e.erreur || '').slice(0, 160) : '', ...(e.relance === 'coupee' || e.relance === 'illisible' ? { relance: e.relance } : {}), ...(Number(e.ecartes) > 0 ? { ecartes: Math.round(Number(e.ecartes)) } : {}), ...(e.jetons && (e.jetons.lus || e.jetons.ecrits) ? { jetons: { lus: Math.max(0, Math.round(Number(e.jetons.lus) || 0)), ecrits: Math.max(0, Math.round(Number(e.jetons.ecrits) || 0)) } } : {}) }; // 0.68.0-alpha.1 : relance et éléments écartés
   try { const L = [x, ...iaJournalLire()].slice(0, IA_JOURNAL_MAX); window.localStorage.setItem(IA_JOURNAL_KEY, JSON.stringify(L)); } catch (er) { /* stockage indisponible : rien n'est gardé */ }
   return x;
+}
+// 0.184.0-alpha.1 : quantités par assistant (nom, service, modèle), les plus employés d'abord ; sans = envois dont le service n'a pas rendu la quantité
+function iaJournalBilan(L) {
+  const M = new Map(); (L || []).forEach((x) => { const nom = x.assistant || iaFournisseur(x.fournisseur).court; const k = `${norm(nom)}|${x.fournisseur}|${x.modele}`;
+    if (!M.has(k)) M.set(k, { id: k, nom, fournisseur: x.fournisseur, modele: x.modele, n: 0, lus: 0, ecrits: 0, sans: 0 }); const b = M.get(k); b.n += 1; if (x.jetons) { b.lus += x.jetons.lus || 0; b.ecrits += x.jetons.ecrits || 0; } else b.sans += 1; });
+  return [...M.values()].sort((a, b) => b.lus + b.ecrits - a.lus - a.ecrits || b.n - a.n);
 }
 const iaJournalVider = () => { try { window.localStorage.removeItem(IA_JOURNAL_KEY); } catch (e) { /* ignoré */ } };
 
@@ -193,6 +203,20 @@ function iaUniteFacteur(de, vers) {
   const a = iaUniteCle(de); const b = iaUniteCle(vers); if (a === b) return 1; const A = IA_UNITES[a]; const B = IA_UNITES[b];
   return A && B && A[0] === B[0] ? A[1] / B[1] : null;
 }
+/* 0.184.0-alpha.1 : nombre qui a son propre champ d'unité (clé `uniteDe` du schéma = nom de ce champ). « 4,3 t » avec l'unité « kg » à côté
+   → 4 300 ; unité absente à côté : celle écrite avec le nombre ; grandeurs différentes (« 12 kg » en litres) : nombre écarté et signalé.
+   Un mot qui n'est pas une unité connue (« 25 sacs ») ne change rien. */
+function iaUnitesCroisees(P, v, out, ch, ec) {
+  Object.keys(P).forEach((k) => {
+    const uk = P[k] && P[k].uniteDe; if (!uk || !P[uk] || typeof v[k] !== 'string' || typeof out[k] !== 'number') return;
+    const u = iaUniteSuffixe(v[k]); if (!u || !IA_UNITES[iaUniteCle(u)]) return;
+    if (out[uk] == null || out[uk] === '') { const r = iaSchemaValider(P[uk], u, uk); if (r.ok) out[uk] = r.valeur; else { ec.push(`${ch}.${k} : « ${v[k].trim().slice(0, 30)} », unité non prévue`); out[k] = null; } return; }
+    if (!IA_UNITES[iaUniteCle(out[uk])]) return;
+    const f = iaUniteFacteur(u, out[uk]);
+    if (f == null) { ec.push(`${ch}.${k} : « ${v[k].trim().slice(0, 30)} » n’est pas en ${out[uk]}`); out[k] = null; return; }
+    out[k] = Math.round(out[k] * f * 1e9) / 1e9;
+  });
+}
 function iaSchemaValider(schema, v, chemin) {
   const ch = chemin || 'réponse'; const S = schema || {}; const err = []; const ecartes = [];
   const types = Array.isArray(S.type) ? S.type : S.type ? [S.type] : [];
@@ -208,6 +232,7 @@ function iaSchemaValider(schema, v, chemin) {
         const r = iaSchemaValider(P[k], v[k], `${ch}.${k}`); ec.push(...r.ecartes); if (r.ok) cp.push(...(r.coupes || []));
         if (r.ok) out[k] = r.valeur; else if (req.includes(k) || S.toutOuRien) e2.push(...r.erreurs); else ec.push(...r.erreurs);
       });
+      iaUnitesCroisees(P, v, out, ch, ec);
       if (!e2.length) return { ok: true, valeur: out, erreurs: [], ecartes: ec, coupes: cp }; err.push(...e2); continue;
     }
     if (t === 'array' && Array.isArray(v)) {
@@ -314,9 +339,9 @@ const IA_USAGES_REGLAGES = {
   identifier: ['extraire', 1500], completer: ['extraire', 4000], veille: ['extraire', 3000], bulletins: ['extraire', 6000], catalogue: ['extraire', 16000],
   cahier: ['extraire', 8000], fdsHygiene: ['extraire', 4000], docFournisseur: ['extraire', 2000], docFournisseurMaj: ['extraire', 3000], saisie: ['extraire', 2000], ficheRelue: ['extraire', 4000], reception: ['extraire', 2000],
   pesee: ['extraire', 4000], baremes: ['extraire', 16000], planProtocole: ['extraire', 12000], composes: ['extraire', 2000], veilleTextes: ['extraire', 4000],
-  traceRecherche: ['extraire', 1500], codification: ['extraire', 3000], codificationDocs: ['extraire', 16000], configuration: ['extraire', 3000],
+  traceRecherche: ['extraire', 1500], registresQuestion: ['extraire', 2000], codification: ['extraire', 3000], codificationDocs: ['extraire', 16000], configuration: ['extraire', 3000],
   fermentation: ['rediger', 4000], histoireLot: ['rediger', 4000], audit: ['rediger', 8000], aide: ['rediger', 3000], configurationParcours: ['rediger', 6000],
-  planNettoyage: ['rediger', 12000], planNettoyageDocs: ['extraire', 24000] /* 0.81.0-alpha.1 : envoyé par parties, extraction fidèle, réponse longue */, planImpressionModele: ['extraire', 3000], planLieux: ['extraire', 16000], planCuverie: ['extraire', 20000], maintenanceDocs: ['extraire', 24000], maintenancePlan: ['rediger', 12000], maintenanceProduits: ['extraire', 12000], bulletinCommentaire: ['rediger', 3000],
+  planNettoyage: ['rediger', 12000], planNettoyageDocs: ['extraire', 24000] /* 0.81.0-alpha.1 : envoyé par parties, extraction fidèle, réponse longue */, planImpressionModele: ['extraire', 3000], planLieux: ['extraire', 16000], planCuverie: ['extraire', 20000], maintenanceDocs: ['extraire', 24000], maintenancePlan: ['rediger', 12000], maintenanceProduits: ['extraire', 12000], bulletinCommentaire: ['rediger', 3000], degustationSynthese: ['rediger', 4000], planMouvements: ['extraire', 5000],
 };
 // réflexion du modèle, réglage de cet appareil (oenotrack-ia › reflexion, choix validé) : « auto » (par défaut : basse pour extraire, celle
 // du service pour rédiger), « rapide » (basse partout), « precis » (celle du service pour extraire, haute pour rédiger)
@@ -352,18 +377,18 @@ async function iaUsageEnvoyer(c, id, o, opts) {
     if (!obj) return { ok: false, valeur: null, erreurs: ['La réponse n’est pas un objet JSON lisible.'], ecartes: [], lisible: false };
     const v = iaSchemaValider(schema, obj); return { ok: v.ok, valeur: v.ok ? v.valeur : null, erreurs: v.erreurs, ecartes: v.ecartes || [], coupes: (v.ok && v.coupes) || [], lisible: true };
   };
-  const envois = []; let R = await iaDemander(c, base); envois.push({ fin: R.fin || '' });
-  if (R.fin === 'refus') return { ok: false, valeur: null, erreurs: [IA_MSG_REFUS], ecartes: [], texte: R.texte, sources: R.sources, relance: '', fin: 'refus', envois };
+  const envois = []; let R = await iaDemander(c, base); envois.push({ fin: R.fin || '' }); let jetons = R.jetons || null;
+  if (R.fin === 'refus') return { ok: false, valeur: null, erreurs: [IA_MSG_REFUS], ecartes: [], texte: R.texte, sources: R.sources, relance: '', fin: 'refus', envois, jetons };
   let L = lire(R); let relance = '';
   if (R.fin === 'coupee' || !L.lisible) {
     relance = R.fin === 'coupee' ? 'coupee' : 'illisible';
     const P2 = relance === 'coupee' ? { ...base, max: Math.min(IA_SORTIE_MAX, Math.round(base.max * 2)), delai: Math.max(base.delai, 300000) } : { ...base, system: `${base.system}${IA_RELANCE_ILLISIBLE}` };
-    R = await iaDemander(c, P2); envois.push({ fin: R.fin || '' });
-    if (R.fin === 'refus') return { ok: false, valeur: null, erreurs: [IA_MSG_REFUS], ecartes: [], texte: R.texte, sources: R.sources, relance, fin: 'refus', envois };
+    R = await iaDemander(c, P2); envois.push({ fin: R.fin || '' }); jetons = iaJetonsPlus(jetons, R.jetons);
+    if (R.fin === 'refus') return { ok: false, valeur: null, erreurs: [IA_MSG_REFUS], ecartes: [], texte: R.texte, sources: R.sources, relance, fin: 'refus', envois, jetons };
     L = lire(R);
-    if (R.fin === 'coupee' && !(L.ok && schema)) return { ok: false, valeur: null, erreurs: [IA_MSG_COUPEE], ecartes: [], texte: R.texte, sources: R.sources, relance, fin: 'coupee', envois };
+    if (R.fin === 'coupee' && !(L.ok && schema)) return { ok: false, valeur: null, erreurs: [IA_MSG_COUPEE], ecartes: [], texte: R.texte, sources: R.sources, relance, fin: 'coupee', envois, jetons };
   }
-  return { ok: L.ok, valeur: L.valeur, erreurs: L.erreurs, ecartes: L.ecartes, coupes: L.coupes || [], texte: R.texte, sources: R.sources, relance, fin: R.fin || '', envois };
+  return { ok: L.ok, valeur: L.valeur, erreurs: L.erreurs, ecartes: L.ecartes, coupes: L.coupes || [], texte: R.texte, sources: R.sources, relance, fin: R.fin || '', envois, jetons };
 }
 // texte court des éléments écartés d'une réponse (affiché à la relecture)
 const iaCoupesTexte = (L) => { const n = (L || []).filter(Boolean).length; return n ? `${n} texte(s) de la réponse de l’IA trop long(s) : coupé(s). Vérifiez avant d’enregistrer.` : ''; };
@@ -385,7 +410,7 @@ async function iaUsage(id, o, ctx) {
   let r;
   try { r = await iaUsageEnvoyer(c, id, { ...(o || {}), images }, { reflexion: iaReflexionReglage(conf) }); }
   catch (e) { iaJournalAjouter({ ...J, ok: false, erreur: e && e.message }); throw e; }
-  iaJournalAjouter({ ...J, ok: r.fin !== 'refus' && !(r.fin === 'coupee' && !r.ok), erreur: r.fin === 'refus' ? IA_MSG_REFUS : r.fin === 'coupee' && !r.ok ? IA_MSG_COUPEE : '', relance: r.relance, ecartes: (r.ecartes || []).length });
+  iaJournalAjouter({ ...J, ok: r.fin !== 'refus' && !(r.fin === 'coupee' && !r.ok), erreur: r.fin === 'refus' ? IA_MSG_REFUS : r.fin === 'coupee' && !r.ok ? IA_MSG_COUPEE : '', relance: r.relance, ecartes: (r.ecartes || []).length, jetons: r.jetons });
   const trace = iaTraceNorm({ usage: id, modele: c.modele, fournisseur: c.fournisseur, local: iaServiceLocal(c) });
   if (!(o && o.schema) && (r.fin === 'refus' || (r.fin === 'coupee' && r.relance))) throw { message: r.erreurs[0] }; // usages sans schéma : rien d'exploitable
   return { ...r, trace, ...(avert ? { avert } : {}) };

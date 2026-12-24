@@ -31,17 +31,18 @@ function RtTableNu({ t }) {
     <tbody>{t.rows.map((r, i) => <tr key={i}>{r.map((v, j) => <td key={j} style={rtColDroite(t.cols[j]) ? { textAlign: 'right', whiteSpace: 'nowrap' } : rtCourt(v) ? { whiteSpace: 'nowrap' } : undefined}>{rtCellule(v, t.cols[j])}</td>)}</tr>)}</tbody></table>);
 }
 // le rapport tel qu'il s'imprime : en-tête de l'exploitation, ce qui a été cherché, puis les blocs dans l'ordre du modèle
-function RapportTraceRendu({ rap, sous, perso }) {
+function RapportTraceRendu({ rap, sous, perso, noir }) {
   const { db: dbR } = useApp();
   const p = rap.perimetre || {}; const m = rap.modele || {}; const pret = RT_MODELES.some((x) => x.id === m.id);
   const R_ = [['Contenants :', rap.type === 'conts' && rap.depart ? rtContsDe(dbR, rap.depart.ids).length : 0], ['Lots du rapport :', p.cibles], ['Lots d’origine :', p.amont], ['Lots dérivés :', p.aval], ['Lots finis :', p.finis], ['Opérations :', p.ops], ['Ajouts d’intrants :', p.ajouts]];
   return (<>
-    <ReportHead title={rap.titre} sub={sous || 'rapport de traçabilité'} />
+    <ReportHead title={rap.titre} sub={sous || 'rapport de traçabilité'} noir={noir} />
     {rap.sous ? <p className="muted" style={{ marginTop: -6 }} translate="no" data-rt-sous="">{rap.sous}</p> : null}
     <div className="rt-resume" data-rt-resume="">
       <span><span>Modèle :</span> <b translate={pret ? undefined : 'no'}>{m.nom || 'Blocs choisis'}</b></span>
       {R_.filter((x) => x[1] > 0).map(([l, n]) => <span key={l}><span>{l}</span> <b>{fmt(n)}</b></span>)}
     </div>
+    {rap.partiesTrop ? <p className="muted" data-rt-trop={rap.partiesTrop.n}>{`Rapport d’un seul tenant : ${fmt(rap.partiesTrop.n)} lots dans cette période, une page par lot jusqu’à ${rap.partiesTrop.max} lots. Choisissez une période plus courte.`}</p> : null}
     {(rap.parties || []).map((x, i) => <div key={i} className={cx('rt-partie rpt-item', i > 0 && 'pdf-break')} data-rt-partie={i}><h1 className="rt-partie-t">{x.titre}</h1>{x.sous ? <p className="muted" translate="no">{x.sous}</p> : null}<RtBlocsRendus rap={x} perso={perso ? { ...perso, part: `${i}#` } : null} /></div>)}
     {(rap.contexte || []).map((t, k) => <div key={k} className="rt-contexte" data-rt-contexte={k}>{t.titre ? <h3>{t.titre}</h3> : null}<RtTable t={t} id={rtTableId('ctx', k)} perso={perso} /></div>)}
     <RtBlocsRendus rap={rap} perso={perso} />
@@ -50,7 +51,7 @@ function RapportTraceRendu({ rap, sous, perso }) {
 function RtBlocsRendus({ rap, perso }) {
   return rap.blocs.map((b, i) => (<section key={b.id} className="rt-bloc" data-rt-bloc-rendu={b.id}><h2><span>{i + 1}. </span><span>{b.titre}</span></h2>
     <RtGraphes graphes={b.graphes} />
-    {b.tables.map((t, k) => <div key={k} data-rt-table={k}>{t.titre ? <h3>{t.titre}</h3> : null}<RtTable t={t} id={rtTableId(b.id, k)} perso={perso} /></div>)}</section>));
+    {b.tables.map((t, k) => <div key={k} data-rt-table={k}>{t.titre ? <h3>{t.titre}</h3> : null}<RtTable t={t} id={rtTableId(b.id, k)} perso={perso} />{t.note ? <p className="muted" data-rt-note="">{t.note}</p> : null}</div>)}</section>));
 }
 // tableur : une feuille « Rapport » puis une feuille par bloc
 async function rtExporterExcel(rap, db, toast) {
@@ -120,12 +121,12 @@ function RapportTraceDialog({ init, onClose }) {
   const [pid, setPid] = useState(d0.produitId || ''); const [arrs, setArrs] = useState(() => (Array.isArray(d0.arrivageIds) ? d0.arrivageIds.slice() : []));
   const libre = i0.modeleLibre ? rtModeleNorm(i0.modeleLibre) : null; const m0 = libre && libre.blocs.length ? { ...libre, id: '' } : M.find((m) => m.id === (i0.modele || (d0.type === 'conts' ? 'contenant' : pref.modele))) || M[0];
   const [mid, setMid] = useState(m0.id); const [blocs, setBlocs] = useState(m0.blocs.slice()); const [amont, setAmont] = useState(m0.amont); const [aval, setAval] = useState(m0.aval);
-  const [parLot, setParLot] = useState(!!m0.parLot); const [sansGraphes, setSansGraphes] = useState(!!m0.sansGraphes); const [colOff, setColOff] = useState(m0.colonnesOff || {}); const [colBloc, setColBloc] = useState(null); // 0.171.0-alpha.1
+  const [parLot, setParLot] = useState(!!m0.parLot); const [sansGraphes, setSansGraphes] = useState(!!m0.sansGraphes); const [colOff, setColOff] = useState(m0.colonnesOff || {}); const [colOrdre, setColOrdre] = useState(m0.colonnesOrdre || {}); const [colBloc, setColBloc] = useState(null); // 0.171.0-alpha.1 ; ordre des colonnes : 0.183.0-alpha.1
   const [rap, setRap] = useState(null); const [err, setErr] = useState(null); const [dlg, setDlg] = useState(null);
   const ref = useRef(null);
   const courant = M.find((m) => m.id === mid) || null;
-  const modifie = !!courant && (courant.blocs.join() !== blocs.join() || courant.amont !== amont || courant.aval !== aval || courant.parLot !== parLot || courant.sansGraphes !== sansGraphes || JSON.stringify(courant.colonnesOff) !== JSON.stringify(rtColonnesOffNorm(colOff)));
-  const choisir = (m) => { setMid(m.id); setBlocs(m.blocs.slice()); setAmont(m.amont); setAval(m.aval); setParLot(m.parLot); setSansGraphes(m.sansGraphes); setColOff(m.colonnesOff); if (m.id !== 'contenant') rtPrefEcrire({ ...rtPrefLire(), modele: m.id }); setErr(null); };
+  const modifie = !!courant && (courant.blocs.join() !== blocs.join() || courant.amont !== amont || courant.aval !== aval || courant.parLot !== parLot || courant.sansGraphes !== sansGraphes || JSON.stringify(courant.colonnesOff) !== JSON.stringify(rtColonnesOffNorm(colOff)) || JSON.stringify(courant.colonnesOrdre) !== JSON.stringify(rtColonnesOffNorm(colOrdre)));
+  const choisir = (m) => { setMid(m.id); setBlocs(m.blocs.slice()); setAmont(m.amont); setAval(m.aval); setParLot(m.parLot); setSansGraphes(m.sansGraphes); setColOff(m.colonnesOff); setColOrdre(m.colonnesOrdre || {}); if (m.id !== 'contenant') rtPrefEcrire({ ...rtPrefLire(), modele: m.id }); setErr(null); };
   // contenants : leur modèle est proposé tant que celui d'avant n'a pas été retouché
   const choisirDepart = (id) => { setDt(id); setErr(null); if (modifie) return; if (id === 'conts' && mid !== 'contenant') choisir(M.find((m) => m.id === 'contenant') || M[0]); else if (id !== 'conts' && mid === 'contenant') choisir(M.find((m) => m.id === rtPrefLire().modele) || M[0]); };
   const tog = (id) => setBlocs(blocs.includes(id) ? blocs.filter((x) => x !== id) : [...blocs, id]);
@@ -136,10 +137,12 @@ function RapportTraceDialog({ init, onClose }) {
   const intrants = useMemo(() => (dt === 'intrant' ? rtChoixIntrants(db, R) : []), [db, R, dt]);
   const prod = intrants.find((p) => p.id === pid) || null;
   const depart = dt === 'lots' ? { type: 'lots', ids } : dt === 'conts' ? { type: 'conts', ids: cIds } : dt === 'finis' ? rtDepartFinis(fIds) : dt === 'periode' ? { type: 'periode', du, au, ...(cid ? { campagne: (db.campagnes.find((c) => c.id === cid) || {}).nom || '' } : {}) } : { type: 'intrant', produitId: pid, arrivageIds: arrs };
-  const modele = { id: modifie ? '' : mid, nom: courant && !modifie ? courant.nom : libre && !courant ? libre.nom : '', blocs, amont, aval, parLot, sansGraphes, colonnesOff: colOff };
+  const modele = { id: modifie ? '' : mid, nom: courant && !modifie ? courant.nom : libre && !courant ? libre.nom : '', blocs, amont, aval, parLot, sansGraphes, colonnesOff: colOff, colonnesOrdre: colOrdre };
   const apercu = () => { const r = rtConstruire(db, R, depart, modele, rtOptsInterface(db, R)); if (!r.ok) { setErr(r); return; } setErr(null); setRap(r); };
   useEffect(() => { if (i0.direct) apercu(); }, []); // 0.171.0-alpha.1 : ouvert depuis une cuve ou un audit
-  const out = useReportOutput(ref, rap ? `oenotrack-${rap.titre}-${todayISO()}` : 'oenotrack-rapport', { orientation: 'paysage' });
+  // 0.183.0-alpha.1 : mise en page du rapport (papier, marges, en-tête répété…) — sans réglage, l'impression d'avant
+  const boiteRef = useRef(null); const mp = useMiseEnPage('rapport', ref, boiteRef, rap ? rap.titre : '', 'paysage', rap ? rap.titre : 'Rapport de traçabilité');
+  const out = useReportOutput(ref, rap ? `oenotrack-${rap.titre}-${todayISO()}` : 'oenotrack-rapport', { orientation: 'paysage', ...mp.sortie });
   const audits = (db.audits || []).filter((a) => a && a.statut !== 'clos');
   const campagne = (id) => { setCid(id); const c = db.campagnes.find((x) => x.id === id); if (c) { setDu(c.debut || ''); setAu(c.fin && c.fin < todayISO() ? c.fin : todayISO()); } };
   const supprimer = (m) => suppr(`Supprimer le modèle « ${m.nom} » ?`, (d) => rtModeleDelete(d, m.id), 'Modèle supprimé.', { corps: 'Les rapports déjà imprimés et les rapports préparés pour un audit ne changent pas.', apres: () => { if (mid === m.id) choisir(M[0]); } });
@@ -192,7 +195,7 @@ function RapportTraceDialog({ init, onClose }) {
               <div key={b.id} className={cx('flex items-start gap-2 py-1', !on && 'estompe')} data-rt-bloc={b.id} data-rt-bloc-coche={on ? 'oui' : 'non'}>
                 <label className="check-l flex min-w-0 flex-1 cursor-pointer items-start gap-2 text-sm"><input type="checkbox" className="mt-1 h-4 w-4" style={{ accentColor: 'var(--accent)' }} checked={on} onChange={() => tog(b.id)} data-rt-bloc-case={b.id} />
                   <span><span className="font-semibold">{on ? `${i + 1}. ` : ''}</span><span className="font-semibold">{b.label}</span><span className="block text-xs text-ink2">{b.aide}</span></span></label>
-                {on ? <span className="flex shrink-0 gap-1"><Btn size="sm" onClick={() => setColBloc(b)} title="Colonnes à imprimer" aria-label={`Colonnes du bloc ${b.court}`} data-rt-bloc-colonnes={b.id}>Colonnes{(() => { const n = Object.keys(colOff).filter((k) => k.startsWith(`${b.id}|`)).reduce((x, k) => x + colOff[k].length, 0); return n ? <span data-rt-colonnes-n={n}>{` −${n}`}</span> : null; })()}</Btn><Btn size="sm" disabled={i === 0} onClick={() => bouger(b.id, -1)} aria-label={`Monter le bloc ${b.court}`} data-rt-bloc-monter={b.id}>↑</Btn><Btn size="sm" disabled={i === blocs.length - 1} onClick={() => bouger(b.id, 1)} aria-label={`Descendre le bloc ${b.court}`} data-rt-bloc-descendre={b.id}>↓</Btn></span> : null}
+                {on ? <span className="flex shrink-0 gap-1"><Btn size="sm" onClick={() => setColBloc(b)} title="Colonnes à imprimer" aria-label={`Colonnes du bloc ${b.court}`} data-rt-bloc-colonnes={b.id}>Colonnes{(() => { const n = Object.keys(colOff).filter((k) => k.startsWith(`${b.id}|`)).reduce((x, k) => x + colOff[k].length, 0); return n ? <span data-rt-colonnes-n={n}>{` −${n}`}</span> : null; })()}{Object.keys(colOrdre).some((k) => k.startsWith(`${b.id}|`)) ? <span data-rt-colonnes-ordre={b.id}> ⇅</span> : null}</Btn><Btn size="sm" disabled={i === 0} onClick={() => bouger(b.id, -1)} aria-label={`Monter le bloc ${b.court}`} data-rt-bloc-monter={b.id}>↑</Btn><Btn size="sm" disabled={i === blocs.length - 1} onClick={() => bouger(b.id, 1)} aria-label={`Descendre le bloc ${b.court}`} data-rt-bloc-descendre={b.id}>↓</Btn></span> : null}
               </div>); })}</div>
             {dt !== 'intrant' ? <div className="mt-3 flex flex-wrap gap-x-6 gap-y-2" data-rt-options="">
               <label className="check-l inline-flex items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4" style={{ accentColor: 'var(--accent)' }} checked={amont} onChange={(e) => setAmont(e.target.checked)} data-rt-amont="" /><span>Inclure les lots d’origine (en amont)</span></label>
@@ -208,10 +211,11 @@ function RapportTraceDialog({ init, onClose }) {
         </div>
       ) : (
         <><div className="no-print mb-2 flex flex-wrap items-center gap-2" data-rt-tableaux-periode=""><span className="text-sm text-ink2">Période des tableaux :</span><TabPeriodeChoix T={rtTp} /></div>
-        <div className="fiche-scroll"><div ref={ref} className="report rt-report" data-rt-rapport={rap.type}><RapportTraceRendu rap={rap} perso={{ P: rtTp.P, filtresRef: rtFiltresRef }} /></div></div></>
+        <MiseEnPagePanneau mp={mp} />
+        <div className="fiche-scroll" ref={boiteRef}><MiseEnPageApercu mp={mp}><div ref={ref} className={cx('report rt-report', ...mp.classes)} style={mp.style} data-rt-rapport={rap.type}><RapportTraceRendu rap={rap} noir={mp.noir} perso={{ P: rtTp.P, filtresRef: rtFiltresRef }} /></div></MiseEnPageApercu></div></>
       )}
-      {dlg === 'modele' ? <RtModeleSheet def={{ blocs, amont, aval, parLot, sansGraphes, colonnesOff: colOff }} courant={courant} onClose={() => setDlg(null)} onFait={(id) => { setMid(id); rtPrefEcrire({ ...rtPrefLire(), modele: id }); }} /> : null}
-      {colBloc ? <RtColonnesSheet bloc={colBloc} depart={depart} modele={modele} off={colOff} setOff={setColOff} onClose={() => setColBloc(null)} /> : null}
+      {dlg === 'modele' ? <RtModeleSheet def={{ blocs, amont, aval, parLot, sansGraphes, colonnesOff: colOff, colonnesOrdre: colOrdre }} courant={courant} onClose={() => setDlg(null)} onFait={(id) => { setMid(id); rtPrefEcrire({ ...rtPrefLire(), modele: id }); }} /> : null}
+      {colBloc ? <RtColonnesSheet bloc={colBloc} depart={depart} modele={modele} off={colOff} setOff={setColOff} ordre={colOrdre} setOrdre={setColOrdre} onClose={() => setColBloc(null)} /> : null}
       {dlg === 'audit' && rap ? <RtAuditSheet rap={rap} def={{ depart: rap.depart, modele: rap.modele }} aid0={i0.auditId} onClose={() => setDlg(null)} /> : null}
     </Sheet>
   );

@@ -134,7 +134,7 @@ function PeseeForm({ id, onClose, onTicket }) {
           {bt ? (btReplie ? <details className="cf-replie" data-champ="brutTare"><summary>{E('brutTare').libelle || 'Poids brut et tare'}{E('brutTare').obligatoire ? ' *' : ''}</summary><div className="mt-2 grid gap-2">{btChamps}</div></details> : btChamps) : null}
           {bt && hasNum(f.brutKg) && hasNum(f.tareKg) ? <Field label="Poids net"><div className="disp text-2xl" data-net="">{kgTxt(net)}</div></Field>
             : <CF k="kg" label={bt ? 'ou poids net (kg)' : 'Poids net (kg)'}><NI value={f.kg} onChange={(v) => set('kg', v)} placeholder="ex. 4 000" aria-label="Poids net" data-netkg="" /></CF>}
-          <CF k="caisses" label="Caisses (nombre)" className={dt('caisses')}><NI value={f.caisses} onChange={(v) => set('caisses', v)} aria-label="Nombre de caisses" /></CF>
+          <CF k="caisses" label="Caisses (nombre)" className={dt('caisses')}><NI entier value={f.caisses} onChange={(v) => set('caisses', v)} aria-label="Nombre de caisses" /></CF>
         </div>
       </Group>
       <G n={3}><CF k="etat" label="État sanitaire" help={sain && condPourriture ? 'Les relevés de pourriture apparaissent si l’état n’est pas « Sain ».' : undefined}><SI value={f.etat} onChange={(v) => set('etat', v)} placeholder="—" options={ETATS_SANITAIRES.map((e) => ({ value: e.id, label: e.label }))} aria-label="État sanitaire" data-etat="" /></CF>
@@ -283,6 +283,7 @@ function BonPressoir({ id, onClose }) {
           <tr><th style={{ width: '32%' }}>TAP (titre alcoométrique volumique en puissance)</th><td>{hasNum(m.tavp) ? `${fmt(m.tavp, 1)} % vol.` : '—'}</td></tr>
           <tr><th>Bourbes</th><td>{hasNum(m.bourbesL) ? fmtL(m.bourbesL) : '—'}{marcBourbesVers(db, o) ? ` — ${marcBourbesVers(db, o)}` : ''}</td></tr>
         </tbody></table>
+        {(() => { const C = (Array.isArray(o.champs) ? o.champs : []).filter((c) => c && champValeurTexte(c)); return C.length ? <><h3>Autres relevés</h3><table data-bon-champs={C.length}><tbody>{C.map((c) => <tr key={c.id}><th style={{ width: '32%' }} translate="no">{c.label}</th><td translate="no">{champValeurTexte(c)}</td></tr>)}</tbody></table></> : null; })()}{/* 0.179.0-alpha.1 : champs ajoutés au carnet de pressoir */}
         <h3>Contrôles</h3>
         {ctl.length ? <ul style={{ paddingLeft: 18, listStyle: 'disc', fontSize: 12 }}>{ctl.map((c, i) => <li key={i}>{c.msg}</li>)}</ul> : <p className="bon-ligne">Conforme.</p>}
         {o.notes ? <><h3>Observations</h3><p style={{ whiteSpace: 'pre-line' }}>{o.notes}</p></> : null}
@@ -363,17 +364,17 @@ function PeseesView({ annee }) {
 
 /* ---------- marc : chargement, volumes, validation ---------- */
 function MarcForm({ id, onClose, preset }) {
-  const { db, R, act, defaultDate, moi, uid, toast, openSchema } = useApp(); const o = id ? db.ops.find((x) => x.id === id) : null; const m0 = (o && o.marc) || {};
+  const { db, R, act, defaultDate, moi, uid, toast, openSchema, openEnsuite } = useApp(); const o = id ? db.ops.find((x) => x.id === id) : null; const m0 = (o && o.marc) || {};
   const droits = usePressoirDroits(); const P = pressoirParams(db); const PR = pressoirsDe(db);
   const valide = !!m0.valide; const lecture = !droits.ecrit || (valide && !droits.corriger) || (o && isLocked(db, o.date));
   const fracs = fracPress(db, ((o && o.fractions) || []).map((x) => x.fractionId));
   const frac0 = {}; fracs.forEach((fr) => { const x = ((o && o.fractions) || []).find((y) => y.fractionId === fr.id); frac0[fr.id] = { volL: x ? String(x.volL) : '', contenantId: x ? x.contenantId : '', code: x ? x.code : '' }; });
-  const persoM = formulaireDe(db, 'pressurage').perso; // champs personnalisés du formulaire « Pressurage » (Paramètres › Opérations)
   const [f, set, setF] = useDraft(o ? { date: o.date, heureDebut: m0.heureDebut || '', heureFin: m0.heureFin || '', equipementId: o.equipementId || '', charges: (o.charges || []).map((c) => ({ apportId: c.apportId, kg: String(c.kg) })), code: (o.parentSpec || {}).code || '', designation: (o.parentSpec || {}).designation || '', millesime: (o.parentSpec || {}).millesime || '', qualifId: (o.parentSpec || {}).qualifId || '', frac: frac0, tavp: hasNum(m0.tavp) ? String(m0.tavp) : '', bourbesL: hasNum(m0.bourbesL) ? String(m0.bourbesL) : '', bourbesRecup: m0.bourbesRecup || {}, sousCharge: m0.sousCharge || '', notes: o.notes || '', operateurs: o.operateurs || [], couleur: o.couleur || '', champs: champsEtat(o), motif: '', valider: false, reunion: o.reunion || null }
     : (() => { const P0 = preset || {}; const d0 = isoOK(P0.date) ? P0.date : defaultDate; const fr0 = { ...frac0 }; Object.keys(P0.frac || {}).forEach((k) => { if (fr0[k] && P0.frac[k] && P0.frac[k].contenantId) fr0[k] = { ...fr0[k], contenantId: P0.frac[k].contenantId }; });
       const ch0 = (Array.isArray(P0.charges) ? P0.charges : []).filter((c) => c && c.apportId && num(c.kg) > 0).map((c) => ({ apportId: c.apportId, kg: String(r2(num(c.kg))) })); const a0 = ch0.length ? db.ops.find((y) => y.id === ch0[0].apportId) : null;
       const s0 = { date: d0, heureDebut: heureNow(), heureFin: '', equipementId: (PR.find((x) => x.id === P0.equipementId) || PR[0] || {}).id || '', charges: ch0, code: codeMarcSuivant(db, d0), designation: a0 ? `${apportCepageTexte(db, a0)} ${yearOf(d0)} – marc` : '', millesime: '', qualifId: '', frac: fr0, tavp: '', bourbesL: '', bourbesRecup: {}, sousCharge: '', notes: '', operateurs: moi ? [moi] : [], couleur: couleurDefaut(db), champs: {}, reunion: { defaut: 'reunir' }, motif: '', valider: false };
-      persoM.forEach((d) => { if (d.defaut != null && d.defaut !== '' && d.type !== 'calcul') s0.champs[d.id] = d.defaut; }); return s0; })());
+      return formulaireDefauts(db, 'pressurage', 'marc', s0, { designation: !!s0.designation }); })()); // 0.179.0-alpha.1 : valeurs proposées des champs du marc et des champs ajoutés
+  const FP = useFormPropre('pressurage', 'marc', f, setF, o); // 0.179.0-alpha.1 : formulaire du carnet personnalisable (réglages communs avec « Pressurage »)
   const pr = PR.find((x) => x.id === f.equipementId);
   const dispo = db.ops.filter((x) => x.type === 'apport' && x.date <= f.date && yearOf(x.date) === yearOf(f.date) && (peseeReste(db, x.id, id) > 0.5 || f.charges.some((c) => c.apportId === x.id))).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : num((b.pesee || {}).num) - num((a.pesee || {}).num)));
   const setCh = (charges) => setF((x) => { const first = db.ops.find((y) => y.id === (charges[0] || {}).apportId); return { ...x, charges, designation: x.designation || (first ? `${apportCepageTexte(db, first)} ${yearOf(x.date)} – marc` : '') }; });
@@ -391,7 +392,7 @@ function MarcForm({ id, onClose, preset }) {
     let opId = null; let ca = null; const r = await actDep((d, o) => { const s = marcSave(d, f, id || null, { motif: f.motif, par: uid, maintenant: pMaintenant(), ...o }); if (s.ok) { opId = s.op.id; ca = s.cuveAuto || null; } if (!s.ok || !val) return s; return marcValider(d, s.op.id, { par: uid, maintenant: pMaintenant() }); },
       val ? 'Marc validé au carnet de pressoir.' : id ? 'Marc enregistré.' : 'Marc chargé : complétez les volumes à la fin du pressurage.', !!id);
     if (r && r.ok && ca && ca.plans.length) toast(ca.plans.length === 1 ? cuveAutoTexte(db, ca.plans[0]) : `${ca.plans.length} lots de cuve réunis automatiquement : ${ca.plans.map((p) => p.code).join(', ')}.`); // 0.64.0-alpha.1 : lots de cuve automatiques
-    if (r && r.ok) { onClose(); if (val && !valide && opId && openSchema && schemasReglage(db).proposer) openSchema({ opId, auto: true }); } // marc validé : schéma de vinification proposé aux lots créés (0.31.0-alpha.1)
+    if (r && r.ok) { onClose(); if (val && !valide && opId) ensuiteApres(db, 'pressurage', f, { id: opId }, openEnsuite); /* 0.179.0-alpha.1 : « Ensuite ? » à la validation du marc */ if (val && !valide && opId && openSchema && schemasReglage(db).proposer) openSchema({ opId, auto: true }); } // marc validé : schéma de vinification proposé aux lots créés (0.31.0-alpha.1)
   };
   const plafond = P.ratioKg > 0 && P.ratioL > 0 && totKg > 0 ? (totKg * P.ratioL) / P.ratioKg : 0;
   const bloquants = apercu.ctl.filter((c) => c.niveau === 'bloquant'); const alertes = apercu.ctl.filter((c) => c.niveau === 'alerte');
@@ -401,11 +402,13 @@ function MarcForm({ id, onClose, preset }) {
       onSave={() => save(false)} saveLabel={o ? 'Enregistrer' : 'Charger le marc'}
       secondary={!lecture && !valide ? <Btn kind="primary" onClick={() => save(true)} disabled={!!apercu.err || bloquants.length > 0} title={bloquants.length ? bloquants.map((c) => c.msg).join(' ') : 'Enregistrer et valider le marc'} data-valider-marc="">Enregistrer et valider</Btn> : null}>
       {valide ? <Notice tone="info" title={`Marc validé le ${fmtDateHeure(m0.valide.le)}`}>Une correction reste possible : elle est gardée au journal du pressoir avec son motif.</Notice> : !o ? <Notice tone="info">Le carnet se remplit au fur et à mesure : enregistrez le marc dès le chargement (heure du début, pesées chargées), puis complétez les volumes, le TAV en puissance et les bourbes.</Notice> : null}
-      <G n={3}><Field label="Date"><DI value={f.date} onChange={(v) => set('date', v)} /></Field>
-        <Field label="Heure du début"><input className="inp num" type="time" value={f.heureDebut} onChange={(e) => set('heureDebut', e.target.value)} aria-label="Heure du début du pressurage" data-heure-debut="" /></Field>
-        <Field label="Heure de fin (facultatif)"><input className="inp num" type="time" value={f.heureFin} onChange={(e) => set('heureFin', e.target.value)} aria-label="Heure de fin du pressurage" /></Field></G>
-      <G><Field label="Pressoir">{PR.length ? <SI value={f.equipementId} onChange={(v) => set('equipementId', v)} options={equipOptionsLibres(db, PR.map((x) => ({ value: x.id, label: `${x.nom}${x.capaciteKg ? ` — ${fmt(x.capaciteKg)} kg` : ''}` })), f.date)} /> : <div className="help pt-2">Ajoutez un pressoir dans Pressoir › Réglages (ou Paramètres › Listes › Équipements).</div>}</Field>
-        <Field label="Code du lot (pressée)" help="Les fractions prennent ce code suivi de leur suffixe (C, T1, R…)."><TI value={f.code} onChange={(v) => set('code', v)} /></Field></G>
+      <FormCfgCtx.Provider value={FP.cfgv}>{lecture ? null : FP.barre}
+      <G n={3}><CF k="date" label="Date"><DI value={f.date} onChange={(v) => set('date', v)} /></CF>
+        <CF k="heureDebut" label="Heure du début"><input className="inp num" type="time" value={f.heureDebut} onChange={(e) => set('heureDebut', e.target.value)} aria-label="Heure du début du pressurage" data-heure-debut="" /></CF>
+        <CF k="heureFin" label="Heure de fin (facultatif)"><input className="inp num" type="time" value={f.heureFin} onChange={(e) => set('heureFin', e.target.value)} aria-label="Heure de fin du pressurage" /></CF></G>
+      <G><CF k="equipementId" label="Pressoir">{PR.length ? <SI value={f.equipementId} onChange={(v) => set('equipementId', v)} options={equipOptionsLibres(db, PR.map((x) => ({ value: x.id, label: `${x.nom}${x.capaciteKg ? ` — ${fmt(x.capaciteKg)} kg` : ''}` })), f.date)} /> : <div className="help pt-2">Ajoutez un pressoir dans Pressoir › Réglages (ou Paramètres › Listes › Équipements).</div>}</CF>
+        <CF k="code" label="Code du lot (pressée)" help="Les fractions prennent ce code suivi de leur suffixe (C, T1, R…)."><TI value={f.code} onChange={(v) => set('code', v)} /></CF></G>
+      {FP.debut}
       <EquipNonLibereNotice ids={[f.equipementId]} date={f.date} />
       <CodifCode db={db} Rd={R} type="pressurage" f={f} upd={(patch) => setF((x) => ({ ...x, ...patch }))} old={o} />{/* 0.62.0-alpha.1 : règle « marc » appliquée au carnet de pressoir */}
       <Group label={`Pesées chargées${totKg ? ` : ${kgTxt(totKg)}${pr && pr.capaciteKg ? ` pour ${kgTxt(pr.capaciteKg)} agréés` : ''}` : ''}`}>
@@ -419,7 +422,7 @@ function MarcForm({ id, onClose, preset }) {
             {!dispo.length ? <span className="help">Aucune pesée à presser à cette date : enregistrez d’abord les pesées (onglet Pesées).</span> : null}</div>
         </div>
       </Group>
-      {pr && pr.capaciteKg && totKg > 0 && totKg < pr.capaciteKg * 0.98 && P.chargementPlein ? <Field label="Motif du sous-chargement (exceptionnel)"><TI value={f.sousCharge} onChange={(v) => set('sousCharge', v)} placeholder="ex. fin de cueillette, cépage seul…" /></Field> : null}
+      {pr && pr.capaciteKg && totKg > 0 && totKg < pr.capaciteKg * 0.98 && P.chargementPlein ? <CF k="sousCharge" label="Motif du sous-chargement (exceptionnel)"><TI value={f.sousCharge} onChange={(v) => set('sousCharge', v)} placeholder="ex. fin de cueillette, cépage seul…" /></CF> : null}
       <Group label="Moûts obtenus" help={plafond ? (P.id === 'champagne' ? `Plafond revendicable (cuvée + taille) : ${fmtL(plafond)} — ${P.ratioL} L de ${P.volume} pour ${P.ratioKg} kg. Au-delà : rebêches.` : `Plafond des effervescents : ${fmtL(plafond)} — ${P.ratioL} L de ${P.volume} pour ${P.ratioKg} kg (bloquant pour une appellation effervescente, sinon alerte).`) : 'Renseignez le volume et la cuve de chaque fraction à la fin du pressurage.'}>
         <div className="space-y-2" data-fractions="">{fracs.map((x) => (
           <div key={x.id} className="grid items-end gap-2" style={{ gridTemplateColumns: 'minmax(80px,.8fr) minmax(0,1fr) minmax(0,1.6fr) minmax(0,1fr)' }}>
@@ -431,14 +434,15 @@ function MarcForm({ id, onClose, preset }) {
           </div>))}</div>
       </Group>
       {apercu.vol && apercu.vol.total > 0 ? <div className="flex flex-wrap gap-2 text-sm" data-volumes=""><Chip>cuvée {fmtL(apercu.vol.cuvee)}</Chip><Chip>tailles {fmtL(apercu.vol.taille)}</Chip><Chip>rebêches {fmtL(apercu.vol.rebeche)}</Chip><Chip tone={plafond && apercu.vol.aoc > plafond + 0.5 ? (bloquants.some((c) => c.code === 'ratio') ? 'bad' : 'warn') : 'ok'}>revendicable {fmtL(apercu.vol.aoc)}{plafond ? ` / ${fmtL(plafond)}` : ''}</Chip>{totKg > 0 ? <Chip>{fmt((apercu.vol.total / totKg) * (P.ratioKg || 100), 1)} L / {P.ratioKg || 100} kg</Chip> : null}</div> : null}
-      <G n={3}><Field label="TAP, titre alcoométrique volumique en puissance (% vol.)" help={[P.registre ? 'Obligatoire au carnet.' : '', tapCharges ? `TAP moyen des pesées chargées : ${fmt(tapCharges.tap, 1)} % vol.` : ''].filter(Boolean).join(' ')}><NI value={f.tavp} onChange={(v) => set('tavp', v)} placeholder="ex. 10,2" aria-label="TAV en puissance" data-tavp="" /></Field>
-        <Field label="Bourbes (hL, en fin de débourbage)" help={P.bourbesMax ? `Attendu : ${fmt(P.bourbesMin)} à ${fmt(P.bourbesMax)} % des moûts.` : ''}><VI value={f.bourbesL} onChange={(v) => set('bourbesL', v)} placeholder="hL" aria-label="Bourbes" /></Field>
-        <Field label="Désignation"><TI value={f.designation} onChange={(v) => set('designation', v)} /></Field></G>
+      <G n={3}><CF k="tavp" label="TAP, titre alcoométrique volumique en puissance (% vol.)" help={[P.registre ? 'Obligatoire au carnet.' : '', tapCharges ? `TAP moyen des pesées chargées : ${fmt(tapCharges.tap, 1)} % vol.` : ''].filter(Boolean).join(' ')}><NI value={f.tavp} onChange={(v) => set('tavp', v)} placeholder="ex. 10,2" aria-label="TAV en puissance" data-tavp="" /></CF>
+        <CF k="bourbesL" label="Bourbes (hL, en fin de débourbage)" help={P.bourbesMax ? `Attendu : ${fmt(P.bourbesMin)} à ${fmt(P.bourbesMax)} % des moûts.` : ''}><VI value={f.bourbesL} onChange={(v) => set('bourbesL', v)} placeholder="hL" aria-label="Bourbes" /></CF>
+        <CF k="designation" label="Désignation"><TI value={f.designation} onChange={(v) => set('designation', v)} /></CF></G>
       <MarcBourbesDevenir f={f} setF={setF} lecture={lecture} />{/* 0.170.0-alpha.1 : cuve à lies ou envoi direct */}
-      <G><Field label="Couleur des moûts" help="Blanc, y compris pour les raisins noirs pressés directement (blanc de noirs) ; rosé pour une saignée ou une macération."><SI plain value={f.couleur || couleurDefaut(db)} onChange={(v) => set('couleur', v)} options={couleurOptions(db, f.couleur)} aria-label="Couleur des moûts" data-couleur-marc="" /></Field><div /></G>
-      <ChampsPerso defs={persoM} tous={persoM} f={f} upd={(patch) => setF((x) => ({ ...x, ...patch }))} type="pressurage" />
-      <OperateursPicker value={f.operateurs} onChange={(v) => set('operateurs', v)} label="Pressurage fait par" />
-      <Field label="Notes"><TA value={f.notes} onChange={(v) => set('notes', v)} rows={2} /></Field>
+      <G><CF k="couleur" label="Couleur des moûts" help="Blanc, y compris pour les raisins noirs pressés directement (blanc de noirs) ; rosé pour une saignée ou une macération."><SI plain value={f.couleur || couleurDefaut(db)} onChange={(v) => set('couleur', v)} options={couleurOptions(db, f.couleur)} aria-label="Couleur des moûts" data-couleur-marc="" /></CF><div /></G>
+      {FP.fin}
+      <CF k="operateurs" bare><OperateursPicker value={f.operateurs} onChange={(v) => set('operateurs', v)} label="Pressurage fait par" /></CF>
+      <CF k="notes" label="Notes"><TA value={f.notes} onChange={(v) => set('notes', v)} rows={2} /></CF>
+      </FormCfgCtx.Provider>{FP.editeur}
       {o ? <DocsPanel cible={{ type: 'op', id: o.id }} kind="op" locked={isLocked(db, o.date)} /> : null}
       {apercu.err && f.charges.length ? <Notice tone="warn">{apercu.err}</Notice> : null}
       {bloquants.map((c, i) => <Notice key={`b${i}`} tone="bad">{c.msg}</Notice>)}
@@ -496,13 +500,13 @@ function MarcsView({ annee }) {
 }
 function CarnetImpression({ annee, onClose }) {
   const { db } = useApp(); const ref = useRef(null); const out = useReportOutput(ref, `carnet-pressoir-${annee}`);
-  const L = marcsDe(db, annee); const fr = fracPress(db).filter((x) => fracRole(db, x.id) !== 'autre');
+  const L = marcsDe(db, annee); const fr = fracPress(db).filter((x) => fracRole(db, x.id) !== 'autre'); const relC = L.some((o) => champsTexte(o)); // 0.179.0-alpha.1 : colonne « Autres relevés » seulement si un marc en porte
   const rows = L.map((o) => { const m = o.marc || {}; const ce = marcCepages(db, o); const orig = uniq((o.charges || []).map((c) => db.ops.find((x) => x.id === c.apportId)).filter(Boolean).map((a) => [a.apporteurId ? apporteurName(db, a.apporteurId) : '', a.cruId ? `${cruName(db, a.cruId)} (${cruEchUn(db, a.cruId)})` : '', (a.pesee || {}).mention || ''].filter(Boolean).join(' · '))).join(' | ');
-    return [m.num || '', fmtDate(o.date), `${m.heureDebut || ''}${m.heureFin ? `–${m.heureFin}` : ''}`, lbl(db, 'equipements', o.equipementId), Object.keys(ce).map((k) => `${lbl(db, 'cepages', k)} ${fmt(ce[k])}`).join(', '), orig, ...fr.map((x) => fmtHL(sum((o.fractions || []).filter((y) => y.fractionId === x.id), (y) => y.volL))), hasNum(m.tavp) ? fmt(m.tavp, 1) : '', hasNum(m.bourbesL) ? fmtHL(m.bourbesL) : '', m.valide ? 'validé' : 'à valider']; });
+    return [m.num || '', fmtDate(o.date), `${m.heureDebut || ''}${m.heureFin ? `–${m.heureFin}` : ''}`, lbl(db, 'equipements', o.equipementId), Object.keys(ce).map((k) => `${lbl(db, 'cepages', k)} ${fmt(ce[k])}`).join(', '), orig, ...fr.map((x) => fmtHL(sum((o.fractions || []).filter((y) => y.fractionId === x.id), (y) => y.volL))), hasNum(m.tavp) ? fmt(m.tavp, 1) : '', hasNum(m.bourbesL) ? fmtHL(m.bourbesL) : '', m.valide ? 'validé' : 'à valider', ...(relC ? [champsTexte(o)] : [])]; });
   return (
     <Sheet wide title={`Carnet de pressoir ${annee}`} onClose={onClose} footer={<><Btn onClick={onClose} className="mr-auto">Fermer</Btn><BoutonsSortie out={out} /></>}>
       <div ref={ref} className="report"><ReportHead title={`Carnet de pressoir — vendanges ${annee}`} sub={`${L.length} marc(s)`} />
-        <RTable head={['N°', 'Date', 'Heures', 'Pressoir', 'Poids par cépage (kg)', 'Apporteurs · origine', ...fr.map((x) => `${x.label} (hL)`), 'TAV puiss.', 'Bourbes (hL)', 'Statut']} rows={rows} empty="Aucun marc." /></div>
+        <RTable head={['N°', 'Date', 'Heures', 'Pressoir', 'Poids par cépage (kg)', 'Apporteurs · origine', ...fr.map((x) => `${x.label} (hL)`), 'TAV puiss.', 'Bourbes (hL)', 'Statut', ...(relC ? ['Autres relevés'] : [])]} rows={rows} empty="Aucun marc." /></div>
     </Sheet>
   );
 }
@@ -606,6 +610,7 @@ function ReglagesPressoirView({ annee }) {
   useEffect(() => { setNv({}); }, [P.id]);
   // formulaire de pesée : résumé de la personnalisation
   const fp = formulaireDe(db, 'pesee'); const chp = champsStd('pesee'); const fpMasq = chp.filter((c) => champEffectif(fp, 'pesee', c.k).vis === 'masque').length; const fpObl = chp.filter((c) => champEffectif(fp, 'pesee', c.k).obligatoire).length;
+  const fm = formulaireDe(db, 'pressurage'); const chm = champsStd('marc');
   const champ = (k, label, unite, aide) => { const brut = ((db.settings.pressoir || {}).valeurs || {})[k]; const v = nv[k] !== undefined ? nv[k] : hasNum(brut) ? String(brut) : '';
     return <label key={k} className="block"><span className="lbl">{label}</span><div className="flex items-center gap-1"><NI value={v} placeholder={String(PRESSOIR_PROFILS[P.id][k] || 0).replace('.', ',')} disabled={!droits.params} onChange={(saisi) => setNv((x) => ({ ...x, [k]: saisi }))} onBlur={() => { if (nv[k] === undefined) return; act((d) => pressoirParamsSet(d, { valeurs: { [k]: nv[k] } }), 'Réglage du pressoir enregistré.'); setNv((x) => { const y = { ...x }; delete y[k]; return y; }); }} aria-label={label} data-reglage={k} />{unite ? <span className="text-sm text-ink2">{unite}</span> : null}</div>{aide ? <span className="help block">{aide}</span> : null}</label>; };
   const taux = ((db.settings.pressoir || {}).rebechesPct || {})[annee];
@@ -629,7 +634,11 @@ function ReglagesPressoirView({ annee }) {
         <p className="text-sm" data-resume-formulaire-pesee="">{formulairePerso(db, 'pesee') ? `Formulaire personnalisé : ${fpMasq} champ(s) masqué(s), ${fpObl} obligatoire(s), ${fp.perso.length} champ(s) personnalisé(s).` : 'Formulaire d’origine : tous les champs affichés, aucun champ personnalisé.'}</p>
         <p className="help mt-2">Champs affichés, repliés ou masqués, obligatoires, valeurs proposées et relevés personnalisés (pourriture grise, acidité…). La date et l’heure, le poids, le cépage, l’apporteur et la revendication particulière, mentions du registre et du ticket de pesée, restent toujours affichés.</p>
       </Sec>
-      {formEd ? <FormulaireEditor catId="pesee" onClose={() => setFormEd(false)} /> : null}
+      <Sec title="Formulaire du carnet de pressoir" right={droits.params ? <Btn kind="primary" onClick={() => setFormEd('marc')} data-reglage-formulaire-marc="">⚙ Personnaliser le formulaire</Btn> : null}>
+        <p className="text-sm" data-resume-formulaire-marc="">{formulairePerso(db, 'pressurage') ? `Formulaire personnalisé : ${chm.filter((c) => champEffectif(fm, 'marc', c.k).vis === 'masque').length} champ(s) masqué(s), ${chm.filter((c) => champEffectif(fm, 'marc', c.k).obligatoire).length} obligatoire(s), ${fm.perso.length} champ(s) personnalisé(s).` : 'Formulaire d’origine : tous les champs affichés, aucun champ personnalisé.'}</p>
+        <p className="help mt-2">La date et l’heure du début, le pressoir, les pesées chargées, le code et les volumes, mentions du carnet, ainsi que le TAV en puissance et les bourbes restent toujours affichés. Un champ obligatoire est exigé quand les volumes sont saisis.</p>
+      </Sec>{/* 0.179.0-alpha.1 */}
+      {formEd ? <FormulaireEditor catId={formEd === 'marc' ? 'pressurage' : 'pesee'} type={formEd === 'marc' ? 'marc' : undefined} onClose={() => setFormEd(false)} /> : null}
       <Sec title="Pressoirs et balances" right={droits.params ? <><SI value={sorte} onChange={setSorte} style={{ width: 'auto' }} options={[{ value: 'pressoir', label: 'Pressoir' }, { value: 'balance', label: 'Balance / bascule' }]} aria-label="Type d’équipement" /><input className="inp" style={{ width: 220 }} value={nouv} onChange={(e) => setNouv(e.target.value)} placeholder={sorte === 'balance' ? 'ex. Bascule 3 t' : 'ex. Pressoir Coquard 8 000 kg'} aria-label="Nom du nouvel équipement" /><Btn onClick={() => { const r = act((d) => equipementAjouter(d, nouv, sorte), 'Équipement ajouté.'); if (r.ok) setNouv(''); }} disabled={!nouv.trim()}>＋ Ajouter</Btn></> : null}>
         <Tbl rows={PR} empty="Aucun pressoir : ajoutez-en un (capacité agréée)." cols={[{ h: 'Pressoir', r: (x) => <b>{x.nom}</b> },
           { h: 'Capacité agréée (kg)', r: (x) => <NIB style={{ width: 110 }} valeur={x.capaciteKg || ''} key={`${x.id}-${x.capaciteKg}`} disabled={!droits.params} onValide={(v) => { if (num(v) !== x.capaciteKg) act((d) => equipementPressoirSet(d, x.id, { pressoir: { capaciteKg: v } }), 'Capacité enregistrée.'); }} aria-label={`Capacité de ${x.nom}`} /> },

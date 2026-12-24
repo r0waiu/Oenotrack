@@ -381,6 +381,6 @@ function pcFaconPropose(db, R, opIds) {
   (opIds || []).forEach((id) => { const o = (db.ops || []).find((x) => x.id === id); if (!o) return; const lots = [o.lotId, ...((R && R.prises && R.prises[o.id]) || []).map((x) => x.lotId)].filter(Boolean);
     // une part de lot attribuée compte aussi
     const a = lots.map((l) => pcAttributionDe(db, 'lot', l)).find(Boolean); if (a) pids.add(a.partenaireId); else tous = false; });
-  if (pids.size !== 1 || !tous) return null; const p = pcPartenaire(db, [...pids][0]); return p ? { partenaireId: p.id, nom: p.nom, facon: pcCompteDe(p).facon || '', proprietaire: pcProprietaireTexte(p) } : null;
+  if (pids.size !== 1 || !tous) return null; const p = pcPartenaire(db, [...pids][0]); return p ? { partenaireId: p.id, nom: p.nom, facon: pcCompteDe(p).facon || partenaireFacon(p), proprietaire: pcProprietaireTexte(p) } : null;
 }
 const pcProprietaireTexte = (p) => [p && p.nom, p && p.commune].filter((x) => x && String(x).trim()).join(', ');

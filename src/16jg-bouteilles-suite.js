@@ -98,7 +98,7 @@ const TRANSVASAGE_REGLES = {
 };
 const TRANSVASAGE_DELAI_H = 48; const TRANSVASAGE_FORMATS_MAX = 8;
 const estTransvasage = (op) => !!op && op.type === 'degorgement' && op.sousType === TRANSVASAGE_SOUS_TYPE;
-const transvasageFormats = (op) => (op && op.transvasage && Array.isArray(op.transvasage.formats) ? op.transvasage.formats.filter((x) => x && num(x.nb) > 0).map((x) => ({ format: x.format || 'bouteille', nb: Math.round(num(x.nb)), L: num(x.L) || (tirageFormat(x.format) || {}).L || 0.75 })) : []);
+const transvasageFormats = (op) => (op && op.transvasage && Array.isArray(op.transvasage.formats) ? op.transvasage.formats.filter((x) => x && num(x.nb) > 0).map((x) => ({ format: x.format || 'bouteille', nb: Math.round(num(x.nb)), L: num(x.L) || (tirageFormat(x.format) || {}).L || 0.75, ...(hasNum(x.mlCol) ? { mlCol: num(x.mlCol) } : {}) })) : []);
 const transvasageVolApres = (op) => sum(transvasageFormats(op), (x) => x.nb * x.L);
 const transvasageNbApres = (op) => sum(transvasageFormats(op), (x) => x.nb);
 const transvasageFlaconsTexte = (F) => (F || []).map((x) => `${fmt(x.nb)} × ${(tirageFormat(x.format) || {}).label || 'Autre format'}`).join(' · ');
@@ -134,7 +134,8 @@ function transvasageSpec(s, avantL, liqueurL) {
     if (!(n > 0) || Math.round(n) !== n) return { msg: 'Indiquez le nombre de flacons remplis (nombre entier).', champ: `transvasage.formats.${i}.nb` };
     const L = num(f.L) || (tirageFormat(f.format) || {}).L; if (!(L > 0)) return { msg: 'Format du flacon inconnu.', champ: `transvasage.formats.${i}.format` };
     if (F.some((y) => y.format === f.format)) return { msg: 'Ce format est déjà dans la liste.', champ: `transvasage.formats.${i}.format` };
-    F.push({ format: f.format || 'bouteille', nb: n, L }); }
+    if (hasNum(f.mlCol) && (num(f.mlCol) < 0 || num(f.mlCol) > DEG_ML_MAX)) return { msg: `Volume de liqueur par flacon attendu entre 0 et ${DEG_ML_MAX} mL.`, champ: `transvasage.formats.${i}.mlCol` };
+    F.push({ format: f.format || 'bouteille', nb: n, L, ...(hasNum(f.mlCol) ? { mlCol: num(f.mlCol) } : {}) }); }
   if (!F.length) return { msg: 'Indiquez les flacons remplis (format et nombre).', champ: 'transvasage.formats' };
   if (F.length > TRANSVASAGE_FORMATS_MAX) return { msg: `Au plus ${TRANSVASAGE_FORMATS_MAX} formats par transvasage.`, champ: 'transvasage.formats' };
   const apres = sum(F, (f) => f.nb * f.L); const dispo = num(avantL) + num(liqueurL);
@@ -147,7 +148,7 @@ function transvasageSpec(s, avantL, liqueurL) {
   return { transvasage: o };
 }
 // état du formulaire d'un transvasage enregistré
-function transvasageVersForm(op) { const T = (op && op.transvasage) || {}; return { formats: transvasageFormats(op).map((x) => ({ format: x.format, nb: String(x.nb) })), heure: T.heure || '', tempC: hasNum(T.tempC) ? String(T.tempC).replace('.', ',') : '', pressionBar: hasNum(T.pressionBar) ? String(T.pressionBar).replace('.', ',') : '', gaz: T.gaz || '', declarationId: T.declarationId || '' }; }
+function transvasageVersForm(op) { const T = (op && op.transvasage) || {}; return { formats: transvasageFormats(op).map((x) => ({ format: x.format, nb: String(x.nb), ...(hasNum(x.mlCol) ? { mlCol: String(x.mlCol).replace('.', ',') } : {}) })), heure: T.heure || '', tempC: hasNum(T.tempC) ? String(T.tempC).replace('.', ',') : '', pressionBar: hasNum(T.pressionBar) ? String(T.pressionBar).replace('.', ',') : '', gaz: T.gaz || '', declarationId: T.declarationId || '' }; }
 const transvasages = (db) => (db.ops || []).filter(estTransvasage);
 // une version antérieure qui corrige un transvasage réécrit son lot fini avec les bouteilles vidées (elle y voit un dégorgement) : à
 // l'ouverture, le nombre, les formats et la contenance du lot fini sont remis d'après l'opération (objets remplacés, jamais modifiés)
@@ -313,5 +314,5 @@ function degSuivantPreset(f) {
 function miseSuivantPreset(f) {
   const x = f || {}; return { ...(Array.isArray(x.equipementIds) && x.equipementIds.length ? { equipementIds: [...x.equipementIds] } : {}), ...(x.champs && typeof x.champs === 'object' ? { champs: { ...x.champs } } : {}), date: x.date, heure: x.heure || '', chantierId: x.chantierId || '', ddm: x.ddm || '', bouchage: { ...(x.bouchage || {}) }, filtration: x.filtration || '', gaz: [...(x.gaz || [])], operateurs: [...(x.operateurs || [])],
     formats: (x.formats || []).filter((y) => y && y.format).map((y) => ({ format: y.format, nb: '' })), sources: [{ portionId: '', volL: '' }], casse: '', designation: '', controles: [], lignes: [],
-    fournitures: (x.fournitures || []).filter((y) => y && y.produitId).map((y) => ({ ...y, qty: '', calc: undefined, manuel: false })), isobaro: { ...(x.isobaro || { actif: false }), ...(x.isobaro && x.isobaro.actif ? {} : { pression: '', temperature: '', dosageGL: '' }) } };
+    fournitures: (x.fournitures || []).filter((y) => y && y.produitId).map((y) => ({ ...y, qty: '', calc: undefined, manuel: false })), ...((x.consommables || []).length ? { consommables: x.consommables.filter((y) => y && y.produitId).map((y) => ({ ...y, qty: '' })) } : {}), isobaro: { ...(x.isobaro || { actif: false }), ...(x.isobaro && x.isobaro.actif ? {} : { pression: '', temperature: '', dosageGL: '' }) } };
 }

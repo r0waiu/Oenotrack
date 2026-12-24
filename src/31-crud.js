@@ -45,11 +45,15 @@ function contMove(db, id, x, y) { const c = db.contenants.find((k) => k.id === i
 // 0.72.0-alpha.1 : les déplacements du plan passent par contDeposer (zone d'arrivée, zones automatiques recalées, 31b)
 
 /* ---------- sites (stock commun : un site n'isole jamais les stocks) ---------- */
+// 0.186.0-alpha.1 : codeDouane = n° du site pour les déclarations de la douane (13 caractères ; absent de la saisie = gardé)
 function siteSave(db, s, id) {
   const nom = String(s.nom || '').trim(); if (!nom) return fail('Le nom du site est obligatoire.');
   if (nameTaken(db.sites, nom, id)) return fail(`Le site « ${nom} » existe déjà.`);
-  if (id) Object.assign(db.sites.find((x) => x.id === id), { nom, adresse: s.adresse || '' });
-  else { let sid = nid(db, 'site'); while (db.sites.some((x) => x.id === sid)) sid = nid(db, 'site'); db.sites.push({ id: sid, nom, adresse: s.adresse || '', zones: [] }); }
+  const cd = s.codeDouane === undefined ? undefined : String(s.codeDouane || '').replace(/\s/g, '').toUpperCase();
+  if (cd && !/^[A-Z0-9]{13}$/.test(cd)) return fail('Le n° de site de la douane compte 13 caractères (lettres et chiffres).', { champ: 'codeDouane' });
+  const poser = (x) => { if (cd) x.codeDouane = cd; else if (cd === '' && x.codeDouane) x.codeDouane = ''; };
+  if (id) { const x = db.sites.find((y) => y.id === id); Object.assign(x, { nom, adresse: s.adresse || '' }); poser(x); }
+  else { let sid = nid(db, 'site'); while (db.sites.some((x) => x.id === sid)) sid = nid(db, 'site'); db.sites.push({ id: sid, nom, adresse: s.adresse || '', zones: [] }); poser(db.sites[db.sites.length - 1]); }
   return okr();
 }
 function siteDelete(db, id) {
@@ -203,7 +207,9 @@ function apporteurSave(db, s, id) {
   if (s.apporteur === false && !s.vendeur && !client) return fail('Choisissez au moins un rôle : apporteur (raisins, moûts) ou vendeur de vins.');
   const crus = uniq((Array.isArray(s.crusDefaut) ? s.crusDefaut : []).filter((c) => c && db.crus.some((x) => x.id === c)));
   let numI; if (s.numInterne !== undefined) { const rn = partenaireNumControle(db, s.numInterne, id); if (!rn.ok) return rn; numI = rn.v; } // 0.59.0-alpha.1 : n° interne (unique), gardé quand il n'est pas envoyé
-  const item = { nom, commune: s.commune || '', ...(s.ident !== undefined ? { ident: String(s.ident || '').trim().slice(0, 120) } : {}), ...(numI !== undefined ? { numInterne: numI } : {}), contact: s.contact || '', notes: s.notes || '', apporteur: s.apporteur !== false, vendeur: !!s.vendeur, crusDefaut: crus, cruAuto: !!s.cruAuto && crus.length > 0, ...(compte ? { compte } : {}), ...(associe ? { associe } : {}) };
+  // 0.185.0-alpha.1 : statut, SIRET, n° de TVA (absents = gardés)
+  const rs = partenaireStatutNorm(s, id ? db.apporteurs.find((x) => x.id === id) : null); if (rs.msg) return fail(rs.msg, { champ: rs.champ });
+  const item = { ...rs.patch, nom, commune: s.commune || '', ...(s.ident !== undefined ? { ident: String(s.ident || '').trim().slice(0, 120) } : {}), ...(numI !== undefined ? { numInterne: numI } : {}), contact: s.contact || '', notes: s.notes || '', apporteur: s.apporteur !== false, vendeur: !!s.vendeur, crusDefaut: crus, cruAuto: !!s.cruAuto && crus.length > 0, ...(compte ? { compte } : {}), ...(associe ? { associe } : {}) };
   let rid = id; if (id) { const ex = db.apporteurs.find((x) => x.id === id); Object.assign(ex, item); if (associe === null) delete ex.associe; } else { rid = nid(db, 'apt'); db.apporteurs.push({ id: rid, ...item }); }
   db.apporteurs.sort((a, b) => a.nom.localeCompare(b.nom, 'fr')); return okr({ id: rid });
 }
@@ -814,10 +820,14 @@ function analyseSave(db, s, id) {
   if (s.prepId) { if (!(getR(db).preps || {})[s.prepId]) return fail('Préparation introuvable.', { champ: 'lotId' }); item.prepId = s.prepId; item.lotId = ''; } else if (id) item.prepId = undefined;
   if (essai && !s.prepId && !s.lotId) { item.lotId = ''; item.contenantId = ''; item.fictifId = essai.fictifId || undefined; item.degId = essai.degId || undefined; item.degEchId = essai.degEchId || undefined; }
   else if (id) { item.fictifId = undefined; item.degId = undefined; item.degEchId = undefined; }
-  if (id) { const a = db.analyses.find((x) => x.id === id); if (isLocked(db, a.date)) return fail('Analyse verrouillée (campagne figée).'); Object.assign(a, item); } else db.analyses.push({ id: nid(db, 'an'), ...item });
-  return okr();
+  // 0.178.0-alpha.1 : résultats saisis à la main depuis la fiche d'un échantillon — l'analyse le garde, il passe « reçu »
+  const ech = !id && s.echantillonId ? echDe(db, s.echantillonId) : null; if (!id && s.echantillonId && !ech) return fail('Échantillon introuvable.');
+  if (ech && echStatut(db, ech) === 'annule') return fail(`L’échantillon ${ech.code} est annulé : remettez-le d’abord à « prélevé ».`);
+  if (id) { const a = db.analyses.find((x) => x.id === id); if (isLocked(db, a.date)) return fail('Analyse verrouillée (campagne figée).'); Object.assign(a, item); return okr({ id }); }
+  const nv = nid(db, 'an'); db.analyses.push({ id: nv, ...item, ...(ech ? { echantillonId: ech.id } : {}), ...(ech && ech.numeroLabo ? { numeroLabo: ech.numeroLabo } : {}) }); if (ech) echApresAnalyse(db, ech.id);
+  return okr({ id: nv });
 }
-function analyseDelete(db, id) { const a = db.analyses.find((x) => x.id === id); if (!a) return fail('Introuvable.'); if (isLocked(db, a.date)) return fail('Analyse verrouillée (campagne figée).'); db.analyses = db.analyses.filter((x) => x.id !== id); return okr(); }
+function analyseDelete(db, id) { const a = db.analyses.find((x) => x.id === id); if (!a) return fail('Introuvable.'); if (isLocked(db, a.date)) return fail('Analyse verrouillée (campagne figée).'); db.analyses = db.analyses.filter((x) => x.id !== id); if (a.echantillonId) echApresAnalyse(db, a.echantillonId); return okr(); }
 function paramSave(db, s, id) {
   const nom = String(s.nom || '').trim(); if (!nom) return fail('Nom du paramètre requis.');
   if (nameTaken(db.analysesParams, nom, id)) return fail('Ce paramètre existe déjà.');
@@ -893,7 +903,7 @@ function docMetaDel(db, id) { db.docs = (db.docs || []).filter((x) => x.id !== i
 // documents joints avant validation (opération à réaliser) : rattachés à l'opération quand elle est validée (0.14.0-alpha.1)
 function docsDeplacer(db, de, vers) { let n = 0; (db.docs || []).forEach((x) => { if (x.cible && x.cible.type === de.type && x.cible.id === de.id) { x.cible = { type: vers.type, id: vers.id }; n += 1; } }); return n; }
 // plusieurs documents déjà rangés dans ce navigateur (choisis pendant la saisie) → métadonnées rattachées à l'enregistrement créé
-function docsJoindre(db, pieces, cible) { (pieces || []).forEach((x) => { if (x && x.id && !(db.docs || []).some((y) => y.id === x.id)) docMetaAdd(db, { id: x.id, nom: x.nom, mime: x.mime, taille: x.taille, cat: x.cat, cible, garde: x.garde, partId: x.partId }); }); return okr(); }
+function docsJoindre(db, pieces, cible) { (pieces || []).forEach((x) => { if (x && x.id && !(db.docs || []).some((y) => y.id === x.id)) docMetaAdd(db, { id: x.id, nom: x.nom, titre: x.titre, mime: x.mime, taille: x.taille, cat: x.cat, cible, garde: x.garde, partId: x.partId }); }); return okr(); }
 
 /* ---------- identité de l'entreprise (en-tête des fiches et rapports) ---------- */
 function entrepriseSet(db, patch) { db.entreprise = { ...(db.entreprise || {}), ...patch }; return okr(); }

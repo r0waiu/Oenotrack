@@ -101,7 +101,7 @@ function miseSpec(db, R, s) {
     avant: miseAnalysesAvant(db, sources.map((x) => x.lotId), s.date).map((a) => ({ lotId: a.lotId, valeurs: a.valeurs, derniere: a.derniere })) };
   const lignes = [...(s.lignes || []).filter((l) => l && l.produitId && num(l.qty) > 0 && !l.fourniture), ...fs.lignes];
   return { spec: { type: 'tirage', sousType: MISE_SOUS_TYPE, date: s.date, ...(s.heure ? { heure: s.heure } : {}), sources, formats, ...tirageFormatsCompat(formats), ...(num(s.casse) > 0 ? { casse: Math.round(num(s.casse)) } : {}),
-    ...(s.chantierId ? { chantierId: s.chantierId } : {}), lotSpec: { code, designation: String(s.designation || '').trim() || code, ...(s.codif ? { codif: s.codif } : {}) }, mise, ...(iso.v ? { isobaro: iso.v } : {}) /* 0.54.0-alpha.2 : au niveau de l'opération (gardé quand une version antérieure corrige la mise) */, fournitures: fs.fournitures, lignes,
+    ...(s.chantierId ? { chantierId: s.chantierId } : {}), lotSpec: { code, designation: String(s.designation || '').trim() || code, ...(s.codif ? { codif: s.codif } : {}) }, mise, ...(iso.v ? { isobaro: iso.v } : {}) /* 0.54.0-alpha.2 : au niveau de l'opération (gardé quand une version antérieure corrige la mise) */, fournitures: fs.fournitures, lignes, ...(s.consommables !== undefined ? { consommables: s.consommables } : {}),
     operateurs: Array.isArray(s.operateurs) ? s.operateurs : [], notes: String(s.notes || '').slice(0, 1000) } };
 }
 function miseSave(db, s, editId, opts) {

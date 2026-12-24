@@ -62,6 +62,8 @@ function repriseMultiControle(db, spec, autres, parContenant, opts) {
     if (!(db.contenants || []).some((c) => c && c.id === a.contenantId)) return fail(`Contenant n° ${i + 2} : contenant introuvable.`, { champ: `${ch}.contenantId` });
     if (vus.has(a.contenantId)) return fail(`Contenant n° ${i + 2} : ce contenant est déjà dans la saisie.`, { champ: `${ch}.contenantId` }); vus.add(a.contenantId);
     if (!(num(a.volL) > 0)) return fail(`Contenant n° ${i + 2} : indiquez le volume (hL).`, { champ: `${ch}.volL` });
+    if (a.date && !isoValide(a.date)) return fail(`Contenant n° ${i + 2} : choisissez une date.`, { champ: `${ch}.date` }); // 0.181.0-alpha.1 : date propre
+    if (a.date && !parContenant && a.date < spec.date) return fail(`Contenant n° ${i + 2} : la date ne peut pas précéder celle du premier contenant du lot.`, { champ: `${ch}.date` });
     if (parContenant) {
       const code = String(a.code || '').trim(); if (!code) return fail(`Contenant n° ${i + 2} : le code du lot est obligatoire.`, { champ: `${ch}.code` });
       if (codes.has(code.toLowerCase())) return fail(`Contenant n° ${i + 2} : le code « ${code} » est déjà dans la saisie.`, { champ: `${ch}.code` }); codes.add(code.toLowerCase());
@@ -81,10 +83,10 @@ function repriseMultiSave(db, spec, autres, parContenant, opts) {
   const r1 = opSave(db, { ...(x1 ? repriseRattacherSpec(db, spec, x1) : spec), groupe: { action, id: gid, rang: 1, nb } }, null, opts); if (!r1.ok) return r1;
   const ids = [r1.op.id]; const sp0 = r1.op.lotSpec || {};
   for (let i = 0; i < autres.length; i += 1) {
-    const a = autres[i]; const s = { ...spec, contenantId: a.contenantId, volL: num(a.volL), groupe: { action, id: gid, rang: i + 2, nb } }; delete s.portionId; delete s.lotId;
+    const a = autres[i]; const s = { ...spec, ...(a.date && a.date !== spec.date ? { date: a.date, heure: '' } : {}), contenantId: a.contenantId, volL: num(a.volL), groupe: { action, id: gid, rang: i + 2, nb } }; delete s.portionId; delete s.lotId;
     let s2 = s;
     if (parContenant) { const code = String(a.code).trim(); const ls = { ...sp0, code, designation: sp0.designation && sp0.designation !== sp0.code ? sp0.designation : code }; delete ls.codif; s.lotSpec = ls;
-      const x = repriseLotRattachable(db, code, spec.date, stadeR); if (x) s2 = repriseRattacherSpec(db, s, x); } // 0.74.0-alpha.1
+      const x = repriseLotRattachable(db, code, s.date, stadeR); if (x) s2 = repriseRattacherSpec(db, s, x); } // 0.74.0-alpha.1
     else { s.lotSpec = { ...sp0 }; s.lotId = r1.op.lotId; s.lotPartage = r1.op.lotPartage || r1.op.id; } // 0.74.0-alpha.1 : première rattachée à un lot existant → même tête
     const r = opSave(db, s2, null, opts); if (!r.ok) return fail(`Contenant n° ${i + 2} : ${r.msg}`, { champ: `autres.${i}.contenantId` }); ids.push(r.op.id);
   }
@@ -121,7 +123,7 @@ function repriseLotsReparer(db) {
    « suivi » (bâtonnage, ouillage, remontage, pigeage…) : action `op:<id du catalogue>`. Une version antérieure retrouve l'action par
    le type de l'opération (intrant ou relevé). */
 // opérations à formulaire propre (calcul, jaugeage lié, relevés de pression) : jamais en saisie groupée
-const GROUPE_EXCLUS = ['enrichissement', 'mutage', 'prise_mousse_cuve', 'suivi_cuve_close', 'arret_cuve_close'];
+const GROUPE_EXCLUS = ['enrichissement', 'mutage', 'prise_mousse_cuve', 'suivi_cuve_close', 'arret_cuve_close', 'blocage_reserve', 'deblocage_reserve', 'report_reserve' /* 0.176.0-alpha.1 */];
 function groupeActionDef(db, id) {
   if (GROUPE_ACTIONS[id]) return GROUPE_ACTIONS[id];
   const m = /^op:(.+)$/.exec(String(id || '')); if (!m || GROUPE_EXCLUS.includes(m[1])) return null;

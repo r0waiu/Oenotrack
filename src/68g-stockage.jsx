@@ -63,6 +63,7 @@ function useCloud({ db, dbRef, applyDb, toast, uidRef }) {
     texteChiffre: (t) => !!enveloppeChiffree(t), chiffrerTexte: (t) => sauvTexteSortie(dbRef.current, t, false),
     octetsChiffres: async (b) => { try { return octetsChiffres(new Uint8Array(await b.slice(0, 64).arrayBuffer())); } catch (e) { return false; } },
     clairProgres: (p) => setNettoyage(p),
+    docsDesarmes: docsDesarmesLire, docsDesarmesFaits: (ids) => docsDesarmesGarder(docsDesarmesMoins(docsDesarmesLire(), ids)), // 0.184.0-alpha.1
   });
   const synchroniser = async (opts) => {
     const e0 = etatRef.current; const P = e0.fournisseur ? CLOUD_FOURNISSEURS[e0.fournisseur] : null;
@@ -92,6 +93,7 @@ function useCloud({ db, dbRef, applyDb, toast, uidRef }) {
       // 0.125.0-alpha.1 : copies en clair retirées du dossier (bilan détaillé sous la carte du chiffrement)
       if (r && (r.clairDocs || r.clairHistorique)) toast(`Copies en clair retirées du dossier relié : ${r.clairDocs + r.clairHistorique} fichier(s).`);
       if (r && r.clairEchecs) toast(clairBilanPhrases({ echecs: r.clairEchecs }).join(' '), 'warn');
+      if (r && r.desarmes) toast(`🛡 Dossier relié : ${pl(r.desarmes, 'PDF remplacé', 'PDF remplacés')} par la copie désarmée.`); // 0.184.0-alpha.1
       if (r && r.rechiffres) toast(`${pl(r.rechiffres, 'document du dossier rechiffré', 'documents du dossier rechiffrés')} avec le nouveau mot de passe de l’équipe.`);
       if (r && (r.docsAutreCle || []).length) toast(r.docsAutreCle.length === 1 ? 'Un document du dossier n’est pas encore rechiffré avec le nouveau mot de passe : il arrivera après son rechiffrement par un autre appareil.' : `${r.docsAutreCle.length} documents du dossier ne sont pas encore rechiffrés avec le nouveau mot de passe : ils arriveront après leur rechiffrement par un autre appareil.`, 'warn');
       if (r && r.protege) toast(`🛡 Synchronisation : ${r.protege.manquants} des ${r.protege.total} éléments manquaient d’un côté. Rien n’a été supprimé : les deux versions ont été réunies.`, 'warn');
@@ -235,6 +237,16 @@ function useCloud({ db, dbRef, applyDb, toast, uidRef }) {
     // 0.126.0-alpha.2 (choix validé) : rappel du retour en arrière après une réunion sans version commune
     if (r && !r.attente && r.premier && r.recu && !r.recu.identique) toast('Données réunies avec celles du dossier. Pour revenir en arrière : Paramètres › Sauvegarde & Drive › Points de restauration, « Avant réunion sans version commune avec le dossier ».');
   }; // 0.124.0-alpha.1 : « remplacer » (administrateurs) // 0.103.0-alpha.2 : « réunir » est un choix exprès (plus de mise en attente)
+  // 0.184.0-alpha.1 : marque du jeu d'exemple retirée sur cet appareil — dossier vide ou au jeu d'exemple : la synchronisation reprend (le jeu
+  // d'exemple du dossier n'est toujours jamais réuni) ; dossier rempli entre-temps par de vraies données : la personne choisit
+  const reprendreMienne = async () => {
+    const e0 = etatRef.current; const P = e0.fournisseur ? CLOUD_FOURNISSEURS[e0.fournisseur] : null; if (!P || !e0.dossier) return null;
+    try {
+      const i = await P.infoBase(e0.dossier); const r = i ? await P.lireBase(e0.dossier) : null;
+      if (r) { const s = lireSauvegarde(await sauvTexteEntree(r.texte, false, dbRef.current)); if (!syncExempleDossier(dbRef.current, s.db)) { setEtat({ suspendu: true, attente: { motif: 'remplace', nature: 'miennesIci', le: '', par: '' } }); return null; } }
+    } catch (er) { toast((er && er.message) || 'Le dossier n’a pas pu être lu : réessayez quand la connexion sera revenue.', 'bad'); return null; }
+    return reprendre('reunir');
+  };
   const enregistrerConfig = (cfg) => { try { window.localStorage.setItem(CLOUD_CONFIG_KEY, JSON.stringify(cfg)); } catch (e) { /* ignoré */ } const c = cloudConfig(); setConfig(c); return c; };
 
   // au démarrage : identifiants (config.json), retour d'une connexion Microsoft / Dropbox
@@ -285,7 +297,7 @@ function useCloud({ db, dbRef, applyDb, toast, uidRef }) {
   // 0.100.0-alpha.1 : état montré aux listes de documents ; marques sans objet retirées ; un document devenu protégé (FDS remise en vigueur,
   // document épinglé) dont la copie est libérée est remis sur l'appareil
   const liberesSig = Object.keys(etat.docsLiberes || {}).sort().join('|');
-  useEffect(() => { DOC_DISTANT.lie = !!lie && !etat.suspendu; DOC_DISTANT.nom = F ? F.nom : ''; DOC_DISTANT.liberes = etat.docsLiberes || {}; DOC_DISTANT.lire = (id) => DOCS_HOTE.lire(id); DOC_DISTANT.liberer = (o) => DOCS_HOTE.liberer(o); DOC_DISTANT.rapatrier = (ids) => DOCS_HOTE.rapatrier(ids); docsDemandeSignaler(); }, [lie, etat.suspendu, liberesSig, F && F.id]);
+  useEffect(() => { DOC_DISTANT.lie = !!lie && !etat.suspendu; DOC_DISTANT.nom = F ? F.nom : ''; DOC_DISTANT.liberes = etat.docsLiberes || {}; DOC_DISTANT.lire = (id) => DOCS_HOTE.lire(id); DOC_DISTANT.liberer = (o) => DOCS_HOTE.liberer(o); DOC_DISTANT.rapatrier = (ids) => DOCS_HOTE.rapatrier(ids); DOC_DISTANT.envoye = (id) => !!(etatRef.current.docsDistants || {})[id]; /* 0.183.0-alpha.1 */ docsDemandeSignaler(); }, [lie, etat.suspendu, liberesSig, Object.keys(etat.docsDistants || {}).length, F && F.id]);
   const docsSig = useMemo(() => (liberesSig ? (db.docs || []).filter((d) => (etat.docsLiberes || {})[d.id]).map((d) => `${d.id}:${d.cat}:${d.archive ? 1 : 0}`).join('|') : ''), [db.docs, liberesSig]);
   const rapatEssais = useRef({});
   useEffect(() => {
@@ -302,7 +314,7 @@ function useCloud({ db, dbRef, applyDb, toast, uidRef }) {
   const aEnvoyer = lie && !etat.suspendu && empreinte !== etat.empreinteDistante;
   DOCS_HOTE.lire = docLireDistant; DOCS_HOTE.liberer = docsLiberer; DOCS_HOTE.rapatrier = docsRapatrier;
   cloudRenouvAEnvoyer.current = aEnvoyer;
-  return { etat, statut, message, config, choix, setChoix, integre, lie, F, aEnvoyer, clair, rechiffre, nettoyage, ecraserClair: () => synchroRef.current({ ecraserClair: true }), connecter, reconnecter, deconnecter, changerDossier, changerPortee, porteeCourte, lier, suspendre, delier, reprendre, docsLiberer, docsRapatrier, synchroniser: () => synchroRef.current({}), enregistrerConfig, fermerChoix: () => { setChoix(null); setEtat({ compteAttente: null }); } };
+  return { etat, statut, message, config, choix, setChoix, integre, lie, F, aEnvoyer, clair, rechiffre, nettoyage, ecraserClair: () => synchroRef.current({ ecraserClair: true }), connecter, reconnecter, deconnecter, changerDossier, changerPortee, porteeCourte, lier, suspendre, delier, reprendre, reprendreMienne /* 0.184.0-alpha.1 */, docsLiberer, docsRapatrier, synchroniser: () => synchroRef.current({}), enregistrerConfig, fermerChoix: () => { setChoix(null); setEtat({ compteAttente: null }); } };
 }
 
 // 0.92.0-alpha.1 (audit S-M4) : dossier neuf et chiffrement de l'équipe inactif — proposé fortement avant d'y enregistrer la base
@@ -375,7 +387,7 @@ function DossierChoix() {
           : info && dosEx ? <div data-dossier-contient-exemple=""><Notice tone="warn" title={`« ${courant.nom} » contient le jeu d’exemple`}>{permis ? 'Ce dossier contient le jeu d’exemple d’Œnotrack (des données fictives) : ses données ne sont jamais reprises ni réunies avec celles de cet appareil. Choisissez un autre dossier, ou remplacez son contenu par les données de cet appareil (l’ancien contenu est d’abord copié dans historique/).' : 'Ce dossier contient le jeu d’exemple d’Œnotrack (des données fictives) : ses données ne sont jamais reprises ni réunies avec celles de cet appareil. Choisissez un autre dossier, ou demandez à un administrateur de remplacer son contenu.'}</Notice></div>
           : info ? <Notice tone="info" title={`« ${courant.nom} » contient déjà des données Œnotrack`}>{vide ? 'Cet appareil est vide ou contient le jeu d’exemple : il reprend les données du dossier.' : permis ? 'Choisissez : réunir les données de cet appareil avec celles du dossier (rien n’est supprimé), utiliser seulement celles du dossier (les données de cet appareil sont remplacées), ou remplacer le contenu du dossier par les données de cet appareil (réservé aux administrateurs).' : 'Choisissez : réunir les données de cet appareil avec celles du dossier (rien n’est supprimé), ou utiliser seulement celles du dossier (les données de cet appareil sont remplacées).'}{vide ? null : <span className="mt-1 block" data-dossier-point-retour="">Avant de réunir ou de reprendre, Œnotrack garde un point de restauration de cet appareil (Paramètres › Sauvegarde & Drive). Un dossier qui contient le jeu d’exemple n’est jamais réuni.</span>}</Notice>
             : info === null ? <Notice tone="bad">Ce dossier n’est pas accessible : choisissez-en un autre.</Notice>
-              : exemple ? <div data-dossier-exemple=""><Notice tone="warn" title="Cet appareil contient le jeu d’exemple">Le jeu d’exemple d’Œnotrack (des données fictives) n’est jamais enregistré dans un dossier. Réinitialisez à vide ou importez vos données, puis reliez ce dossier.</Notice></div>
+              : exemple ? <div data-dossier-exemple=""><Notice tone="warn" title="Cet appareil contient le jeu d’exemple">Le jeu d’exemple d’Œnotrack (des données fictives) n’est jamais enregistré dans un dossier. Réinitialisez à vide ou importez vos données, puis reliez ce dossier.<span className="mt-2 block"><BaseMienneBtn size="sm" /></span></Notice></div>
                 : <><DossierChiffrerAvant /><Notice tone="ok" title={`« ${courant.nom} » est prêt`}>Œnotrack y enregistrera ses données (oenotrack-base.json, documents, historique) et les tiendra à jour automatiquement.</Notice></>)
           : <p className="help">Ouvrez le dossier à utiliser (ou créez-en un), puis validez en bas. Partagez ce dossier avec les autres personnes : chacune s’y connecte avec son propre compte.</p>}
       </div>
@@ -415,20 +427,20 @@ function CloudBandeau() {
 }
 // 0.103.0-alpha.2 : synchronisation en attente d'un choix (dossier remplacé depuis un autre appareil, jeu d'exemple ici) — sur tous les écrans
 function CloudAttenteBandeau() {
-  const { cloud, db, uid, resetEmpty } = useApp(); const [remplacer, setRemplacer] = useState(false); const a = cloud && cloud.lie && cloud.etat && cloud.etat.suspendu ? cloud.etat.attente : null; if (!a || !cloud.F) return null;
-  const nom = (cloud.etat.dossier || {}).nom || ''; const t = syncRemplacementTexte(a, nom);
+  const { cloud, db, uid, resetEmpty } = useApp(); const [remplacer, setRemplacer] = useState(false); const brut = cloud && cloud.lie && cloud.etat && cloud.etat.suspendu ? cloud.etat.attente : null; const a = syncAttenteActuelle(brut, db); if (!a || !cloud.F) return null; const seul = brut.motif === 'exempleSeul' && a.motif !== brut.motif; // 0.184.0-alpha.1 : marque du jeu d'exemple retirée ici
+  const nom = (cloud.etat.dossier || {}).nom || ''; const t = seul ? { titre: 'La synchronisation peut reprendre', texte: 'Les données de cet appareil sont maintenant les vôtres : elles peuvent être envoyées dans le dossier.' } : syncRemplacementTexte(a, nom);
   const changer = () => (cloud.F.local ? cloud.connecter(cloud.F.id) : cloud.changerDossier());
   // 0.126.0-alpha.2 : le jeu d'exemple ne se réunit jamais (dossier) et n'est jamais envoyé (cet appareil) — ni « Reprendre » ni « Réunir »
   const boutons = a.motif === 'exempleDossier' ? <>{syncRemplacerPermis(db, uid) ? <Btn kind="danger" size="sm" onClick={() => setRemplacer(true)} data-cloud-attente-remplacer="">Remplacer le contenu du dossier…</Btn> : null}<Btn size="sm" onClick={changer} data-cloud-attente-changer="">Changer de dossier</Btn></>
     : a.motif === 'exempleSeul' ? <Btn kind="primary" size="sm" onClick={() => resetEmpty()} data-cloud-attente-vider="">Réinitialiser à vide…</Btn>
-      : <><Btn kind="primary" size="sm" onClick={() => cloud.reprendre('adopter')} data-cloud-attente-reprendre="">Reprendre les données du dossier</Btn>{a.motif === 'exemple' ? null : <Btn size="sm" onClick={() => cloud.reprendre('reunir')} data-cloud-attente-reunir="">Réunir quand même avec cet appareil</Btn>}</>;
+      : seul ? <Btn kind="primary" size="sm" onClick={() => cloud.reprendreMienne()} data-cloud-attente-miennes="">Reprendre la synchronisation</Btn> : <><Btn kind="primary" size="sm" onClick={() => cloud.reprendre('adopter')} data-cloud-attente-reprendre="">Reprendre les données du dossier</Btn>{a.motif === 'exemple' ? null : <Btn size="sm" onClick={() => cloud.reprendre('reunir')} data-cloud-attente-reunir="">Réunir quand même avec cet appareil</Btn>}</>;
   return (<div className="wrap pb-3 no-print" data-cloud-attente={a.motif}>
     <Notice tone="warn" title={t.titre}>
       <span className="block">{t.texte}</span>
-      {a.motif === 'exempleDossier' ? <span className="block text-xs text-ink2">{syncRemplacerPermis(db, uid) ? 'La synchronisation attend votre choix : rien n’est envoyé ni reçu. Si vous remplacez le contenu du dossier, l’ancien contenu est gardé dans son sous-dossier « historique ».' : 'La synchronisation attend : rien n’est envoyé ni reçu. Remplacer le contenu du dossier est réservé aux administrateurs.'}</span>
+      {seul ? null : a.motif === 'exempleDossier' ? <span className="block text-xs text-ink2">{syncRemplacerPermis(db, uid) ? 'La synchronisation attend votre choix : rien n’est envoyé ni reçu. Si vous remplacez le contenu du dossier, l’ancien contenu est gardé dans son sous-dossier « historique ».' : 'La synchronisation attend : rien n’est envoyé ni reçu. Remplacer le contenu du dossier est réservé aux administrateurs.'}</span>
         : a.motif === 'exempleSeul' ? <span className="block text-xs text-ink2">La synchronisation attend : rien n’est envoyé ni reçu.</span>
           : <span className="block text-xs text-ink2">La synchronisation attend votre choix : rien n’est envoyé ni reçu. Avant de reprendre les données du dossier, Œnotrack garde un point de restauration de cet appareil.</span>}
-      <span className="mt-2 flex flex-wrap gap-2">{boutons}</span>
+      <span className="mt-2 flex flex-wrap gap-2">{boutons}{/^exemple/.test(a.motif) ? <BaseMienneBtn size="sm" /> : null}</span>
     </Notice>
     {remplacer ? <RemplacerDossierSheet nom={nom} onClose={() => setRemplacer(false)} onConfirmer={async () => { setRemplacer(false); await cloud.reprendre('remplacer'); }} /> : null}
   </div>);
@@ -502,7 +514,7 @@ function GoogleDurable({ onConnecter }) {
   return <div className="text-xs flex flex-wrap items-center gap-2" data-cloud-durable="non"><span className="text-ink2">Connexion d’une heure : Google demande de se reconnecter ensuite.</span><Btn kind="primary" size="sm" data-cloud-durable-activer="" onClick={onConnecter}>Rester connecté en permanence</Btn></div>;
 }
 function CloudCard() {
-  const { cloud, confirm, db, uid } = useApp(); const c = cloud; const e = c.etat; const cfg = c.config; const reseau = dossierReseau(db); const [remplacerOuvert, setRemplacerOuvert] = useState(false); // 0.124.0-alpha.1
+  const { cloud, confirm, db, uid } = useApp(); const c = cloud; const seul = !!(c.etat.attente && c.etat.attente.motif === 'exempleSeul' && !(db.meta && db.meta.exemple)); const e = c.etat.attente ? { ...c.etat, attente: syncAttenteActuelle(c.etat.attente, db) } : c.etat; /* 0.184.0-alpha.1 : marque du jeu d'exemple retirée ici */ const cfg = c.config; const reseau = dossierReseau(db); const [remplacerOuvert, setRemplacerOuvert] = useState(false); // 0.124.0-alpha.1
   useEffect(() => { if (!c.integre) GD.precharger(); }, [cfg.google.clientId]);
   // 0.95.0-alpha.1 : connexion Google permanente possible quand le site a son relais (connu après sa réponse)
   const [durableDispo, setDurableDispo] = useState(() => GD.durable());
@@ -520,7 +532,7 @@ function CloudCard() {
   const statut = c.lie ? (
     <div className={cx('sync-etat', c.statut === 'ok' || (!c.statut && !c.aEnvoyer) ? 'ok' : 'warn')} data-cloud={c.statut || 'attente'}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1"><b>{CLOUD_INFOS[c.F.id].ic} {c.F.nom}</b>{e.compte && (e.compte.email || e.compte.nom) ? <span className="text-sm">{e.compte.email || e.compte.nom}</span> : null}<Chip>📁 {e.dossier.nom}</Chip></div>
-      <div className="text-sm" data-cloud-pause={e.suspendu ? (e.attente ? e.attente.motif : 'ici') : undefined}>{e.suspendu && e.attente ? <><b>{syncRemplacementTexte(e.attente, e.dossier.nom).titre}</b>{' — '}<span>{syncRemplacementTexte(e.attente, e.dossier.nom).texte}</span>{e.attente.motif === 'exempleDossier' || e.attente.motif === 'exempleSeul' ? null : <>{' '}<span>Avant de reprendre les données du dossier, Œnotrack garde un point de restauration de cet appareil.</span></>}</>
+      <div className="text-sm" data-cloud-pause={e.suspendu ? (e.attente ? e.attente.motif : 'ici') : undefined}>{e.suspendu && seul ? <span>Les données de cet appareil sont maintenant les vôtres : elles peuvent être envoyées dans le dossier.</span> : e.suspendu && e.attente ? <><b>{syncRemplacementTexte(e.attente, e.dossier.nom).titre}</b>{' — '}<span>{syncRemplacementTexte(e.attente, e.dossier.nom).texte}</span>{e.attente.motif === 'exempleDossier' || e.attente.motif === 'exempleSeul' ? null : <>{' '}<span>Avant de reprendre les données du dossier, Œnotrack garde un point de restauration de cet appareil.</span></>}</>
         : e.suspendu ? 'Synchronisation en pause : la base de cet appareil a été remplacée (restauration, exemple ou remise à zéro).'
         : c.statut === 'reconnecter' ? (c.message || 'Connexion à renouveler.') : c.statut === 'hors-ligne' || c.statut === 'erreur' || c.statut === 'chiffre' ? c.message
           : c.statut === 'synchro' ? 'Synchronisation en cours…' : c.aEnvoyer ? 'Modifications en attente d’envoi…' : c.F.id === 'reseau' ? 'Données enregistrées dans le dossier réseau de l’entreprise et à jour sur cet appareil.' : 'Données enregistrées sur votre Drive et à jour sur cet appareil.'}</div>
@@ -529,7 +541,7 @@ function CloudCard() {
       {c.F.id === 'google' && durableDispo ? <GoogleDurable onConnecter={() => c.connecter('google')} /> : null}
       {c.porteeCourte && c.F.portees ? <div data-cloud-portee-courte=""><Btn kind="primary" size="sm" onClick={() => changer('etendue')}>Passer à l’accès étendu</Btn></div> : null}
       <div className="mt-1 flex flex-wrap gap-2">
-        {e.suspendu ? <>{e.attente && (e.attente.motif === 'exempleDossier' || e.attente.motif === 'exempleSeul') ? null : <Btn kind="primary" size="sm" onClick={() => c.reprendre('adopter')}>Reprendre les données du dossier</Btn>}{e.attente && /^exemple/.test(e.attente.motif) ? null : <Btn size="sm" onClick={() => c.reprendre('reunir')}>Réunir avec cet appareil</Btn>}{syncRemplacerPermis(db, uid) ? <Btn kind="danger" size="sm" onClick={() => setRemplacerOuvert(true)} data-cloud-remplacer="">Remplacer le contenu du dossier…</Btn> : null}</>
+        {e.suspendu && seul ? <Btn kind="primary" size="sm" onClick={() => c.reprendreMienne()} data-cloud-reprendre-miennes="">Reprendre la synchronisation</Btn> : e.suspendu ? <>{e.attente && (e.attente.motif === 'exempleDossier' || e.attente.motif === 'exempleSeul') ? null : <Btn kind="primary" size="sm" onClick={() => c.reprendre('adopter')}>Reprendre les données du dossier</Btn>}{e.attente && /^exemple/.test(e.attente.motif) ? null : <Btn size="sm" onClick={() => c.reprendre('reunir')}>Réunir avec cet appareil</Btn>}{syncRemplacerPermis(db, uid) ? <Btn kind="danger" size="sm" onClick={() => setRemplacerOuvert(true)} data-cloud-remplacer="">Remplacer le contenu du dossier…</Btn> : null}</>
           : c.statut === 'reconnecter' ? <Btn kind="primary" size="sm" data-cloud-reco="" onClick={c.reconnecter}>Se reconnecter à {c.F.nom}</Btn> : c.statut === 'chiffre' && c.clair ? <CloudClairBouton /> : c.statut === 'chiffre' ? <CloudMdpBouton /> : <Btn size="sm" onClick={c.synchroniser} disabled={c.statut === 'synchro'}>⇅ Synchroniser maintenant</Btn>}
         {!c.F.local ? <Btn size="sm" onClick={c.changerDossier}>Changer de dossier</Btn> : <Btn size="sm" onClick={() => c.connecter(c.F.id)}>Changer de dossier</Btn>}
         <Btn size="sm" kind="ghost" onClick={async () => { if (await confirm({ title: `Ne plus utiliser ${c.F.nom} ?`, body: `Les données restent sur cet appareil et dans le dossier « ${e.dossier.nom} ». Les autres appareils reliés continuent de l’utiliser.`, ok: 'Se déconnecter' })) { const x = await c.deconnecter(); /* 0.100.0-alpha.1 : documents gardés seulement dans ce dossier */ if (x && x.bloque && await confirm({ title: `${x.bloque} document(s) ne sont que dans ce dossier`, danger: true, ok: 'Se déconnecter quand même', body: 'Leur copie sur cet appareil a été libérée et ils n’ont pas pu y être remis (connexion au dossier nécessaire). Sans ce dossier, ils ne s’ouvriront plus sur cet appareil tant qu’il n’est pas relié de nouveau.' })) c.deconnecter({ forcer: true }); } }} data-cloud-deconnecter="">Se déconnecter</Btn>

@@ -20,6 +20,16 @@ function DrmMsg({ c }) {
   const lg = useLangue(); if (!c.nom) return <span>{c.msg}</span>;
   return <span><b translate="no">{c.nom}</b>{lg === 'fr' ? ' : ' : ': '}{c.texte}</span>;
 }
+// 0.186.0-alpha.1 : contrôle avant envoi — points à vérifier avec le chemin vers la saisie, jamais bloquants
+function DrmPoints({ calc, onPeriode, onReglages }) {
+  const { db, openOp } = useApp(); const P = useMemo(() => drmControlePlus(db, calc), [db, calc]); const [vus, setVus] = useState(null);
+  const ouvrir = (c, i) => { const l = c.lien; if (l.type === 'periode') onPeriode(l.cle); else if (l.type === 'reglages') onReglages(); else if (l.type === 'saisies') { const el = document.querySelector('[data-drm-saisies]'); if (el) el.scrollIntoView({ block: 'center' }); } else setVus(vus === i ? null : i); };
+  const LIB = { periode: 'Voir cette période', reglages: 'Ouvrir les réglages', saisies: 'Voir les saisies', ops: 'Voir les opérations' };
+  if (!P.length) return <p className="help mb-3" data-drm-points="0">Contrôle avant envoi : aucun autre point à vérifier.</p>;
+  return (<div className="mb-3"><Notice tone="warn" title="Contrôle avant envoi : points à vérifier"><p className="help mb-1">Ces points ne bloquent pas le dépôt : à vous de les vérifier.</p>
+    <ul className="ml-4 list-disc space-y-1" data-drm-points={P.length}>{P.map((c, i) => <li key={i} data-drm-point={c.k}><DrmMsg c={c} />{c.lien ? <button type="button" className="linkish ml-1" onClick={() => ouvrir(c, i)} aria-expanded={c.lien.type === 'ops' ? vus === i : undefined} data-drm-point-ouvrir={c.k}>{LIB[c.lien.type]}</button> : null}
+      {vus === i && c.lien && c.lien.type === 'ops' ? <ul className="mt-1 space-y-1">{c.lien.ids.map((id) => (db.ops || []).find((o) => o && o.id === id)).filter(Boolean).map((o) => <li key={o.id}><button type="button" className="linkish text-left" onClick={() => openOp(o.type, null, o.id)} data-drm-point-op={o.id}><span className="num">{fmtDate(o.date)}</span>{' · '}<span translate="no">{opNom(o)}</span>{o.volL ? <span className="num">{` · ${fmt(num(o.volL) / 100, 2)} hL`}</span> : null}</button></li>)}</ul> : null}</li>)}</ul></Notice></div>);
+}
 // case de saisie (bouteilles) : enregistrée à la sortie du champ
 function DrmCase({ valeur, onCommit, disabled, label }) {
   const [v, setV] = useState(valeur ? String(valeur) : ''); useEffect(() => { setV(valeur ? String(valeur) : ''); }, [valeur]);
@@ -65,6 +75,7 @@ function DrmView() {
       </div>
       {bl.length ? <div className="mb-3"><Notice tone="bad" title="À compléter avant le dépôt"><ul className="ml-4 list-disc">{bl.map((c, i) => <li key={i}><DrmMsg c={c} /></li>)}</ul></Notice></div> : null}
       {al.length ? <div className="mb-3"><Notice tone="warn" title="À vérifier"><ul className="ml-4 list-disc" data-drm-alertes="">{al.map((c, i) => <li key={i}><DrmMsg c={c} /></li>)}</ul></Notice></div> : null}
+      <DrmPoints calc={calc} onPeriode={(k) => { if (periodes.includes(k)) setCle(k); }} onReglages={() => setReglages(true)} />
       <Sec title="Balance des stocks en droits suspendus (hL)">
         {!actifs.length ? <Empty>Aucun stock ni mouvement sur cette période.</Empty> : (
           <div className="tblwrap"><table className="tbl" data-drm-balance="">
@@ -116,7 +127,7 @@ function DrmImpression({ calc, onClose }) {
   const th = { textAlign: 'right', fontSize: 11 }; const td = { textAlign: 'right', fontSize: 11 }; const tl = { fontSize: 11 };
   const ligne = (k, label, f, gras) => <tr key={k} style={gras ? { fontWeight: 700 } : undefined}><td style={tl}>{label}</td>{actifs.map((x) => <td key={x.produitId} style={td}>{f(x)}</td>)}</tr>;
   const plus = (l) => <><span>+</span> <span>{l}</span></>; const moins = (l) => <><span>−</span> <span>{l}</span></>;
-  const ctl = drmControles(db, calc);
+  const ctl = [...drmControles(db, calc), ...drmControlePlus(db, calc)]; // 0.186.0-alpha.1
   return (
     <Sheet wide title="Imprimer la DRM" sub={drmPeriodeLabel(db, calc.periode.key)} onClose={onClose} footer={<><Btn onClick={onClose} className="mr-auto">Fermer</Btn><BoutonsSortie out={out} /></>}>
       <div className="fiche-scroll"><div ref={ref} className="report" data-drm-impression=""><DocExpFiligrane id="drm" />

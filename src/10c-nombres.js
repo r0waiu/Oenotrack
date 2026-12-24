@@ -70,6 +70,14 @@ function nombreLire(texte, lg) {
   const canon = converti ? `${d.avant}${d.signe}${ent}${dec !== null ? `,${dec}` : ''}${d.suite}` : brut;
   return { ok: true, canon, converti, valeur: Number.isFinite(valeur) ? valeur : 0 };
 }
+/* 0.184.0-alpha.1 : champ d'un nombre ENTIER (flacons, caisses, cartons, cols). Un séparateur suivi de groupes de trois chiffres y est
+   toujours celui des milliers (« 1,300 » en anglais, « 1.300 » en allemand, « 1 300 » : 1300) : plus de refus pour forme ambiguë, puisqu'un
+   entier n'a pas de décimales. Toute autre forme est lue comme un nombre ordinaire (le moteur refuse un nombre à virgule). */
+function entierLire(texte, lg) {
+  const d = nombreDecoupe(texte);
+  if (d && !d.suite.trim() && new RegExp(`^[1-9]\\d{0,2}([.,'${NOMBRE_BLANCS}])\\d{3}(?:\\1\\d{3})*$`).test(d.tete)) { const canon = d.signe + d.tete.replace(/\D/g, ''); return { ok: true, canon, converti: true, valeur: num(canon) }; }
+  return nombreLire(texte, lg);
+}
 // valeur canonique d'un champ → texte montré dans la langue (français : inchangé)
 function nombreAffiche(canon, lg) {
   const s = String(canon == null ? '' : canon); if (!lg || lg === 'fr' || !s) return s;

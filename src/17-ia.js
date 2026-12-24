@@ -189,8 +189,16 @@ function iaReponse(fid, j) {
     (m.annotations || []).forEach((a) => { const u = (a && a.url_citation) || a || {}; ajout(u.url, u.title); });
     (J.citations || []).forEach((u) => ajout(typeof u === 'string' ? u : u && u.url, u && u.title)); (J.search_results || []).forEach((s) => ajout(s && s.url, s && s.title));
   }
-  return { texte: texte.trim(), sources: src.slice(0, 15), suite, fin };
+  return { texte: texte.trim(), sources: src.slice(0, 15), suite, fin, jetons: iaJetons(fid, J) };
 }
+/* 0.184.0-alpha.1 : quantité facturée par le service, telle qu'il la rend (jetons lus, jetons écrits, réflexion comprise) ; null quand il ne la
+   donne pas. Aucun prix : les tarifs changent et dépendent du compte. */
+function iaJetons(fid, J) {
+  const n = (...L) => L.reduce((s, x) => s + (Number.isFinite(Number(x)) && x != null ? Number(x) : 0), 0); const U = J && (fid === 'gemini' ? J.usageMetadata : J.usage); if (!U || typeof U !== 'object') return null;
+  const lus = fid === 'anthropic' ? n(U.input_tokens, U.cache_creation_input_tokens, U.cache_read_input_tokens) : fid === 'gemini' ? n(U.promptTokenCount, U.toolUsePromptTokenCount) : n(U.input_tokens != null ? U.input_tokens : U.prompt_tokens);
+  const ecrits = fid === 'gemini' ? n(U.candidatesTokenCount, U.thoughtsTokenCount) : n(U.output_tokens != null ? U.output_tokens : U.completion_tokens); return lus || ecrits ? { lus, ecrits } : null;
+}
+const iaJetonsPlus = (a, b) => (!a ? b || null : !b ? a : { lus: a.lus + b.lus, ecrits: a.ecrits + b.ecrits });
 // objet JSON contenu dans la réponse (bloc ```json, ou le plus grand objet {…} lisible)
 // réponse du service d'IA : lue comme une donnée importée (clés piégées retirées, profondeur limitée — 0.27.0-alpha.1)
 const iaParse = (t) => { const j = jsonSur(t, { max: 8 * GARDE_MO, profondeur: 24 }); if (!j.ok) throw new Error(j.msg); return j.valeur; };
@@ -255,7 +263,7 @@ function iaRetryDelai(entete, essai) {
 const iaAttendre = (ms, signal) => new Promise((res, rej) => { const t = setTimeout(res, ms); if (signal) signal.addEventListener('abort', () => { clearTimeout(t); rej({ arret: true, message: 'Demande interrompue.' }); }, { once: true }); });
 async function iaDemander(c0, o) {
   const c = c0 || iaActive(); if (!c.pret) throw { config: true, message: 'Assistant IA non configuré : Paramètres › 🤖 Assistant IA (service et clé API).' };
-  let rq = iaRequete(c, o); let sansFetch = false; let tours = 0; const tout = { texte: '', sources: [] }; let essais = 0; const local = typeof iaAdresseLocale === 'function' && c.fournisseur === 'perso' && iaAdresseLocale(c.url);
+  let rq = iaRequete(c, o); let sansFetch = false; let tours = 0; const tout = { texte: '', sources: [], jetons: null }; let essais = 0; const local = typeof iaAdresseLocale === 'function' && c.fournisseur === 'perso' && iaAdresseLocale(c.url);
   for (;;) {
     const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null; const delai = setTimeout(() => { if (ctrl) ctrl.abort(); }, o.delai || 180000);
     if (o.signal) { if (o.signal.aborted) { clearTimeout(delai); throw { arret: true, message: 'Demande interrompue.' }; } o.signal.addEventListener('abort', () => { if (ctrl) ctrl.abort(); }, { once: true }); }
@@ -277,9 +285,9 @@ async function iaDemander(c0, o) {
       if (IA_RETRY.statuts.includes(r.status) && !local && essais < IA_RETRY.max) { essais += 1; await iaAttendre(iaRetryDelai(r.headers && r.headers.get ? r.headers.get('retry-after') : '', essais), o.signal); continue; }
       throw { statut: r.status, message: iaErreurMsg(c, r.status, j) };
     }
-    const R = iaReponse(c.fournisseur, j); tout.texte += (tout.texte && R.texte ? '\n' : '') + R.texte; R.sources.forEach((s) => { if (!tout.sources.some((x) => x.url === s.url)) tout.sources.push(s); });
+    const R = iaReponse(c.fournisseur, j); tout.jetons = iaJetonsPlus(tout.jetons, R.jetons); tout.texte += (tout.texte && R.texte ? '\n' : '') + R.texte; R.sources.forEach((s) => { if (!tout.sources.some((x) => x.url === s.url)) tout.sources.push(s); });
     if (R.suite && c.fournisseur === 'anthropic' && tours < 3) { tours += 1; rq = { ...rq, body: { ...rq.body, messages: [...rq.body.messages, { role: 'assistant', content: j.content }] } }; continue; } // recherche longue : on laisse le service poursuivre
-    return { texte: tout.texte.trim(), sources: tout.sources, brut: j, fin: R.fin || '', essais };
+    return { texte: tout.texte.trim(), sources: tout.sources, brut: j, fin: R.fin || '', essais, jetons: tout.jetons };
   }
 }
 // liste des modèles proposés par le service (avec la clé)

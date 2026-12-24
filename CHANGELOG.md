@@ -2,6 +2,119 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.186.0-alpha.1 — 24/12/2026
+
+- DRM : un contrôle avant envoi liste les points à vérifier (DRM d’un mois précédent non déposée, stock de début négatif, opérations modifiées depuis le dépôt, sorties sans destinataire ou à classer, lots sans produit, flacons expédiés non saisis), chacun avec un lien vers la saisie ; rien n’est jamais bloqué.
+- Titres de mouvement : un MVV de raisins se prépare depuis les pesées d’un vendeur ; le n° rendu par Gamma 2 s’affiche dans l’opération et sur sa fiche d’enregistrement ; un titre garde ses pièces jointes ; un DAE cite des documents ; codes des IGP ajoutés à la recherche.
+- Déclaration de production : râpé et complément de rendement en plus des rebêches, avec un code proposé quand il est connu ; adresse et pays d’un fournisseur hors de France ; n° de site de la douane noté dans la fiche du site.
+- Déclaration de récolte : lies soutirées (ligne Q) et enrichissement (ligne P) proposés d’après vos opérations ; lignes P1 et P2 pour les vins doux naturels et les vins de liqueur. Ces documents restent expérimentaux : à vérifier avant tout envoi.
+
+## 0.185.0-alpha.1 — 24/12/2026
+
+- Contrats d’achat : une livraison se rattache à la main au contrat de votre choix, ou à aucun ; ce choix passe avant le calcul, il est signalé dans le suivi et se retire.
+- Contrats d’achat : prix par cru et par cépage en plus du prix de base, le plus précis s’applique ; le montant attendu et les échéances suivent. « ⬇ Exporter (Excel) » : contrats, avenants, engagé et reçu de la campagne, dans un document préparatoire.
+- Partenaires : statut (RM, NM, CM, RC, SR, ND, MA, récoltant, négociant, coopérative…), SIRET et n° de TVA contrôlés par leur clé, repris par les contrats, les relevés, les titres de mouvement et le tirage à façon.
+- Comptes des partenaires : chaque expédition d’une mise en carton se relie à part, au nom de son destinataire ; le client se choisit aussi à la main, même quand le destinataire écrit n’est pas un client.
+- Réserve de propriété : le vin entré dans une liqueur ou un levain est suivi jusque dans les lots et les flacons qui les reçoivent ; le relevé d’apports du vendeur indique ce qui reste sous réserve.
+
+## 0.184.0-alpha.1 — 24/12/2026
+
+- « Ces données sont les miennes » : une base saisie par-dessus le jeu d’exemple peut devenir celle de l’exploitation (administrateur, confirmation, point de restauration gardé avant) ; elle se synchronise alors comme les autres. Les données d’exemple encore présentes sont comptées et annoncées avant.
+- Un PDF désarmé sur un appareil remplace aussi l’ancienne copie du dossier relié (Google Drive, OneDrive, Dropbox, dossier de l’ordinateur ou du réseau), à la même place.
+- Registres et longues listes : les premières lignes s’affichent d’abord, le reste suit aussitôt ; l’ouverture est environ deux fois plus rapide sur une grande base.
+- Nombres de flacons, de caisses et de cartons : « 1,300 » en anglais et « 1.300 » en allemand, espagnol, italien ou portugais sont lus 1 300, sans refus.
+- Assistants IA : leur ordre se choisit dans Paramètres ; un document déjà complété peut être redemandé à un autre assistant (bulletins, fiches des intrants et des produits) ; le journal montre la quantité lue et écrite (jetons) quand le service la donne, sans prix.
+- Fiches d’enregistrement imprimées : textes de 12 pixels au moins (9 points), sans page de plus.
+- Habillages et plan de nettoyage : les actions rares passent dans « ⋯ » ; plusieurs listes vides expliquent ce qu’elles contiendront et proposent l’action qui les remplit.
+- Traductions : les textes restés en français dans les écrans secondaires (fiches à imprimer, plan de cave, analyses, journal d’hygiène, moûts reçus…) sont traduits dans les cinq langues.
+
+## 0.183.0-alpha.1 — 24/12/2026
+
+- Mise en page des impressions : les listes, les schémas d’un lot et le rapport de traçabilité se règlent comme les plans — A4, A3 ou affiche, marges de 5 à 25 mm, en-tête et pied répétés sur chaque feuille avec le n° de page ; sans réglage, l’impression ne change pas.
+- Rapport de traçabilité : un lot par page aussi pour une période, ordre des colonnes gardé dans le modèle, nouveau bloc « Replis, réserve et propriété ».
+- Documents : recherche dans le texte des PDF, lu et gardé chiffré sur cet appareil à votre demande ; documents aussi dans la recherche de la Traçabilité.
+- Documents : choisir le nom d’un fichier avant de le joindre, libérer la copie d’un seul document ; épingle et « en ligne » aussi pour les documents du matériel et des contenants.
+- Registres : poser une question en langage courant (assistant IA) ; l’IA ne reçoit que la question et les titres des colonnes, la recherche se fait sur l’appareil et le résultat s’exporte.
+- Audit : les registres présentés et communiqués sont ceux de la fin de la période de l’audit.
+
+## 0.182.0-alpha.1 — 24/12/2026
+
+- Consommables de production : une colle, une encre ou un ruban se note avec son n° de lot dans le tirage, la mise en flacons et l’habillage. Un lot rappelé retrouve les flacons concernés, dans la recherche d’un lot comme dans le rapport de traçabilité.
+- Lieux : étiquettes QR à coller sur place, qui ouvrent la fiche du lieu (à nettoyer, derniers passages, saisie). Un plan de bâtiment s’imprime, se copie vers un autre niveau et se colore selon l’état du nettoyage.
+- Hygiène : bon de livraison joint à la réception, quantité de produit calculée d’après le volume de solution, n° NSF des produits, zones du matériel. Une cuve nettoyée avec un produit interdit pour le vin qui y entre est signalée à la saisie.
+- Maintenance : règles d’échéances communes à plusieurs matériels, date estimée d’une échéance d’usage ou de compteur, contrôle de remise en service sur la fiche imprimée, documents lus joints au matériel si vous le voulez.
+- Listes de produits : aussi pour les intrants, couleurs gardées dans le fichier Excel et visibles à l’écran, planches d’étiquettes autocollantes aux dimensions exactes.
+- Fournisseurs : l’assistant IA cherche la nouvelle version d’un seul document depuis sa ligne ; les documents d’une même marque présents dans une autre liste sont montrés.
+
+## 0.181.0-alpha.1 — 24/12/2026
+
+- Cave : les flacons finis, les lots habillés et les cartons se rangent dans les emplacements de cave (« Ranger… »), comptent dans leur occupation et se voient sur le plan de cave, y compris à une date passée.
+- Étiquettes QR des emplacements et des palettes : le scanner ou l’appareil photo du téléphone ouvre leur fiche, avec ce qui y est rangé.
+- Cartons entamés d’un même lot réunis en cartons pleins, chaque flacon gardant son lot d’origine ; expédition d’un carton mise au compte d’un client lot par lot ; poches, robinets et fûts consignés suivis dans les fournitures de mise.
+- Remise en cercle, transvasage et « Autres lots » : rangement d’origine (pupitre, caisses) et emplacement choisis ligne par ligne, caisses par format, date et heure propres ; volume de liqueur différent pour chaque format rempli par un transvasage.
+- Cuverie : pastille de suivi sur chaque compartiment du plan, contenants à compartiments créés en série ou depuis un cahier d’épalement, contenants masqués du plan sur cet appareil seulement.
+- Saisies : autres contenants ajoutés par zone, par stade ou par type, hauteur au barème et documents joints sur chaque ligne, date propre à chaque contenant d’une réception, plusieurs cuves filtrées vers une même destination ; une étape de cave se saisit aussi avec le droit d’écriture de la Cave.
+
+## 0.180.0-alpha.1 — 24/12/2026
+
+- Dégustation : la décision peut retenir plusieurs essais, dans l’ordre et chacun avec son motif ; chaque essai retenu a ses mouvements à planifier.
+- Dégustation : décider sans clore la séance. Œnotrack prévient que des fiches peuvent encore arriver, garde le nombre de fiches reçues et signale celles arrivées depuis.
+- Dégustation : deux questions au choix dans une séance, « Ce vin vous plaît-il ? » (9 degrés) et « Juste comme il faut » ; résultats par vin, avec ce qui est à corriger. Les critères à choix sont comptés et comparés.
+- Dégustation : ajoutez vos descripteurs d’arômes dans les réglages ; « Résumer les avis » demande à l’assistant IA une synthèse, jamais enregistrée et sans décision.
+- Essais de dosage reliés à une liqueur d’expédition : son titre est repris, et la dose retenue est proposée au dégorgement du lot.
+- Projets d’assemblage : un projet peut en reprendre un autre, sans réserver deux fois ses volumes ; pertes prévues en % ou en litres, déduites des flacons.
+- Projets d’assemblage : une variante du plan des mouvements peut être demandée à l’assistant IA ; Œnotrack vérifie ses volumes et ne la suit que si vous l’utilisez.
+- Opérations : un avertissement quand le vin pris est réservé par un projet d’assemblage ou prévu par une opération « À réaliser » de la même cuve, jamais un refus.
+
+## 0.179.0-alpha.1 — 24/12/2026
+
+- Réception de moûts, carnet de pressoir, habillage et mise en carton : leurs formulaires se personnalisent comme les autres (champs masqués, repliés, obligatoires, valeurs par défaut, vos propres champs, conditions).
+- Champs conditionnels : la condition est vérifiée pour chaque contenant d’une saisie et pour chaque moût reçu, et elle est écrite à côté du champ sur les fiches à remplir.
+- « Ensuite ? » est proposé aussi après la mise en flacons, le mutage, l’encuvage, la cuve close, le suivi du levain, un marc validé ou une saisie sur plusieurs contenants ; il peut proposer une analyse à saisir ou un échantillon codé à prélever.
+- Échange du catalogue : vos modèles de fiches personnalisés sont dans le fichier, un formulaire s’exporte seul, et vos opérations absentes du fichier sont proposées au masquage (décochées, jamais supprimées).
+- Fiches d’enregistrement : les champs du formulaire de l’opération et vos champs ajoutés ont leur colonne, préremplie ; vos modèles personnalisés ne changent pas.
+- Le résumé de chaque opération est affiché dans votre langue ; vos données, les registres et les exports ne changent pas.
+
+## 0.178.0-alpha.1 — 24/12/2026
+
+- « Ma journée » : bouton « 👁 Vu » sur chaque ligne, ou pour les lignes cochées : elle disparaît sans raison à donner et revient à la prochaine échéance. « Écartés et vus » montre qui, quand et pourquoi ; « ↺ Remettre » annule.
+- Quatre rubriques de plus dans « Ma journée », chacune désactivable dans les seuils : échantillons à envoyer, résultats du laboratoire en attente (délai réglable), stock des produits d’hygiène, certificats NSF.
+- « Ma journée » et Hygiène › « À faire » se filtrent par lieu ; la journée s’imprime avec une case à cocher par ligne. Les tâches « à faire » et les vérifications périodiques se marquent « Vu » et s’écartent aussi.
+- Plan de cave imprimé : pastille de suivi au choix (remplissage, ouillage, fermentation, hygiène, dernière analyse, réservations), avec sa légende.
+- Laboratoire : n° de commande noté à l’envoi, imprimé, cherché et reconnu dans le fichier des résultats ; résultats saisis à la main depuis la fiche d’un échantillon, qui passe « Résultats reçus ».
+- Bulletin d’une entrée de moûts : rapproché aussi par l’échantillon codé et par la date de prélèvement. Saisie sur plusieurs contenants : l’alerte de certificat bio du fournisseur est évaluée pour chaque contenant.
+
+## 0.177.0-alpha.1 — 24/12/2026
+
+- Comptes des partenaires : les réceptions, moûts, expéditions et mises en carton d’un client enregistrés sans compte sont listés, et se relient en les cochant.
+- Un mouvement déjà saisi à la main est reconnu et relié tel quel : jamais de doublon. Les cas incertains sont décochés, avec la raison ; l’opération n’est pas modifiée.
+- Contrats d’achat : la clause de réserve de propriété est suivie dans les lots, les assemblages et les flacons jusqu’au paiement complet, avec la part non payée et un état imprimable.
+- Contrats d’achat : « Contrat payé » règle une campagne en un geste, avec sa date ; la trace garde qui l’a fait et quand, et le geste s’annule.
+
+## 0.176.0-alpha.1 — 24/12/2026
+
+- « Repli ou déclassement » : vous repliez vous-même un lot vers une revendication plus basse, une autre appellation ou un vin sans indication géographique, avec le motif — tout le lot, ou une seule cuve d’un lot réparti, qui devient un sous-lot dans la même saisie. Le vin ne bouge pas et ce qui en est assemblé ensuite suit.
+- Champagne : « Réserves » suit le volume bloqué par lot et par année de récolte, avec le déblocage, le report sur un autre lot et un rappel quand une opération entame du vin bloqué.
+- Réserves perpétuelles et soleras : une cuve (ou plusieurs étages) rechargée chaque année, avec la part de chaque année, l’âge moyen et l’historique des recharges et des prélèvements.
+
+## 0.175.0-alpha.1 — 24/12/2026
+
+- Cave › Emplacements › « Plan » : vos emplacements dessinés avec leurs flacons, colorés selon le remplissage, l’état ou le lot. « Où est le lot » le met en évidence, aussi depuis la fiche d’un lot ; le plan s’imprime. Un emplacement posé se partage en travées en un geste.
+- Palettes de caisses : chaque emplacement compte ses caisses, avec une capacité et un avertissement si elle est dépassée. « Ranger ailleurs… » déplace une palette avec tout son contenu ; ses déplacements sont gardés sur sa fiche.
+- Lot de plusieurs formats : la mise en caisse et le tirage se saisissent format par format, chacun avec ses caisses et sa contenance.
+
+## 0.174.0-alpha.1 — 24/12/2026
+
+- Lot ou préparation bio : les intrants des liqueurs et des levains sont contrôlés aussi. Une alerte dit quand le certificat bio de leur fournisseur était expiré ou absent le jour de leur ajout, à la saisie, dans la conformité réglementaire et dans le rapport de traçabilité.
+- Bulletin d’analyses sans le code de l’échantillon : l’échantillon prélevé le même jour dans la même cuve est retrouvé par la date (détachable) ; les autres cas sont proposés, à vous de choisir.
+- Le scanner lit les étiquettes des échantillons : fiche de l’échantillon (cuve, date, statut, résultats), ou plusieurs à la suite pour les marquer envoyés. Bouton « 📷 Scanner » dans Analyses › Échantillons ; le scanner de la Cuverie les lit aussi.
+
+## 0.173.0-alpha.1 — 24/12/2026
+
+- Tous les registres se consultent à une date passée : « Situation au » montre les lignes jusqu’au jour choisi, et les volumes, les stades, les restants et les stocks de ce jour ; les exports en CSV et en Excel suivent, et leur nom porte la date.
+- L’état des stocks compte aussi les flacons finis, habillés et en cartons, et les produits de maintenance suivis ; le journal des opérations exporté donne l’heure ; le bilan matière peut être arrêté à une date de la campagne.
+- Dans une saisie de plusieurs mouvements ou de plusieurs contenants, chaque ligne peut avoir sa date et son heure : les volumes disponibles sont ceux de cette date, et les opérations s’enregistrent dans l’ordre des dates et des heures.
+
 ## 0.172.0-alpha.1 — 24/12/2026
 
 - Produits d’hygiène : « ＋ Réception… » enregistre une livraison (bon, lots, dates « à utiliser avant le »). Le stock baisse avec les quantités du journal d’hygiène et se recale par un inventaire ; stock minimal, stock négatif et lots périmés sont signalés.

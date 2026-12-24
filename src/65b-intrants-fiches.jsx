@@ -84,8 +84,8 @@ function FichesDepot({ fichiers, cible, domaine, onClose, onFini }) { // 0.161.0
     const A1 = iaPour('completer'); if (vivant.current && A1.pret && iaUsagePermis('completer', dbR.current) && rows.length <= 10) { await new Promise((res) => setTimeout(res, 60)); completer(rows.map((r) => r.k)); } // après l'affichage des lectures
   })(); }, []);
   const texteDe = (r) => String((r.lu && (r.lu.texte || r.lu.extrait)) || '');
-  const completer = async (keys) => {
-    const A1 = iaPour('completer'); if (!A1.pret) { toast('Configurez d’abord l’assistant IA : Paramètres › 🤖 Assistant IA.', 'bad'); return; }
+  const completer = async (keys, actif) => { // actif : autre assistant choisi pour ce document (0.184)
+    const A1 = actif || iaPour('completer'); if (!A1.pret) { toast('Configurez d’abord l’assistant IA : Paramètres › 🤖 Assistant IA.', 'bad'); return; }
     setIaBusy('completer'); // 0.38.0-alpha.3 : quelle lecture IA est en cours (les deux boutons affichaient « … en cours »)
     for (const k of keys) {
       if (!vivant.current) break; let r = rowsR.current.find((x) => x.k === k);
@@ -100,7 +100,7 @@ function FichesDepot({ fichiers, cible, domaine, onClose, onFini }) { // 0.161.0
         const R = await iaUsage('completer', { system: P.system, texte: P.texte, max: P.max, schema: P.schema, nom: P.nom, images }, { db: dbR.current, actif: A1 });
         const v = iaLireFicheProduit(R.valeur || iaJson(R.texte)); if (!v) throw new Error('réponse illisible');
         maj(k, (q) => ({ iaVals: v, iaNom: A1.nom, iaInfos: { n: Object.keys(v).length }, domaine: q.cle === 'nouveau' && !q.domaineManuel && !domaine && v.domaine ? v.domaine : q.domaine, date: q.date || v.date || '', version: q.version || v.version || '' }));
-      } catch (e) { maj(k, { iaInfos: { err: (e && e.message) || String(e) } }); if (e && (e.usage || e.reseau || e.config || [401, 402, 403, 404].includes(e.statut))) { toast(e.message, 'bad'); break; } }
+      } catch (e) { maj(k, { iaErrNom: A1.nom, iaInfos: { err: (e && e.message) || String(e) } }); if (e && (e.usage || e.reseau || e.config || [401, 402, 403, 404].includes(e.statut))) { toast(e.message, 'bad'); break; } }
     }
     setIaBusy(false);
   };
@@ -211,6 +211,7 @@ function FichesDepot({ fichiers, cible, domaine, onClose, onFini }) { // 0.161.0
               {r.raison || r.err ? <div className={cx('help mt-1', (r.alerte || r.err) && 'text-warn')}>{[r.err, r.raison].filter(Boolean).join(' · ')}</div> : null}
               {r.lu && (r.lu.nom || r.lu.fabricant) && !fixe ? <div className="mt-1 text-xs text-ink2">Lu : {[r.lu.nom ? `« ${r.lu.nom} »` : '', r.lu.fabricant].filter(Boolean).join(' · ')}</div> : null}
               <FicheInfos r={{ ...r, multi: joints(rows).filter((x) => groupeDe(x) === groupeDe(r)).length > 1 }} suite={tete(r) && tete(r).k !== r.k ? tete(r).file.name : ''} props={propositions(r)} coche={(x) => coche(r, x)} onCoche={(x, v) => maj(r.k, (q) => ({ choix: { ...q.choix, [x.k]: v } }))} ia={r.iaNom || A.nom} />
+              {r.iaInfos && r.iaInfos !== 'enCours' && !sansIa ? <div className="mt-1"><IaRelire usage="completer" fait={r.iaInfos.err ? r.iaErrNom || A.nom : r.iaNom} nom={r.file.name} disabled={!!iaBusy || busy} onRelire={(A1) => completer([r.k], A1)} /></div> : null}
               {r.ia === 'enCours' ? <div className="mt-1 text-xs text-accent">🤖 Identification en cours…</div> : r.ia && r.ia.err ? <div className="mt-1 text-xs text-bad">🤖 {r.ia.err}</div> : r.ia ? <div className="mt-1 text-xs text-accent">🤖 Identifié par {r.ia.par || A.nom}{r.ia.confiance != null ? ` (confiance ${Math.round(r.ia.confiance * 100)} %)` : ''}{r.ia.nom ? ` : « ${r.ia.nom} »` : ''} — à vérifier</div> : null}
             </>)}
           </div>))}

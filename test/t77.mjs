@@ -75,7 +75,7 @@ let t; const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
   };
   await page.click('#tab-degorgement'); await page.waitForTimeout(400);
   await page.locator('main [role=tab]', { hasText: 'Habillage & expédition' }).click(); await page.waitForTimeout(400); // 0.93.0-alpha.1 : Dégorgement en trois pages
-  await page.getByRole('button', { name: '＋ Habillage' }).click(); await page.waitForTimeout(300);
+  await page.getByRole('button', { name: '＋ Habillage' }).first().click(); await page.waitForTimeout(300);
   await habiller('LF-26-001', 1200);
   let c1 = await ov().getByLabel('Code du lot').inputValue();
   ok('habillage : code proposé selon la règle (L26Z331)', c1 === 'L26Z331', c1);
@@ -89,7 +89,7 @@ let t; const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
   d = await db(); const H = d.habillages || [];
   ok('… deux lots habillés du lot fini, trace de la règle (compteur Z = 1, code manuel marqué)', H.length === 2 && H[0].codif.cpt === 1 && H[0].codif.cle === 'j:2026-11-27' && H[1].codif.manuel === true && H[1].codif.cpt === 2 && H[1].code === 'L26Y331-EXP', H.map((h) => [h.code, h.codif]));
   // réétiquetage du 1er lot habillé : nouveau lot lié, le précédent intact
-  await page.locator('[data-habillages] tr', { hasText: 'L26Z331' }).getByRole('button', { name: 'Réétiqueter' }).click(); await page.waitForTimeout(300);
+  await page.locator('[data-habillages] tr', { hasText: 'L26Z331' }).locator('[data-ligne-menu]').click(); await page.getByRole('menuitem', { name: 'Réétiqueter' }).click(); await page.waitForTimeout(300);
   await ov().getByLabel('Nombre de flacons').fill('100'); await page.waitForTimeout(250);
   const c3 = await ov().getByLabel('Code du lot').inputValue();
   await ov().getByRole('button', { name: 'Enregistrer', exact: true }).click(); await page.waitForTimeout(300);

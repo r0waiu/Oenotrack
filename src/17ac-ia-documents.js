@@ -102,7 +102,7 @@ const IA_RECEPTION_CHAMPS = ['produit', 'fabricant', 'numLot', 'ddm', 'quantite'
 const IA_RECEPTION_SCHEMA = { type: 'object', properties: {
   produitCode: { type: 'string', maxLength: 12, nullable: true }, produit: { type: 'string', maxLength: 120, nullable: true }, fabricant: { type: 'string', maxLength: 120, nullable: true },
   numLot: { type: 'string', maxLength: 60, nullable: true }, ddm: { type: 'string', maxLength: 40, nullable: true }, dateFabrication: { type: 'string', maxLength: 40, nullable: true },
-  quantite: { type: ['number', 'null'] }, unite: { type: 'string', maxLength: 20, nullable: true }, nombre: { type: ['integer', 'null'], minimum: 0, maximum: 100000 },
+  quantite: { type: ['number', 'null'], uniteDe: 'unite' }, unite: { type: 'string', maxLength: 20, nullable: true }, nombre: { type: ['integer', 'null'], minimum: 0, maximum: 100000 },
   incertains: { type: 'array', maxItems: 8, items: { type: 'string', maxLength: 20 } } }, required: ['produit', 'numLot', 'ddm', 'quantite', 'unite'] };
 const iadProduitsListe = (db) => (db.produits || []).filter((p) => p && p.id && p.actif !== false && p.categorie !== 'sec').sort((a, b) => String(a.nom).localeCompare(String(b.nom), 'fr'));
 function iaReceptionPrompt(db) {
@@ -172,7 +172,7 @@ const IA_MOUT_SCHEMA = { type: 'object', properties: {
   date: { type: 'string', maxLength: 40, nullable: true }, immatriculation: { type: 'string', maxLength: 20, nullable: true },
   apporteurCode: { type: 'string', maxLength: 12, nullable: true }, apporteur: { type: 'string', maxLength: 120, nullable: true }, millesime: { type: ['integer', 'null'] },
   compartiments: { type: 'array', maxItems: 20, items: { type: 'object', properties: {
-    compartiment: { type: 'string', maxLength: 12, nullable: true }, volume: { type: ['number', 'null'] }, unite: { type: 'string', enum: ['L', 'hL', 'm3'], nullable: true },
+    compartiment: { type: 'string', maxLength: 12, nullable: true }, volume: { type: ['number', 'null'], uniteDe: 'unite' }, unite: { type: 'string', enum: ['L', 'hL', 'm3'], nullable: true },
     cepageCode: { type: 'string', maxLength: 12, nullable: true }, cepage: { type: 'string', maxLength: 60, nullable: true }, fraction: { type: 'string', maxLength: 40, nullable: true },
     cruCode: { type: 'string', maxLength: 12, nullable: true }, cru: { type: 'string', maxLength: 80, nullable: true }, millesime: { type: ['integer', 'null'] } }, required: ['volume'] } },
   incertains: { type: 'array', maxItems: 12, items: { type: 'string', maxLength: 30 } } }, required: ['compartiments'] };
@@ -269,7 +269,7 @@ function iaMoutLire(db, v, codes) {
 const IA_BAREMES_SCHEMA = { type: 'object', properties: { tables: { type: 'array', maxItems: 24, items: { type: 'object', properties: {
   page: { type: ['integer', 'null'] }, nom: { type: 'string', maxLength: 60, nullable: true }, certificat: { type: 'string', maxLength: 40, nullable: true },
   compartiment: { type: 'string', maxLength: 6, nullable: true }, immatriculation: { type: 'string', maxLength: 20, nullable: true },
-  capacite: { type: ['number', 'null'] }, uniteCapacite: { type: 'string', enum: ['L', 'hL', 'm3'], nullable: true }, uniteHauteur: { type: 'string', enum: ['mm', 'cm', 'm'], nullable: true }, uniteVolume: { type: 'string', enum: ['L', 'hL', 'm3'], nullable: true },
+  capacite: { type: ['number', 'null'], uniteDe: 'uniteCapacite' }, uniteCapacite: { type: 'string', enum: ['L', 'hL', 'm3'], nullable: true }, uniteHauteur: { type: 'string', enum: ['mm', 'cm', 'm'], nullable: true }, uniteVolume: { type: 'string', enum: ['L', 'hL', 'm3'], nullable: true },
   mesure: { type: 'string', enum: ['hauteur', 'creux'], nullable: true },
   lignes: { type: 'array', toutOuRien: true, maxItems: 2000, items: { type: 'array', toutOuRien: true, maxItems: 2, items: { type: 'number' } } } }, required: ['lignes'] } } }, required: ['tables'] };
 // lecture par lots (0.49.0-alpha.2) : pages 1 à n découpées en lots de « parLot » pages → [{ debut, fin }] (au moins un lot)

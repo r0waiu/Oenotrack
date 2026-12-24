@@ -6,7 +6,7 @@ function DocsMateriel({ cible, kind, locked, titre }) {
   const { db, act } = useApp(); const { add, download, remove } = useDocActions();
   const cats = DOC_CATS[kind] || MATERIEL_DOC_CATS; const [cat, setCat] = useState(cats[0][0]); const [view, setView] = useState(null); const [busy, setBusy] = useState(false);
   const docs = docsOf(db, cible.type, cible.id); const groupes = docsParCategorie(docs, cats); const n = groupes.reduce((a, g) => a + g.docs.length, 0);
-  const deposer = async (fs) => { if (!fs.length) return; setBusy(true); await add(fs, cible, cat); setBusy(false); };
+  const N = useDocsNommer(async (fs, noms) => { setBusy(true); await add(fs, cible, cat, null, noms); setBusy(false); }); const deposer = N.deposer; // 0.183.0-alpha.1 : nom choisi avant de joindre
   const dep = useDepot(deposer, { disabled: locked || busy });
   const catOpts = (cur) => [...cats.map(([v, l]) => ({ value: v, label: l })), ...(cats.some((c) => c[0] === cur) ? [] : [{ value: cur, label: docCatLabel(kind, cur) }])];
   return (
@@ -19,10 +19,10 @@ function DocsMateriel({ cible, kind, locked, titre }) {
             <li key={d.id} className="flex flex-wrap items-center gap-2 px-3 py-2 text-sm" data-doc-materiel={d.id}>
               <span aria-hidden="true">{docIcon(d.mime)}</span>
               <button type="button" className="linkish min-w-0 truncate" style={{ maxWidth: '100%' }} onClick={() => setView(d)} title="Ouvrir" data-doc-ouvrir={d.id}><DocNomAffiche d={d} origine={false} /></button>{docRenomme(d) ? <span className="text-xs text-ink2" data-doc-fichier-origine={d.id}><span>fichier :</span>{' '}<span translate="no">{d.nom}</span></span> : null}
-              <GardeChip d={d} /><span className="text-xs text-ink2">{fmtSize(d.taille)} · {fmtDate(d.date)}</span>
+              <GardeChip d={d} /><DocEnLigne d={d} /><span className="text-xs text-ink2">{fmtSize(d.taille)} · {fmtDate(d.date)}</span>
               <span className="ml-auto flex flex-wrap items-center gap-1">
                 {!locked ? <div style={{ minWidth: 180 }}><SI plain value={d.cat || 'autre'} onChange={(v) => act((x) => docCategorieSet(x, d.id, v), 'Document classé.')} options={catOpts(d.cat || 'autre')} aria-label={`Catégorie de ${docNom(d)}`} data-doc-classer={d.id} /></div> : null}
-                <DocRenommerBtn d={d} locked={locked} />
+                <DocEpingle d={d} /><DocLiberer d={d} /><DocRenommerBtn d={d} locked={locked} />
                 <Btn size="sm" onClick={() => setView(d)} aria-label={`Ouvrir ${docNom(d)}`}>👁</Btn>
                 <Btn size="sm" onClick={() => download(d)} aria-label={`Télécharger ${docNom(d)}`} data-doc-telecharger={d.id}>⬇</Btn>
                 {!locked ? <Btn size="sm" kind="danger" onClick={() => remove(d)} aria-label={`Retirer ${docNom(d)}`}>✕</Btn> : null}
@@ -32,6 +32,7 @@ function DocsMateriel({ cible, kind, locked, titre }) {
       {!locked ? <div className="flex flex-wrap items-center gap-2">
         <div style={{ minWidth: 240 }}><SI plain value={cat} onChange={setCat} options={cats.map(([v, l]) => ({ value: v, label: l }))} aria-label="Type de document" data-docs-materiel-cat="" /></div>
         <ZoneDepot onFiles={deposer} depot={dep} busy={busy} kind="primary" accept={DOC_ACCEPT} label="Joindre des fichiers" inputLabel="Documents à joindre" />
+        {N.bloc}
         <span className="help w-full">PDF, photos, scans… conservés dans ce navigateur et classés par catégorie (sauvegarde complète : Paramètres › 💾 Sauvegarde &amp; Drive).</span>
       </div> : null}
       {view ? <DocViewer doc={view} onClose={() => setView(null)} locked={locked} /> : null}

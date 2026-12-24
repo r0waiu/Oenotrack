@@ -33,6 +33,7 @@ function LotOpsEntrees({ lotId, ps, fermer, onOp }) {
       <div className="ms">Stade</div>
       {nx ? <MenuItem ic="➜" disabled={lock} onClick={op(opEtapePour(db, nx.id), { lotId, newStade: nx.id })}>{`Passer en « ${nx.court || nx.label} »`}</MenuItem> : null}
       <MenuItem ic={opIcone(db, 'etape')} disabled={lock} onClick={op('etape', { lotId, newStade: lot.stade || '' })}>Changer de stade / couleur…</MenuItem>
+      <MenuItem ic="⇣" disabled={lock} onClick={op(REPLI_SOUS_TYPE, { lotId })} data-lot-repli="">Repli ou déclassement…</MenuItem>{/* 0.176.0-alpha.1 */}
     </>) : null}
   </>);
 }
@@ -212,8 +213,8 @@ function LotSheet({ id, onClose }) {
             </ListeSelect></div> },
         ]} />
       </Sec>,
-    flacons: tir && tir.nb > 0 ? <Sec title="Flacons du lot" className="mb-5"><BtTasTableauLot db={db} t={tir} /></Sec> : null, // 0.148.0-alpha.1 : répartition par emplacement, état et rangement
-    intrants: <Sec title="Intrants cumulés par cuve (avec n° de lots fournisseurs)" className="mb-5">
+    flacons: tir && tir.nb > 0 ? <Sec title="Flacons du lot" className="mb-5" right={<LotSurPlan lotId={id} />}><BtTasTableauLot db={db} t={tir} /></Sec> : null, // 0.148.0-alpha.1 : répartition par emplacement, état et rangement
+    intrants: <><ConsoDuLot cible={{ type: 'lot', id }} /><Sec title="Intrants cumulés par cuve (avec n° de lots fournisseurs)" className="mb-5">
         <DosesCumuleesTable lotId={id} />
         <TeneursTable lotId={id} />
         {Object.keys(byCont).length ? Object.keys(byCont).map((k) => (
@@ -223,7 +224,7 @@ function LotSheet({ id, onClose }) {
         {Object.keys(totals).length ? <div className="mt-2"><div className="lbl">Cumul par produit et lot fournisseur</div><Tbl rows={Object.values(totals)} cols={[{ h: 'Produit', r: (t) => prodOf(db, t.produitId).nom }, { h: 'N° lot fournisseur', r: (t) => <b className="num">{t.numLot || '—'}</b> }, { h: 'Applications', cls: 'r', r: (t) => t.n }, { h: 'Total', cls: 'r', r: (t) => <span className="num">{fmt(t.qty, 2)} {t.unite}</span> }, { h: 'Doses à l’application', cls: 'r', r: (t) => dosesTexte(t.doses, t.unite) || '—' }]} /></div> : null}
         {Object.keys(ancApps).length ? <details className="mt-3"><summary>Intrants hérités des lots d’origine ({Object.keys(ancApps).length})</summary><div className="mt-2"><Tbl rows={Object.values(ancApps)} cols={[{ h: 'Lot d’origine', r: (a) => <LotLink id={a.lotId} /> }, { h: 'Produit', r: (a) => prodOf(db, a.produitId).nom }, { h: 'N° lot fournisseur', r: (a) => <b className="num">{a.numLot || '—'}</b> }, { h: 'Total', cls: 'r', r: (a) => <span className="num">{fmt(a.qty, 2)} {a.unite}</span> }]} /></div></details> : null}
         {preps.length ? <div className="mt-3 text-sm text-ink2">Préparations incorporées : {preps.map((u) => { const p = prepOf(R, u.prepId); return `${p.code} (${PREP_TYPES[p.ptype]}, ${qLabel(p.qualif)}, ${fmtL(u.volL)})`; }).join(' · ')}</div> : null}
-      </Sec>,
+      </Sec></>,
     amont: <LotTraceAmont id={id} />,
     genealogie: <Sec title="Généalogie" className="mb-5">
         <div className="grid2">
@@ -243,21 +244,22 @@ function LotSheet({ id, onClose }) {
         <AnalysesBulletinTbl rows={ans} empty="Aucune analyse sur ce lot." cols={[{ h: 'Date', r: (a) => fmtDate(a.date) }, { h: 'Contenant prélevé', r: (a) => (a.contenantId ? contName(db, a.contenantId) : '—') }, { h: 'Valeurs', r: (a) => Object.keys(a.valeurs).map((k) => { const p = db.analysesParams.find((x) => x.id === k) || {}; return `${p.nom} ${fmt(a.valeurs[k], p.dec || 0)}${p.unite ? ' ' + p.unite : ''}`; }).join(' · ') }]} />
       </Sec>,
     operations: <Sec title="Opérations du lot">
-        <Tbl rows={opsAll} empty="Aucune opération." cols={[{ h: 'Date', r: (o) => fmtDate(o.date) }, { h: 'Opération', r: (o) => <span className="inline-flex flex-wrap items-center gap-1"><Chip tone={OP_TONE[o.type]}>{opNom(o)}</Chip><GroupeChip x={o} /></span> }, { h: 'Détail', r: (o) => opSummary(db, R, o) }, { h: 'Opérateur(s)', r: (o) => <OperateursChips ids={o.operateurs} /> }, { h: '', r: (o) => <WarnChip n={(R.warn[o.id] || []).length} verified={o.verifie} /> }]} />
+        <Tbl rows={opsAll} empty="Aucune opération." cols={[{ h: 'Date', r: (o) => fmtDate(o.date) }, { h: 'Opération', r: (o) => <span className="inline-flex flex-wrap items-center gap-1"><Chip tone={OP_TONE[o.type]}>{opNom(o)}</Chip><GroupeChip x={o} /></span> }, { h: 'Détail', r: (o) => <OpResume db={db} R={R} op={o} /> }, { h: 'Opérateur(s)', r: (o) => <OperateursChips ids={o.operateurs} /> }, { h: '', r: (o) => <WarnChip n={(R.warn[o.id] || []).length} verified={o.verifie} /> }]} />
       </Sec>,
   };
   return (
-    <Sheet wide title={<span>{lot.code} <span className="font-normal text-ink2">— {lot.designation}</span></span>} sub={`${stadeLabel(db, lot.stade)} · ${couleurLabel(db, lot.couleur).toLowerCase()} · ${LOT_TYPES[lot.type].toLowerCase()} · millésime ${millesimeAffiche(lot.millesime) || '—'}`} onClose={onClose}
+    <Sheet wide title={<span>{lot.code} <span className="font-normal text-ink2">— {lot.designation}</span></span>} sub={<><span>{stadeLabel(db, lot.stade)}</span> · <span>{couleurLabel(db, lot.couleur).toLowerCase()}</span> · <span>{LOT_TYPES[lot.type].toLowerCase()}</span> · <span>{millesimeAffiche(lot.millesime) === 'non millésimé' ? 'non millésimé' : `millésime ${millesimeAffiche(lot.millesime) || '—'}`}</span></>} onClose={onClose}
       footer={<Btn onClick={() => setEdit(true)}>Modifier code / désignation</Btn>}>
       <LotBarre lotId={id} ps={ps} onOp={(type, preset) => setOpForm({ type, preset })} onCalc={() => setCalc('so2')} onPerso={() => setPerso(true)} />
       <LiesLotBloc lotId={id} />{/* 0.170.0-alpha.1 */}
       <CuveAutoLotChip lotId={id} />{/* 0.64.0-alpha.1 */}
       {(() => { const cf = (lotById(db, id) || {}).codif; return cf && cf.manuel ? <p className="mb-2 text-sm" data-lot-code-manuel=""><Chip>✎ code saisi à la main</Chip> <span className="text-ink2">{`Exception pour ce lot : la règle « ${(codifStadeDef(cf.stade) || { label: cf.stade }).label} » n’est pas changée.`}</span></p> : null; })()}
       {vol > 0 ? <div className="lot-resume mb-3" data-lot-resume=""><span className="num font-semibold">{`${fmtL(vol)} en cuves`}</span>{ps.length ? <span className="text-ink2"> : </span> : null}{ps.map((p, i) => <span key={p.id}>{i ? <span className="text-ink2"> · </span> : null}<ContLink id={p.contenantId} /> <span className="num text-sm text-ink2">{fmtL(p.vol)}</span></span>)}</div> : null}
-      <div className="lot-pastilles mb-5 flex flex-wrap items-center gap-2"><StadeChip id={lot.stade} /><CouleurChip id={lot.couleur} /><QChip id={lot.qualif} />{lot.remiseCercle ? <Chip tone="info" title="Vin de flacons vidés et remis en cuve" data-lot-remise-cercle="">remise en cercle</Chip> : null}<EChip info={echelleInfo(comp)} />{lotAppellations(db, R, id).filter((x) => x.appId).map((x) => <Chip key={`${x.appId}|${x.niveau}`} tone="info" title="Appellation et niveau d’après les parcelles du lot" data-lot-appellation={x.appId}><span translate="no">{[x.label, x.niveauLabel].filter(Boolean).join(' · ')}</span>{x.part < 0.999 ? ` ${fmt(x.part * 100, 0)} %` : ''}</Chip>)}{lot.fractionId ? <Chip tone="info">{fracLabel(db, lot.fractionId)}</Chip> : null}<Chip title="Nature du lot">{LOT_TYPES[lot.type]}</Chip>{tir ? <Chip tone="info">{fmt(tir.nb)} flacons sur lattes{tir.deg ? ` · ${fmt(tir.deg)} dégorgées` : ''}</Chip> : null}{(R.opsByLot[id] || []).some((oid) => (R.warn[oid] || []).length) ? <Chip tone="warn">⚠ opérations à vérifier</Chip> : null}</div>
+      <div className="lot-pastilles mb-5 flex flex-wrap items-center gap-2"><StadeChip id={lot.stade} /><CouleurChip id={lot.couleur} /><QChip id={lot.qualif} />{lot.remiseCercle ? <Chip tone="info" title="Vin de flacons vidés et remis en cuve" data-lot-remise-cercle="">remise en cercle</Chip> : null}<EChip info={echelleInfo(comp)} />{lotAppellations(db, R, id).filter((x) => x.appId).map((x) => <Chip key={`${x.appId}|${x.niveau}`} tone="info" title="Appellation et niveau d’après les parcelles du lot" data-lot-appellation={x.appId}><span translate="no">{[x.label, x.niveauLabel].filter(Boolean).join(' · ')}</span>{x.part < 0.999 ? ` ${fmt(x.part * 100, 0)} %` : ''}</Chip>)}<LotReplisChips lotId={id} />{/* 0.176.0-alpha.1 */}{lot.fractionId ? <Chip tone="info">{fracLabel(db, lot.fractionId)}</Chip> : null}<Chip title="Nature du lot">{LOT_TYPES[lot.type]}</Chip>{tir ? <Chip tone="info">{fmt(tir.nb)} flacons sur lattes{tir.deg ? ` · ${fmt(tir.deg)} dégorgées` : ''}</Chip> : null}{(R.opsByLot[id] || []).some((oid) => (R.warn[oid] || []).length) ? <Chip tone="warn">⚠ opérations à vérifier</Chip> : null}</div>
 
 
       <CodesLot kind="lot" x={db.lots.find((y) => y.id === id) || lot} />
+      <RpLotNotice id={id} />{/* 0.177.0-alpha.1 : réserve de propriété */}
       <ConformiteBloc lotId={id} modifiable />
       <CdcAlertesLot lotId={id} />
       {lot.type === 'cuvee_tirage' ? <EffTirageLotNotice lotId={id} /> : null}{/* 0.58.0-alpha.2 : date de tirage au plus tôt */}
@@ -282,9 +284,12 @@ function FiniSheet({ id, onClose }) {
       <div className="mb-4 flex flex-wrap gap-2"><StadeChip id={f.stade || (mise ? (R.lots[f.sourceLotId] || {}).stade || stadeRole(db, 'mise') : stadeRole(db, 'degorgement'))} /><CouleurChip id={f.couleur || (R.lots[f.sourceLotId] || {}).couleur} /><QChip id={f.qualif} /><Chip tone="info">{fmt(f.nb)} bouteilles</Chip>{f.dosageGL != null ? <Chip>Dosage {fmt(f.dosageGL, 1)} g/L</Chip> : null}</div>
       {mise ? <dl className="kv mb-5" data-fini-mise=""><dt>Lot de mise</dt><dd><LotLink id={f.sourceLotId} /> — {(R.lots[f.sourceLotId] || {}).designation}</dd><dt>Date de la mise</dt><dd>{fmtDate(f.date)}</dd>{f.ddm ? <><dt>DDM</dt><dd>{fmtDate(f.ddm)}</dd></> : null}{miseIsobaro(op) ? <><dt>Mise isobarométrique</dt><dd data-fini-isobaro="">{`${fmt(miseIsobaro(op).pression, 1)} bar`}{hasNum(miseIsobaro(op).dosageGL) ? <span>{` · ${fmt(miseIsobaro(op).dosageGL, 1)} g/L`}{effDosageMention(miseIsobaro(op).dosageGL) ? <span>{' · '}<span translate="no">{effDosageMention(miseIsobaro(op).dosageGL).label}</span></span> : null}</span> : null}</dd></> : null}{bo.type ? <><dt>Bouchage</dt><dd>{[(MISE_BOUCHAGES.find((x) => x.id === bo.type) || {}).label, (MISE_CAPSULES.find((x) => x.id === bo.capsule && x.id) || {}).label].filter(Boolean).join(' · ')}</dd></> : null}{operateursValides(db, op.operateurs).length ? <><dt>Mis en flacons par</dt><dd><OperateursChips ids={op.operateurs} /></dd></> : null}</dl> : <dl className="kv mb-5"><dt>Lot de tirage d’origine</dt><dd><LotLink id={f.sourceLotId} /> — {(R.lots[f.sourceLotId] || {}).designation}</dd><dt>Date du dégorgement</dt><dd>{fmtDate(f.date)}</dd>{operateursValides(db, op.operateurs).length ? <><dt>Dégorgé par</dt><dd><OperateursChips ids={op.operateurs} /></dd></> : null}</dl>}
       {mise ? null : <EffFiniBloc fini={f} />}{/* 0.54.0-alpha.2 */}
+      <RpLotNotice kind="fini" id={f.id} />{/* 0.177.0-alpha.1 : réserve de propriété */}
       <CodesLot kind="fini" x={f} />
       {apports.length ? <Sec title="Transvasages versés dans ce lot" className="mb-5"><div data-fini-apports={apports.length}><Tbl rows={apports} cols={[{ h: 'Date', r: (o) => <span className="num">{fmtDate(o.date)}</span> }, { h: 'Flacons ajoutés', r: (o) => <span translate="no">{transvasageFlaconsTexte(transvasageFormats(o))}</span> }, { h: 'Flacons vidés', cls: 'r', r: (o) => <span className="num">{fmt(o.nb)}</span> }, { h: 'Opérateur(s)', r: (o) => <OperateursChips ids={o.operateurs} /> }]} /></div></Sec> : null}
+      <FlaconsRangTexte s={{ type: 'fini', id: f.id }} />
       <HabillagesDuFini fini={f} />
+      <ConsoDuLot cible={{ type: 'fini', id: f.id }} />
       <DegFiniBloc finiId={f.id} />{/* 0.126.0-alpha.1 : dégustations du vin, de la cuve au flacon */}
       {mise ? null : <Sec title="Liqueur d’expédition" className="mb-5"><Tbl rows={preps} empty="Aucune liqueur d’expédition enregistrée." cols={[{ h: 'Préparation', r: (p) => <b>{p.code}</b> }, { h: 'Type', r: (p) => PREP_TYPES[p.ptype] }, { h: 'Revendication', r: (p) => <QChip id={p.qualif} /> }, { h: 'Volume utilisé', cls: 'r', r: (p) => <span className="num">{fmtL(p.use)}</span> }]} />
         {preps.map((p) => { const pa = R.apps.filter((a) => a.prepId === p.id && a.produitId); return pa.length ? <div key={p.id} className="mt-2"><div className="lbl">Ingrédients de {p.code}</div><Tbl rows={pa} cols={[{ h: 'Produit', r: (a) => prodOf(db, a.produitId).nom }, { h: 'Quantité', cls: 'r', r: (a) => <span className="num">{fmt(a.qty, 2)} {a.unite}</span> }, { h: 'N° lot fournisseur', r: (a) => <b className="num">{a.numLot || '—'}</b> }]} /></div> : null; })}

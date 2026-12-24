@@ -49,7 +49,7 @@ function caisseRefSave(db, s, id, uid, maintenant) {
   return okr({ id: r.id });
 }
 function caisseRefUsage(db, id) {
-  const ops = (db.ops || []).filter((o) => o && ((o.rangement && o.rangement.refId === id) || o.deRef === id || (Array.isArray(o.flacons) && o.flacons.some((x) => x && x.rangement && x.rangement.refId === id)) || (o.inventaire && o.inventaire.rang && o.inventaire.rang.ref === id))).length; const mouvements = caisseMouvs(db).filter((m) => m.refId === id).length; // 0.148.0-alpha.1 : rangement d'origine, lignes de réception, inventaire
+  const ops = (db.ops || []).filter((o) => o && ((o.rangement && o.rangement.refId === id) || o.deRef === id || (Array.isArray(o.flacons) && o.flacons.some((x) => x && x.rangement && x.rangement.refId === id)) || (o.inventaire && o.inventaire.rang && o.inventaire.rang.ref === id) || (o.remise && remiseSources(o).some((x) => x.deRef === id)))).length; const mouvements = caisseMouvs(db).filter((m) => m.refId === id).length; // 0.148.0-alpha.1 : rangement d'origine, lignes de réception, inventaire
   return { ops, mouvements, total: ops + mouvements };
 }
 function caisseRefMasquer(db, id, masque) { const r = caisseRefDe(db, id); if (!r) return fail('Référence introuvable.'); db.caissesRefs = db.caissesRefs.map((x) => (x && x.id === id ? { ...x, masque: !!masque } : x)); return okr({ masque: !!masque }); }
@@ -68,6 +68,8 @@ function btRangementNorm(db, r, o) {
   let type = r.type || ''; const refId = r.refId || '';
   if (refId) { const ref = caisseRefDe(db, refId); if (!ref) return { msg: 'Référence de caisse introuvable.', champ: 'rangement.refId' }; type = ref.type; }
   if (!CAISSE_TYPES.some((x) => x.id === type)) return { msg: 'Choisissez le type de caisse.', champ: 'rangement.type' };
+  // 0.175.0-alpha.1 : flacons de plusieurs formats — caisses et contenance format par format (O.format connu : un seul format, comme avant)
+  if (Array.isArray(r.formats) && !O.format) { const F = btRangFormatsNorm(db, r.formats, refId); if (F.msg) return F; if (F.formats.length) return { rangement: { mode: 'caisse', type, ...(refId ? { refId } : {}), nbCaisses: sum(F.formats, (x) => x.nbCaisses), par: Math.max(...F.formats.map((x) => x.par)), formats: F.formats } }; }
   const n = caisseEntier(r.nbCaisses); if (!(n >= 1 && n <= CAISSES_NB_MAX)) return { msg: 'Indiquez le nombre de caisses (nombre entier).', champ: 'rangement.nbCaisses' };
   let par = caisseEntier(r.par); if ((par === null || par === undefined) && refId && O.format) par = caisseContenance(db, refId, O.format);
   if (!(par >= 1 && par <= CAISSE_PAR_MAX)) return { msg: 'Indiquez le nombre de flacons par caisse (nombre entier).', champ: 'rangement.par' };
@@ -76,12 +78,12 @@ function btRangementNorm(db, r, o) {
   return { rangement: { mode: 'caisse', type, ...(refId ? { refId } : {}), nbCaisses: n, par, ...(der !== par ? { derniere: der } : {}) } };
 }
 // flacons rangés par les caisses d'une opération : (caisses − 1) × flacons par caisse + flacons de la dernière
-const btRangementFlacons = (r) => (r && r.mode === 'caisse' && r.nbCaisses > 0 && r.par > 0 ? (r.nbCaisses - 1) * r.par + (r.derniere || r.par) : null);
+const btRangementFlacons = (r) => (btRangFormats(r).length ? sum(btRangFormats(r), btCaissesFlacons) : r && r.mode === 'caisse' && r.nbCaisses > 0 && r.par > 0 ? (r.nbCaisses - 1) * r.par + (r.derniere || r.par) : null);
 const btRangementDe = (op) => (op && op.rangement && typeof op.rangement === 'object' && BT_RANGEMENTS.some((x) => x.id === op.rangement.mode) ? op.rangement : null);
 // rangement porté par les tas : null = inchangé ; {} = sur lattes ou en tas
 function btRangTas(r) {
   if (!r) return null; if (r.mode === 'vrac') return {}; if (r.mode === 'pupitre') return { cond: 'pupitre' };
-  if (r.mode === 'caisse') return { cond: 'caisse', caisse: r.type || 'autre', ref: r.refId || '', par: num(r.par) || 1 };
+  if (r.mode === 'caisse') return { cond: 'caisse', caisse: r.type || 'autre', ref: r.refId || '', par: num(r.par) || 1, ...(btRangFormats(r).length ? { parF: Object.fromEntries(btRangFormats(r).map((x) => [x.format, num(x.par)])) } : {}) };
   return null;
 }
 const btRangCle = (c) => `${(c && c.cond) || ''}|${(c && c.caisse) || ''}|${(c && c.ref) || ''}|${(c && c.cond === 'caisse' && num(c.par)) || 0}`;
@@ -90,6 +92,7 @@ const btTasCaisses = (c) => (c && c.cond === 'caisse' && num(c.par) > 0 ? Math.c
 function btRangementTexte(db, r) {
   if (!r) return ''; if (r.mode !== 'caisse') return btRangementNom(r.mode);
   const ref = r.refId ? caisseRefDe(db, r.refId) : null; const nom = ref ? ref.nom : caisseTypeNom(r.type);
+  if (btRangFormats(r).length) return `${fmt(r.nbCaisses)} × ${nom} · ${btRangFormats(r).map((x) => `${btFormatNom(x.format)} ${fmt(x.nbCaisses)} × ${fmt(x.par)}${x.derniere ? ` (dernière : ${fmt(x.derniere)})` : ''}`).join(', ')} = ${fmt(btRangementFlacons(r))} flacons`;
   return `${fmt(r.nbCaisses)} × ${nom} · ${fmt(r.par)} flacons par caisse${r.derniere ? ` (dernière : ${fmt(r.derniere)})` : ''} = ${fmt(btRangementFlacons(r))} flacons`;
 }
 // texte du rangement d'un tas : '' (sur lattes), « sur pupitre », « 12 caisses de remuage »
@@ -103,11 +106,12 @@ function btParRangement(db, t) {
   return Object.values(m).sort((a, b) => (a.cond < b.cond ? -1 : a.cond > b.cond ? 1 : 0) || frCompareNum(a.caisse + a.ref, b.caisse + b.ref));
 }
 // contrôle du rangement d'une étape ou d'un tirage : nombre de flacons concernés → { msg, champ } | null
-function btRangementControle(db, r, nbConcernes, catId) {
+function btRangementControle(db, r, nbConcernes, catId, formats) {
   const def = catId ? opDef(db, catId) || {} : {}; const id = def.id || catId || '';
   if (id === 'mise_caisse' && !(r && r.mode === 'caisse')) return { msg: 'Indiquez les caisses : type, nombre de caisses et flacons par caisse.', champ: 'rangement' };
   if (id === 'mise_pupitre' && !(r && r.mode === 'pupitre')) return { msg: 'Une mise sur pupitre range les flacons sur pupitre.', champ: 'rangement' };
-  if (r && r.mode === 'caisse' && hasNum(nbConcernes) && num(nbConcernes) > 0) { const f = btRangementFlacons(r); if (f !== num(nbConcernes)) return { msg: `Les caisses contiennent ${fmt(f)} flacons pour ${fmt(nbConcernes)} flacons concernés.`, champ: 'rangement.nbCaisses' }; }
+  if (btRangFormats(r).length && Array.isArray(formats)) return btRangFormatsControle(r, (x) => sum(formats.filter((y) => y && y.format === x), (y) => num(y.nb)), true); // 0.175.0-alpha.1 : tirage — un format sans caisses reste sur lattes
+  if (r && r.mode === 'caisse' && hasNum(nbConcernes) && num(nbConcernes) > 0) { const f = btRangementFlacons(r); if (f !== num(nbConcernes)) return { msg: `Les caisses contiennent ${fmt(f)} flacons pour ${fmt(nbConcernes)} flacons concernés.`, champ: btRangFormats(r).length ? 'rangement.formats' : 'rangement.nbCaisses' }; }
   return null;
 }
 
@@ -168,4 +172,4 @@ function caveRangements(db, R) {
   return out;
 }
 // rangement d'une opération → état du formulaire (textes) ; absent = « Inchangé »
-const btRangementVersForm = (r) => (r && r.mode ? { mode: r.mode, type: r.type || '', refId: r.refId || '', nbCaisses: hasNum(r.nbCaisses) ? String(r.nbCaisses) : '', par: hasNum(r.par) ? String(r.par) : '', derniere: hasNum(r.derniere) ? String(r.derniere) : '' } : { mode: '' });
+const btRangementVersForm = (r) => (r && r.mode ? { mode: r.mode, type: r.type || '', refId: r.refId || '', nbCaisses: hasNum(r.nbCaisses) ? String(r.nbCaisses) : '', par: hasNum(r.par) ? String(r.par) : '', derniere: hasNum(r.derniere) ? String(r.derniere) : '', ...(btRangFormats(r).length ? { nbCaisses: '', par: '', derniere: '', formats: btRangFormats(r).map((x) => ({ format: x.format, nbCaisses: String(x.nbCaisses), par: String(x.par), derniere: hasNum(x.derniere) ? String(x.derniere) : '' })) } : {}) } : { mode: '' });

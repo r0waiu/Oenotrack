@@ -31,16 +31,16 @@ async function bulletinLireFichier(file, { onEtape } = {}) {
 }
 // lecture complète d'un bulletin (0.37.0-alpha.1, commune à l'onglet Analyses et à l'entrée de moûts) : script, puis l'IA si elle est configurée
 // → { res, ocr, ia } ; candidats : lots et contenants à reconnaître (aucun pour les moûts reçus, rapprochés par leur n° de lot)
-async function bulletinLireAnalyser(db, R, f, { onEtape, candidats } = {}) {
+async function bulletinLireAnalyser(db, R, f, { onEtape, candidats, actif } = {}) { // actif : assistant choisi pour cette fois (0.184)
   const et = (t) => { if (onEtape) onEtape(t); };
   const L = await bulletinLireFichier(f, { onEtape: et }); const cands = candidats || bulletinCandidats(db, R);
-  let res = bulletinAnalyser(db, R, L.lignes, { candidats: cands }); let ia = null; const c = iaPour('bulletins');
+  let res = bulletinAnalyser(db, R, L.lignes, { candidats: cands }); let ia = null; const c = actif || iaPour('bulletins');
   if (c.pret && iaUsagePermis('bulletins', db) && L.texte.trim()) { // 0.67.0-alpha.2 : par le socle des usages (interrupteur, journal)
     et(`${c.nom} complète la lecture…`);
-    try { const p = iaPromptBulletin(db, L.texte, L.ocr); const r = await iaUsage('bulletins', p, { db, actif: c }); const o = iaJson(r.texte); const x = iaLireBulletin(db, o); if (x) { res = bulletinFusion(db, R, res, x, cands); ia = { ok: true, n: x.echantillons.length }; } else ia = { ok: false, msg: 'réponse illisible' }; }
-    catch (e) { ia = { ok: false, msg: (e && e.message) || 'échec' }; }
+    try { const p = iaPromptBulletin(db, L.texte, L.ocr); const r = await iaUsage('bulletins', p, { db, actif: c }); const o = iaJson(r.texte); const x = iaLireBulletin(db, o); if (x) { res = bulletinFusion(db, R, res, x, cands); ia = { ok: true, n: x.echantillons.length, nom: c.nom }; } else ia = { ok: false, msg: 'réponse illisible', nom: c.nom }; }
+    catch (e) { ia = { ok: false, msg: (e && e.message) || 'échec', nom: c.nom }; }
   }
-  return { res, ocr: L.ocr, ia, lignes: L.tableur ? L.lignes : null }; // 0.108.0-alpha.1 : lignes d'un tableur gardées en mémoire (colonnes à indiquer)
+  return { res, ocr: L.ocr, ia, lignes: L.tableur ? L.lignes : null, commandes: echCommandesCitees(db, L.texte) /* 0.178.0-alpha.1 */ }; // 0.108.0-alpha.1 : lignes d'un tableur gardées en mémoire (colonnes à indiquer)
 }
 /* ---------- 0.49.0-alpha.1 (IA18) : commentaire d'un bulletin d'analyses par l'IA (usage « bulletinCommentaire », niveau 2) ----------
    Envoyé : les résultats (nom, valeur, unité), le stade, la couleur, le type de vin et la revendication du lot, le plafond de SO₂ total et
@@ -102,26 +102,33 @@ function BulletinsImport() {
     <div className="mb-4" data-bulletins="">
       <ZoneDepot onFiles={lire} accept={BULLETIN_ACCEPT} garde="bulletin" icon="🧪" kind="primary" busy={!!busy} disabled={camp.figee} label="Importer des bulletins d’analyses" sub={busy || 'PDF, scan, photo, tableur ou CSV du laboratoire : lus et rattachés aux lots automatiquement, à vérifier avant d’enregistrer'} inputLabel="Bulletins d’analyses à importer" />
       {camp.figee ? null : <LectureIaChoix usage="bulletins" />}
-      {lus ? <BulletinRevue key={tour} lus={lus} onClose={() => setLus(null)} onRelire={(fi, res) => { setLus((L) => L.map((x, i) => (i === fi ? { ...x, res } : x))); setTour((t) => t + 1); }} /> : null}
+      {lus ? <BulletinRevue key={tour} lus={lus} onClose={() => setLus(null)} onRelu={(fi, x) => setLus((L) => L.map((y, i) => (i === fi ? { ...y, ...x } : y)))} onRelire={(fi, res) => { setLus((L) => L.map((x, i) => (i === fi ? { ...x, res } : x))); setTour((t) => t + 1); }} /> : null}
     </div>
   );
 }
 
-function BulletinRevue({ lus, onClose, onRelire }) {
+function BulletinRevue({ lus, onClose, onRelire, onRelu }) {
   const { db, R, act, toast, uid } = useApp(); const [colonnes, setColonnes] = useState(null);
   // 0.108.0-alpha.1 : libellés du laboratoire non reconnus — choix par libellé (« » rien, ECH_IGNORER, id d'un paramètre, « + » créer), retenus si coché
   const [corr, setCorr] = useState({}); const [retenir, setRetenir] = useState(true);
   const inconnusDe = (fi) => { const M = new Map(); ((lus[fi].res || {}).echantillons || []).forEach((e) => (e.inconnus || []).forEach((u) => { if (!M.has(u.cle)) M.set(u.cle, { ...u, n: 0 }); M.get(u.cle).n += 1; })); return [...M.values()]; };
   const getRd = useCallback((d) => getR(db, isoOK(d) ? d : undefined), [db]);
   const par = (id) => (db.analysesParams || []).find((p) => p.id === id) || { nom: id, unite: '', dec: 2 };
-  const [rows, setRows] = useState(() => lus.flatMap((x, fi) => (x.res ? x.res.echantillons.map((e, ei) => {
+  const lignesDe = (x, fi) => echLignesDates(db, (x.res ? x.res.echantillons.map((e, ei) => {
     const r = bulletinRattacher(db, getRd, e, x.res.date); const ids = Object.keys(e.valeurs);
     const ech = r.echantillonId ? echDe(db, r.echantillonId) : null;
     const deja = bulletinDejaImporte(db, { numero: e.numero, lotId: r.lotId, prepId: r.prepId, ...(essaiCible(r) || {}), date: r.date, valeurs: Object.fromEntries(ids.map((k) => [k, e.valeurs[k].v])) });
-    return { k: `${fi}-${ei}`, fi, ref: e.ref, numero: e.numero || '', ia: e.src === 'ia', on: !!(r.lotId || r.prepId || essaiCible(r)) && !deja, date: r.date, lotId: r.lotId, prepId: r.prepId || '', essai: essaiCible(r) /* 0.121.0-alpha.1 : essai d'assemblage ou de dosage */, echantillonId: r.echantillonId || '', echCode: ech ? ech.code : '', deja, contenantId: r.contenantId, doute: r.doute, modeleId: bulletinModele(db, ids), inconnus: e.inconnus || [],
+    return { k: `${fi}-${ei}`, fi, commandes: x.commandes || [], ref: e.ref, numero: e.numero || '', ia: e.src === 'ia', on: !!(r.lotId || r.prepId || essaiCible(r)) && !deja, date: r.date, lotId: r.lotId, prepId: r.prepId || '', essai: essaiCible(r) /* 0.121.0-alpha.1 : essai d'assemblage ou de dosage */, echantillonId: r.echantillonId || '', echCode: ech ? ech.code : '', deja, contenantId: r.contenantId, doute: r.doute, dateLue: e.date || x.res.date || '' /* 0.174.0-alpha.1 : rapprochement par la date */, modeleId: bulletinModele(db, ids), inconnus: e.inconnus || [],
       vals: Object.fromEntries(ids.map((k) => [k, { v: bulValTexte(e.valeurs[k].v, par(k).dec), op: e.valeurs[k].op || '', on: true, src: e.valeurs[k].src, ia: e.valeurs[k].ia, label: e.valeurs[k].label }])),
       nouveaux: Object.fromEntries(Object.values(e.nouveaux).map((n) => [n.cle, { ...n, v: bulValTexte(n.v, n.dec), on: true }])), lues: (e.notes || []).slice(0, 12) }; // 0.58.0-alpha.2 : « nd », « traces »
-  }) : [])));
+  }) : []));
+  const [rows, setRows] = useState(() => lus.flatMap((x, fi) => lignesDe(x, fi))); const [relit, setRelit] = useState(null);
+  // 0.184.0-alpha.1 : bulletin redemandé à un autre assistant ; seules ses lignes sont refaites, une réponse en échec ne change rien
+  const relire = async (fi, A) => {
+    setRelit(fi); try { const x = await bulletinLireAnalyser(db, R, lus[fi].file, { candidats: bulletinCandidats(db, R), actif: A });
+      if (x.ia && !x.ia.ok) toast(`Assistant IA : ${x.ia.msg}`, 'bad'); else { onRelu(fi, x); setRows((L) => [...L.filter((r) => r.fi !== fi), ...lignesDe(x, fi)]); toast('Bulletin relu : vérifiez de nouveau ses valeurs.'); }
+    } catch (e) { toast(lectureEchec(lus[fi].file, e), 'bad'); } setRelit(null);
+  };
   const maj = (k, patch) => setRows((L) => L.map((r) => (r.k === k ? { ...r, ...(typeof patch === 'function' ? patch(r) : patch) } : r)));
   const choisis = rows.filter((r) => r.on && (r.lotId || r.prepId || r.essai) && (Object.values(r.vals).some((v) => v.on && hasNum(v.v)) || Object.values(r.nouveaux).some((n) => n.on && hasNum(n.v)) || r.inconnus.some((u) => corr[u.cle] && corr[u.cle] !== ECH_IGNORER)));
   const lots = Object.values(R.lots).sort((a, b) => frCompareNum(a.code, b.code));
@@ -158,7 +165,7 @@ function BulletinRevue({ lus, onClose, onRelire }) {
         {lus.map((x, fi) => (
           <div key={fi} className="space-y-3">
             <div className="flex flex-wrap items-center gap-2"><b className="break-all">📄 {x.file.name}</b>{x.res && x.res.labo ? <Chip>{x.res.labo}</Chip> : null}{x.res && x.res.numero ? <Chip>{`n° ${x.res.numero}`}</Chip> : null}{x.res && x.res.echantillons.length > 1 ? <Chip tone="info">{`${x.res.echantillons.length} échantillons`}</Chip> : null}{x.ocr ? <Chip tone="info" title="Texte reconnu sur un scan ou une photo : vérifiez les chiffres">reconnaissance de caractères</Chip> : null}
-              {x.ia ? (x.ia.ok ? <Chip tone="ok">🤖 lecture complétée par l’IA</Chip> : <Chip tone="warn" title={x.ia.msg}>🤖 IA indisponible</Chip>) : null}</div>
+              {x.ia ? (x.ia.ok ? <Chip tone="ok">🤖 lecture complétée par l’IA</Chip> : <Chip tone="warn" title={x.ia.msg}>🤖 IA indisponible</Chip>) : null}{x.ia ? relit === fi ? <span className="text-sm text-ink2" role="status"><Sablier />Lecture…</span> : <IaRelire usage="bulletins" fait={x.ia.nom} nom={x.file.name} disabled={relit != null} onRelire={(A) => relire(fi, A)} /> : null}</div>
             {x.erreur ? <Notice tone="bad">{x.erreur}</Notice> : !rows.some((r) => r.fi === fi) ? <Notice tone="warn"><div>Aucun résultat reconnu dans ce bulletin.</div>{iaPour('bulletins').pret ? null : <div>Configurez l’assistant IA (Paramètres › 🤖 Assistant IA) pour compléter la lecture.</div>}</Notice> : null}
             {x.lignes ? <div className="flex flex-wrap items-center gap-2 text-sm">{x.res && x.res.formatNom ? <Chip tone="ok" data-bulletin-format={x.res.formatNom}><span translate="no">{`format retenu : ${x.res.formatNom}`}</span></Chip> : null}<Btn size="sm" onClick={() => setColonnes(fi)} data-bulletin-colonnes={fi}>Indiquer les colonnes…</Btn></div> : null}
             {inconnusDe(fi).length ? <div className="card space-y-2 p-3" data-bulletin-inconnus={inconnusDe(fi).length}><b className="text-sm">Paramètres non reconnus</b>
@@ -168,8 +175,9 @@ function BulletinRevue({ lus, onClose, onRelire }) {
               <Check checked={retenir} onChange={setRetenir} label="Retenir ces choix pour les prochains fichiers du laboratoire" /></div> : null}
             {rows.filter((r) => r.fi === fi).map((r) => (
               <div key={r.k} className={cx('card space-y-2 p-3', !r.on && 'estompe')} data-bulletin-ech={r.ref}>
-                <div className="flex flex-wrap items-center gap-2"><Check checked={r.on} onChange={(v) => maj(r.k, { on: v })} label={<b>{r.ref}</b>} />{r.numero && r.numero !== r.ref ? <Chip title="N° d’échantillon du laboratoire"><span translate="no">{`n° ${r.numero}`}</span></Chip> : null}{r.ia ? <Chip tone="info">🤖 trouvé par l’IA</Chip> : null}{r.doute ? <Chip tone="warn">{r.doute}</Chip> : null}{r.echCode ? <Chip tone="ok" title="Échantillon codé retrouvé : cuve et date du prélèvement reprises" data-bulletin-echantillon={r.echCode}><span translate="no">{`échantillon ${r.echCode}`}</span></Chip> : null}{r.deja ? <Chip tone="warn" title="Une analyse identique est déjà enregistrée : décochée, elle ne sera pas remplacée" data-bulletin-deja={r.deja.raison}>{`déjà importée (${fmtDate(r.deja.date)})`}</Chip> : null}
+                <div className="flex flex-wrap items-center gap-2"><Check checked={r.on} onChange={(v) => maj(r.k, { on: v })} label={<b>{r.ref}</b>} />{r.numero && r.numero !== r.ref ? <Chip title="N° d’échantillon du laboratoire"><span translate="no">{`n° ${r.numero}`}</span></Chip> : null}{r.ia ? <Chip tone="info">🤖 trouvé par l’IA</Chip> : null}{r.doute ? <Chip tone="warn">{r.doute}</Chip> : null}{r.echCode ? <Chip tone="ok" title="Échantillon codé retrouvé : cuve et date du prélèvement reprises" data-bulletin-echantillon={r.echCode}><span translate="no">{`échantillon ${r.echCode}`}</span></Chip> : null}{r.echDate ? <EchParDate r={r} rows={rows} setRows={setRows} /> : null}{r.deja ? <Chip tone="warn" title="Une analyse identique est déjà enregistrée : décochée, elle ne sera pas remplacée" data-bulletin-deja={r.deja.raison}>{`déjà importée (${fmtDate(r.deja.date)})`}</Chip> : null}
                   <span className="ml-auto"><BulletinCommentaireBouton lotId={r.lotId} date={r.date} valeurs={Object.fromEntries(Object.keys(r.vals).filter((k) => r.vals[k].on && hasNum(r.vals[k].v)).map((k) => [k, num(r.vals[k].v)]))} nouveaux={Object.values(r.nouveaux).filter((n) => n.on && hasNum(n.v)).map((n) => ({ nom: n.nom, v: num(n.v), unite: n.unite }))} /></span></div>
+                {(r.echProposes || []).length && !r.echantillonId ? <EchPropositions r={r} rows={rows} setRows={setRows} /> : null}
                 <G n={4}><Field label="Date du prélèvement"><DI value={r.date} onChange={(v) => maj(r.k, { date: v })} /></Field>
                   <Field label="Lot analysé"><SI value={r.essai ? essaiCibleVal(r.essai) : r.prepId ? `p:${r.prepId}` : r.lotId} onChange={(v) => maj(r.k, (o) => { const es = essaiCibleDeVal(v); if (es) return { essai: es, prepId: '', lotId: '', contenantId: '', on: true, doute: '' }; if (String(v).startsWith('p:')) return { prepId: v.slice(2), lotId: '', contenantId: '', on: true, doute: '', essai: null }; const Rd = getRd(o.date); const cs = uniq(Object.values(Rd.portions).filter((p) => p.lotId === v && p.vol > 0.0001).map((p) => p.contenantId)); return { lotId: v, prepId: '', essai: null, on: !!v, doute: '', contenantId: cs.length === 1 ? cs[0] : o.contenantId }; })} placeholder="Lot ou préparation…" options={lotOpts} aria-label={`Lot de ${r.ref}`} /></Field>
                   <Field label="Contenant prélevé"><SI value={r.contenantId} onChange={(v) => maj(r.k, { contenantId: v })} placeholder="Contenant (facultatif)" options={contOptions(db, true)} aria-label={`Contenant de ${r.ref}`} /></Field>

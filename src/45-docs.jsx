@@ -12,7 +12,9 @@ const DOC_CATS = {
   chantierMise: [['ordre', 'Ordre de fabrication'], ['nettoyage', 'Attestation de nettoyage et de désinfection'], ['chantier', 'Fiche de chantier signée'], ['bon', 'Bon d’intervention'], ['controle', 'Fiche de contrôle'], ['photo', 'Photo'], ['autre', 'Autre document']], // chantiers de tirage (0.42.0-alpha.2) // 0.50.0-alpha.2 : chantiers de mise en bouteille
   equipement: MATERIEL_DOC_CATS, // équipements (0.28.0-alpha.1) ; 0.72.0-alpha.1 : fiche technique, alimentarité, conformité, rapport de contrôle (31b)
   contenant: MATERIEL_DOC_CATS, // 0.72.0-alpha.1 : cuves, fûts, foudres…
+  receptionHygiene: [['bon', 'Bon de livraison'], ['facture', 'Facture'], ['photo', 'Photo'], ['autre', 'Autre document']], // 0.182.0-alpha.1
   fournisseurDoc: [['certificat', 'Certificat ou attestation'], ['autre', 'Autre document']], // 0.147.0-alpha.1 : documents des fournisseurs
+  titre: [['gamma2', 'Document rendu par Gamma 2'], ['cmr', 'Lettre de voiture (CMR)'], ['bon', 'Bon de livraison ou facture'], ['photo', 'Photo'], ['autre', 'Autre document']], // 0.186.0-alpha.1 : pièces jointes d'un titre de mouvement
 };
 const docCatLabel = (kind, id) => ((DOC_CATS[kind] || DOC_CATS.op).find((c) => c[0] === id) || [id, id === 'autre' ? 'Autre document' : id])[1];
 const fmtSize = (n) => (n >= 1073741824 ? `${fmt(n / 1073741824, 1)} Go` : n >= 1048576 ? `${fmt(n / 1048576, 1)} Mo` : `${fmt(Math.max(1, n / 1024))} Ko`); // 0.87.0-alpha.1 : Go (espace du navigateur)
@@ -99,13 +101,13 @@ const blobToBytes = async (b) => new Uint8Array(await b.arrayBuffer());
 // Ajout de fichiers : contenu → IndexedDB, puis métadonnées → base (sauvegardées avec le reste)
 function useDocActions() {
   const { act, toast, confirm } = useApp();
-  const add = async (files, cible, cat, extra) => { // extra (0.34.0-alpha.1) : { partId } — partenaire d'une entrée de moûts
-    let n = 0;
-    for (const file of Array.from(files || [])) {
+  const add = async (files, cible, cat, extra, noms) => { // extra (0.34.0-alpha.1) : { partId } — partenaire d'une entrée de moûts ; noms (0.183.0-alpha.1) : nom choisi de chaque fichier
+    let n = 0; const F = Array.from(files || []);
+    for (const file of F) {
       if (file.size > DOC_MAX) { toast(`« ${file.name} » dépasse ${fmtSize(DOC_MAX)} : non joint.`, 'bad'); continue; }
       const id = newDocId();
       try { await docPut(id, file); } catch (e) { toast(await docErreurTexte(e, file.name), 'bad'); return n; } // 0.100.0-alpha.1 : cause exacte
-      const r = act((d) => docMetaAdd(d, { id, nom: gardeNomPropre(file.name), mime: file.type, taille: file.size, cat, cible, garde: gardeResume(GARDE_VERDICTS.get(file)), ...(extra || {}) }));
+      const r = act((d) => docMetaAdd(d, { id, nom: gardeNomPropre(file.name), titre: noms ? noms[F.indexOf(file)] : '', mime: file.type, taille: file.size, cat, cible, garde: gardeResume(GARDE_VERDICTS.get(file)), ...(extra || {}) }));
       if (r.ok) n += 1;
     }
     if (n) toast(n > 1 ? `${n} documents joints.` : 'Document joint.');
@@ -117,6 +119,7 @@ function useDocActions() {
   const remove = async (doc) => {
     if (!(await confirm({ title: 'Retirer ce document ?', body: `« ${docNom(doc)} » sera supprimé de ce navigateur.`, ok: 'Retirer', danger: true }))) return;
     try { await docDel(doc.id); } catch (e) { /* fichier déjà absent */ }
+    docsTexteOublier([doc.id]).catch(() => null); // 0.183.0-alpha.1
     act((d) => docMetaDel(d, doc.id), 'Document retiré.');
   };
   return { add, download, remove };
@@ -215,7 +218,8 @@ function DocsPanel({ cible, kind = 'op', locked, deposer: deposerPerso, aide, fi
   const { add, download, remove } = useDocActions();
   const cats = DOC_CATS[kind] || DOC_CATS.op; const [cat, setCat] = useState(catDefaut && cats.some((c) => c[0] === catDefaut) ? catDefaut : cats[0][0]); const [view, setView] = useState(null); const [busy, setBusy] = useState(false);
   const revisable = kind === 'produit' || kind === 'produitHygiene' || kind === 'produitMaintenance';
-  const deposer = async (fs) => { if (!fs.length) return; if (deposerPerso) { deposerPerso(fs); return; } setBusy(true); await add(fs, cible, cat, extra); setBusy(false); };
+  const deposer = async (fs) => { if (!fs.length) return; if (deposerPerso) { deposerPerso(fs); return; } N.deposer(fs); };
+  const N = useDocsNommer(async (fs, noms) => { setBusy(true); await add(fs, cible, cat, extra, noms); setBusy(false); }); // 0.183.0-alpha.1
   const dep = useDepot(deposer, { disabled: locked || busy }); // tout le bloc accepte le dépôt (liste comprise)
   const ligne = (d, ancien) => (
     <li key={d.id} className={cx('flex flex-wrap items-center gap-2 px-3 py-2 text-sm', ancien && 'opacity-80')}>
@@ -223,7 +227,7 @@ function DocsPanel({ cible, kind = 'op', locked, deposer: deposerPerso, aide, fi
       <button type="button" className="linkish min-w-0 truncate" style={{ maxWidth: '100%' }} onClick={() => setView(d)} title="Ouvrir"><DocNomAffiche d={d} origine={false} /></button>{docRenomme(d) ? <span className="text-xs text-ink2" data-doc-fichier-origine={d.id}><span>fichier :</span>{' '}<span translate="no">{d.nom}</span></span> : null}
       <Chip>{docCatLabel(kind, d.cat)}</Chip><GardeChip d={d} /><DocEnLigne d={d} />{revisable && ['fds', 'ft'].includes(d.cat) ? <DocRevision d={d} editable={!locked && !ancien} avertir={kind === 'produit'} /> : d.revision ? <DocRevision d={d} /> : null}
       <span className="text-xs text-ink2">{fmtSize(d.taille)} · {ancien ? `archivé le ${fmtDate(d.archive)}` : fmtDate(d.date)}</span>
-      <span className="ml-auto flex flex-wrap items-center gap-1"><DocEpingle d={d} /><DocRenommerBtn d={d} locked={locked} />{ancien && !locked ? <Btn size="sm" onClick={() => act((x) => ficheDocArchiver(x, d.id, false), 'Version rétablie : elle est de nouveau en vigueur.')} title="Remettre cette version en vigueur">Rétablir</Btn> : null}{!ancien && revisable && !locked && ['fds', 'ft'].includes(d.cat) ? <Btn size="sm" kind="ghost" onClick={() => act((x) => ficheDocArchiver(x, d.id, true), 'Document archivé (versions précédentes).')} title="Ranger dans les versions précédentes">Archiver</Btn> : null}<Btn size="sm" onClick={() => download(d)} aria-label={`Télécharger ${d.nom}`}>⬇</Btn>{!locked ? <Btn size="sm" kind="danger" onClick={() => remove(d)} aria-label={`Retirer ${d.nom}`}>✕</Btn> : null}</span>
+      <span className="ml-auto flex flex-wrap items-center gap-1"><DocEpingle d={d} /><DocLiberer d={d} /><DocRenommerBtn d={d} locked={locked} />{ancien && !locked ? <Btn size="sm" onClick={() => act((x) => ficheDocArchiver(x, d.id, false), 'Version rétablie : elle est de nouveau en vigueur.')} title="Remettre cette version en vigueur">Rétablir</Btn> : null}{!ancien && revisable && !locked && ['fds', 'ft'].includes(d.cat) ? <Btn size="sm" kind="ghost" onClick={() => act((x) => ficheDocArchiver(x, d.id, true), 'Document archivé (versions précédentes).')} title="Ranger dans les versions précédentes">Archiver</Btn> : null}<Btn size="sm" onClick={() => download(d)} aria-label={`Télécharger ${d.nom}`}>⬇</Btn>{!locked ? <Btn size="sm" kind="danger" onClick={() => remove(d)} aria-label={`Retirer ${d.nom}`}>✕</Btn> : null}</span>
     </li>);
   return (
     <div className="space-y-2" {...dep.props} data-docs-panel="">
@@ -232,6 +236,7 @@ function DocsPanel({ cible, kind = 'op', locked, deposer: deposerPerso, aide, fi
       {!locked ? <div className="flex flex-wrap items-center gap-2">
         {deposerPerso ? null : <div style={{ minWidth: 220 }}><SI plain value={cat} onChange={setCat} options={cats.map(([v, l]) => ({ value: v, label: l }))} aria-label="Type de document" /></div>}
         <ZoneDepot onFiles={deposer} depot={dep} busy={busy} kind="primary" accept={DOC_ACCEPT} inputLabel={inputLabel} label={deposerPerso ? 'Déposer FT, FDS, certificats…' : 'Joindre des fichiers'} sub={deposerPerso ? 'lus pour reconnaître le type et la date de révision' : undefined} />
+        {deposerPerso ? null : N.bloc}
         <span className="help w-full">{aide || <>PDF, photos, documents… conservés dans ce navigateur (sauvegarde complète : Paramètres › 💾 Sauvegarde &amp; Drive).</>}</span>
       </div> : null}
       {view ? <DocViewer doc={view} onClose={() => setView(null)} locked={locked} /> : null}
@@ -243,29 +248,30 @@ function DocsPanel({ cible, kind = 'op', locked, deposer: deposerPerso, aide, fi
 function DocsAttente({ items: tous, onChange, kind = 'op', filtre, extra, inputLabel, catDefaut }) {
   const items = filtre ? tous.filter(filtre) : tous;
   const { toast } = useApp(); const cats = DOC_CATS[kind] || DOC_CATS.op; const [cat, setCat] = useState(catDefaut && cats.some((c) => c[0] === catDefaut) ? catDefaut : cats[0][0]); const [busy, setBusy] = useState(false);
-  const deposer = async (fs) => {
+  const N = useDocsNommer(async (fs, noms) => {
     if (!fs.length) return; setBusy(true); const plus = [];
     for (const file of fs) {
       if (file.size > DOC_MAX) { toast(`« ${file.name} » dépasse ${fmtSize(DOC_MAX)} : non joint.`, 'bad'); continue; }
       const id = newDocId();
       try { await docPut(id, file); } catch (er) { toast(await docErreurTexte(er, file.name), 'bad'); break; }
-      plus.push({ id, nom: gardeNomPropre(file.name), mime: file.type, taille: file.size, cat, date: todayISO(), garde: gardeResume(GARDE_VERDICTS.get(file)), ...(extra || {}) });
+      plus.push({ id, nom: gardeNomPropre(file.name), ...(noms && docTitreNet(noms[fs.indexOf(file)]) ? { titre: noms[fs.indexOf(file)] } : {}), mime: file.type, taille: file.size, cat, date: todayISO(), garde: gardeResume(GARDE_VERDICTS.get(file)), ...(extra || {}) });
     }
     setBusy(false); if (plus.length) onChange((L) => [...L, ...plus]);
-  };
+  }); const deposer = N.deposer; // 0.183.0-alpha.1 : nom choisi avant de joindre
   const dep = useDepot(deposer, { disabled: busy });
   const retirer = (x) => { docDel(x.id).catch(() => { /* déjà absent */ }); onChange((L) => L.filter((y) => y.id !== x.id)); };
   return (
     <div className="space-y-2" data-docs-attente="" {...dep.props}>
       {items.length ? <ul className="divide-y divide-[var(--line)] rounded-md border border-line">{items.map((d) => (
         <li key={d.id} className="flex flex-wrap items-center gap-2 px-3 py-2 text-sm">
-          <span aria-hidden="true">{docIcon(d.mime)}</span><span className="min-w-0 truncate" style={{ maxWidth: '100%' }}>{d.nom}</span>
+          <span aria-hidden="true">{docIcon(d.mime)}</span><span className="min-w-0 truncate" style={{ maxWidth: '100%' }} translate="no">{docNom(d)}</span>
           <Chip>{docCatLabel(kind, d.cat)}</Chip><span className="text-xs text-ink2">{fmtSize(d.taille)}</span>
           <span className="ml-auto"><Btn size="sm" kind="danger" onClick={() => retirer(d)} aria-label={`Retirer ${d.nom}`}>✕</Btn></span>
         </li>))}</ul> : null}
       <div className="flex flex-wrap items-center gap-2">
         <div style={{ minWidth: 220 }}><SI plain value={cat} onChange={setCat} options={cats.map(([v, l]) => ({ value: v, label: l }))} aria-label="Type de document" /></div>
         <ZoneDepot onFiles={deposer} depot={dep} busy={busy} accept={DOC_ACCEPT} inputLabel={inputLabel} label="Joindre des fichiers" />
+        {N.bloc}
       </div>
     </div>
   );

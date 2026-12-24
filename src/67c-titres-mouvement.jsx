@@ -2,8 +2,9 @@
    Registres › « 🚚 Titres de mouvement » : réglages de l'expéditeur, liste, formulaire, fiche avec ses contrôles, fichier à
    déposer soi-même dans Gamma 2 (« Intégration DTI+ »), dépôt noté avec le n° rendu par la douane. Lien dans les deux sens
    avec le journal : « Préparer le titre » depuis une sortie de cave, une entrée de moûts (enlèvement à la propriété) ou une
-   mise en carton ; « Enregistrer la sortie de cave » depuis un titre. Moteur : 16ye-titres-mouvement.js. Document
-   expérimental (`titresMouvement`) : rien n'est jamais envoyé à la douane par Œnotrack. */
+   mise en carton ; « Enregistrer la sortie de cave » depuis un titre. Moteur : 16ye-titres-mouvement.js.
+   0.186.0-alpha.1 : MVV de raisins depuis les pesées, pièces jointes, documents cités dans un DAE, prix d'un DSA, titre montré dans
+   l'opération (moteur : 16yea-titres-restes.js). Document expérimental (`titresMouvement`) : rien n'est jamais envoyé à la douane par Œnotrack. */
 
 const tmFr = (v) => (v === null || v === undefined || v === '' ? '' : String(v).replace('.', ','));
 const tmCleLigne = () => `k${Math.random().toString(36).slice(2, 9)}`;
@@ -17,6 +18,7 @@ function tmVersForm(db, t) {
     facture: { numero: '', date: '', ...(t.facture || {}) }, destinationType: t.destinationType || '1', garantie: t.garantie || S.garantie,
     transport: { mode: tr.mode || '3', duree: tmFr(tr.duree), uniteDuree: tr.uniteDuree || 'H', organisateur: tr.organisateur || '1', transporteur: { nom: '', tva: '', rue: '', numero: '', cp: '', ville: '', ...(tr.transporteur || {}) },
       unites: ((tr.unites || []).length ? tr.unites : [{ code: '2', immat: '', scelle: '' }]).map((u) => ({ cle: tmCleLigne(), ...u })) },
+    documents: (t.documents || []).map((d) => ({ cle: tmCleLigne(), description: d.description || '', reference: d.reference || '' })),
     articles: (t.articles || []).map(tmArticleForm), opIds: t.opIds || [], notes: t.notes || '', retenir: false, retenirTransp: false };
 }
 const tmOpt = (L) => L.map(([value, label]) => ({ value, label: `${value} — ${label}` }));
@@ -81,7 +83,7 @@ function TitreArticle({ type, a, i, maj, retirer, lect }) {
           <NI value={a.refracto} onChange={(v) => maj({ refracto: v })} disabled={lect} aria-label={`Richesse du moût, produit n° ${n}`} data-titre-refracto={i} /></span></Field> : null}
         {col('sucre') ? <Field label="Teneur en sucre" champ={k('sucre')}><NI value={a.sucre} onChange={(v) => maj({ sucre: v })} disabled={lect} aria-label={`Teneur en sucre, produit n° ${n}`} /></Field> : null}</G>
       {col('recipient') ? <Check checked={!!a.recipients} onChange={(v) => maj({ recipients: v })} label="En récipients de 60 litres au plus (sinon : en vrac)" disabled={lect} /> : null}
-      <G n={3}>{a.recipients && col('recipient') ? <><Field label="Nombre de récipients" champ={k('nbRecipients')}><NI value={a.nbRecipients} onChange={(v) => maj({ nbRecipients: v })} disabled={lect} aria-label={`Nombre de récipients, produit n° ${n}`} /></Field>
+      <G n={3}>{a.recipients && col('recipient') ? <><Field label="Nombre de récipients" champ={k('nbRecipients')}><NI entier value={a.nbRecipients} onChange={(v) => maj({ nbRecipients: v })} disabled={lect} aria-label={`Nombre de récipients, produit n° ${n}`} /></Field>
           <Field label="Contenance (L)" champ={k('contenance')}><NI value={a.contenance} onChange={(v) => maj({ contenance: v })} disabled={lect} aria-label={`Contenance, produit n° ${n}`} /></Field>
           <Field label="Poids brut (kg)" champ={k('poidsBrut')}><NI value={a.poidsBrut} onChange={(v) => maj({ poidsBrut: v })} disabled={lect} aria-label={`Poids brut, produit n° ${n}`} /></Field></> : null}
         <Field label="Poids net (kg)" champ={k('poidsNet')}><NI value={a.poidsNet} onChange={(v) => maj({ poidsNet: v })} disabled={lect} aria-label={`Poids net, produit n° ${n}`} data-titre-poids-net={i} /></Field>
@@ -97,7 +99,7 @@ function TitreArticle({ type, a, i, maj, retirer, lect }) {
         <Field label="Poids brut (kg)" champ={k('poidsBrut')}><NI value={a.poidsBrut} onChange={(v) => maj({ poidsBrut: v })} disabled={lect} aria-label={`Poids brut, produit n° ${n}`} /></Field></G>
       <div data-champ={k('colis')}><span className="lbl">Conditionnement</span>{(a.colis || []).map((c, j) => (<div key={j} className="mb-1 flex flex-wrap items-center gap-2">
         <span style={{ maxWidth: 280 }}><SI plain value={c.type || ''} onChange={(v) => maj({ colis: a.colis.map((x, m) => (m === j ? { ...x, type: v } : x)) })} options={[{ value: '', label: 'Choisir…' }, ...TM_COLIS.map((x) => ({ value: x.id, label: `${x.id} — ${x.label}` }))]} disabled={lect} aria-label={`Type de colis ${j + 1}, produit n° ${n}`} /></span>
-        {(tmColis(c.type) || { nb: true }).nb ? <span style={{ maxWidth: 120 }}><NI value={c.nb} onChange={(v) => maj({ colis: a.colis.map((x, m) => (m === j ? { ...x, nb: v } : x)) })} disabled={lect} placeholder="Nombre" aria-label={`Nombre de colis ${j + 1}, produit n° ${n}`} /></span> : null}
+        {(tmColis(c.type) || { nb: true }).nb ? <span style={{ maxWidth: 120 }}><NI entier value={c.nb} onChange={(v) => maj({ colis: a.colis.map((x, m) => (m === j ? { ...x, nb: v } : x)) })} disabled={lect} placeholder="Nombre" aria-label={`Nombre de colis ${j + 1}, produit n° ${n}`} /></span> : null}
         {lect || a.colis.length < 2 ? null : <Btn size="sm" kind="ghost" onClick={() => maj({ colis: a.colis.filter((x, m) => m !== j) })} aria-label={`Retirer le colis ${j + 1}, produit n° ${n}`}>✕</Btn>}</div>))}
         {lect ? null : <Btn size="sm" onClick={() => maj({ colis: [...(a.colis || []), { type: '', nb: '' }] })}>＋ Colis</Btn>}</div>
       <G n={3}><Field label="Catégorie du produit vitivinicole" champ={k('categorieVin')}><SI plain value={a.categorieVin || ''} onChange={(v) => maj({ categorieVin: v })} options={[{ value: '', label: 'Choisir…' }, ...TM_CATEG_VIN.map(([value, label]) => ({ value, label }))]} disabled={lect} aria-label={`Catégorie du produit vitivinicole, produit n° ${n}`} /></Field>
@@ -105,6 +107,7 @@ function TitreArticle({ type, a, i, maj, retirer, lect }) {
         <Field label="Marque fiscale (capsule représentative de droits)"><TI value={a.marqueFiscale || ''} onChange={(v) => maj({ marqueFiscale: v })} disabled={lect} aria-label={`Marque fiscale, produit n° ${n}`} /></Field></G>
       <G n={2}><Field label="Désignation commerciale (appellation, cru, millésime, revendication)"><TI value={a.descCom || ''} onChange={(v) => maj({ descCom: v })} disabled={lect} aria-label={`Désignation commerciale, produit n° ${n}`} data-titre-desc={i} /></Field>
         {type === 'dae' ? <Field label="Appellation d’origine (en toutes lettres)"><TI value={a.origine || ''} onChange={(v) => maj({ origine: v })} disabled={lect} aria-label={`Appellation d’origine, produit n° ${n}`} /></Field> : <Field label="Marque commerciale"><TI value={a.marque || ''} onChange={(v) => maj({ marque: v })} disabled={lect} aria-label={`Marque commerciale, produit n° ${n}`} /></Field>}</G>
+      {type === 'dsa' ? <Field label="Prix (facultatif)" champ={k('prix')} help="Repris dans le fichier d’un DSA seulement ; vide : rien n’est écrit."><NI value={a.prix || ''} onChange={(v) => maj({ prix: v })} disabled={lect} aria-label={`Prix, produit n° ${n}`} data-titre-prix={i} /></Field> : null}
       <Field label="Autres informations (cépages, manipulations…)"><TI value={a.autreInfo || ''} onChange={(v) => maj({ autreInfo: v })} disabled={lect} aria-label={`Autres informations, produit n° ${n}`} /></Field>
       <div><span className="lbl">Manipulations du vin</span><div className="flex flex-wrap gap-x-4 gap-y-1">{TM_OPS_VIN.map(([c, l]) => <Check key={c} checked={(a.operations || []).includes(c)} onChange={() => maj({ operations: bascule(a.operations || [], c) })} label={l} disabled={lect} />)}</div></div>
     </div>)}
@@ -186,9 +189,22 @@ function TitreForm({ id, preset, onClose }) {
             <Btn size="sm" onClick={() => setF((x) => ({ ...x, articles: [...x.articles, tmArticleForm(mvv ? { produit: '', manips: [], zone: S.zoneMvv } : { accise: '', colis: [{ type: 'VL' }], operations: [], zoneVin: S.zoneDae })] }))} data-titre-article-ajouter="">＋ Produit sans lot</Btn></>}</div>
         {f.articles.length ? f.articles.map((a, i) => <TitreArticle key={a.cle} type={f.type} a={a} i={i} lect={lect} maj={(p) => majA(a.cle, p)} retirer={() => setF((x) => ({ ...x, articles: x.articles.filter((y) => y.cle !== a.cle) }))} />) : <Empty>Aucun produit : choisissez un lot de la cave, ou ajoutez un produit sans lot.</Empty>}
       </div>
+      {dae ? <TitreDocsCites f={f} set={set} lect={lect} /> : null}
       <Field label="Notes (gardées dans Œnotrack, jamais dans le fichier)"><TA value={f.notes} onChange={(v) => set({ notes: v })} rows={2} disabled={lect} aria-label="Notes du titre" /></Field>
     </div>
   </FormSheet>);
+}
+
+// 0.186.0-alpha.1 : documents cités dans le fichier d'un DAE (certificat, facture…) : description et référence, 9 au plus
+function TitreDocsCites({ f, set, lect }) {
+  const L = f.documents || []; const maj = (cle, p) => set({ documents: L.map((x) => (x.cle === cle ? { ...x, ...p } : x)) });
+  return (<div className="space-y-2" data-champ="documents" data-titre-documents={L.length}>
+    <span className="lbl">Documents cités dans le fichier (facultatif)</span>
+    {L.map((x, i) => <div key={x.cle} className="flex flex-wrap items-center gap-2"><span style={{ flex: '1 1 200px' }}><TI value={x.description} onChange={(v) => maj(x.cle, { description: v })} placeholder="Description" disabled={lect} aria-label={`Description du document ${i + 1}`} data-titre-doc-description={i} /></span>
+      <span style={{ flex: '1 1 140px' }}><TI value={x.reference} onChange={(v) => maj(x.cle, { reference: v })} placeholder="Référence" disabled={lect} aria-label={`Référence du document ${i + 1}`} translate="no" data-titre-doc-reference={i} /></span>
+      {lect ? null : <Btn size="sm" kind="ghost" onClick={() => set({ documents: L.filter((y) => y.cle !== x.cle) })} aria-label={`Retirer le document ${i + 1}`}>✕</Btn>}</div>)}
+    {lect || L.length >= TM_DOCS_MAX ? null : <Btn size="sm" onClick={() => set({ documents: [...L, { cle: tmCleLigne(), description: '', reference: '' }] })} data-titre-doc-ajouter="">＋ Document</Btn>}
+  </div>);
 }
 
 /* ---------- récapitulatif imprimable (ce n'est pas le document officiel) ---------- */
@@ -204,6 +220,7 @@ function TitreRapport({ db, t, refEl }) {
       {ligne('Destinataire', [d.nom, d.ident, tmAdresseTexte(d)].filter(Boolean).join(' · '))}{!enl && (t.livraison || {}).ident ? ligne('Entrepôt de livraison', t.livraison.ident) : null}
       {ligne('Transport', [mode, tr.duree ? `${fmt(tr.duree)} ${tr.uniteDuree === 'J' ? 'jour(s)' : 'heure(s)'}` : '', (tr.transporteur || {}).nom, (tr.unites || []).map((u) => u.immat).filter(Boolean).join(', ')].filter(Boolean).join(' · '))}
       {(t.facture || {}).numero ? ligne('Facture ou bon de livraison', [t.facture.numero, t.facture.date ? fmtDate(t.facture.date) : ''].filter(Boolean).join(' du ')) : null}
+      {(t.documents || []).length ? ligne('Documents cités', t.documents.map((x) => [x.description, x.reference].filter(Boolean).join(' : ')).join(' ; ')) : null}
     </tbody></table>
     <h3>Produits</h3>
     {t.type === 'mvv' ? <RTable head={['N° de lot', 'Produit', 'Appellation', 'Cépage', 'Millésime', 'Poids net (kg)', 'Volume (hL)', 'Manipulations']}
@@ -238,6 +255,9 @@ function TitreSheet({ id, onClose }) {
         {lect ? null : <Btn onClick={() => setDep({ deposeLe: defaultDate, reference: '' })} disabled={!!G0.length} data-titre-deposer="">Marquer déposé…</Btn>}
         <span className="help">Dans Gamma 2 : « Recherche de documents de circulation », puis « Intégration DTI+ ». Vous y relisez le brouillon, puis vous le validez.</span></div>}
       <div className="overflow-x-auto"><TitreRapport db={db} t={t} refEl={ref} /></div>
+      {t.action === 'enlevement' && ops.length ? <Sec title="Opérations reliées" data-titre-operations={ops.length}><ul className="text-sm">{ops.map((o) => <li key={o.id} data-titre-op={o.id}><span className="num">{fmtDate(o.date)}</span>{' · '}<span translate="no">{opNom(o)}</span>{o.type === 'apport' && o.kg ? <span className="num">{` · ${fmt(num(o.kg))} kg`}</span> : null}
+        <Btn size="sm" kind="ghost" className="ml-2" onClick={() => openOp(o.type, null, o.id)}>Ouvrir</Btn></li>)}</ul></Sec> : null}
+      <div data-titre-pieces=""><div className="lbl mb-1">Pièces jointes</div><DocsMateriel cible={{ type: 'titre', id: t.id }} kind="titre" titre={t.numero} locked={lect} /><p className="help">Document rendu par Gamma 2, lettre de voiture, bon de livraison : gardés avec le titre, jamais dans le fichier.</p></div>
       {t.action === 'enlevement' ? null : <Sec title="Sorties de cave" data-titre-sorties={ops.length}>
         {ops.length ? <ul className="text-sm">{ops.map((o) => <li key={o.id} data-titre-op={o.id}><span className="num">{fmtDate(o.date)}</span>{' · '}<span translate="no">{opNom(o)}</span>{o.volL ? <span className="num">{` · ${fmt(num(o.volL) / 100, 2)} hL`}</span> : null}
           {lect || o.titreId === t.id ? null : <Btn size="sm" kind="ghost" className="ml-2" onClick={() => act((x) => tmLierOp(x, id, o.id, false), 'Sortie déliée du titre.')}>Délier</Btn>}</li>)}</ul> : <p className="help">Aucune sortie de cave n’est reliée à ce titre.</p>}
@@ -268,7 +288,14 @@ function TitreDialogue({ dlg, onClose, onOuvrir }) {
 // entrée de menu d'une opération du journal : son titre, ou « Préparer le titre de mouvement »
 function TitreMenuOp({ op, fermer }) {
   const { db, openTitre } = useApp(); if (!docExpActif(db, 'titresMouvement') || !tmOpTitrable(op)) return null; const t = tmDeOp(db, op.id);
-  return <MenuItem ic="🚚" onClick={() => { fermer(); openTitre(t ? { id: t.id } : { opIds: [op.id] }); }} aria-label={t ? `Titre de mouvement ${t.numero}` : 'Préparer le titre de mouvement'} data-titre-op-menu={op.id}>{t ? `Titre de mouvement ${t.numero}` : op.type === 'entree_mout' ? 'Préparer le titre d’enlèvement (MVV)' : 'Préparer le titre de mouvement'}</MenuItem>;
+  return <MenuItem ic="🚚" onClick={() => { fermer(); openTitre(t ? { id: t.id } : { opIds: [op.id] }); }} aria-label={t ? `Titre de mouvement ${t.numero}` : 'Préparer le titre de mouvement'} data-titre-op-menu={op.id}>{t ? `Titre de mouvement ${t.numero}` : op.type === 'entree_mout' || op.type === 'apport' ? 'Préparer le titre d’enlèvement (MVV)' : 'Préparer le titre de mouvement'}</MenuItem>;
+}
+// 0.186.0-alpha.1 : titre relié montré dans l'opération enregistrée (lu seulement : l'opération n'est jamais modifiée)
+function TitreOpNotice({ op, onClose }) {
+  const { db, openTitre } = useApp(); if (!op || !docExpActif(db, 'titresMouvement')) return null; const t = tmTitreDeOp(db, op); if (!t) return null;
+  const depose = t.statut === 'depose' && t.reference;
+  return (<div className="mb-2 flex flex-wrap items-center gap-2 text-sm" data-op-titre={t.id}><span>🚚</span><span>Titre de mouvement</span> <b translate="no">{tmFicheTexte(db, op)}</b>
+    <Chip tone={depose ? 'ok' : 'warn'}>{depose ? 'déposé' : 'brouillon'}</Chip><Btn size="sm" kind="ghost" onClick={() => { onClose(); openTitre({ id: t.id }); }} data-op-titre-ouvrir="">Ouvrir le titre</Btn></div>);
 }
 // bouton d'une mise en carton (Habillage & expédition)
 function TitreBoutonHab({ hab }) {
@@ -276,9 +303,25 @@ function TitreBoutonHab({ hab }) {
   return <Btn size="sm" kind="ghost" onClick={(e) => { e.stopPropagation(); openTitre(t ? { id: t.id } : { habId: hab.id }); }} title={t ? `Titre de mouvement ${t.numero}` : 'Préparer le titre de mouvement'} aria-label={t ? `Titre de mouvement ${t.numero}` : 'Préparer le titre de mouvement'} data-titre-hab={hab.id}>🚚{t ? ' ✓' : ''}</Btn>;
 }
 
+// 0.186.0-alpha.1 : MVV de raisins (M001) depuis les pesées d'un même vendeur, sans titre
+function TitrePeseesSheet({ onClose }) {
+  const { db, openTitre } = useApp(); const P = useMemo(() => tmPeseesSansTitre(db), [db]); const vendeurs = uniq(P.map((o) => o.apporteurId)); const [v, setV] = useState(vendeurs.length === 1 ? vendeurs[0] : ''); const [ch, setCh] = useState([]);
+  const L = P.filter((o) => o.apporteurId === v); const kg = sum(L.filter((o) => ch.includes(o.id)), (o) => num(o.kg));
+  const choisir = (x) => { setV(x); setCh([]); }; const nom = (o) => [`${(o.pesee || {}).num ? `n° ${o.pesee.num} · ` : ''}${fmtDate(o.date)}`, `${fmt(num(o.kg))} kg`, apportCepageTexte(db, o), o.cruId ? cruName(db, o.cruId) : ''].filter(Boolean).join(' · ');
+  return (<Sheet title="MVV de raisins" sub="Choisissez les pesées d’un même vendeur : un produit par appellation et par cépage est préparé." onClose={onClose}
+    footer={<><Btn onClick={onClose} className="mr-auto">Annuler</Btn><Btn kind="primary" disabled={!ch.length} onClick={() => { onClose(); openTitre({ opIds: ch, type: 'mvv' }); }} data-titre-pesees-ok={ch.length}>{`Préparer le titre (${ch.length})`}</Btn></>}>
+    {P.length ? <div className="space-y-3" data-titre-pesees={L.length}>
+      <Field label="Vendeur"><SI plain value={v} onChange={choisir} options={[{ value: '', label: 'Choisir…' }, ...vendeurs.map((id) => ({ value: id, label: `${apporteurName(db, id)} (${P.filter((o) => o.apporteurId === id).length})` }))]} aria-label="Vendeur des raisins" /></Field>
+      {L.length ? <><div className="flex flex-wrap items-center gap-2"><Btn size="sm" kind="ghost" onClick={() => setCh(ch.length === L.length ? [] : L.map((o) => o.id))} data-titre-pesees-tout="">{ch.length === L.length ? 'Tout décocher' : `Tout cocher (${L.length})`}</Btn>{ch.length ? <span className="num text-sm">{`${fmt(kg)} kg`}</span> : null}</div>
+        <div className="space-y-1">{L.map((o) => <div key={o.id} data-titre-pesee={o.id}><Check checked={ch.includes(o.id)} onChange={() => setCh(ch.includes(o.id) ? ch.filter((x) => x !== o.id) : [...ch, o.id])} label={<span translate="no">{nom(o)}</span>} /></div>)}</div></> : null}
+      <p className="help">Les pesées refusées, celles de votre récolte et celles qui ont déjà leur titre ne sont pas proposées.</p>
+    </div> : <Empty>Aucune pesée d’un vendeur sans titre de mouvement.</Empty>}
+  </Sheet>);
+}
+
 /* ---------- Registres › Titres de mouvement ---------- */
 function TitresVue() {
-  const { db, openTitre } = useApp(); const lect = useLectureSeule('registres'); const [regl, setRegl] = useState(false); const [filtre, setFiltre] = useState('');
+  const { db, openTitre } = useApp(); const lect = useLectureSeule('registres'); const [regl, setRegl] = useState(false); const [pes, setPes] = useState(false); const [filtre, setFiltre] = useState('');
   const S = tmReglage(db); const L = tmTitres(db).filter((t) => !filtre || t.type === filtre).sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.numero).localeCompare(String(a.numero)));
   const sans = useMemo(() => { const d = new Date(); d.setDate(d.getDate() - 30); return tmOpsSansTitre(db, d.toISOString().slice(0, 10)); }, [db]); const pret = !!(S.accise && S.nom && S.rue && S.cp && S.ville);
   return (<div data-titres={L.length}>
@@ -291,7 +334,7 @@ function TitresVue() {
       {pret ? <p className="text-sm" translate="no">{[S.nom, tmAdresseTexte(S), S.accise ? `accise ${S.accise}` : '', S.entrepot ? `entrepôt ${S.entrepot}` : '', S.bureau ? `bureau ${S.bureau}` : ''].filter(Boolean).join(' · ')}</p>
         : <Notice tone="warn" title="Coordonnées de l’expéditeur à compléter">Indiquez votre nom, votre adresse et votre n° d’accise : ils sont repris dans chaque titre.</Notice>}
     </Sec>
-    <Sec title="Titres de mouvement" right={lect ? null : <span className="flex flex-wrap gap-1">{TM_TYPES.map((t) => <Btn key={t.id} kind={t.id === 'mvv' ? 'primary' : undefined} onClick={() => openTitre({ type: t.id })} title={t.aide} data-titre-nouveau={t.id}>{`＋ ${t.label}`}</Btn>)}</span>}>
+    <Sec title="Titres de mouvement" right={lect ? null : <span className="flex flex-wrap gap-1">{TM_TYPES.map((t) => <Btn key={t.id} kind={t.id === 'mvv' ? 'primary' : undefined} onClick={() => openTitre({ type: t.id })} title={t.aide} data-titre-nouveau={t.id}>{`＋ ${t.label}`}</Btn>)}<Btn onClick={() => setPes(true)} data-titres-pesees="">＋ MVV de raisins…</Btn></span>}>
       {sans.length ? <p className="my-2 text-sm text-warn" data-titres-sans={sans.length}>{`⚠ ${sans.length} sortie(s) de cave ou entrée(s) de moûts des trente derniers jours sans titre de mouvement.`}</p> : null}
       <div className="mb-2 flex flex-wrap gap-1" role="group" aria-label="Type de titre">{[['', 'Tous'], ...TM_TYPES.map((t) => [t.id, t.label])].map(([v, l]) => <Btn key={v || 'tous'} size="sm" kind={filtre === v ? 'primary' : 'ghost'} aria-pressed={filtre === v} onClick={() => setFiltre(v)} data-titres-filtre={v || 'tous'}>{l}</Btn>)}</div>
       {L.length ? <Tbl rows={L} onRow={(t) => openTitre({ id: t.id })} rowProps={(t) => ({ 'data-titre-ligne': t.id })} cols={[{ h: 'N°', r: (t) => <span translate="no">{t.numero}</span> }, { h: 'Type', r: (t) => <Chip>{(tmType(t.type) || {}).label}</Chip> },
@@ -301,5 +344,6 @@ function TitresVue() {
         : <VideAction titre="Aucun titre de mouvement" texte="Préparez un titre ici, ou depuis une sortie de cave, une entrée de moûts ou une mise en carton (menu « ⋯ » de l’opération)." />}
     </Sec>
     {regl ? <TitreReglagesSheet onClose={() => setRegl(false)} /> : null}
+    {pes ? <TitrePeseesSheet onClose={() => setPes(false)} /> : null}
   </div>);
 }

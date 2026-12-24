@@ -15,14 +15,22 @@ const FC_TESTS = [['rempli', 'est rempli'], ['vide', 'est vide'], ['egal', 'est 
 const FC_TESTS_NATURE = { nombre: ['rempli', 'vide', 'egal', 'different', 'sup', 'inf'], texte: ['rempli', 'vide', 'egal', 'different'], liste: ['rempli', 'vide', 'egal', 'different', 'parmi'],
   choix: ['rempli', 'vide', 'egal', 'different', 'parmi'], multi: ['rempli', 'vide', 'parmi'], case: ['coche', 'nonCoche'] };
 const FC_DEF_CHOIX = ['qualif', 'cepage', 'fraction', 'couleur', 'methode', 'typesPerte', 'ltype', 'etat', 'balance', 'equip'];
-// champs d'un formulaire qui peuvent servir de condition : { cle, label, nature, options?, def? }
-function fcChampsCibles(cfg, type) {
-  const L = [];
-  champsStd(type).forEach((s) => { if (s.bare || s.ligne || s.k === 'date' || s.k === 'docs' || s.k === 'vin' || s.k === 'operateurs') return;
-    const nat = s.def === 'nombre' ? 'nombre' : FC_DEF_CHOIX.includes(s.def) ? 'choix' : 'texte'; const c = champCfg(cfg, s.k); L.push({ cle: s.k, label: (c && c.libelle) || s.label, nature: nat, ...(nat === 'choix' ? { def: s.def } : {}) }); });
-  ((cfg && cfg.perso) || []).forEach((p) => { if (!p || !p.id) return;
+// champs d'un formulaire qui peuvent servir de condition : { cle, label, nature, options?, def?, ligne? }
+// 0.179.0-alpha.1 : o.ligne = aussi les champs de chaque moût d'une entrée (condition d'un champ propre au moût seulement)
+const FC_LIGNE_NON = ['e.creux', 'e.apporteurs', 'e.analyses', 'd.hauteur'];
+const fcEstLigne = (cfg, type, cle) => (String(cle).startsWith('perso:') ? !!(((cfg && cfg.perso) || []).find((p) => `perso:${p.id}` === cle) || {}).ligne : !!(champStd(type, cle) || {}).ligne);
+// phrase « si … » d'un champ réglé (clé standard ou « perso:<id> ») pour les fiches imprimées ; '' = toujours affiché
+function fcTexteDe(db, catId, type, cle) {
+  const cfg = formulaireDe(db, catId); const si = String(cle).startsWith('perso:') ? (cfg.perso.find((p) => `perso:${p.id}` === cle) || {}).si : champCfg(cfg, cle).si;
+  const st = String(cle).startsWith('perso:') ? null : champStd(type, cle); return si && !(st && (st.ess || st.fixe)) ? fcTexte(db, si, fcChampsCibles(cfg, type, { ligne: true })) : '';
+}
+function fcChampsCibles(cfg, type, o) {
+  const L = []; const lg = !!(o && o.ligne);
+  champsStd(type).forEach((s) => { if (s.bare || (s.ligne && (!lg || FC_LIGNE_NON.includes(s.k))) || s.k === 'date' || s.k === 'docs' || s.k === 'vin' || s.k === 'operateurs') return;
+    const nat = s.def === 'nombre' ? 'nombre' : FC_DEF_CHOIX.includes(s.def) ? 'choix' : 'texte'; const c = champCfg(cfg, s.k); L.push({ cle: s.k, label: (c && c.libelle) || s.label, nature: nat, ...(nat === 'choix' ? { def: s.def } : {}), ...(s.ligne ? { ligne: true } : {}) }); });
+  ((cfg && cfg.perso) || []).forEach((p) => { if (!p || !p.id || (p.ligne && !lg)) return;
     const nat = ['nombre', 'calcul', 'duree'].includes(p.type) ? 'nombre' : p.type === 'liste' ? 'liste' : p.type === 'multi' || p.type === 'equip' ? 'multi' : p.type === 'ouinon' ? 'case' : 'texte';
-    L.push({ cle: `perso:${p.id}`, label: p.label, nature: nat, ...(p.type === 'equip' ? { def: 'equip' } : ['liste', 'multi'].includes(nat) ? { options: p.options || [] } : {}) }); // équipement (0.172.0-alpha.1) : identifiants du parc
+    L.push({ cle: `perso:${p.id}`, label: p.label, nature: nat, ...(p.type === 'equip' ? { def: 'equip' } : ['liste', 'multi'].includes(nat) ? { options: p.options || [] } : {}), ...(p.ligne ? { ligne: true } : {}) }); // équipement (0.172.0-alpha.1) : identifiants du parc
     });
   return L;
 }
@@ -43,7 +51,7 @@ function fcNorm(si) {
 }
 // contrôle des réglages d'un formulaire : champ visé connu (pas lui-même, pas un champ conditionné en boucle), test permis pour sa nature
 function fcControle(type, champs, perso) {
-  const cfg = { champs: champs || {}, perso: perso || [] }; const cibles = fcChampsCibles(cfg, type); const nom = (cle) => (cibles.find((x) => x.cle === cle) || {}).label || cle;
+  const cfg = { champs: champs || {}, perso: perso || [] }; const cibles = fcChampsCibles(cfg, type, { ligne: true }); const nom = (cle) => (cibles.find((x) => x.cle === cle) || {}).label || cle;
   const siDe = (cle) => (cle.startsWith('perso:') ? (cfg.perso.find((p) => `perso:${p.id}` === cle) || {}).si : (cfg.champs[cle] || {}).si);
   const toutes = [...Object.keys(cfg.champs).filter((k) => (cfg.champs[k] || {}).si), ...cfg.perso.filter((p) => p.si).map((p) => `perso:${p.id}`)];
   for (const cle of toutes) {
@@ -52,6 +60,7 @@ function fcControle(type, champs, perso) {
     for (const c of si.conditions.filter((x) => x.type === 'champ')) {
       const t = cibles.find((x) => x.cle === c.cle); if (!t) return { msg: `Condition de « ${nom(cle)} » : le champ visé n’existe pas dans ce formulaire.`, champ: `si:${cle}` };
       if (c.cle === cle) return { msg: `Condition de « ${nom(cle)} » : un champ ne peut pas dépendre de lui-même.`, champ: `si:${cle}` };
+      if (t.ligne && !fcEstLigne(cfg, type, cle)) return { msg: `Condition de « ${nom(cle)} » : « ${t.label} » est propre à chaque moût, il ne peut pas décider d’un champ de toute l’entrée.`, champ: `si:${cle}` }; // 0.179.0-alpha.1
       if (!(FC_TESTS_NATURE[t.nature] || []).includes(c.test)) return { msg: `Condition de « ${nom(cle)} » : ce test ne convient pas au champ « ${t.label} ».`, champ: `si:${cle}` };
     }
   }
@@ -65,6 +74,10 @@ function fcContexte(db, R, f) {
   f = f || {}; const lots = uniq([...opLotsVises(R, f), f.sourceLotId].filter(Boolean)); const L = (id) => (R && R.lots && R.lots[id]) || ((db && db.lots) || []).find((x) => x && x.id === id) || null;
   const couleurs = uniq([...lots.map((id) => opCouleurLot(db, R, id)), f.couleur].filter((c) => OP_COULEURS_IDS.includes(c)));
   const phases = uniq(lots.map((id) => opPhaseLot(db, R, id)).filter(Boolean)); const qualifs = uniq([...lots.map((id) => (L(id) || {}).qualif), f.qualifId].filter(Boolean));
+  if (f.source && typeof f.source === 'object' && ['fini', 'habillage'].includes(f.source.type)) return habillageContexte(db, f); // 0.179.0-alpha.1 : habillage, mise en carton
+  // 0.179.0-alpha.1 : marc du carnet de pressoir (pesées chargées) : revendications des pesées, moût ; entrée de moûts : couleurs et revendications des moûts
+  if (Array.isArray(f.charges) && f.frac) { f.charges.forEach((c) => { const a = c && c.apportId ? ((db && db.ops) || []).find((x) => x && x.id === c.apportId) : null; if (a && a.qualifId && !qualifs.includes(a.qualifId)) qualifs.push(a.qualifId); }); if (!phases.length) phases.push('mout'); }
+  if (Array.isArray(f.entrees) && Array.isArray(f.entrees[0] && f.entrees[0].dests)) { f.entrees.forEach((e) => { if (e && OP_COULEURS_IDS.includes(e.couleur) && !couleurs.includes(e.couleur)) couleurs.push(e.couleur); if (e && e.qualifId && !qualifs.includes(e.qualifId)) qualifs.push(e.qualifId); }); if (!phases.length) phases.push('mout'); }
   return { couleurs, phases, qualifs };
 }
 const fcNombre = (v) => (hasNum(v) ? num(v) : null);
@@ -76,6 +89,7 @@ function fcEtat(cfg, type, f, ctx) {
   const brut = (cle) => {
     if (cle.startsWith('perso:')) { const id = cle.slice(6); const d = perso.find((p) => p.id === id); if (d && d.type === 'calcul') { calc = calc || champsNumeriques(perso, f.champs || {}, formuleVarsStd(type, f)); return calc[id]; } return (f.champs || {})[id]; }
     if (/^m\./.test(cle)) return (f.m || {})[cle.slice(2)];
+    if (/^e\./.test(cle)) return f._ligne ? f._ligne[cle.slice(2)] : undefined; // 0.179.0-alpha.1 : champ du moût en cours (fcEtatLigne)
     return f[cle];
   };
   const valeur = (cle) => (actif(cle) ? brut(cle) : undefined); // un champ caché par sa propre condition compte comme vide

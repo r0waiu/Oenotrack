@@ -4,13 +4,13 @@
 
 // fiche du produit (Intrants) : type de fourniture, caractéristiques, suivi du stock
 function FournitureProduitBox({ f, set }) {
-  const fo = f.fourniture || {}; const auto = fournitureTypeDe({ categorie: f.categorie, nom: f.nom }); const type = fo.type !== undefined ? fo.type : auto; const def = fournitureTypeDef(type);
+  const { db } = useApp(); const fo = f.fourniture || {}; const auto = fournitureTypeDe({ categorie: f.categorie, nom: f.nom }); const type = fo.type !== undefined ? fo.type : auto; const def = fournitureTypeDef(type);
   const setFo = (p) => set('fourniture', { type, caracs: fo.caracs || {}, ...p });
   return (<div className="rounded-md border border-line px-3 py-2" data-produit-fourniture="">
     <div className="mb-1 text-sm font-semibold">Fourniture de tirage</div>
     <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(170px,1fr))' }}>
       <Field label="Type de fourniture" help={fo.type === undefined && auto ? 'Proposé d’après le nom.' : undefined}><SI plain value={type || ''} onChange={(v) => setFo({ type: v })} options={[{ value: '', label: 'Pas une fourniture de tirage' }, ...FOURNITURE_TYPES.map((t) => ({ value: t.id, label: t.label }))]} aria-label="Type de fourniture" /></Field>
-      {def ? def.caracs.map((k) => <Field key={k} label={FOURNITURE_CARACS[k]}>{k === 'format' ? <SI plain value={(fo.caracs || {}).format || ''} onChange={(v) => setFo({ caracs: { ...(fo.caracs || {}), format: v } })} options={[{ value: '', label: '—' }, ...TIRAGE_FORMATS.map((t) => ({ value: t.id, label: t.label }))]} aria-label="Format du flacon" />
+      {def ? def.caracs.map((k) => <Field key={k} label={FOURNITURE_CARACS[k]}>{k === 'format' ? <SI plain value={(fo.caracs || {}).format || ''} onChange={(v) => setFo({ caracs: { ...(fo.caracs || {}), format: v } })} options={[{ value: '', label: '—' }, ...(def.genre ? conditionnements(db).filter((t) => t.genre === def.genre) : TIRAGE_FORMATS).map((t) => ({ value: t.id, label: t.label }))]} aria-label="Format du flacon" />
         : <TI value={(fo.caracs || {})[k] || ''} onChange={(v) => setFo({ caracs: { ...(fo.caracs || {}), [k]: v } })} aria-label={FOURNITURE_CARACS[k]} />}</Field>) : null}
     </div>
     <div className="mt-2"><Check checked={f.suiviStock !== false} onChange={(v) => set('suiviStock', v)} label="Suivi du stock : décompter les quantités utilisées (sinon, suivi par lot fournisseur sans décompte)" /></div>

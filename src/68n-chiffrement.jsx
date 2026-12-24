@@ -30,6 +30,7 @@ async function docRecuVerifier(b, d, dbx) {
   let v; try { v = await gardeAnalyser(u, nom, 'document', GARDE_OUTILS); } catch (e) { v = { statut: 'refuse', usage: 'document', raisons: ['vérification impossible (fichier illisible)'], avertissements: [], famille: '', taille: u.length }; }
   const garde = gardeResume(v);
   if (v.statut === 'refuse') return { blob: null, garde, refus: v.raisons[0] || 'refusé' };
+  if (v.statut === 'nettoye' && v.octets && d && d.id) docsDesarmesGarder(docsDesarmesPlus(docsDesarmesLire(), [d.id])); // 0.184.0-alpha.1 : la copie du dossier sera remplacée par le document désarmé
   return { blob: new Blob([v.octets || u], v.type ? { type: v.type } : {}), garde };
 }
 const fichierChiffre = async (blob, k) => new Blob([await chiffrerOctets(k, new Uint8Array(await blob.arrayBuffer()))], { type: 'application/octet-stream' });

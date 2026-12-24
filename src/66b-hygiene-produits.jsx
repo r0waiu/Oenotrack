@@ -68,18 +68,20 @@ async function lireFds(file, { onEtape, domaine } = {}) {
 }
 // 0.84.0-alpha.1 : chaque document est complété par l'assistant IA s'il est configuré (« Lire la FT et la FDS d'un produit d'hygiène ») ;
 // un scan sans texte part en images (choix validé) ; puis la FT et la FDS sont réunies selon la rubrique (hygReunir)
-async function fdsCompleterIa(r, { onEtape, nom, domaine } = {}) {
+async function fdsCompleterIa(r1, { onEtape, nom, domaine, actif } = {}) {
+  // 0.184.0-alpha.1 : redemandé à un autre assistant (actif) → on repart de la lecture faite sur l'appareil, pas de la réponse précédente
+  const r = r1.lecture0 ? { ...r1, ...r1.lecture0 } : r1; const lecture0 = r1.lecture0 || { vals: r.vals, src: r.src, ecarts: r.ecarts, date: r.date, version: r.version };
   // un texte court n'est un scan que dans un PDF ou une image (un .txt, un .docx de quelques lignes part en texte)
-  const A = iaPour('fdsHygiene'); const brut = String(r.texte || '').replace(/\s+/g, '').length; const scan = !!r.file && /pdf|image|\.(?:pdf|png|jpe?g|webp|heic)$/i.test(`${r.file.type || ''} ${r.file.name || ''}`); const court = brut < 400 && scan;
-  if (!A.pret || !iaUsagePermis('fdsHygiene') || (brut < 80 && !court)) return r;
+  const A = actif || iaPour('fdsHygiene'); const brut = String(r.texte || '').replace(/\s+/g, '').length; const scan = !!r.file && /pdf|image|\.(?:pdf|png|jpe?g|webp|heic)$/i.test(`${r.file.type || ''} ${r.file.name || ''}`); const court = brut < 400 && scan;
+  if (!A.pret || !iaUsagePermis('fdsHygiene') || (brut < 80 && !court)) return r1;
   if (onEtape) onEtape(`🤖 ${A.nom} complète la lecture de « ${r.fichier} »…`);
   try {
     let images = []; if ((r.ocr || court) && scan) { const I = await iaImagesDepuisFichiers([r.file], { pages: 6 }); images = (I && I.images) || (Array.isArray(I) ? I : []); }
     const P = iaPromptFicheProduit({ documents: [{ fichier: r.fichier, genre: r.genre, texte: court && images.length ? '' : r.texte, ocr: r.ocr, images: images.length }], nom, domaine: domaine || 'hygiene' });
     const R = await iaUsage('fdsHygiene', { system: P.system, texte: P.texte, max: P.max, schema: P.schema, nom: P.nom, images }, { actif: A });
     const ia = iaLireFicheProduit(R.valeur || iaJson(R.texte)); if (!ia) throw new Error('réponse illisible');
-    const F = fpFusion(r.vals, ia); return { ...r, vals: F.vals, src: F.src, ecarts: F.ecarts, ia: A.nom, trace: R.trace, date: r.genre === 'fds' || r.genre === 'ft' ? (FP_SCRIPT_D_ABORD.includes('date') && r.date) || ia.date || '' : r.date, version: r.version || ia.version || '' };
-  } catch (e) { return { ...r, iaErr: (e && e.message) || String(e) }; }
+    const F = fpFusion(r.vals, ia); return { ...r, lecture0, iaErr: '', vals: F.vals, src: F.src, ecarts: F.ecarts, ia: A.nom, trace: R.trace, date: r.genre === 'fds' || r.genre === 'ft' ? (FP_SCRIPT_D_ABORD.includes('date') && r.date) || ia.date || '' : r.date, version: r.version || ia.version || '' };
+  } catch (e) { return { ...r1, iaErr: (e && e.message) || String(e) }; }
 }
 // documents lus (FT, FDS…) → valeurs du formulaire : la FT pour l'emploi, la FDS pour la sécurité ; dates et version de chaque fiche ; conflits
 function hygReunir(db, docs, type = 'produitHygiene') {
@@ -167,17 +169,18 @@ function useLectureProduit({ p, f, setF, depart, type, domaine }) {
   const dep = useDepot(lire, { disabled: !!busy, multiple: true, accept: FDS_ACCEPT });
   const appliquer = async (cles) => { setF((x) => fdsAppliquer(x, lu.res, cles)); for (const d of (lu.docs || [])) { const cat = produitDocCat(type, d.genre); if (d.file && p && !ficheDocs(db, type, p.id, cat).some((x) => x.nom === d.fichier && x.taille === d.file.size)) await add([d.file], { type, id: p.id }, cat); } setLu(null); toast('Informations reprises : vérifiez-les puis enregistrez.'); };
   // lecture faite sans l'assistant IA (désactivé, ou sans réponse) : il peut encore compléter ; un champ déjà rempli n'est jamais remplacé
-  const completer = async () => {
-    if (busy || !lu) return; const docs = []; for (const d of (lu.docs || [])) docs.push(d.ia ? d : await fdsCompleterIa({ ...d, iaErr: '' }, { onEtape: setBusy, nom: f.nom || (p && p.nom), domaine })); setBusy(''); const res = hygReunir(db, docs, type); const x = lectureIaDe(docs); if (x.iaErr) toast(`Assistant IA : ${x.iaErr}`, 'bad');
-    if (lu.applique) setF((y) => fdsAppliquer(y, res, [...FDS_CHAMPS, ...FDS_CHAMPS_IA].map((c) => c[0]).filter((k) => fdsVide(y[k])))); setLu({ ...lu, res, docs, ...x });
+  const completer = async (actif) => { // actif : autre assistant (0.184) — tous les documents lui sont redemandés
+    if (busy || !lu) return; const docs = []; for (const d of (lu.docs || [])) docs.push(d.ia && !actif ? d : await fdsCompleterIa({ ...d, iaErr: '' }, { onEtape: setBusy, nom: f.nom || (p && p.nom), domaine, actif })); setBusy(''); const res = hygReunir(db, docs, type); const x = lectureIaDe(docs); if (x.iaErr) toast(`Assistant IA : ${x.iaErr}`, 'bad');
+    if (lu.applique) setF((y) => fdsAppliquer(y, res, [...FDS_CHAMPS, ...FDS_CHAMPS_IA].map((c) => c[0]).filter((k) => fdsVide(y[k]) || (actif && !fdsVide(lu.res[k]) && JSON.stringify(y[k]) === JSON.stringify(lu.res[k]))))); setLu({ ...lu, // une valeur corrigée à la main reste
+      res, docs, ...x });
   };
   return { pieces, setPieces, piecesRef, engage, lu, setLu, busy, dep, lire, appliquer, completer };
 }
 // zone de dépôt du formulaire et compte rendu de la lecture
 function LectureProduitZone({ L, p, f, maint }) {
   const [, majIa] = useState(0); const { dep, lire, busy, lu, setLu, appliquer, completer } = L; const nIa = lu ? (lu.res.ia || []).length : 0;
-  const trace = !lu ? null : lu.ia ? <p className="mt-1 text-sm text-ink2" data-lecture-ia-trace="oui">{nIa ? `🤖 ${lu.ia} a relu les documents et complété ${nIa} information(s).` : `🤖 ${lu.ia} a relu les documents : rien à ajouter.`}</p>
-    : <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-ink2" data-lecture-ia-trace="non"><span>{lu.iaErr ? 'L’assistant IA n’a pas pu relire les documents : lecture automatique seule.' : 'Lu sans assistant IA.'}</span>{iaUsagePermis('fdsHygiene') ? <Btn size="sm" disabled={!!busy} onClick={completer} data-lecture-ia-completer="">🤖 Compléter avec l’IA</Btn> : null}</div>;
+  const trace = !lu ? null : lu.ia ? <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-ink2" data-lecture-ia-trace="oui"><span>{nIa ? `🤖 ${lu.ia} a relu les documents et complété ${nIa} information(s).` : `🤖 ${lu.ia} a relu les documents : rien à ajouter.`}</span><IaRelire usage="fdsHygiene" fait={lu.ia} disabled={!!busy} onRelire={completer} /></div>
+    : <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-ink2" data-lecture-ia-trace="non"><span>{lu.iaErr ? 'L’assistant IA n’a pas pu relire les documents : lecture automatique seule.' : 'Lu sans assistant IA.'}</span>{iaUsagePermis('fdsHygiene') ? <Btn size="sm" disabled={!!busy} onClick={() => completer()} data-lecture-ia-completer="">🤖 Compléter avec l’IA</Btn> : null}</div>;
   return (<>
       <div {...dep.props} className={cx('rounded-md border border-dashed border-line p-3', dep.sur && 'sur')} data-fds-zone="">
         <div className="flex flex-wrap items-center gap-3">
@@ -237,6 +240,7 @@ function HygProduitForm({ id, onClose, onSaved, depart }) {
       <HygRevChoix f={f} setF={setF} /></HygProductionBloc>
       <G n={3}><Field label="Couleur du produit" help="Repère au chai (ex. « transparent », « bleu »)."><TI value={f.couleur || ''} onChange={(v) => set('couleur', v)} data-hyg-couleur="" /></Field><CpChampProduit f={f} set={set} /><Field label="Date de la fiche technique"><DI value={f.ftDate || ''} onChange={(v) => set('ftDate', v)} data-hyg-ft-date="" /></Field></G>
       <Field label="Mode d’emploi"><TA value={f.modeEmploi} onChange={(v) => set('modeEmploi', v)} placeholder="Préparation de la solution, application, rinçage…" /></Field>
+      <HygNsfChamps f={f} set={set} />
       <HygStockChamps f={f} set={set} />
       <h4 className="mt-2 font-semibold">Sécurité (fiche de données de sécurité)</h4>
       <ProduitSecuriteChamps f={f} set={set} />
@@ -276,7 +280,7 @@ function HygProduitSheet({ id, onClose }) {
   return (
     <Sheet wide title={p.nom} sub={[hygLib(HYG_TYPES, p.type), p.fabricant, p.reference].filter(Boolean).join(' · ')} onClose={onClose}
       footer={<>{T.n ? null : <Btn kind="danger" onClick={suppr} className="mr-auto">Supprimer</Btn>}<Btn className={T.n ? 'mr-auto' : ''} onClick={() => act((d) => hygProduitArchiver(d, p.id, !p.archive), p.archive ? 'Produit de nouveau proposé.' : 'Produit archivé : il n’est plus proposé dans le journal.')}>{p.archive ? 'Réactiver' : 'Archiver'}</Btn><Btn onClick={() => setImp(true)}>🖨 Fiche de sécurité</Btn><Btn kind="primary" onClick={() => setEdit(true)}>Modifier</Btn></>}>
-      <div className="mb-4 flex flex-wrap items-center gap-2">{p.archive ? <Chip>archivé</Chip> : null}<IaTrace ia={p.ia} />{p.aVerifier ? <><Chip tone="warn" data-hyg-a-verifier={p.id}>proposé par l’IA, à vérifier</Chip><Btn size="sm" onClick={() => act((d) => hygProduitVerifie(d, p.id, uid), 'Produit d’hygiène vérifié.')} data-hyg-verifie={p.id}>✓ Vérifié</Btn></> : null}<FdsChip db={db} p={p} />{prodFdsRequise(p) ? VL.chip(p) : null}<HygLieuxPastilles p={p} /><HygRevPastilles p={p} />{p.contactAlimentaire ? <Chip tone="ok">contact alimentaire</Chip> : null}{p.rincage === 'oui' ? <Chip tone="info">rinçage obligatoire</Chip> : p.rincage === 'non' ? <Chip>sans rinçage</Chip> : null}{(p.revendications || []).map((q) => <QChip key={q} id={q} />)}</div>
+      <div className="mb-4 flex flex-wrap items-center gap-2">{p.archive ? <Chip>archivé</Chip> : null}<IaTrace ia={p.ia} />{p.aVerifier ? <><Chip tone="warn" data-hyg-a-verifier={p.id}>proposé par l’IA, à vérifier</Chip><Btn size="sm" onClick={() => act((d) => hygProduitVerifie(d, p.id, uid), 'Produit d’hygiène vérifié.')} data-hyg-verifie={p.id}>✓ Vérifié</Btn></> : null}<FdsChip db={db} p={p} />{prodFdsRequise(p) ? VL.chip(p) : null}<HygLieuxPastilles p={p} /><HygRevPastilles p={p} /><NsfChip p={p} />{p.contactAlimentaire ? <Chip tone="ok">contact alimentaire</Chip> : null}{p.rincage === 'oui' ? <Chip tone="info">rinçage obligatoire</Chip> : p.rincage === 'non' ? <Chip>sans rinçage</Chip> : null}{(p.revendications || []).map((q) => <QChip key={q} id={q} />)}</div>
       <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,320px),1fr))' }}>
         <ProduitSecuriteCarte p={p} />
         <div className="space-y-4">
@@ -288,6 +292,7 @@ function HygProduitSheet({ id, onClose }) {
           </div>
         </div>
       </div>
+      <div className="mt-4"><NsfFicheBloc p={p} onModifier={() => setEdit(true)} module="hygiene" /></div>
       <div data-hyg-lots-produit=""><HygStockBloc p={p} /></div>{/* 0.172.0-alpha.1 : stock, mouvements et lots */}
       <Sec title="Documents" className="mt-4"><DocsPanel cible={{ type: 'produitHygiene', id: p.id }} kind="produitHygiene" deposer={setDepot} aide="Chaque fichier déposé est lu (type, date de révision, informations pour la fiche) ; une version plus récente remplace la précédente, qui reste dans les versions archivées." /></Sec>
       {depot ? <FichesDepot fichiers={depot} cible={{ type: 'produitHygiene', id: p.id }} onClose={() => setDepot(null)} /> : null}
@@ -342,6 +347,7 @@ function HygProduitsView() {
   const tous = hygListe(db); const actifs = tous.filter((p) => !p.archive);
   const etats = actifs.map((p) => hygFdsEtat(db, p)); const nMq = etats.filter((e) => e.k === 'manquante').length; const nAnc = etats.filter((e) => e.k === 'ancienne').length;
   const rows = tous.filter((p) => (arch || !p.archive) && (!type || p.type === type) && hygProduitDansLieu(p, lieu) && (!q || norm(`${p.nom} ${p.fabricant} ${p.fournisseur} ${p.reference} ${p.composition}`).includes(norm(q)))).slice().sort((a, b) => String(a.nom).localeCompare(String(b.nom), 'fr'));
+  const EC = useCpEcran('hygiene', rows); // 0.182.0-alpha.1 : couleurs à l'écran
   // FDS déposée sur la liste : produit créé (ou fiche existante relue) d'après la fiche
   const deposer = async (fs) => {
     const L = Array.from(fs || []).slice(0, 6); if (!L.length) return; setBusy('Lecture des documents…');
@@ -370,14 +376,15 @@ function HygProduitsView() {
         <TI value={q} onChange={setQ} placeholder="Rechercher un produit, un fabricant…" style={{ width: 240 }} aria-label="Rechercher un produit d’hygiène" />
         <SI value={type} onChange={setType} placeholder="Toutes natures" className="combo-filtre" options={hygOpts(HYG_TYPES, type)} aria-label="Nature" />
         <HygLieuFiltre value={lieu} onChange={setLieu} />
-        <Check checked={arch} onChange={setArch} label="Afficher les archivés" />
+        <Check checked={arch} onChange={setArch} label="Afficher les archivés" />{EC.choix}
         <span className="ml-auto" />{VL.bouton(rows)}<ListeProduitsBtn dom="hygiene" disabled={!tous.length} filtres={{ lieu, nature: type }} /><Btn disabled={!actifs.length} onClick={() => setImp(rows.filter((p) => !p.archive).map((p) => p.id))}>🖨 Fiches de sécurité</Btn>{actifs.length && hygEcrit(db, uid) ? <Btn onClick={() => setRecu(true)} data-hyg-reception-ouvrir="">＋ Réception…</Btn> : null}<Btn kind="primary" onClick={() => setForm({})}>＋ Nouveau produit</Btn>
       </div>
       {VL.progres}
       <HygStockATraiterListe onVoir={setVoir} />
+      {EC.legende}
       {!tous.length ? <Empty>Aucun produit d’hygiène : ajoutez vos produits de nettoyage et de désinfection (« + Nouveau produit »), ou déposez leur fiche de données de sécurité ci-dessus.</Empty> : (<>
         <div className="hidden md:block"><Tbl rows={rows} onRow={(p) => setVoir(p.id)} empty="Aucun produit ne correspond." cols={[
-          { h: 'Produit', r: (p) => <div><b>{p.nom}</b>{p.archive ? <Chip className="ml-1">archivé</Chip> : null}{p.aVerifier ? <Chip tone="warn" className="ml-1">à vérifier</Chip> : null}<HygLieuxPastilles p={p} className="ml-1" /><HygRevPastilles p={p} className="ml-1" /><div className="text-xs text-ink2">{[hygLib(HYG_TYPES, p.type), p.fabricant].filter(Boolean).join(' · ')}</div></div> },
+          { h: 'Produit', r: (p) => <div>{EC.pastille(p)}<b>{p.nom}</b>{p.archive ? <Chip className="ml-1">archivé</Chip> : null}{p.aVerifier ? <Chip tone="warn" className="ml-1">à vérifier</Chip> : null}<HygLieuxPastilles p={p} className="ml-1" /><HygRevPastilles p={p} className="ml-1" /><div className="text-xs text-ink2">{[hygLib(HYG_TYPES, p.type), p.fabricant].filter(Boolean).join(' · ')}</div></div> },
           { h: 'Dangers et protections', r: (p) => <HygSecurite p={p} size={24} /> },
           { h: 'Emploi', r: (p) => <span className="text-sm">{hygPlage(p) || '—'}{p.rincage === 'oui' ? <span className="block text-xs text-ink2">rinçage obligatoire</span> : null}</span> },
           ...(tous.some((p) => hygSuivi(p)) ? [{ h: 'Stock', r: (p) => <HygStockChip p={p} /> }] : []),
@@ -386,7 +393,7 @@ function HygProduitsView() {
           { h: 'Campagne', cls: 'r', r: (p) => <span className="num" title="Utilisations sur la campagne">{fmt(cons(p))}</span> }]} /></div>
         <div className="space-y-2 md:hidden">{rows.map((p) => (
           <button key={p.id} type="button" className="card block w-full p-3 text-left" onClick={() => setVoir(p.id)}>
-            <div className="flex items-start justify-between gap-2"><div className="min-w-0"><b>{p.nom}</b>{p.archive ? <Chip className="ml-1">archivé</Chip> : null}{p.aVerifier ? <Chip tone="warn" className="ml-1">à vérifier</Chip> : null}<HygLieuxPastilles p={p} className="ml-1" /><HygRevPastilles p={p} className="ml-1" /><div className="text-xs text-ink2">{[hygLib(HYG_TYPES, p.type), hygPlage(p)].filter(Boolean).join(' · ')}</div>{hygSuivi(p) ? <div className="text-xs"><HygStockChip p={p} /></div> : null}</div><FdsChip db={db} p={p} /></div>
+            <div className="flex items-start justify-between gap-2"><div className="min-w-0">{EC.pastille(p)}<b>{p.nom}</b>{p.archive ? <Chip className="ml-1">archivé</Chip> : null}{p.aVerifier ? <Chip tone="warn" className="ml-1">à vérifier</Chip> : null}<HygLieuxPastilles p={p} className="ml-1" /><HygRevPastilles p={p} className="ml-1" /><div className="text-xs text-ink2">{[hygLib(HYG_TYPES, p.type), hygPlage(p)].filter(Boolean).join(' · ')}</div>{hygSuivi(p) ? <div className="text-xs"><HygStockChip p={p} /></div> : null}</div><FdsChip db={db} p={p} /></div>
             <div className="mt-2"><HygSecurite p={p} size={24} /></div>
           </button>))}{!rows.length ? <Empty>Aucun produit ne correspond.</Empty> : null}</div>
       </>)}

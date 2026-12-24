@@ -481,8 +481,11 @@ const analyseBulletin = (db, a) => (a ? (db.docs || []).find((d) => d && ((a.bul
    res : résultat de bulletinAnalyser ; mouts : [{ i (index du moût dans l'entrée), numLot, compartiment }] (moûts de l'onglet du partenaire).
    Rapprochement : n° de lot, puis compartiment cités dans l'échantillon ; puis, dans l'ordre, les échantillons restants aux moûts restants ;
    un seul échantillon sans rapprochement : il vaut pour tous les moûts du partenaire. → [{ i, valeurs: { paramId: nombre }, ref }] */
-function bulletinPourMouts(res, mouts) {
-  const E = bulletinEchantillonsValeurs(res); const M = (mouts || []).filter(Boolean);
+// 0.178.0-alpha.1 : opts = { date (réception), db, dateBulletin } et mouts[].contIds (cuves de destination) — échantillon codé cité dont la cuve
+// est celle du moût ; puis date de prélèvement : un seul échantillon du jour pour un seul moût restant ; un échantillon prélevé à une autre date
+// (plus de ECH_DATE_ECART jours) n'est plus reporté « dans l'ordre »
+function bulletinPourMouts(res, mouts, opts) {
+  const o = opts || {}; const E = bulletinEchantillonsValeurs(res); const M = (mouts || []).filter(Boolean);
   if (!E.length || !M.length) return [];
   // 0.58.0-alpha.2 : mot entier d'abord, sur toutes les paires ; forme sans espaces seulement entre deux limites qui ne prolongent pas un nombre
   // (« 5002 » n'est pas dans « 15002 », « DAE-2026-0012 » pas dans « DAE-2026-00123 ») ; le n° le plus long d'abord
@@ -497,25 +500,30 @@ function bulletinPourMouts(res, mouts) {
   const out = []; const prisE = new Set(); const prisM = new Set();
   const lier = (sur, test, cle) => { const ML = cle ? [...M].sort((a, b) => bulNorm(b[cle]).length - bulNorm(a[cle]).length) : M;
     E.forEach((e) => { if (prisE.has(e.k)) return; const m = ML.find((x) => !prisM.has(x.i) && test(e, x)); if (m) { prisE.add(e.k); prisM.add(m.i); out.push({ i: m.i, k: e.k, valeurs: e.valeurs, ref: e.ref, numero: e.numero, sur }); } }); };
+  const codeDe = (e) => { if (!o.db) return null; const k = ` ${bulNorm(refDe(e))} `; return echantillons(o.db).find((x) => x.contenantId && k.includes(` ${bulNorm(x.code)} `)) || null; };
+  lier('echantillon', (e, m) => { const x = Array.isArray(m.contIds) && m.contIds.length ? codeDe(e) : null; return !!x && m.contIds.includes(x.contenantId); });
   lier('lot', (e, m) => String(m.numLot || '').trim() && motEntier(refDe(e), m.numLot), 'numLot');
   lier('lot', (e, m) => String(m.numLot || '').trim() && colle(refDe(e), m.numLot), 'numLot');
   lier('compartiment', (e, m) => String(m.compartiment || '').trim() && motEntier(refDe(e), m.compartiment), 'compartiment');
   lier('compartiment', (e, m) => String(m.compartiment || '').trim() && colle(refDe(e), m.compartiment), 'compartiment');
   // mêmes nombres (0.37.0-alpha.1) : lot « M1-5002 » ↔ échantillon « M1TMNC 5002 »
   lier('chiffres', (e, m) => { const d = chiffres(m.numLot).filter((x) => x.length >= 2); const r = chiffres(refDe(e)); return d.length && d.every((x) => r.includes(x)); });
-  if (E.length === 1 && !out.length) return M.map((m) => ({ i: m.i, k: E[0].k, valeurs: E[0].valeurs, ref: E[0].ref, numero: E[0].numero, sur: 'unique' }));
-  E.forEach((e) => { if (prisE.has(e.k)) return; const m = M.find((x) => !prisM.has(x.i)); if (m) { prisE.add(e.k); prisM.add(m.i); out.push({ i: m.i, k: e.k, valeurs: e.valeurs, ref: e.ref, numero: e.numero, sur: 'ordre' }); } });
+  const dateDe = (e) => (isoOK(e.date) ? e.date : isoOK(o.dateBulletin) ? o.dateBulletin : ''); const loin = (e) => isoOK(o.date) && !!dateDe(e) && Math.abs(daysBetween(dateDe(e), o.date)) > ECH_DATE_ECART;
+  if (E.length === 1 && !out.length) return M.map((m) => ({ i: m.i, k: E[0].k, valeurs: E[0].valeurs, ref: E[0].ref, numero: E[0].numero, sur: loin(E[0]) ? 'dateLoin' : 'unique' }));
+  if (isoOK(o.date)) { const LM = M.filter((m) => !prisM.has(m.i)); const LE = E.filter((e) => !prisE.has(e.k)); const J = LE.filter((e) => dateDe(e) === o.date);
+    if (LM.length === 1 && J.length === 1 && LE.length > 1) { const e = J[0]; const m = LM[0]; prisE.add(e.k); prisM.add(m.i); out.push({ i: m.i, k: e.k, valeurs: e.valeurs, ref: e.ref, numero: e.numero, sur: 'date' }); } }
+  E.forEach((e) => { if (prisE.has(e.k) || loin(e)) return; const m = M.find((x) => !prisM.has(x.i)); if (m) { prisE.add(e.k); prisM.add(m.i); out.push({ i: m.i, k: e.k, valeurs: e.valeurs, ref: e.ref, numero: e.numero, sur: 'ordre' }); } });
   return out.sort((a, b) => a.i - b.i);
 }
 // échantillons d'un bulletin lu, avec leurs valeurs en nombres : [{ k, ref, numero, valeurs: { paramId: nombre } }] (0.37.0-alpha.1)
 function bulletinEchantillonsValeurs(res) {
   return ((res && res.echantillons) || []).filter((e) => e && Object.keys(e.valeurs || {}).length).map((e, k) => {
     const v = {}; Object.keys(e.valeurs).forEach((p) => { const x = e.valeurs[p]; const n = x && typeof x === 'object' ? x.v : x; if (Number.isFinite(+n)) v[p] = +n; });
-    return { k, ref: e.ref || '', numero: e.numero || '', valeurs: v };
+    return { k, ref: e.ref || '', numero: e.numero || '', valeurs: v, ...(isoOK(e.date) ? { date: e.date } : {}) };
   });
 }
 // affectation guidée nécessaire : rapprochement fait dans l'ordre, échantillon laissé de côté, ou un seul échantillon pour des moûts de plusieurs partenaires
 function bulletinAffectationDouteuse(res, aff, plusieursPartenaires) {
   const E = bulletinEchantillonsValeurs(res); if (!E.length) return false;
-  return (aff || []).some((a) => a.sur === 'ordre' || (plusieursPartenaires && a.sur === 'unique')) || uniq((aff || []).map((a) => a.k)).length < E.length;
+  return (aff || []).some((a) => a.sur === 'ordre' || a.sur === 'dateLoin' || (plusieursPartenaires && a.sur === 'unique')) || uniq((aff || []).map((a) => a.k)).length < E.length;
 }

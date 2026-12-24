@@ -15,6 +15,7 @@ function tabTextes() {
   M.set(StadeChip, (p, a) => (p.id ? stadeLabel(a.db, p.id) : ''));
   M.set(CouleurChip, (p, a) => (p.id ? couleurLabel(a.db, p.id) : ''));
   M.set(EChip, (p) => { const e = p.info ? p.info.id : p.id; return e && eDef(e) ? eLabel(e) : 'Non classé'; });
+  M.set(OpResume, (p) => opSummary(p.db, p.R, p.op)); // 0.179.0-alpha.1
   M.set(WarnChip, (p) => (p.n ? (p.verified ? 'vérifié' : 'à vérifier') : ''));
   [LigneActions, OpBtns, Check].forEach((C) => { if (typeof C === 'function') M.set(C, rien); });
   if (typeof DocsButton === 'function') M.set(DocsButton, rien);
@@ -193,11 +194,15 @@ function TabBarre({ T, dates, n, total, onColonnes, tel, children }) {
 // parentDe(ligne) → identifiant du parent : chaque enfant reste sous son parent (tri, filtres) — 0.145.0-alpha.1
 // periodeLocale = { tout: libellé de « toutes », du, au } : période propre à l'écran, jamais gardée (0.145.0-alpha.1, Pressoir)
 // page = lignes affichées d'abord (« Afficher plus », « Tout afficher ») après la période, les filtres et le tri ; plus = repère data-<plus>-plus
+const TAB_AMORCE = 30; // 0.184.0-alpha.1
 function TblPerso({ cols, rows, onRow, onCtx, empty = 'Aucune donnée.', foot, rowProps, cartes = true, titreCol, id, dates, periodeDefaut, perso = true, page, plus, pageTexte, onListe, periodeLocale, parentDe, ...rest }) {
   const app = useApp(); const cles = cols.map((c, i) => tabColCle(c, i)); const tid = tabIdDe(cols, id);
   const T = useTableau(tid, cles, { dates: !!dates, periodeDefaut, periodeLocale: !!periodeLocale, periodeTout: periodeLocale && periodeLocale.tout, bornes: periodeLocale }); const [colonnesOuvert, setColonnesOuvert] = useState(false);
   const [nMax, setNMax] = useState(page || 0); const cleRaz = JSON.stringify([T.filtres, T.tri, T.reglage.periode || null, T.P && T.P.du, T.P && T.P.au, rows.length]);
   useEffect(() => { setNMax(page || 0); }, [cleRaz]);
+  // 0.184.0-alpha.1 : longue liste — les premières lignes d'abord (écran ouvert aussitôt), le reste de la page juste après le premier affichage
+  const [amorcee, setAmorcee] = useState(!(page > TAB_AMORCE && rows.length > TAB_AMORCE));
+  useEffect(() => { if (amorcee) return undefined; const h = setTimeout(() => setAmorcee(true), 60); return () => clearTimeout(h); }, []);
   const cellules = new Map(); const cellule = (r, i) => { let a = cellules.get(r); if (!a) { a = []; cellules.set(r, a); } if (!(i in a)) a[i] = cols[i].r(r); return a[i]; };
   const texte = (r, k) => { const i = cles.indexOf(k); return i < 0 ? '' : tabTexteNet(tabTexteEl(cellule(r, i), app)); };
   const colDate = dates === true ? tabColDate(cles) : '';
@@ -208,7 +213,7 @@ function TblPerso({ cols, rows, onRow, onCtx, empty = 'Aucune donnée.', foot, r
   const dansPeriode = avecDates ? (parentDe ? tabTraiterArbre(rows, parentDe, { P: T.P, dateDe, actif }) : tabTraiter(rows, { P: T.P, dateDe, actif })) : rows;
   const L = perso ? (parentDe ? tabTraiterArbre(dansPeriode, parentDe, { texte, filtres: T.filtres, tri: T.tri, traduire: tabTraduire }) : tabTraiter(dansPeriode, { texte, filtres: T.filtres, tri: T.tri, traduire: tabTraduire })) : dansPeriode; // 0.145.0-alpha.1 : parentDe = liste en arbre (compartiments sous leur contenant)
   if (onListe) onListe(L, { P: T.P, dansPeriode }); // le parent peut reprendre les lignes affichées (impression, export)
-  const V = page && L.length > nMax ? L.slice(0, nMax) : L;
+  const V = !amorcee && L.length > TAB_AMORCE ? L.slice(0, TAB_AMORCE) : page && L.length > nMax ? L.slice(0, nMax) : L;
   const actions = cles.filter((k, i) => tabColActions(cols[i]));
   const vis = (perso ? T.C.visibles : cles).map((k) => cles.indexOf(k)).filter((i) => i >= 0);
   actions.forEach((k) => { const i = cles.indexOf(k); if (!vis.includes(i)) vis.push(i); });
@@ -225,7 +230,7 @@ function TblPerso({ cols, rows, onRow, onCtx, empty = 'Aucune donnée.', foot, r
       return perso && !tabColActions(c) ? <TabTh key={k} T={T} cle={k} label={libelles[k]} className={thCls(c)} valeurs={valeurs(k)} onColonnes={() => setColonnesOuvert(true)}>{c.h}</TabTh> : <th key={k} className={thCls(c)}>{c.h}</th>; })}</tr></thead>
       <tbody>{V.map((r, ri) => { const rp = rowProps ? rowProps(r) || {} : {}; return (<tr key={r.id || ri} {...rp} className={cx(onRow && 'clk', rp.className) || undefined} onClick={onRow ? () => onRow(r) : undefined} {...ligneClavier(onRow, r)} onContextMenu={onCtx ? (e) => { e.preventDefault(); onCtx(r, e); } : undefined}>
         {vis.map((i, j) => { const c = cols[i]; return <td key={cles[i]} className={cx(c.cls, j === iT && 'tc-titre', cartes && !c.h && j === der && 'tc-actions') || undefined}>{cartes && c.h && j !== iT ? <span className="tc-l">{c.h}</span> : null}{cellule(r, i)}</td>; })}</tr>); })}</tbody>{foot}</table></div>)}
-    {V.length < L.length ? <div className="mt-3 flex flex-wrap items-center justify-center gap-2 no-print" {...{ [`data-${plus || 'tab'}-plus`]: '' }}><span className="text-sm text-ink2">{pageTexte ? pageTexte(V.length, L.length) : `${fmt(V.length)} lignes affichées sur ${fmt(L.length)}`}</span><Btn onClick={() => setNMax((n) => n + page)}>Afficher plus</Btn><Btn kind="ghost" onClick={() => setNMax(L.length)}>Tout afficher</Btn></div> : null}
+    {V.length < L.length && amorcee ? <div className="mt-3 flex flex-wrap items-center justify-center gap-2 no-print" {...{ [`data-${plus || 'tab'}-plus`]: '' }}><span className="text-sm text-ink2">{pageTexte ? pageTexte(V.length, L.length) : `${fmt(V.length)} lignes affichées sur ${fmt(L.length)}`}</span><Btn onClick={() => setNMax((n) => n + page)}>Afficher plus</Btn><Btn kind="ghost" onClick={() => setNMax(L.length)}>Tout afficher</Btn></div> : null}
     {colonnesOuvert ? <TabColonnesSheet T={T} libelles={libelles} actions={actions} onClose={() => setColonnesOuvert(false)} /> : null}
   </Z>);
 }

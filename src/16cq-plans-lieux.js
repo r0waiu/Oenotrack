@@ -15,9 +15,11 @@ const plansLieux = (db, siteId) => (Array.isArray(db && db.plansLieux) ? db.plan
 const planLieuxDe = (db, id) => plansLieux(db).find((p) => p.id === id) || null;
 // lieux et éléments qu'on peut dessiner sur les plans d'un site : pièces et éléments du site (ou sans site), zones du plan de cave, emplacements
 // (0.166.0-alpha.1 : plus de zone de nettoyage, qui n'est que le type d'un lieu ; 16cu sépare les deux couches)
-function lieuxDessinables(db, siteId) {
+// o.tous (0.175.0-alpha.1) : aussi les travées, piles, palettes… déjà posées sur un plan de cave
+function lieuxDessinables(db, siteId, o) {
   const L = locauxDe(db).filter((l) => l && !l.masque && !l.elementDe && !(l.place && hygPlace(db, l.place)) && (!elemSites(db, l).length || elemSites(db, l).includes(siteId))).map((l) => ({ cle: `local:${l.id}`, type: 'local', nom: l.label, zone: hygLocalLieu(db, l) }));
   const P = hygPlaces(db).filter((p) => p.type !== 'site' && p.siteId === siteId).map((p) => ({ cle: p.cle, type: p.type, nom: p.nom, zone: hygPlaceLieu(db, p.cle) }));
+  if (o && o.tous) { const K = new Set(P.map((x) => x.cle)); emplacements(db).forEach((e) => { const cle = `emp:${e.id}`; if (e.siteId === siteId && !e.masque && !K.has(cle)) P.push({ cle, type: 'emp', nom: emplacementChemin(db, e.id), zone: hygPlaceLieu(db, cle) }); }); }
   return [...P, ...L];
 }
 // lieu d'une forme, même masqué ou d'un autre site ; null = supprimé depuis

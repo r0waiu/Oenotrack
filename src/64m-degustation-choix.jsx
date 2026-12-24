@@ -18,31 +18,20 @@ function DegChoixClasser({ d, dgId, voir, onFait, gros }) {
 }
 /* ---------- section « Choix d'assemblage » de la séance ---------- */
 function DegChoixSec({ d, acc, lect, voir, moiD, expert }) {
-  const { db, act, confirm, uid, setTab, toast } = useApp(); const actF = useActFiche(); const lectM = useLectureSeule('degustation');
+  const { db, act, confirm, uid, toast } = useApp(); const lectM = useLectureSeule('degustation');
   const anim = acc.animateur; const close = d.statut === 'cloturee'; const J = useMemo(() => (acc.resultats ? degChoixJury(db, d) : null), [db, d, acc.resultats]);
   const dec = degDecision(d); const peutDecider = dgDroit(db, uid, 'decider') && !isLocked(db, d.date); const rangs = degChoixRangs(d);
   const [qui, setQui] = useState(() => moiD || (d.degustateurs.find((g) => !rangs.some((r) => r.degustateurId === g.id)) || d.degustateurs[0] || {}).id || '');
-  const [essai, setEssai] = useState(''); const [motif, setMotif] = useState(''); const [fictifOuvert, setFictifOuvert] = useState('');
+  const [tot, setTot] = useState(false); const [fictifOuvert, setFictifOuvert] = useState(''); const retenus = degDecisionRetenus(d); const depuis = degDecisionDepuis(d); // 0.180.0-alpha.1 : plusieurs essais retenus, décision séance ouverte
   const nom = (id) => degEchNom(d, d.echantillons.find((e) => e.id === id) || {}, voir);
-  const choisi = essai || (J && J.tete) || '';
-  const decider = () => { const x = actF((b) => degDecider(b, d.id, choisi, motif, uid), 'Décision enregistrée : l’essai est retenu.'); if (x && x.ok) setMotif(''); };
-  const annuler = async () => { if (!(await confirm({ title: 'Annuler la décision ?', body: 'L’essai retenu perd sa marque et les projets d’assemblage écartés par cette décision reviennent en cours (si leurs volumes sont encore disponibles). Les opérations à réaliser déjà ajoutées restent.', ok: 'Annuler la décision', danger: true }))) return; let nr = []; act((b) => { const r = degDecisionAnnuler(b, d.id, uid); if (r.ok) nr = r.nonRepris || []; return r; }, 'Décision annulée.'); if (nr.length) toast(`Restés écartés (volumes déjà pris) : ${nr.join(', ')}.`, 'warn'); };
-  const fRet = dec && dec.fictifId ? fictifDe(db, dec.fictifId) : null; const planifiable = !!(fRet && num(fRet.volL) > 0 && fRet.destId && fictifActif(fRet));
-  const prevues = fRet ? fictifPrevisions(db, fRet.id).filter((p) => p.statut === 'prevue').length : 0;
-  const planifier = async () => { if (prevues && !(await confirm({ title: 'Remplacer les opérations déjà prévues ?', body: `${prevues} opération(s) à réaliser de ce plan, pas encore faites, seront remplacées.`, ok: 'Remplacer' }))) return; act((b) => fictifPlanifier(b, fRet.id), 'Mouvements ajoutés aux opérations à réaliser.'); };
+  const annuler = async () => { if (!(await confirm({ title: 'Annuler la décision ?', body: retenus.length > 1 ? 'Les essais retenus perdent leur marque et les projets d’assemblage écartés par cette décision reviennent en cours (si leurs volumes sont encore disponibles). Les opérations à réaliser déjà ajoutées restent.' : 'L’essai retenu perd sa marque et les projets d’assemblage écartés par cette décision reviennent en cours (si leurs volumes sont encore disponibles). Les opérations à réaliser déjà ajoutées restent.', ok: 'Annuler la décision', danger: true }))) return; let nr = []; act((b) => { const r = degDecisionAnnuler(b, d.id, uid); if (r.ok) nr = r.nonRepris || []; return r; }, 'Décision annulée.'); if (nr.length) toast(`Restés écartés (volumes déjà pris) : ${nr.join(', ')}.`, 'warn'); };
   const peutClasser = !lect && (anim || !!moiD);
   return (<Sec title="Choix d’assemblage" className="mb-4" data-dg-choix-sec={rangs.length}>
     {dec ? (<div className="dg-decision mb-3" data-dg-decision-faite={dec.echantillonId}>
-      <p><Chip tone="ok">{'★ Essai retenu'}</Chip> <b translate="no">{nom(dec.echantillonId)}</b></p>
-      <p className="text-sm mt-1"><span className="text-ink2">{'Motif : '}</span><span translate="no">{dec.motif}</span></p>
-      {dec.analyse ? <p className="mt-1" data-dg-decision-trace={dec.analyse.mesure ? (dec.analyse.alertes || []).length ? 'ecart' : 'conforme' : 'sans'}>{!dec.analyse.mesure ? <Chip tone="warn">décidé sans analyse de l’essai</Chip> : (dec.analyse.alertes || []).length ? <Chip tone="warn">décidé avec un écart à l’analyse</Chip> : <Chip tone="ok">analyse conforme à la décision</Chip>}</p> : null}
+      {retenus.map((x, i) => <DegEssaiRetenu key={x.echantillonId} x={x} i={i} n={retenus.length} nom={nom} lectM={lectM} onVoir={setFictifOuvert} />)}
       <p className="text-xs text-ink2 mt-1"><span>{'Décidé le '}</span><span className="num">{fmtDate(String(dec.le || '').slice(0, 10))}</span>{dec.nom ? <><span>{' par '}</span><span translate="no">{dec.nom}</span></> : null}{(dec.ecartes || []).length ? <>{' · '}<span>{`${dec.ecartes.length} projet(s) d’assemblage écarté(s)`}</span></> : null}</p>
-      <div className="mt-2 flex flex-wrap gap-2 no-print">
-        {fRet && !lectM && moduleActif(db, 'previsions') ? (planifiable ? <Btn kind="primary" size="sm" onClick={planifier} data-dg-decision-planifier="">📋 Ajouter les mouvements à « À réaliser »</Btn> : <Btn size="sm" onClick={() => setFictifOuvert(fRet.id)} data-dg-decision-completer="">Indiquer le volume et la cuve d’assemblage…</Btn>) : null}
-        {fRet ? <Btn size="sm" onClick={() => setFictifOuvert(fRet.id)} data-dg-decision-fictif="">⛙ Voir le projet d’assemblage</Btn> : null}
-        {prevues ? <button type="button" className="linkish text-sm" onClick={() => setTab('previsions')} data-dg-decision-prevues={prevues}>{`${prevues} opération(s) à réaliser`}</button> : null}
-        {peutDecider && !lectM ? <Btn size="sm" kind="ghost" className="text-bad" onClick={annuler} data-dg-decision-annuler="">Annuler la décision…</Btn> : null}
-      </div>
+      {dec.sansCloture ? <p className="text-sm mt-1" data-dg-decision-sans-cloture={depuis.fiches}><Chip tone="warn">décidé séance ouverte</Chip> <span>{`${dec.sansCloture.fiches} fiche(s) sur ${dec.sansCloture.attendues} étaient arrivées.`}</span>{depuis.fiches || depuis.classements ? <span className="text-warn">{` Depuis : ${depuis.fiches} fiche(s) et ${depuis.classements} classement(s) — à relire avant d’assembler.`}</span> : null}</p> : null}
+      {peutDecider && !lectM ? <div className="mt-2 no-print"><Btn size="sm" kind="ghost" className="text-bad" onClick={annuler} data-dg-decision-annuler="">Annuler la décision…</Btn></div> : null}
     </div>) : null}
     {peutClasser ? (<div className="mb-3">
       {anim && d.degustateurs.length > 1 ? <div className="mb-2 flex flex-wrap items-end gap-3"><Field label="Classement de"><ListeSelect className="inp" value={qui} onChange={(e) => setQui(e.target.value)} aria-label="Classement de" data-dg-choix-qui="">{d.degustateurs.map((g) => <option key={g.id} value={g.id} translate="no">{`${rangs.some((x) => x.degustateurId === g.id) ? '✓ ' : ''}${g.nom}`}</option>)}</ListeSelect></Field>{anim ? <Chip>{`${rangs.length} / ${d.degustateurs.length} classement(s)`}</Chip> : null}</div> : null}
@@ -52,7 +41,7 @@ function DegChoixSec({ d, acc, lect, voir, moiD, expert }) {
       <h4 className="lbl mb-1">Classement du jury</h4>
       <Tbl cartes={false} rows={J.lignes} cols={[
         { h: 'Rang', cls: 'r', r: (x) => <b className="num" data-dg-jury-rang={x.id}>{x.n || x.nAvis || x.nNotes ? x.rangJury : '—'}</b> },
-        { h: 'Essai d’assemblage', r: (x) => <span data-dg-jury-ligne={x.id}><b translate="no">{nom(x.id)}</b>{dec && dec.echantillonId === x.id ? <span className="ml-1"><Chip tone="ok">★ retenu</Chip></span> : null}</span> },
+        { h: 'Essai d’assemblage', r: (x) => <span data-dg-jury-ligne={x.id}><b translate="no">{nom(x.id)}</b>{retenus.some((y) => y.echantillonId === x.id) ? <span className="ml-1"><Chip tone="ok">★ retenu</Chip></span> : null}</span> },
         { h: 'Rang moyen', cls: 'r', r: (x) => <span className="num">{x.rangMoyen == null ? '—' : fmt(x.rangMoyen, 2)}</span> },
         { h: 'Premières places', cls: 'r', r: (x) => <span className="num">{x.n ? x.premiers : '—'}</span> },
         { h: 'Avis', r: (x) => (x.nAvis ? <span className="flex flex-wrap gap-1" data-dg-jury-avis={x.id}>{DG_DECISIONS.filter((k) => x.avis[k[0]]).map((k) => <Chip key={k[0]} tone={k[2]}>{`${k[1]} × ${x.avis[k[0]]}`}</Chip>)}</span> : '—') },
@@ -60,16 +49,8 @@ function DegChoixSec({ d, acc, lect, voir, moiD, expert }) {
       ]} />
       <p className="help mt-1"><span>{`${J.nRangs} classement(s) sur ${J.attendus}. Ordre du jury : rang moyen des classements, puis avis « À retenir », puis note.`}</span>{expert && J.friedman ? <>{' '}<span>{`Test de Friedman : p = ${dgP(J.friedman.p)}.`}</span>{' '}<span>{J.friedman.significatif ? 'Les essais sont classés différemment.' : 'Pas de différence significative de classement.'}</span></> : null}</p>
     </div>) : !acc.resultats ? <Notice tone="info">Le classement du jury s’ouvre à la clôture de la séance.</Notice> : null}
-    {!dec && peutDecider && !lectM ? (close ? (<div className="dg-decision-form mt-3" data-dg-decision="">
-      <h4 className="lbl mb-1">Décision</h4>
-      <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))' }}>
-        <Field label="Essai retenu" champ="echantillonId"><ListeSelect className="inp" value={choisi} onChange={(e) => setEssai(e.target.value)} aria-label="Essai retenu" data-dg-decision-essai=""><option value="">— Choisir —</option>{(J ? J.lignes : d.echantillons).map((x) => <option key={x.id} value={x.id} translate="no">{nom(x.id)}</option>)}</ListeSelect></Field>
-        <Field label="Motif de la décision" champ="motif"><TA rows={2} value={motif} onChange={setMotif} placeholder="Préféré du jury, équilibre, volume disponible…" data-dg-decision-motif="" /></Field>
-      </div>
-      <EssaiDecisionRappel d={d} echId={choisi} />
-      <div className="mt-2"><Btn kind="primary" onClick={decider} data-dg-decider="">✓ Retenir cet essai</Btn></div>
-      <p className="help mt-1">Les autres projets d’assemblage de la séance sont écartés (leurs volumes sont libérés). Rien ne bouge en cave : les mouvements de l’essai retenu peuvent ensuite être ajoutés à « À réaliser ».</p>
-    </div>) : <p className="help mt-2" data-dg-decision-attente="">La décision se prend une fois la séance clôturée : le classement du jury est alors complet.</p>) : null}
+    {J ? <div className="mt-3"><DegSyntheseBouton d={d} nom={nom} /></div> : null}
+    {!dec && peutDecider && !lectM ? (close || tot ? <DegDecisionForm d={d} J={J} nom={nom} /> : <div className="mt-2" data-dg-decision-attente=""><p className="help">La décision se prend d’ordinaire une fois la séance clôturée : le classement du jury est alors complet.</p>{(d.evaluations || []).length || rangs.length ? <Btn size="sm" className="mt-1" onClick={() => setTot(true)} data-dg-decision-tot="">Décider sans clore la séance…</Btn> : null}</div>) : null}
     {fictifOuvert ? <FictifSheet id={fictifOuvert} onClose={() => setFictifOuvert('')} /> : null}
   </Sec>);
 }

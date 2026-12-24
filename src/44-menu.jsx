@@ -181,6 +181,7 @@ function CtxMenu({ m, onClose }) {
       <MenuItem ic="✎" onClick={go(() => editCont(c.id))}>Modifier le contenant</MenuItem>
       {c.compDe ? null : (() => { const zid = contZoneId(db, c); const z = zid ? ((siteDe(db, c.siteId) || {}).zones || []).find((y) => y.id === zid) : null; return <MenuItem ic="📍" onClick={go(() => rangerZone([c.id]))} hint={z ? <span translate="no">{z.label || '—'}</span> : null} data-menu-zone="">Ranger dans une zone…</MenuItem>; })()}
       {c.compDe ? null : <MenuItem ic={contHorsPlan(c) ? '👁' : '🙈'} onClick={go(() => act((d) => contsPlanMasquer(d, [c.id], !contHorsPlan(c)), contHorsPlan(c) ? 'Contenant remis sur le plan.' : 'Contenant masqué du plan : il reste dans les cartes et la liste.'))} data-menu-plan={contHorsPlan(c) ? 'remettre' : 'masquer'}>{contHorsPlan(c) ? 'Remettre sur le plan' : 'Masquer du plan'}</MenuItem>}
+      {c.compDe || contHorsPlan(c) ? null : <MenuPlanIci id={c.id} onFait={go(() => {})} />}
       <MenuItem ic={c.statut === 'archive' ? '↺' : '🗄'} onClick={go(() => act((d) => contSave(d, { ...c, statut: c.statut === 'archive' ? 'actif' : 'archive' }, c.id), c.statut === 'archive' ? 'Contenant réactivé.' : 'Contenant archivé.'))}>{c.statut === 'archive' ? 'Réactiver' : 'Archiver'}</MenuItem>
     </div>
   );
@@ -188,7 +189,7 @@ function CtxMenu({ m, onClose }) {
 
 function SiteForm({ id, onClose, onSaved }) {
   const { db, act, confirm } = useApp(); const s = id ? db.sites.find((x) => x.id === id) : null;
-  const [f, set] = useDraft({ nom: s ? s.nom : '', adresse: s ? s.adresse : '' });
+  const [f, set] = useDraft({ nom: s ? s.nom : '', adresse: s ? s.adresse : '', codeDouane: s ? s.codeDouane || '' : '' });
   const n = id ? db.contenants.filter((c) => c.siteId === id).length : 0;
   const save = () => { const r = act((d) => siteSave(d, f, id), id ? 'Site modifié.' : 'Site ajouté.'); if (r.ok) { if (onSaved && !id) onSaved(); onClose(); } };
   const del = async () => { const ok = await confirm({ title: `Supprimer le site ${s.nom} ?`, body: 'Possible seulement si aucun contenant n’y est rattaché.', ok: 'Supprimer', danger: true }); if (ok) { const r = act((d) => siteDelete(d, id), 'Site supprimé.'); if (r.ok) onClose(); } };
@@ -196,6 +197,7 @@ function SiteForm({ id, onClose, onSaved }) {
     <FormSheet title={id ? `Modifier le site ${s.nom}` : 'Nouveau site de cuverie'} sub="Les stocks restent communs à tous les sites : un site ne fait que regrouper des contenants et leur plan." onClose={onClose} onSave={save} extraFooter={id ? <Btn kind="danger" onClick={del} className="mr-auto">Supprimer</Btn> : null}>
       <Field label="Nom du site" help={f.nom.trim() && nameTaken(db.sites, f.nom, id) ? '⚠ Ce nom existe déjà.' : ''}><TI value={f.nom} onChange={(v) => set('nom', v)} autoFocus placeholder="ex. Chai de Vertus" /></Field>
       <Field label="Adresse / commentaire"><TI value={f.adresse} onChange={(v) => set('adresse', v)} /></Field>
+      <Field label="N° de site de la douane (facultatif)" champ="codeDouane" help="13 caractères, attribué par la douane : repris dans vos déclarations de récolte et de production."><TI value={f.codeDouane} onChange={(v) => set('codeDouane', v)} aria-label="N° de site de la douane" translate="no" data-site-code-douane="" /></Field>
       {id ? <div className="help">{n} contenant(s) rattaché(s) à ce site. Pour en déplacer un : fiche du contenant › Modifier › Site.</div> : null}
     </FormSheet>
   );

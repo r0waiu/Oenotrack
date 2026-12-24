@@ -24,7 +24,7 @@ function TirageCalculateur({ onPreparer }) {
     {mode === 'vin' ? <Field label="Vin de base disponible (hL)"><VI value={vinL} onChange={setVinL} aria-label="Vin de base disponible" /></Field> : (
       <div className="grid gap-2">{formats.map((x, i) => (<div key={i} className="flex flex-wrap items-end gap-2">
         <Field label="Format"><SI plain value={x.format} onChange={(v) => setFormats(formats.map((y, k) => (k === i ? { ...y, format: v } : y)))} options={TIRAGE_FORMATS.filter((t) => !t.mise).map((t) => ({ value: t.id, label: t.label }))} aria-label="Format" /></Field>
-        <Field label="Cols"><NI value={x.nb} onChange={(v) => setFormats(formats.map((y, k) => (k === i ? { ...y, nb: v } : y)))} aria-label={`Cols ${i + 1}`} /></Field>
+        <Field label="Cols"><NI entier value={x.nb} onChange={(v) => setFormats(formats.map((y, k) => (k === i ? { ...y, nb: v } : y)))} aria-label={`Cols ${i + 1}`} /></Field>
         {formats.length > 1 ? <Btn size="sm" kind="ghost" onClick={() => setFormats(formats.filter((y, k) => k !== i))} aria-label="Retirer le format">✕</Btn> : null}</div>))}
         <div><Btn size="sm" onClick={() => setFormats([...formats, { format: 'magnum', nb: '' }])}>＋ Format</Btn></div></div>)}
     <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))' }}>
@@ -60,7 +60,7 @@ function LevainPlanEditeur({ plan, onSave, lect }) {
       <Field label="Alimentation (%)"><NI value={(sur.propagation || {}).alimPct ?? ''} onChange={(v) => setSur({ ...sur, propagation: { ...(sur.propagation || {}), alimPct: v } })} placeholder="profil" aria-label="Alimentation du plan" /></Field>
     </div>
     <div className="lbl">Jours de tirage prévus</div>
-    {J.map((x, i) => <div key={i} className="flex flex-wrap items-end gap-2"><Field label="Date"><DI value={x.date} onChange={(v) => set(i, { date: v })} aria-label={`Date du jour ${i + 1}`} /></Field><Field label="Cols (75 cL)"><NI value={x.cols} onChange={(v) => set(i, { cols: v })} aria-label={`Cols du jour ${i + 1}`} /></Field>{lect ? null : <Btn size="sm" kind="ghost" onClick={() => setJ(J.filter((y, k) => k !== i))} aria-label="Retirer le jour">✕</Btn>}</div>)}
+    {J.map((x, i) => <div key={i} className="flex flex-wrap items-end gap-2"><Field label="Date"><DI value={x.date} onChange={(v) => set(i, { date: v })} aria-label={`Date du jour ${i + 1}`} /></Field><Field label="Cols (75 cL)"><NI entier value={x.cols} onChange={(v) => set(i, { cols: v })} aria-label={`Cols du jour ${i + 1}`} /></Field>{lect ? null : <Btn size="sm" kind="ghost" onClick={() => setJ(J.filter((y, k) => k !== i))} aria-label="Retirer le jour">✕</Btn>}</div>)}
     {lect ? null : <div className="flex flex-wrap gap-2"><Btn size="sm" onClick={() => setJ([...J, { date: J.length ? addDays(J[J.length - 1].date, 1) : todayISO(), cols: J.length ? J[J.length - 1].cols : '' }])}>＋ Jour</Btn>
       <Btn size="sm" kind="primary" onClick={() => onSave({ mixTotalL: hasNum(mix) ? num(mix) : null, jours: J.filter((x) => isoOK(x.date) && num(x.cols) > 0).map((x) => ({ date: x.date, cols: num(x.cols) })), sur })}>Enregistrer le plan</Btn></div>}
   </div>);
@@ -121,7 +121,7 @@ function AlimentationForm({ prepId: prepId0, editId, preset, onClose }) {
     if (!FP.verifier()) return;
     const al = num(f.liqueurL) > 0 ? tirageRevendicationAlertes(db, Rd, lev.qualif, [f.liqueurId]) : [];
     if (al.length && !(await confirm({ title: 'Revendication incompatible', body: al.join(' '), ok: 'Enregistrer quand même', danger: true }))) return;
-    const r = act((d) => opSave(d, alimSpecP(d), editId, { par: uid }), estPied ? (old ? 'Étape du pied de cuve modifiée.' : 'Étape du pied de cuve enregistrée.') : old ? 'Suivi du levain modifié.' : 'Suivi du levain enregistré.'); if (r && r.ok) onClose();
+    const r = act((d) => opSave(d, alimSpecP(d), editId, { par: uid }), estPied ? (old ? 'Étape du pied de cuve modifiée.' : 'Étape du pied de cuve enregistrée.') : old ? 'Suivi du levain modifié.' : 'Suivi du levain enregistré.'); if (r && r.ok) { onClose(); FP.ensuite(r); }
   };
   return (<FormSheet wide title={estPied ? <span>{old ? <span>{'Modifier — '}</span> : null}<span>Pied de cuve</span> <span translate="no">{lev.code || ''}</span></span> : `${old ? 'Modifier — ' : ''}Suivi du levain ${lev.code || ''}`} sub={estPied ? 'Étape du protocole ou relevé : moût ou vin, eau et nutriments ajoutés (n° de lot), températures, densité, population.' : 'Étape, alimentation ou relevé : vin, liqueur et eau ajoutés, levures et phosphates (n° de lot), températures, densité, aérations, contrôle du laboratoire.'} onClose={onClose} onSave={enregistrer} extraFooter={<FicheBrouillonBtn save={(d) => opSave(d, alimSpecP(d), editId, { par: uid })} editId={editId} partiel={{ type: 'alimentation', date: f.date, prepId: f.prepId, etape: f.etape, operateurs: f.operateurs }} />}>
     <FormCfgCtx.Provider value={FP.cfgv}>{FP.barre}{FP.debut}
@@ -136,6 +136,7 @@ function AlimentationForm({ prepId: prepId0, editId, preset, onClose }) {
       <div className="grid2"><CF k="eauL" label="Eau déchlorée (hL)"><VI value={f.eauL} onChange={(v) => upd({ eauL: v })} aria-label="Eau ajoutée" /></CF><CF k="autreL" label="Autres ajouts (hL)" help="Levures réhydratées, activateur… s’ils changent le volume."><VI value={f.autreL} onChange={(v) => upd({ autreL: v })} aria-label="Autres ajouts" /></CF></div>
       <CF k="lignes" label="Levures, activateur, phosphates…" bare><LignesEditor db={db} Rd={Rd} lignes={f.lignes} onChange={(l) => upd({ lignes: l })} qualif={lev.qualif} vol={num(lev.remaining)} cats={['oeno', 'aux']} hideDose addLabel="＋ Levures, activateur, phosphates…" /></CF>
     </div></Group>
+    <BioAlerteSaisie Rd={Rd} f={{ date: f.date, prepId: f.prepId, sourcePortionId: f.sourcePortionId, lignes: f.lignes, prepUses: f.liqueurId ? [{ prepId: f.liqueurId }] : [] }} />{/* 0.174.0-alpha.1 */}
     <Group label="Relevés"><div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(140px,1fr))' }}>
       <CF k="m.tempCible" label="Température visée (°C)"><NI value={f.m.tempCible ?? ''} onChange={(v) => setM({ tempCible: v })} /></CF><CF k="m.tempReleve" label="Température relevée (°C)"><NI value={f.m.tempReleve ?? ''} onChange={(v) => setM({ tempReleve: v })} aria-label="Température relevée" /></CF>
       <CF k="m.densite" label="Densité (mustimètre)"><NI value={f.m.densite ?? ''} onChange={(v) => setM({ densite: v })} aria-label="Densité du levain" /></CF>

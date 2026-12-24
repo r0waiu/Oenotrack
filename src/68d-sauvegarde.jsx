@@ -131,6 +131,7 @@ function DocumentsJointsSec() {
       <div className="card space-y-3 p-4">
         <dl className="kv"><dt>Documents</dt><dd>{docs.length} ({fmtSize(total)}) — {docs.filter((d) => d.cible.type === 'op').length} sur des opérations{docs.some((d) => d.cible.type === 'prev') ? `, ${docs.filter((d) => d.cible.type === 'prev').length} sur des opérations à réaliser` : ''}, {docs.filter((d) => d.cible.type === 'arrivage').length} sur des arrivages d’intrants{docs.some((d) => d.cible.type === 'produitHygiene') ? `, ${docs.filter((d) => d.cible.type === 'produitHygiene').length} sur des produits d’hygiène` : ''}{docs.some((d) => d.cible.type === 'produit') ? `, ${docs.filter((d) => d.cible.type === 'produit').length} sur des produits œnologiques (FT, FDS…)` : ''}{docs.some((d) => d.archive) ? ` (dont ${docs.filter((d) => d.archive).length} version(s) archivée(s))` : ''}{docs.some((d) => d.cible.type === 'bareme') ? `, ${docs.filter((d) => d.cible.type === 'bareme').length} de barèmes de jaugeage` : ''}</dd></dl>
         <p className="help">Les fichiers sont conservés dans ce navigateur et sont inclus dans le fichier complet ci-dessus, avec la base et le logo.</p>
+        <DocsTexteBloc />{/* 0.183.0-alpha.1 */}
         <DocsEspaceBloc />{/* 0.100.0-alpha.1 : place prise par les documents, libération, rapatriement */}
         <div className="flex flex-wrap gap-2"><Btn onClick={scan}>Rechercher les fichiers orphelins</Btn>{orph && orph.length ? <Btn kind="danger" onClick={clean}>Supprimer {orph.length} fichier(s) orphelin(s)</Btn> : orph ? <Chip tone="ok">aucun fichier orphelin</Chip> : null}</div>
       </div>
@@ -194,7 +195,7 @@ function SauvegardeView() {
       <DocumentsJointsSec />
 
       <Sec title="Repartir de zéro">
-        <div className="card flex flex-wrap items-center gap-2 p-4"><Btn onClick={loadSample}>Recharger le jeu d’exemple</Btn><Btn kind="danger" onClick={resetEmpty} data-reinit-vide="">Réinitialiser à vide</Btn><span className="help">Réinitialiser efface toutes les données, les documents et les réglages de ce navigateur (comptes gardés). Pensez à exporter la base complète avant.</span></div>
+        <div className="card flex flex-wrap items-center gap-2 p-4"><Btn onClick={loadSample}>Recharger le jeu d’exemple</Btn><Btn kind="danger" onClick={resetEmpty} data-reinit-vide="">Réinitialiser à vide</Btn><BaseMienneBtn /><span className="help">Réinitialiser efface toutes les données, les documents et les réglages de ce navigateur (comptes gardés). Pensez à exporter la base complète avant.</span></div>
       </Sec>
     </div>
   );

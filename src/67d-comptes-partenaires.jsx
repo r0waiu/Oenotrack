@@ -66,6 +66,9 @@ function PcCatChamps({ value, onChange, prefixe, titre }) {
 function PcCompteCase({ type, f, upd, old, lecture }) {
   const { db } = useApp(); if (!pcOpProposable(db, type)) return null;
   const clients = pcClients(db);
+  // 0.177.0-alpha.1 : saisie reliée après coup (elle ne porte pas de case) — ses mouvements suivent la correction
+  const AC = old && !old.compte ? pcApresMouvs(db, type === 'carton' ? 'hab' : 'op', old.id) : [];
+  if (AC.length) return <div className="rounded-md border border-line p-2 text-sm" data-pc-op-apres={AC.length}><span>Relié après coup au compte de</span> <b translate="no">{uniq(AC.map((m) => (pcPartenaire(db, m.partenaireId) || {}).nom)).join(', ')}</b> : <span>le mouvement suit la correction de cette saisie.</span></div>;
   if (type === 'sortie' || type === 'carton') {
     const v = (f.compte && f.compte.actif && f.compte.partenaireId) || '';
     return (<Field label="Rendu à un client (compte de propriété)" champ="compte" help={type === 'carton' ? 'Les flacons sortent du compte de ce client (« Restitué »).' : 'Le volume sort du compte de ce client (« Restitué »).'}>
@@ -97,7 +100,7 @@ function PcTransfertForm({ tid, preset, onClose }) {
       <PcCatChamps value={f.cat} onChange={(v) => set('cat', v)} prefixe="cat" titre="Catégorie de vin" />
       <div className="grid2">
         <Field label="Volume (L)" champ="volL" help={solde != null ? `Compte du client qui cède à cette date : ${fmtL(solde)}.` : ''}><NI value={f.volL} onChange={(v) => set('volL', v)} aria-label="Volume transféré en litres" data-pc-transfert-vol="" /></Field>
-        {pcCatNorm(f.cat).nature === 'flacons' ? <Field label="Flacons (facultatif)" champ="nb"><TI value={f.nb} onChange={(v) => set('nb', v)} inputMode="numeric" aria-label="Nombre de flacons transférés" /></Field> : null}
+        {pcCatNorm(f.cat).nature === 'flacons' ? <Field label="Flacons (facultatif)" champ="nb"><NI entier value={f.nb} onChange={(v) => set('nb', v)} aria-label="Nombre de flacons transférés" /></Field> : null}
         <Field label="Motif (facultatif)" champ="motif"><TI value={f.motif} onChange={(v) => set('motif', v)} aria-label="Motif du transfert" /></Field>
         <Field label="Pièce (contrat, facture…)" champ="piece"><TI value={f.piece} onChange={(v) => set('piece', v)} aria-label="Pièce du transfert" /></Field>
       </div>
@@ -135,12 +138,12 @@ function PcMouvForm({ id, preset, onClose }) {
       <PcCatChamps value={f.cat} onChange={(v) => set('cat', v)} prefixe="cat" titre={deux ? 'Catégorie cédée' : 'Catégorie de vin'} />
       <div className="grid2">
         <Field label={f.type === 'ajustement' ? 'Volume (L, négatif pour diminuer)' : 'Volume (L)'} champ="volL" help={solde != null ? `Solde du compte à cette date : ${fmtL(solde)}.` : ''}><NI value={f.volL} onChange={(v) => set('volL', v)} aria-label="Volume en litres" data-pc-mouv-vol="" /></Field>
-        {pcCatNorm(f.cat).nature === 'flacons' ? <Field label="Flacons (facultatif)" champ="nb"><TI value={f.nb} onChange={(v) => set('nb', v)} inputMode="numeric" aria-label="Nombre de flacons" /></Field> : null}
+        {pcCatNorm(f.cat).nature === 'flacons' ? <Field label="Flacons (facultatif)" champ="nb"><NI entier value={f.nb} onChange={(v) => set('nb', v)} aria-label="Nombre de flacons" /></Field> : null}
       </div>
       {deux ? <>
         <PcCatChamps value={f.versCat} onChange={(v) => set('versCat', v)} prefixe="versCat" titre="Catégorie reçue" />
         <div className="grid2"><Field label="Volume reçu (L)" champ="versVolL"><NI value={f.versVolL} onChange={(v) => set('versVolL', v)} aria-label="Volume reçu en litres" data-pc-mouv-vers-vol="" /></Field>
-          {pcCatNorm(f.versCat).nature === 'flacons' ? <Field label="Flacons reçus (facultatif)" champ="versNb"><TI value={f.versNb} onChange={(v) => set('versNb', v)} inputMode="numeric" aria-label="Flacons reçus" /></Field> : null}</div>
+          {pcCatNorm(f.versCat).nature === 'flacons' ? <Field label="Flacons reçus (facultatif)" champ="versNb"><NI entier value={f.versNb} onChange={(v) => set('versNb', v)} aria-label="Flacons reçus" /></Field> : null}</div>
       </> : null}
       <div className="grid2">
         <Field label={f.type === 'ajustement' ? 'Motif' : 'Motif (facultatif)'} champ="motif"><TI value={f.motif} onChange={(v) => set('motif', v)} aria-label="Motif" data-pc-mouv-motif="" /></Field>
@@ -181,6 +184,7 @@ function PcReleveRapport({ rel, refEl }) {
   const { db, R } = useApp(); const p = rel.partenaire;
   return (<div ref={refEl} className="report" data-pc-releve-rapport={p.id}>
     <ReportHead title={`Relevé du compte de ${p.nom}`} sub={`Du ${rel.du ? fmtDate(rel.du) : '—'} au ${fmtDate(rel.au)}`} />
+    <PartenaireIdents p={p} />{/* 0.185.0-alpha.1 */}
     <p className="text-sm"><span>{rel.taux ? `Pertes convenues : ${fmt(rel.taux, 2)} % par an.` : 'Sans taux de pertes convenu.'}</span></p>
     <p className="text-sm" data-pc-mention=""><b>{PC_MENTION}</b></p>
     {rel.categories.length ? rel.categories.map((c) => (<section key={c.cle} className="rpt-section" data-pc-releve-cat={c.cle}>
@@ -235,6 +239,7 @@ function ComptesVue() {
         <PcPropositionTexte p={p} />
         {lect ? null : <span className="ml-2 inline-flex gap-1"><Btn size="sm" kind="primary" onClick={() => act((d) => pcPropositionValider(d, R, p.cle, '', uid), p.type === 'suivre' ? 'Lot attribué.' : 'Compte reporté dans la nouvelle catégorie.')} data-pc-proposition-valider={p.cle}>Valider</Btn><Btn size="sm" onClick={() => act((d) => pcPropositionIgnorer(d, R, p.cle), 'Proposition écartée.')} data-pc-proposition-ignorer={p.cle}>Ignorer</Btn></span>}
       </li>)}</ul></Sec> : null}
+    <PcApresCoupSec />{/* 0.177.0-alpha.1 */}
     <Sec title={`Clients (${clients.length})`} right={lect ? null : <><Btn onClick={() => setTab('params', 'apporteurs')} data-pc-clients-params="">Fiches des partenaires ›</Btn>{clients.length > 1 ? <Btn onClick={() => setTransf({ preset: { date: defaultDate } })} data-pc-transfert-nouveau="">＋ Transfert entre clients</Btn> : null}<Btn kind="primary" onClick={() => setForm({ preset: { date: defaultDate } })} data-pc-mouv-nouveau="">＋ Mouvement</Btn></>}>
       {clients.length ? <div className="grid gap-3 md:grid-cols-2" data-pc-clients="">{clients.map((p) => { const S = Object.values(C[p.id] || {}).filter((s) => Math.abs(s.volL) > 0.005); const nA = pcAttributionsDe(db, p.id).length;
         return (<div key={p.id} className="card p-3" data-pc-client-carte={p.id}>
@@ -251,9 +256,9 @@ function ComptesVue() {
       {ctl.couverture.length ? <ul className="help mt-1" data-pc-couverture={ctl.couverture.length}>{ctl.couverture.map((x, i) => <li key={i}><span translate="no">{(pcPartenaire(db, x.partenaireId) || {}).nom}</span> · <PcCat c={x.cat} /> : <span>{`lots attribués : ${fmtL(x.attribuesL)} pour un compte de ${fmtL(x.compteL)}.`}</span></li>)}</ul> : null}
     </Sec> : null}
     <Sec title={`Mouvements (${mouv.length})`} right={<SI plain value={client} onChange={setClient} options={[{ value: '', label: 'Tous les clients' }, ...clients.map((a) => ({ value: a.id, label: a.nom }))]} aria-label="Filtrer par client" />}>
-      <Tbl rows={mouv} empty="Aucun mouvement." onRow={lect ? undefined : (m) => (m.transfert ? setTransf({ tid: m.transfert.id }) : setForm({ id: m.id }))} cols={[{ h: 'Date', r: (m) => fmtDate(m.date) }, { h: 'Client', r: (m) => (pcPartenaire(db, m.partenaireId) || {}).nom || '?' }, { h: 'Mouvement', r: (m) => <span>{pcMouvTexte(db, m)}{m.lie ? <> <Chip data-pc-mouv-lie={m.id}>{m.lie.kind === 'hab' ? '↳ mise en carton' : '↳ opération'}</Chip></> : null}</span> },
+      <Tbl rows={mouv} empty="Aucun mouvement." onRow={lect ? undefined : (m) => (m.transfert ? setTransf({ tid: m.transfert.id }) : setForm({ id: m.id }))} cols={[{ h: 'Date', r: (m) => fmtDate(m.date) }, { h: 'Client', r: (m) => (pcPartenaire(db, m.partenaireId) || {}).nom || '?' }, { h: 'Mouvement', r: (m) => <span>{pcMouvTexte(db, m)}{m.lie ? <> <Chip data-pc-mouv-lie={m.id}>{m.lie.kind === 'hab' ? '↳ mise en carton' : '↳ opération'}</Chip></> : pcApresLien(m) ? <> <Chip data-pc-mouv-apres={m.id}>↳ relié après coup</Chip></> : null}</span> },
         { h: 'Catégorie', r: (m) => <span><PcCat c={m.cat} />{m.versCat ? <> → <PcCat c={m.versCat} /></> : null}</span> }, { h: 'Volume', cls: 'r', r: (m) => <span className="num">{fmtL(m.volL)}{m.versVolL ? ` → ${fmtL(m.versVolL)}` : ''}</span> },
-        { h: '', r: (m) => (lect || m.lie ? null : m.transfert ? <LigneActions titre={pcMouvTexte(db, m)} onModifier={() => setTransf({ tid: m.transfert.id })} onSupprimer={() => suppr('Supprimer ce transfert ?', (d) => pcTransfertDelete(d, m.transfert.id), 'Transfert supprimé.', { corps: 'Les deux comptes reviennent à leur solde d’avant.' })} /> : <LigneActions titre={pcMouvTexte(db, m)} onModifier={() => setForm({ id: m.id })} onSupprimer={() => suppr('Supprimer ce mouvement ?', (d) => pcMouvDelete(d, m.id), 'Mouvement supprimé.')} />) }]} />
+        { h: '', r: (m) => (lect || m.lie ? null : m.transfert ? <LigneActions titre={pcMouvTexte(db, m)} onModifier={() => setTransf({ tid: m.transfert.id })} onSupprimer={() => suppr('Supprimer ce transfert ?', (d) => pcTransfertDelete(d, m.transfert.id), 'Transfert supprimé.', { corps: 'Les deux comptes reviennent à leur solde d’avant.' })} /> : <LigneActions titre={pcMouvTexte(db, m)} onModifier={() => setForm({ id: m.id })} onSupprimer={() => suppr('Supprimer ce mouvement ?', (d) => pcMouvDelete(d, m.id), 'Mouvement supprimé.')}>{pcApresLien(m) ? (fermer) => <MenuItem ic="↺" onClick={() => { fermer(); act((d) => pcApresDelier(d, m.id), 'Mouvement délié : le compte ne change pas.'); }} data-pc-apres-delier="">Délier de la saisie</MenuItem> : null}</LigneActions>) }]} />
     </Sec>
     {form ? <PcMouvForm id={form.id} preset={form.preset} onClose={() => setForm(null)} /> : null}
     {transf ? <PcTransfertForm tid={transf.tid} preset={transf.preset} onClose={() => setTransf(null)} /> : null}

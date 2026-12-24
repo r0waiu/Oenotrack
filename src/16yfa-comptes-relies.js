@@ -99,8 +99,17 @@ function pcOpEffets(db, R, o) {
   return out;
 }
 // mise en carton (habillages) à destination d'un client : flacons restitués
+// 0.181.0-alpha.1 : client d'une expédition saisie à part (expeditions[].compte), et ses mouvements « Restitué » (un par expédition)
+const pcExpClient = (db, e) => (e && e.compte && e.compte.actif ? pcOpClients(db, { type: 'carton', compte: e.compte })[0] || '' : '');
+const pcHabExpCompte = (h) => !!(h && Array.isArray(h.expeditions) && h.expeditions.some((e) => e && e.compte && e.compte.actif));
+function pcHabExpEffets(db, R, h) {
+  const out = { mouvs: [], attrs: [] }; if (!pcHabExpCompte(h)) return out; const f = habillageFini(db, h); const e0 = f && pcFiniEtat(db, R, f.id); if (!e0) return out;
+  h.expeditions.forEach((e) => { const pid = pcExpClient(db, e); if (!pid || !(num(e.nb) > 0)) return; const piece = pcPiece(e.ref);
+    out.mouvs.push({ partenaireId: pid, type: 'restitue', cat: e0.cat, volL: pcRond(num(e.nb) * finiContenance(f)), nb: Math.round(num(e.nb)), rang: `exp:${e.id}`, lotIds: [f.id], date: e.date || h.date, motif: pcHabMotif(h), ...(piece ? { piece } : {}) }); });
+  return out;
+}
 function pcHabEffets(db, R, h) {
-  const out = { mouvs: [], attrs: [] }; if (!h || h.type !== 'carton' || !pcActif(db) || !pcOpCompteActif(h)) return out;
+  const out = { mouvs: [], attrs: [] }; if (!h || h.type !== 'carton' || !pcActif(db)) return out; if (!pcOpCompteActif(h)) return pcHabExpEffets(db, R, h); // 0.181.0-alpha.1 : expéditions rendues à un client, une par une
   const pid = pcOpClients(db, { type: 'carton', compte: h.compte })[0]; if (!pid || !(num(h.nb) > 0)) return out;
   const f = h.source && h.source.type === 'fini' ? habillageSource(db, h.source) : habillageFini(db, habillageSource(db, h.source)); if (!f) return out;
   const e = pcFiniEtat(db, R, f.id); if (!e) return out; const piece = pcPiece(h.ref);
@@ -110,11 +119,14 @@ function pcHabEffets(db, R, h) {
 
 /* ---------- application ---------- */
 // faut-il relier (ou délier) cette opération ? (vrai aussi pour une opération reliée dont la case a été décochée)
-const pcLieConcerne = (db, kind, src, old) => !!(pcActif(db) && ((src && pcOpCompteActif(src)) || (old && (pcMouvsLies(db, kind, old.id).length || pcAttrsLiees(db, kind, old.id).length))));
+const pcLieConcerne = (db, kind, src, old) => !!(pcActif(db) && ((src && (pcOpCompteActif(src) || (kind === 'hab' && pcHabExpCompte(src)))) || (old && (pcMouvsLies(db, kind, old.id).length || pcAttrsLiees(db, kind, old.id).length || pcApresMouvs(db, kind, old.id).length || pcApresAttrs(db, kind, old.id).length)))); // 0.177.0-alpha.1 : reliée après coup
 // crée, corrige ou retire les mouvements et attributions reliés : okr | fail (rien n'est remis en place ici : l'appelant restaure sa copie)
-function pcLieAppliquer(db, kind, src, o) {
-  const x = o || {}; const id = src && src.id; if (!id) return okr();
+function pcLieAppliquer(db, kind, src0, o) {
+  const x = o || {}; const id = src0 && src0.id; if (!id) return okr();
+  // 0.177.0-alpha.1 : saisie reliée après coup (elle ne porte pas de `compte`) : ses mouvements suivent la correction, pour les clients déjà reliés
+  const ap = pcApresOuvrir(db, kind, src0); const src = ap.src;
   const R = x.R || replay(db, src.date); const eff = kind === 'hab' ? pcHabEffets(db, R, src) : pcOpEffets(db, R, src);
+  if (ap.pids) { eff.mouvs = eff.mouvs.filter((m) => ap.pids.has(m.partenaireId)); eff.attrs = eff.attrs.filter((a) => ap.pids.has(a.partenaireId)); }
   const le = x.maintenant || new Date().toISOString(); const uid = x.uid || src.saisiPar || src.par || '';
   // 1. mouvements : retirés d'abord (un compte peut se libérer), puis créés ou corrigés ; appariés par client et rang
   const avant = pcMouvsLies(db, kind, id); const cle = (m) => `${m.partenaireId}|${(m.lie && m.lie.rang) || m.rang}`;
@@ -122,7 +134,7 @@ function pcLieAppliquer(db, kind, src, o) {
   db.comptesMouvements = (db.comptesMouvements || []).filter((m) => !(m && m.lie && m.lie.kind === kind && m.lie.id === id && !voulus.has(cle(m))));
   for (const m of eff.mouvs) {
     const ex = avant.find((y) => cle(y) === cle(m) && (db.comptesMouvements || []).includes(y));
-    const s = { date: m.date, partenaireId: m.partenaireId, type: m.type, cat: m.cat, volL: m.volL, ...(m.nb ? { nb: m.nb } : {}), motif: m.motif, ...(m.piece ? { piece: m.piece } : {}), lotIds: m.lotIds, ...(kind === 'op' ? { opId: id } : {}), lie: { kind, id, rang: m.rang } };
+    const s = { date: m.date, partenaireId: m.partenaireId, type: m.type, cat: m.cat, volL: m.volL, ...(m.nb ? { nb: m.nb } : {}), motif: m.motif, ...(m.piece || (ex && ex.piece) ? { piece: m.piece || ex.piece } : {}), ...(ex && ex.notes ? { notes: ex.notes } : {}), lotIds: m.lotIds, ...(kind === 'op' ? { opId: id } : {}), lie: { kind, id, rang: m.rang } };
     const r = pcMouvSave(db, s, ex ? ex.id : null, uid, le, { interne: true });
     if (!r.ok) return fail(/deviendrait négatif/.test(r.msg) ? `${String(r.msg).replace(/\.$/, '')} : décochez « Mettre au compte du client » ou corrigez les mouvements du compte.` : r.msg, { champ: 'compte' });
   }
@@ -141,15 +153,18 @@ function pcLieAppliquer(db, kind, src, o) {
     if (pcAttributionsCible(db, a.kind, a.id).some((y) => y.partenaireId === a.partenaireId)) continue; // déjà attribué à ce client (lot réparti)
     pcAttribuer(db, R, { partenaireId: a.partenaireId, kind: a.kind, id: a.id, date: src.date, ...(a.volL != null ? { volL: a.volL } : {}), lie: { kind, id } }, uid, le); // refus (lot d'un autre client) : rien
   }
+  ap.fin();
   return okr({ mouvements: eff.mouvs.length });
 }
 // retrait avec l'opération (ou la mise en carton) : fail si un compte deviendrait négatif ; dryRun : seulement le contrôle
 function pcLieRetirer(db, kind, id, dryRun) {
-  const L = pcMouvsLies(db, kind, id); const A = pcAttrsLiees(db, kind, id); if (!L.length && !A.length) return okr();
+  // 0.177.0-alpha.1 : mouvements créés après coup retirés avec la saisie ; un mouvement tapé à la main reste, délié
+  const AM = pcApresMouvs(db, kind, id); const L = [...pcMouvsLies(db, kind, id), ...AM.filter((m) => !m.apresCoup.saisi)]; const A = [...pcAttrsLiees(db, kind, id), ...pcApresAttrs(db, kind, id)]; if (!L.length && !A.length && !AM.length) return okr();
   const avant = db.comptesMouvements; db.comptesMouvements = (avant || []).filter((m) => !L.includes(m));
   for (const pid of uniq(L.map((m) => m.partenaireId))) { const dec = pcPremierDecouvert(db, pid); if (dec) { db.comptesMouvements = avant; return fail(`Suppression impossible : sans les mouvements créés par cette saisie, le compte de ${(pcPartenaire(db, pid) || {}).nom || '?'} deviendrait négatif le ${fmtDate(dec.m.date)}. Corrigez d’abord les mouvements suivants du compte.`); } }
   if (dryRun) { db.comptesMouvements = avant; return okr(); }
   db.comptesAttributions = (db.comptesAttributions || []).filter((a) => !A.includes(a));
+  if (AM.length) pcApresFermer(db, kind, id);
   return okr({ mouvements: L.length });
 }
 
@@ -219,7 +234,7 @@ const pcHL = (v) => Math.round(num(v)) / 100;
 function pcReleveFeuilles(db, R, pid, du, au) {
   const r = pcReleve(db, R, pid, du, au); if (!r) return [];
   const cat = (c) => pcCatTexte(db, c);
-  const tete = [['Relevé de compte'], ['Client', r.partenaire.nom], ['Période', `${r.du ? fmtDate(r.du) : 'depuis le début'} au ${fmtDate(r.au)}`], ['Pertes convenues (% par an)', r.taux], ['Mention', r.mention], []];
+  const tete = [['Relevé de compte'], ['Client', r.partenaire.nom], ...[['Statut', partenaireStatutLabel(r.partenaire)], ['SIRET', partenaireSiret(r.partenaire)], ['N° de TVA', partenaireTva(r.partenaire)]].filter((x) => x[1]), ['Période', `${r.du ? fmtDate(r.du) : 'depuis le début'} au ${fmtDate(r.au)}`], ['Pertes convenues (% par an)', r.taux], ['Mention', r.mention], []];
   const cats = [['Catégorie', 'Ouverture (hL)', 'Entrées (hL)', 'Sorties (hL)', 'Clôture (hL)', 'Flacons à la clôture', 'Pertes convenues dues (hL)'],
     ...r.categories.map((c) => [cat(c.cat), pcHL(c.ouverture), pcHL(sum(c.mouvements.filter((x) => x.volL > 0), (x) => x.volL)), pcHL(-sum(c.mouvements.filter((x) => x.volL < 0), (x) => x.volL)), pcHL(c.cloture), c.nbCloture || '', pcHL(c.perte.volL)])];
   const mouv = [['Date', 'Mouvement', 'Catégorie', 'Volume (hL)', 'Flacons', 'Pièce', 'Motif', 'Saisie liée'],

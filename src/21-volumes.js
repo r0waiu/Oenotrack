@@ -26,7 +26,7 @@ function opVolumesControle(db, spec, old, seq) {
   if (t === 'etape' || t === 'tirage') { // 0.146.0-alpha.1 : rangement des flacons (pupitre, caisses × flacons = flacons concernés)
     const rk = (o) => JSON.stringify((o && o.rangement) || null); if (!old || rk(old) !== rk(spec) || (spec.rangement && JSON.stringify(old.nb) !== JSON.stringify(spec.nb))) {
       const rn = btRangementNorm(db, spec.rangement); if (rn.msg) return { msg: rn.msg, champ: rn.champ };
-      const rc = btRangementControle(db, rn.rangement, t === 'tirage' ? spec.nbBouteilles : spec.nb, t === 'etape' ? spec.sousType : ''); if (rc) return rc; }
+      const rc = btRangementControle(db, rn.rangement, t === 'tirage' ? spec.nbBouteilles : spec.nb, t === 'etape' ? spec.sousType : '', t === 'tirage' ? spec.formats : null); if (rc) return rc; }
   }
   if (t === 'etape') {
     const E = ['date', 'lotId', 'nb', 'format', 'deStade', 'dePlace', 'versPlace', 'newStade', 'deRang', 'deRef']; const v = (o, k) => JSON.stringify(o && o[k] !== undefined && o[k] !== '' ? o[k] : null);

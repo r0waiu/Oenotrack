@@ -153,7 +153,7 @@ function hygTaches(db, today, E) {
   // 0.78.0-alpha.2 : opérations qui touchent chaque contenant (index calculé une fois), transferts successifs (locaux et matériel)
   let opsCont = null; const opsDeCont = (cid) => { if (!opsCont) { opsCont = new Map(); [...(db.ops || [])].filter((o) => o && isoOK(o.date)).sort(byDate).forEach((o) => hygOpConts(o, ev.R).forEach((id) => { const L = opsCont.get(id); if (L) L.push(o); else opsCont.set(id, [o]); })); } return opsCont.get(cid) || []; };
   let trf = null; const lotsOp = () => { const M = {}; Object.keys(ev.R.opsByLot || {}).forEach((l) => (ev.R.opsByLot[l] || []).forEach((id) => { (M[id] = M[id] || []).push(l); })); return M; };
-  const transferts = () => { if (!trf) { const M = lotsOp(); trf = [...(db.ops || [])].filter((o) => o && isoOK(o.date) && o.date <= t && (HYG_TRANSFERTS.includes(o.type) || HYG_TRANSFERTS.includes(hygOpCat(o))) && !o.cuveAuto).sort(byDate).map((o) => { const lots = M[o.id] || []; return { opId: o.id, date: o.date, lots, qualifs: uniq(lots.map((l) => (ev.R.lots[l] || {}).qualif).filter(Boolean)) }; }); } return trf; };
+  const transferts = () => { if (!trf) { const M = lotsOp(); trf = [...(db.ops || [])].filter((o) => o && isoOK(o.date) && o.date <= t && (HYG_TRANSFERTS.includes(o.type) || HYG_TRANSFERTS.includes(hygOpCat(o))) && !o.cuveAuto && !estRepliCuve(o)).sort(byDate).map((o) => { const lots = M[o.id] || []; return { opId: o.id, date: o.date, lots, qualifs: uniq(lots.map((l) => (ev.R.lots[l] || {}).qualif).filter(Boolean)) }; }); } return trf; };
   const qOp = new Map(); const qualiteOp = (u) => { if (!qOp.has(u.opId)) qOp.set(u.opId, hygQualiteLots(db, ev.R, u.lots)); return qOp.get(u.opId); };
   // 0.80.0-alpha.1 : lots de chaque opération (allergènes, couleur des utilisations du matériel) ; périodes de fermeture
   let lotsM = null; const lotsDeOp = (id) => { if (!lotsM) lotsM = lotsOp(); return lotsM[id] || []; };
@@ -338,7 +338,7 @@ function hygControlesSaisie(db, spec, editId, today, pre) {
     if (lignes.length) {
       const inv = (RR) => { const M = {}; Object.keys(RR.opsByLot || {}).forEach((l) => (RR.opsByLot[l] || []).forEach((o) => { (M[o] = M[o] || []).push(l); })); return M; };
       const lotsCe = inv(R)[id] || []; const R0 = getR(db); const M0 = inv(R0);
-      const prec = [...(db.ops || [])].filter((o) => o && o.id !== editId && isoOK(o.date) && o.date <= spec.date && !o.cuveAuto && (HYG_TRANSFERTS.includes(o.type) || HYG_TRANSFERTS.includes(hygOpCat(o))) && (M0[o.id] || []).length).sort(byDate).pop();
+      const prec = [...(db.ops || [])].filter((o) => o && o.id !== editId && isoOK(o.date) && o.date <= spec.date && !o.cuveAuto && !estRepliCuve(o) && (HYG_TRANSFERTS.includes(o.type) || HYG_TRANSFERTS.includes(hygOpCat(o))) && (M0[o.id] || []).length).sort(byDate).pop();
       if (prec && lotsCe.length) {
         const qA = uniq((M0[prec.id] || []).map((l) => (R0.lots[l] || {}).qualif).filter(Boolean)); const qB = uniq(lotsCe.map((l) => (R.lots[l] || {}).qualif).filter(Boolean));
         const chQ = hygQualiteChange(hygQualiteLots(db, R0, M0[prec.id]), hygQualiteLots(db, R, lotsCe));
@@ -465,6 +465,8 @@ function planModeleCharger(db, quoi, remplacer) {
 }
 function maintEntreeSave(db, s, id) {
   const libelle = String((s && s.libelle) || '').trim().slice(0, 120); if (!libelle) return fail('Indiquez le matériel concerné.');
+  // 0.182.0-alpha.1 : règle d'échéances suivie ('' = échéances propres ; absente = gardée)
+  const RG = s.regleId ? regleMaintDe(db, s.regleId) : null; if (s.regleId && !RG && s.regleId !== ((planMaintenance(db).find((y) => y && y.id === id) || {}).regleId || '')) return fail('Règle introuvable.', { champ: 'regleId' }); if (RG) s = { ...s, ...regleMaintEcheances(RG) };
   if (s.type === 'curative' || !MAINT_TYPES.some((x) => x[0] === s.type)) return fail('Type de maintenance : choisissez-le dans la liste (une réparation s’enregistre comme intervention).'); // types ajoutés (Hygiène › Listes) acceptés
   const n = Math.round(num(s.frequence && s.frequence.n)) || (s.sansCalendrier ? 1 : 0); if (!(n > 0)) return fail('Indiquez la fréquence (tous les combien).', { champ: 'frequence' });
   // 0.160.0-alpha.1 : autres échéances, délais, alertes, produits prévus (absents = gardés)
@@ -473,7 +475,7 @@ function maintEntreeSave(db, s, id) {
   const PP = s.produits === undefined ? null : maintProduitsPrevusNorm(db, s.produits, x0 && x0.produits); if (PP && PP.msg) return fail(PP.msg, { champ: PP.champ });
   if (s.sansCalendrier && !s.avantVendanges && !(DC ? DC.L : maintDecl(x0)).length) return fail('Gardez la fréquence, ou ajoutez au moins une autre échéance.', { champ: 'declencheurs' });
   const plus = (x) => { if (DC) { if (DC.L.length) x.declencheurs = DC.L; else delete x.declencheurs; } if (DL) { if (DL.v) x.delais = DL.v; else delete x.delais; } if (PP) { if (PP.L.length) x.produits = PP.L; else delete x.produits; }
-    if (s.sansCalendrier !== undefined) { if (s.sansCalendrier) x.sansCalendrier = true; else delete x.sansCalendrier; } if (s.alertes !== undefined) { if (s.alertes === false) x.alertes = false; else delete x.alertes; } return x; };
+    if (s.sansCalendrier !== undefined) { if (s.sansCalendrier) x.sansCalendrier = true; else delete x.sansCalendrier; } if (s.alertes !== undefined) { if (s.alertes === false) x.alertes = false; else delete x.alertes; } if (s.regleId !== undefined) { if (s.regleId) x.regleId = s.regleId; else delete x.regleId; } return x; };
   if (s.derniere && !isoOK(s.derniere)) return fail('Date de la dernière intervention invalide.');
   const T = (k, m) => String((s && s[k]) || '').trim().slice(0, m);
   const item = { libelle, equipementIds: (Array.isArray(s.equipementIds) ? s.equipementIds : []).filter(Boolean), motCle: T('motCle', 60), annee: T('annee', 10), type: s.type, frequence: { n, unite: MAINT_UNITES.some((u) => u[0] === (s.frequence || {}).unite) ? s.frequence.unite : 'an' }, avantVendanges: !!s.avantVendanges, interventions: T('interventions', 800), enregistrement: T('enregistrement', 160), intervenant: T('intervenant', 120), derniere: isoOK(s.derniere) ? s.derniere : '', actif: s.actif !== false };

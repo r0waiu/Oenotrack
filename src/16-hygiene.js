@@ -87,6 +87,7 @@ function hygProduitSave(db, s, id) {
   const it = hygNettoyer(s || {});
   if (!it.nom) return fail('Nom du produit requis.');
   if (!id) it.nom = nomCasse(it.nom); // 0.76.0-alpha.1
+  { const N = hygNsfSpec(s, id ? hygDef(db, id) : null); if (N.msg) return fail(N.msg, { champ: N.champ }); Object.assign(it, N.o); } // 0.182.0-alpha.1 : certificat NSF
   if (nameTaken(db.produitsHygiene, it.nom, id)) return fail(`Le produit d’hygiène « ${it.nom} » existe déjà.`);
   if ([it.concMin, it.concMax].some((v) => v != null && v < 0)) return fail('Concentration d’emploi : valeur positive attendue.');
   if (it.concMin != null && it.concMax != null && it.concMin > it.concMax) return fail('Concentration d’emploi : le minimum dépasse le maximum.');
@@ -176,6 +177,7 @@ function hygLignes(db, L) {
     ['conc', 'concUnite', 'quantite', 'unite'].forEach((k) => { delete o[k]; });
     const u = l.concUnite || p.concUnite || '%';
     if (u === 'pur') o.concUnite = 'pur'; else if (hasNum(l.conc)) { o.conc = Math.round(num(l.conc) * 1000) / 1000; o.concUnite = u; }
+    if (hasNum(l.solutionL) && num(l.solutionL) > 0) o.solutionL = r3(l.solutionL); else delete o.solutionL; // 0.182.0-alpha.1 : volume de solution préparé
     if (hasNum(l.quantite)) { o.quantite = Math.round(num(l.quantite) * 1000) / 1000; o.unite = l.unite || p.unite || 'L'; }
     // 0.91.0-alpha.1 : n° de lot du fournisseur et date de péremption du bidon utilisé (facultatifs)
     const nl = String(l.numLot == null ? '' : l.numLot).trim().slice(0, HYG_LOT_MAX); if (nl) o.numLot = nl; else delete o.numLot;

@@ -72,6 +72,10 @@ function AuditTestTrace({ a }) {
   );
 }
 // une pièce du dossier
+// 0.183.0-alpha.1 : registres tels qu'à la fin de la période de l'audit (situation, 16jzb) — volumes, stades, restants et stocks de ce jour
+function useAuditRegistres(a) {
+  const { db, R } = useApp(); return useMemo(() => { if (!a) return []; const s = situation(db, R, a.fin); return buildRegisters(s.db, s.R, { camp: { debut: a.debut, fin: a.fin, nom: '' }, scope: 'camp', asOf: a.fin }); }, [db, R, a && a.debut, a && a.fin]);
+}
 function AuditPiece({ piece, a, m, regs, imprime }) {
   const { db, R } = useApp(); const [q, setQ] = useState('');
   const reg = regs.find((x) => x.id === piece);
@@ -81,7 +85,7 @@ function AuditPiece({ piece, a, m, regs, imprime }) {
     return (<div>
       {S ? <><p className="mb-2 text-sm font-semibold">{`Stock au ${fmtDate(a.fin)} : ${fmtL(S.totalL)} en cuve, ${fmt(S.totalBouteilles)} flacon(s) sur lattes.`}</p>
         <div className="mb-3"><RTable head={['Revendication', 'Volume']} rows={Object.keys(par).map((k) => [qLabel(k), fmtL(par[k])])} /></div></> : null}
-      <p className="help mb-2"><span>{reg.desc || ''}</span> <span>{`${rows.length} ligne(s) sur la période.`}</span></p>
+      <p className="help mb-2"><span>{reg.desc || ''}</span> <span>{`${rows.length} ligne(s) sur la période.`}</span>{situationPassee(a.fin) ? <span data-audit-situation={a.fin}>{` Volumes, stades et restants au ${fmtDate(a.fin)}.`}</span> : null}</p>
       {!imprime ? <input className="inp no-print mb-2" style={{ maxWidth: 280 }} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filtrer…" aria-label="Filtrer la pièce" /> : null}
       <div className={imprime ? '' : 'overflow-x-auto'}><RTable head={reg.headers} rows={imprime ? rows : rows.slice(0, 300)} empty="Rien sur la période." /></div>
       {!imprime && rows.length > 300 ? <p className="help mt-1">{`300 premières lignes affichées sur ${rows.length} : le dossier imprimé les contient toutes.`}</p> : null}
@@ -127,7 +131,7 @@ function AuditPiece({ piece, a, m, regs, imprime }) {
   </div>); }
   if (piece === 'equipements') { const L = equipementsListe(db, a.fin); return (
     <RTable head={['Matériel', 'État', 'Vérification périodique', 'Dernière intervention']} rows={L.map((x) => { const iv = equipInterventions(db, x.e.id)[0]; return [x.e.label, EQUIP_ETAT_TXT[x.k], x.verif.k === 'aucune' ? '—' : x.verif.valideJusquau ? `valable jusqu’au ${fmtDate(x.verif.valideJusquau)}` : 'date à saisir', iv ? `${fmtDate(iv.date)} — ${hygLib(MAINT_TYPES, iv.type)}` : '—']; })} empty="Aucun équipement." />); }
-  return <p className="help">—</p>;
+  return <p className="help">{AUDIT_PIECES.some((x) => x[0] === piece) ? 'Rien sur la période.' : '—'}</p>;
 }
 // un point de contrôle : état et note
 function AuditPoint({ a, p, i }) {
@@ -173,7 +177,7 @@ function AuditPreparer({ a, m, regs }) {
 function ModeAudit({ id, onClose }) {
   const { db, R, act, confirm, toast, uid } = useApp(); const ref = useRef(null); const [chap, setChap] = useState('synthese');
   const a = (db.audits || []).find((x) => x && x.id === id); const m = a ? auditModele(db, a.modeleId) : null;
-  const regs = useMemo(() => (a ? buildRegisters(db, R, { camp: { debut: a.debut, fin: a.fin, nom: '' }, scope: 'camp', asOf: a.fin }) : []), [db, R, a && a.debut, a && a.fin]);
+  const regs = useAuditRegistres(a);
   const out = useReportOutput(ref, a ? `audit-${slug(a.nom || '')}-${a.date}` : 'audit');
   if (!a || !m) return null;
   // 0.84.0-alpha.1 : chapitre « Partage avec l'auditeur » (demandes, pièces communiquées, accès) — 69d-audit-partage.jsx
