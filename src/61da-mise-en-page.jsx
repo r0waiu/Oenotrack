@@ -85,7 +85,7 @@ function useMiseEnPage(plan, ref, boiteRef, forme, orientationForme, titre, ext)
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(encore);
     let ro = null; if (typeof ResizeObserver === 'function' && boiteRef.current) { let l0 = boiteRef.current.clientWidth; ro = new ResizeObserver(() => { const l = boiteRef.current ? boiteRef.current.clientWidth : l0; if (Math.abs(l - l0) > 4) { l0 = l; encore(); } }); ro.observe(boiteRef.current); }
     // tableaux filtrés ou colonnes masquées dans l'aperçu : la hauteur change, nouvelle mesure
-    let ro2 = null; if (orig && actif && typeof ResizeObserver === 'function' && ref.current) { let h0 = ref.current.offsetHeight; ro2 = new ResizeObserver(() => { const h = ref.current ? ref.current.offsetHeight : h0; if (Math.abs(h - h0) > 4) { h0 = h; encore(); } }); ro2.observe(ref.current); }
+    let ro2 = null; if (orig && actif && typeof ResizeObserver === 'function' && ref.current) { let h0 = ref.current.offsetHeight; ro2 = new ResizeObserver(() => { if (ref.current && ref.current.classList.contains('pdf-mode')) return; /* PDF en cours de fabrication */ const h = ref.current ? ref.current.offsetHeight : h0; if (Math.abs(h - h0) > 4) { h0 = h; encore(); } }); ro2.observe(ref.current); }
     return () => { vivant = false; if (ro) ro.disconnect(); if (ro2) ro2.disconnect(); };
   }, [plan, actif]);
   if (!plan || !reg) return null;
