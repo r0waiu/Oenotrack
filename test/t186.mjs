@@ -1,7 +1,7 @@
 // 0.111.0-alpha.1 (fin de l'étude des liqueurs) : Paramètres › Calculs œnologiques › « Liqueurs : valeurs proposées » (refus sous le
 // champ, enregistrement) ; valeurs reprises dans la fonte d'une liqueur d'expédition au MCR ; « Mention visée » au dégorgement ; fiche de
 // fonte imprimable ; section « Liqueurs » du bilan matière ; anglais au téléphone. Données fictives (jeu d'exemple).
-import { open } from './ui.mjs'; import fs from 'fs';
+import { open, registre } from './ui.mjs'; import fs from 'fs';
 const SC = (process.env.OENOTRACK_TESTS || '/tmp/oenotrack-tests'); fs.mkdirSync(SC + '/shots', { recursive: true });
 let ko = 0; const ok = (n, c, x) => { if (!c) ko++; console.log(c ? '✓' : '✗ ÉCHEC', n, x !== undefined && !c ? JSON.stringify(x).slice(0, 900) : ''); };
 const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
@@ -45,7 +45,7 @@ const DATE = '2026-12-14T10:00:00';
   await page.screenshot({ path: `${SC}/shots/t186-fiche-fonte.png` });
   await page.keyboard.press('Escape'); await page.waitForTimeout(400);
   // 5. bilan des liqueurs
-  await page.click('#tab-registres'); await page.waitForTimeout(500); await page.getByRole('tab', { name: /Bilan matière/ }).click(); await page.waitForTimeout(700);
+  await page.click('#tab-registres'); await page.waitForTimeout(500); await registre(page, 'bilan'); await page.waitForTimeout(700);
   const bl = page.locator('[data-bilan-liqueurs]'); const tb = await txt(bl);
   ok('8 : bilan matière : section « Liqueurs » à part (stock au début, fontes, versées, vidées, stock à la fin)', (await bl.count()) === 1 && Number(await bl.getAttribute('data-bilan-liqueurs')) >= 1 && /Stock de liqueurs au début/.test(tb) && /Versée au tirage/.test(tb) && /Stock de liqueurs à la fin/.test(tb), tb.slice(0, 500));
   ok('erreurs de la page', errors.length === 0, errors);
@@ -58,7 +58,7 @@ const DATE = '2026-12-14T10:00:00';
   const t = await txt(page.locator('[data-liqueurs-reglages]').locator('xpath=..'));
   ok('9 : anglais au téléphone : réglages des liqueurs traduits', /Liqueurs: suggested values/.test(t) && /Suggested RCGM sugars/.test(t) && !/valeurs proposées|Sucres du MCR/.test(t), t.slice(0, 500));
   ok('9 : pas plus large que l’écran', await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
-  await page.click('#tab-registres'); await page.waitForTimeout(500); await page.getByRole('tab', { name: /balance/i }).first().click(); await page.waitForTimeout(700);
+  await page.click('#tab-registres'); await page.waitForTimeout(500); await registre(page, 'bilan'); await page.waitForTimeout(700);
   const tb = await txt(page.locator('[data-bilan-liqueurs]').locator('xpath=ancestor::section[1]'));
   ok('10 : anglais : bilan des liqueurs traduit', /Opening liqueur stock/.test(tb) && /Closing liqueur stock/.test(tb) && !/Stock de liqueurs/.test(tb), tb.slice(0, 400));
   ok('erreurs de la page (téléphone)', errors.length === 0, errors);

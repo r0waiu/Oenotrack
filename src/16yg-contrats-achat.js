@@ -129,12 +129,15 @@ function caControle(db, s) {
   if (type === 'application' && !parent) return { msg: 'Choisissez le contrat-cadre dont il dépend.', champ: 'parentId' };
   const courtier = caTexte(x.courtierId, 40); if (courtier && !(db.apporteurs || []).some((a) => a.id === courtier)) return { msg: 'Courtier introuvable.', champ: 'courtierId' };
   const ro = caObjetNorm(db, x.objet); if (ro.msg) return ro;
-  const rp = caPrixNorm(x.prix); if (rp.msg) return rp;
+  // 0.194.0-alpha.1 : prix masqués → jamais contrôlés, le contrat garde les siens
+  const fin = financesAffichees(); const rp = fin ? caPrixNorm(x.prix) : null; if (rp && rp.msg) return rp;
   // 0.185.0-alpha.1 : prix par cru et par cépage (absent = gardé)
-  let pl = null; if (x.prixLignes !== undefined) { pl = caPrixLignesNorm(db, x.prixLignes, rp.prix); if (pl.msg) return pl; }
-  return { contrat: { ...x, partenaireId: p.id, type, statut, campagneDebut: d.v, campagneFin: f.v, ...dates, parentId: parent, courtierId: courtier,
+  let pl = null; if (fin && x.prixLignes !== undefined) { pl = caPrixLignesNorm(db, x.prixLignes, rp.prix); if (pl.msg) return pl; }
+  const g = fin ? { prix: rp.prix, ...(pl ? { prixLignes: pl.lignes } : {}) } : finPrixSaisie(db, x);
+  const reste = { ...x }; ['prix', 'prixLignes'].forEach((k) => { if (!fin && !(k in g)) delete reste[k]; });
+  return { contrat: { ...reste, partenaireId: p.id, type, statut, campagneDebut: d.v, campagneFin: f.v, ...dates, parentId: parent, courtierId: courtier,
     numeroInterpro: caTexte(x.numeroInterpro, 60), centrePressurage: caTexte(x.centrePressurage, 120), tacite: !!x.tacite, preavis: caTexte(x.preavis, 200),
-    reserveProp: !!x.reserveProp, objet: ro.objet, prix: rp.prix, ...(pl ? { prixLignes: pl.lignes } : {}), notes: caTexte(x.notes, 2000) } };
+    reserveProp: !!x.reserveProp, objet: ro.objet, ...g, notes: caTexte(x.notes, 2000) } };
 }
 function caSave(db, s, id, uid, maintenant) {
   const r = caControle(db, s); if (r.msg) return fail(r.msg, { champ: r.champ });
@@ -144,6 +147,7 @@ function caSave(db, s, id, uid, maintenant) {
   if (!id && caContrats(db).length >= CA_MAX) return fail(`Au plus ${CA_MAX} contrats.`);
   const le = maintenant || new Date().toISOString();
   const c = { ...(old || {}), ...r.contrat, numero: numero0, avenants: Array.isArray((old || {}).avenants) ? old.avenants : [], paiements: (old && old.paiements && typeof old.paiements === 'object') ? old.paiements : {} };
+  if (c.prix === undefined) c.prix = FIN_PRIX_VIDE();
   if (old) { c.maj = le; c.majPar = uid || ''; Object.keys(old).forEach((k) => { if (!(k in c)) c[k] = old[k]; }); const i = db.contratsAchat.findIndex((x) => x.id === id); db.contratsAchat[i] = c; return okr({ id }); }
   db.contratsAchat = db.contratsAchat || []; const nidc = nid(db, 'ca'); db.contratsAchat.push({ id: nidc, ...c, par: uid || '', le }); return okr({ id: nidc, numero: numero0 });
 }
@@ -151,6 +155,7 @@ function caDelete(db, id) {
   const c = caContratDe(db, id); if (!c) return fail('Contrat introuvable.');
   if (caContrats(db).some((x) => x.parentId === id)) return fail('Des contrats d’application dépendent de ce contrat-cadre : supprimez-les d’abord.');
   const payees = Object.values(c.paiements || {}).flat().filter((e) => e && e.payeLe).length;
+  if (payees && !financesAffichees()) return fail('Ce contrat est déjà soldé, ou sa réserve est levée, pour une campagne au moins : marquez-le « Terminé » ou « Résilié » plutôt que de le supprimer.');
   if (payees) return fail(`${payees} échéance(s) déjà payée(s) : marquez le contrat « Terminé » ou « Résilié » plutôt que de le supprimer.`);
   db.contratsAchat = db.contratsAchat.filter((x) => x.id !== id); return okr();
 }
@@ -434,6 +439,6 @@ function caResumePartenaire(db, pid, a) {
 }
 // pastille du sous-onglet : échéances en retard, livraisons hors contrat
 function caBadge(db, a, auj) {
-  if (!caActif(db)) return { n: 0, tone: '' }; const S = caSuivi(db, a); const ret = caEcheancesEtat(db, a, auj).filter((x) => x.etat === 'retard').length;
+  if (!caActif(db)) return { n: 0, tone: '' }; const S = caSuivi(db, a); const ret = financesAffichees() ? caEcheancesEtat(db, a, auj).filter((x) => x.etat === 'retard').length : 0;
   return { n: ret + S.hors.length, tone: ret ? 'bad' : S.hors.length ? 'warn' : '', retard: ret, hors: S.hors.length };
 }

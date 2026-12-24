@@ -338,7 +338,7 @@ function tmObjetDae(db, t, maintenant) {
     PlaceOfDispatchTrader: { ReferenceOfTaxWarehouse: daes ? '' : S.entrepot, TraderName: S.nom, StreetName: S.rue, StreetNumber: S.numero, Postcode: S.cp, City: S.ville },
     ...(ty === '6' ? { DeliveryPlaceCustomsOffice: { ReferenceNumber: t.bureauExport } } : { DeliveryPlaceTrader: { Traderid: ty === '1' ? l.ident : '', TraderName: liv.nom, StreetName: liv.rue, StreetNumber: liv.numero, Postcode: liv.cp, City: liv.ville } }),
     ...(T.nom ? { FirstTransporterTrader: { VatNumber: T.tva, TraderName: T.nom, StreetName: T.rue, StreetNumber: T.numero, Postcode: T.cp, City: T.ville } } : {}),
-    TransportDetails: (tr.unites || []).map((u) => ({ TransportUnitCode: u.code, IdentityOfTransportUnits: u.immat, CommercialSealIdentification: u.scelle })),
+    TransportDetails: (tr.unites || []).map((u, i) => ({ TransportUnitCode: u.code, IdentityOfTransportUnits: u.immat, CommercialSealIdentification: u.scelle, ...(!i && typeof tfMentionTitre === 'function' ? { ComplementaryInformation: tmLangue(tfMentionTitre(db, t)) } : {}) })), // 0.193.0-alpha.1 : mention « travail à façon » (case 16f)
     EadEsad: { LocalReferenceNumber: t.numero, InvoiceNumber: (t.facture || {}).numero, InvoiceDate: (t.facture || {}).date, OriginTypeCode: daes ? 3 : 1, DateOfDispatch: t.date, TimeOfDispatch: `${t.heure}:00` },
     HeaderEadEsad: { DestinationTypeCode: +ty, JourneyTime: tmDuree(t, 'D'), TransportArrangement: +(tr.organisateur || 1) },
     TransportMode: { TransportModeCode: tr.mode },

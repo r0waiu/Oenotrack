@@ -18,10 +18,14 @@ const DRM_LIBELLES_FISCAUX = [['VT_IG_AOP', 'Vins tranquilles avec IG – AOP'],
   ['VT_SANS_IG_AUTRES', 'Vins tranquilles sans IG – autres'], ['VM_IG_AOP', 'Vins mousseux avec IG – AOP'], ['VM_IG_IGP', 'Vins mousseux avec IG – IGP'], ['VM_SANS_IG_CEPAGE', 'Vins mousseux sans IG – avec mention du cépage'],
   ['VM_SANS_IG_AUTRES', 'Vins mousseux sans IG – autres']];
 const DRM_NATURES = [['tranquille', 'Vins tranquilles (moûts et vins en cuve)'], ['mousseux', 'Vins mousseux (bouteilles tirées, sur lattes, dégorgées)']];
+// 0.193.0-alpha.1 : reprises par TF_POSTES (16yfc) ; balises de la documentation DTI+ viti v17, § 3.11
+const DRM_TEMPORAIRES = [['tfEmb', 'embouteillage hors de vos locaux', 'embouteillage'], ['tfRel', 'relogement', 'relogement'], ['tfFac', 'travail à façon', 'travail-a-facon'], ['tfDis', 'distillation à façon', 'distillation-a-facon']];
 // rubriques de la balance : [clé, libellé, chemin dans le fichier DTI+]
 const DRM_ENTREES = [
   ['production', 'Volume produit (récolte, pressurage)', ['entrees-periode', 'volume-produit']],
   ['achats', 'Achats, réintégrations (moûts et vins achetés)', ['entrees-periode', 'achats-reintegrations']],
+  // 0.193.0-alpha.1 : mouvements temporaires (dossiers de travail à façon, 16yfc) — proposés, à vérifier
+  ...DRM_TEMPORAIRES.map(([k, l, b]) => [k, `Mouvements temporaires, retour : ${l}`, ['entrees-periode', 'mouvements-temporaires', b]]),
   ['transfertE', 'Transferts depuis un autre produit (tirage, assemblage)', ['entrees-periode', 'mouvements-internes', 'replis-declassement-transfert-changement-appellation']],
   ['manipE', 'Manipulations : augmentation de volume (liqueurs, préparations)', ['entrees-periode', 'mouvements-internes', 'manipulations']],
   ['autresE', 'Autres entrées (reprises de stock, excédents)', ['entrees-periode', 'autres-entrees']],
@@ -30,6 +34,7 @@ const DRM_SORTIES = [
   ['ventesFrance', 'Ventes France sous CRD', ['sorties-periode', 'ventes-france-crd-suspendus', 'annee-courante']],
   ['definitives', 'Sorties définitives (export, UE, vrac, lies et distillation)', ['sorties-periode', 'sorties-sans-paiement-droits', 'sorties-definitives']],
   ['degustation', 'Consommation familiale, dégustation, échantillons', ['sorties-periode', 'sorties-sans-paiement-droits', 'consommation-familiale-degustation']],
+  ...DRM_TEMPORAIRES.map(([k, l, b]) => [k, `Mouvements temporaires, envoi : ${l}`, ['sorties-periode', 'sorties-sans-paiement-droits', 'mouvements-temporaires', b]]), // 0.193.0-alpha.1
   ['transfertS', 'Transferts vers un autre produit (tirage, assemblage)', ['sorties-periode', 'sorties-sans-paiement-droits', 'mouvements-internes', 'replis-declassement-transfert-changement-appellation']],
   ['internesS', 'Autres mouvements internes (bourbes, lies, soutirages, pertes de manipulation)', ['sorties-periode', 'sorties-sans-paiement-droits', 'mouvements-internes', 'autres-mouvements-internes']],
   ['autresS', 'Autres sorties (pertes accidentelles, destructions)', ['sorties-periode', 'sorties-sans-paiement-droits', 'autres-sorties']],
@@ -94,6 +99,8 @@ function drmPeriode(db, key) {
   const k = String(key || '');
   if (/^M:\d{4}-\d{2}$/.test(k)) { const ym = k.slice(2); const [y, m] = ym.split('-').map(Number); if (m < 1 || m > 12) return null; return { key: k, type: 'M', d1: `${ym}-01`, d2: drmFinMois(ym), mois: m, annee: y, ym }; }
   if (/^A:/.test(k)) { const c = (db.campagnes || []).find((x) => x.id === k.slice(2)); if (!c) return null; return { key: k, type: 'A', d1: c.debut, d2: c.fin, mois: Number(c.fin.slice(5, 7)), annee: Number(c.fin.slice(0, 4)), campagne: c }; }
+  // 0.192.0-alpha.1 : exercice quelconque « X:<début>|<fin> » (déclarations annuelles, 16nc), jamais une période déposée
+  const x = /^X:(\d{4}-\d{2}-\d{2})\|(\d{4}-\d{2}-\d{2})$/.exec(k); if (x) return x[2] < x[1] ? null : { key: k, type: 'X', d1: x[1], d2: x[2], mois: Number(x[2].slice(5, 7)), annee: Number(x[2].slice(0, 4)) };
   return null;
 }
 // périodes proposées : les mois (du plus récent au plus ancien) depuis la première opération, ou les campagnes
@@ -166,7 +173,9 @@ function drmCalcul(db, key) {
   const P = drmProduitsDe(db); const R0 = getR(db, addDays(per.d1, -1)); const R1 = getR(db, per.d2); const cache = {};
   const prodDe = (lotId) => drmProduitDuLot(db, P, [R1, R0], lotId, cache);
   const lignes = {}; const L = (pid) => (lignes[pid] = lignes[pid] || { produitId: pid, s0: 0, s1: 0, E: {}, S: {}, obs: [], ecart: 0 });
-  const add = (pid, sens, k, v, obs) => { if (!(v > 1e-9)) return; const x = L(pid); x[sens][k] = (x[sens][k] || 0) + v; if (obs && !x.obs.includes(obs)) x.obs.push(obs); };
+  // 0.193.0-alpha.1 : opération reliée à un dossier de travail à façon — la rubrique change (mouvements temporaires), le volume n'est compté qu'une fois
+  const tfDe1 = typeof tfDrmReclasser === 'function' ? tfDrmReclasser(db) : null; let opEnCours = '';
+  const add = (pid, sens, k0, v, obs0) => { if (!(v > 1e-9)) return; const tm = tfDe1 && opEnCours ? tfDe1(opEnCours, sens, k0) : null; const k = tm ? tm.cle : k0; const obs = tm ? tm.obs : obs0; const x = L(pid); x[sens][k] = (x[sens][k] || 0) + v; if (obs && !x.obs.includes(obs)) x.obs.push(obs); };
   const F0 = drmFinis(db, addDays(per.d1, -1), prodDe, per.type); const F1 = drmFinis(db, per.d2, prodDe, per.type); // bouteilles finies (L)
   const stock = (R, f) => { const s = {}; Object.values(R.portions).forEach((p) => { const pid = prodDe(p.lotId); s[pid] = (s[pid] || 0) + p.vol; });
     Object.values(R.tir).forEach((t) => { if (t.nb > 0) { const pid = prodDe(t.lotId); s[pid] = (s[pid] || 0) + drmStockLattesL(R, t); } });
@@ -175,7 +184,7 @@ function drmCalcul(db, key) {
   Object.keys(S0).forEach((pid) => { L(pid).s0 = S0[pid]; }); Object.keys(S1).forEach((pid) => { L(pid).s1 = S1[pid]; });
   const dans = (d) => d && d >= per.d1 && d <= per.d2; const ops = Object.fromEntries((db.ops || []).map((o) => [o.id, o])); const prep = {};
   R1.flows.filter((f) => dans(f.date)).forEach((f) => {
-    const op = ops[f.opId] || {}; const pid = prodDe(f.lotId); const v = Math.abs(f.L);
+    opEnCours = f.opId || ''; const op = ops[f.opId] || {}; const pid = prodDe(f.lotId); const v = Math.abs(f.L);
     if (f.recup) return; // 0.102.0-alpha.1 : lies récupérées dans une cuve à lies — le volume reste en cave (ni perte ni entrée), seul le produit peut changer
     if (f.kind === 'entree' && f.lies) { const L0 = (op.lie && Array.isArray(op.lie.sources) ? op.lie.sources : []).filter((x) => x && x.lotId && num(x.volL) > 0); L0.forEach((x) => { const ps = prodDe(x.lotId); if (ps !== pid) { add(ps, 'S', 'transfertS', num(x.volL)); add(pid, 'E', 'transfertE', num(x.volL)); } }); return; }
     // 0.103.0-alpha.1 : remise en cercle — les bouteilles redeviennent du vin en cuve : ni sortie ni entrée de la cave ; transfert entre produits
@@ -199,6 +208,7 @@ function drmCalcul(db, key) {
     else if (f.kind === 'ajout') prep[pid] = (prep[pid] || 0) + v;
   });
   (db.ops || []).filter((o) => dans(o.date)).forEach((o) => {
+    opEnCours = o.id;
     if (o.type === 'assemblage') { const pd = prodDe(o.lotId); (o.sources || []).forEach((s) => { const pi = R1.pinfo[s.portionId]; if (!pi) return; const ps = prodDe(pi.lotId); if (ps !== pd) { add(ps, 'S', 'transfertS', num(s.volL)); add(pd, 'E', 'transfertE', num(s.volL)); } }); }
     if (o.type === 'tirage') { const pt = prodDe(o.lotId); (o.prepUses || []).forEach((u) => { prep[pt] = (prep[pt] || 0) + num(u.volL); }); }
     if (o.type === 'reprise' && Array.isArray(o.flacons) && o.flacons.length && !estRemise(o)) { const v = receptionVolL(receptionFlacons(o)); if (v > 0) add(prodDe(o.lotId), 'E', 'autresE', v, 'Reprise de stock (externes) — mise en service d’Œnotrack'); } // 0.105.0-alpha.1 : flacons reçus à leur contenance (sur lattes, sur pointes, finis)
@@ -207,6 +217,7 @@ function drmCalcul(db, key) {
       const avant = num(o.nb) * (Lf && t ? drmVolFormat(R1, t, o.format) : Lf || (t ? drmVolBouteille(R1, t) : DRM_BOUTEILLE_L)); const apres = estTransvasage(o) && transvasageVolApres(o) > 0 ? transvasageVolApres(o) : num(o.nb) * num(o.volBouteilleL || Lf || DRM_BOUTEILLE_L); /* 0.104.0-alpha.1 : transvasage — volume des flacons remplis */
       if (apres > avant) add(pid, 'E', 'manipE', apres - avant); else add(pid, 'S', 'internesS', avant - apres); }
   });
+  opEnCours = '';
   Object.keys(prep).forEach((pid) => { if (prep[pid] > 0) add(pid, 'E', 'manipE', prep[pid]); else add(pid, 'S', 'internesS', -prep[pid]); });
   // bouteilles finies saisies pour la période (et, pour une DRA, les mois de la campagne)
   (db.drmSorties || []).forEach((x) => {
@@ -288,6 +299,8 @@ function drmXml(db, calc, o) {
   const el = (n, v, ind) => `${T.repeat(ind)}<${n}>${v}</${n}>`;
   const lines = ['<?xml version="1.0" encoding="UTF-8"?>', `<mouvements-balances xmlns="${DRM_NS}">`, `${T}<periode-taxation>`, el('mois', per.mois, 2), el('annee', per.annee, 2), `${T}</periode-taxation>`, el('identification-redevable', xmlEsc(r.accise), 1)];
   const prods = calc.lignes.filter((x) => x.produit && x.actif);
+  const temporaires = (x, ind) => DRM_TEMPORAIRES.filter((p) => (x[p[0]] || 0) > 1e-6).flatMap((p, i, L) => [...(i ? [] : [`${T.repeat(ind)}<mouvements-temporaires>`]), el(p[2], drmHl(x[p[0]]), ind + 1), ...(i === L.length - 1 ? [`${T.repeat(ind)}</mouvements-temporaires>`] : [])]); // 0.193.0-alpha.1
+  const TEMP = DRM_TEMPORAIRES.map((p) => p[0]);
   if (prods.length) {
     lines.push(`${T}<droits-suspendus>`);
     prods.forEach((x) => {
@@ -299,21 +312,23 @@ function drmXml(db, calc, o) {
       if (p.tav != null && p.tav !== '') lines.push(el('tav', num(p.tav).toFixed(2), 3));
       const obs = x.obs.join(' ; ').slice(0, 250); if (obs) lines.push(el('observations', xmlEsc(obs), 3));
       lines.push(`${T.repeat(3)}<balance-stock>`, el('stock-debut-periode', drmHl(x.s0), 4));
-      if (['production', 'achats', 'transfertE', 'manipE', 'autresE'].some((k) => g(k, 'E'))) {
+      if (['production', 'achats', ...TEMP, 'transfertE', 'manipE', 'autresE'].some((k) => g(k, 'E'))) {
         lines.push(`${T.repeat(4)}<entrees-periode>`);
         if (g('production', 'E')) lines.push(el('volume-produit', drmHl(v('production', 'E')), 5));
         if (g('achats', 'E')) lines.push(el('achats-reintegrations', drmHl(v('achats', 'E')), 5));
+        lines.push(...temporaires(x.E, 5));
         if (g('transfertE', 'E') || g('manipE', 'E')) { lines.push(`${T.repeat(5)}<mouvements-internes>`); if (g('transfertE', 'E')) lines.push(el('replis-declassement-transfert-changement-appellation', drmHl(v('transfertE', 'E')), 6)); if (g('manipE', 'E')) lines.push(el('manipulations', drmHl(v('manipE', 'E')), 6)); lines.push(`${T.repeat(5)}</mouvements-internes>`); }
         if (g('autresE', 'E')) lines.push(el('autres-entrees', drmHl(v('autresE', 'E')), 5));
         lines.push(`${T.repeat(4)}</entrees-periode>`);
       }
-      if (['ventesFrance', 'ventesFranceAnt', 'definitives', 'degustation', 'transfertS', 'internesS', 'autresS'].some((k) => g(k, 'S'))) {
+      if (['ventesFrance', 'ventesFranceAnt', 'definitives', 'degustation', ...TEMP, 'transfertS', 'internesS', 'autresS'].some((k) => g(k, 'S'))) {
         lines.push(`${T.repeat(4)}<sorties-periode>`);
         if (g('ventesFrance', 'S') || g('ventesFranceAnt', 'S')) { lines.push(`${T.repeat(5)}<ventes-france-crd-suspendus>`); if (g('ventesFranceAnt', 'S')) lines.push(el('annee-precedente', drmHl(v('ventesFranceAnt', 'S')), 6)); lines.push(el('annee-courante', drmHl(v('ventesFrance', 'S')), 6)); lines.push(`${T.repeat(5)}</ventes-france-crd-suspendus>`); }
-        if (['definitives', 'degustation', 'transfertS', 'internesS', 'autresS'].some((k) => g(k, 'S'))) {
+        if (['definitives', 'degustation', ...TEMP, 'transfertS', 'internesS', 'autresS'].some((k) => g(k, 'S'))) {
           lines.push(`${T.repeat(5)}<sorties-sans-paiement-droits>`);
           if (g('definitives', 'S')) lines.push(el('sorties-definitives', drmHl(v('definitives', 'S')), 6));
           if (g('degustation', 'S')) lines.push(el('consommation-familiale-degustation', drmHl(v('degustation', 'S')), 6));
+          lines.push(...temporaires(x.S, 6));
           if (g('transfertS', 'S') || g('internesS', 'S')) { lines.push(`${T.repeat(6)}<mouvements-internes>`); if (g('transfertS', 'S')) lines.push(el('replis-declassement-transfert-changement-appellation', drmHl(v('transfertS', 'S')), 7)); if (g('internesS', 'S')) lines.push(el('autres-mouvements-internes', drmHl(v('internesS', 'S')), 7)); lines.push(`${T.repeat(6)}</mouvements-internes>`); }
           if (g('autresS', 'S')) lines.push(el('autres-sorties', drmHl(v('autresS', 'S')), 6));
           lines.push(`${T.repeat(5)}</sorties-sans-paiement-droits>`);
@@ -330,8 +345,10 @@ function drmXml(db, calc, o) {
 const drmNomFichier = (calc, ext, civc) => `drm-${civc ? 'civc-' : ''}${calc.periode.type === 'A' ? `dra-${calc.periode.campagne.id}` : calc.periode.ym}.${ext}`;
 function drmCsvLignes(db, calc) {
   const hl = (L) => Math.round((L / 100) * 10000) / 10000; const r = drmReglage(db);
-  const head = ['Période', 'Produit (libellé personnalisé)', 'Code INAO ou libellé fiscal', 'Code CIVC', 'Stock début (hL)', ...DRM_ENTREES.map((e) => `${e[1]} (hL)`), ...DRM_SORTIES.map((e) => `${e[1]} (hL)`), 'Ventes France, année précédente (hL)', 'Stock fin (hL)', 'Écart (hL)', 'Observations'];
+  // 0.193.0-alpha.1 : colonnes des mouvements temporaires seulement quand il y en a
+  const vue = (L, s) => L.filter((e) => !DRM_TEMPORAIRES.some((p) => p[0] === e[0]) || calc.lignes.some((x) => (x[s][e[0]] || 0) > 1e-6)); const ENT = vue(DRM_ENTREES, 'E'); const SOR = vue(DRM_SORTIES, 'S');
+  const head = ['Période', 'Produit (libellé personnalisé)', 'Code INAO ou libellé fiscal', 'Code CIVC', 'Stock début (hL)', ...ENT.map((e) => `${e[1]} (hL)`), ...SOR.map((e) => `${e[1]} (hL)`), 'Ventes France, année précédente (hL)', 'Stock fin (hL)', 'Écart (hL)', 'Observations'];
   const per = calc.periode.type === 'A' ? `DRA ${calc.periode.campagne.nom}` : calc.periode.ym;
-  const rows = calc.lignes.filter((x) => x.actif).map((x) => [per, x.produit ? x.produit.libelle : '(non rattaché)', x.produit ? drmCode(x.produit) : '', x.produit ? x.produit.codeCivc || '' : '', hl(x.s0), ...DRM_ENTREES.map((e) => hl(x.E[e[0]] || 0)), ...DRM_SORTIES.map((e) => hl(x.S[e[0]] || 0)), hl(x.S.ventesFranceAnt || 0), hl(x.s1), hl(x.ecart || 0), x.obs.join(' ; ')]);
+  const rows = calc.lignes.filter((x) => x.actif).map((x) => [per, x.produit ? x.produit.libelle : '(non rattaché)', x.produit ? drmCode(x.produit) : '', x.produit ? x.produit.codeCivc || '' : '', hl(x.s0), ...ENT.map((e) => hl(x.E[e[0]] || 0)), ...SOR.map((e) => hl(x.S[e[0]] || 0)), hl(x.S.ventesFranceAnt || 0), hl(x.s1), hl(x.ecart || 0), x.obs.join(' ; ')]);
   return [['N° d’accise', r.accise], ['N° CVI', r.cvi], ['N° CIVC', r.civc], [], head, ...rows];
 }
