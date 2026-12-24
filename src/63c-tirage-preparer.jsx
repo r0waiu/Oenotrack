@@ -121,7 +121,7 @@ function AlimentationForm({ prepId: prepId0, editId, preset, onClose }) {
     if (!FP.verifier()) return;
     const al = num(f.liqueurL) > 0 ? tirageRevendicationAlertes(db, Rd, lev.qualif, [f.liqueurId]) : [];
     if (al.length && !(await confirm({ title: 'Revendication incompatible', body: al.join(' '), ok: 'Enregistrer quand même', danger: true }))) return;
-    const r = act((d) => opSave(d, alimSpecP(d), editId, { par: uid }), estPied ? (old ? 'Étape du pied de cuve modifiée.' : 'Étape du pied de cuve enregistrée.') : old ? 'Suivi du levain modifié.' : 'Suivi du levain enregistré.'); if (r && r.ok) onClose();
+    const r = act((d) => opSave(d, alimSpecP(d), editId, { par: uid }), estPied ? (old ? 'Étape du pied de cuve modifiée.' : 'Étape du pied de cuve enregistrée.') : old ? 'Suivi du levain modifié.' : 'Suivi du levain enregistré.'); if (r && r.ok) { onClose(); FP.ensuite(r); }
   };
   return (<FormSheet wide title={estPied ? <span>{old ? <span>{'Modifier — '}</span> : null}<span>Pied de cuve</span> <span translate="no">{lev.code || ''}</span></span> : `${old ? 'Modifier — ' : ''}Suivi du levain ${lev.code || ''}`} sub={estPied ? 'Étape du protocole ou relevé : moût ou vin, eau et nutriments ajoutés (n° de lot), températures, densité, population.' : 'Étape, alimentation ou relevé : vin, liqueur et eau ajoutés, levures et phosphates (n° de lot), températures, densité, aérations, contrôle du laboratoire.'} onClose={onClose} onSave={enregistrer} extraFooter={<FicheBrouillonBtn save={(d) => opSave(d, alimSpecP(d), editId, { par: uid })} editId={editId} partiel={{ type: 'alimentation', date: f.date, prepId: f.prepId, etape: f.etape, operateurs: f.operateurs }} />}>
     <FormCfgCtx.Provider value={FP.cfgv}>{FP.barre}{FP.debut}

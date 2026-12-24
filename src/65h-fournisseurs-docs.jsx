@@ -321,15 +321,18 @@ function FdDocsProduitBloc({ domaine, produitId }) {
     <ul className="space-y-1">{L.map((r) => <li key={r.x.id} className="text-sm" data-fd-doc-produit={r.x.id}>{fdTypeNom(r.x.type)}{r.marque ? <span className="text-xs text-ink2" data-fd-doc-produit-marque={r.marque}>{' · '}<span>via la marque</span>{' '}<span translate="no">{r.marque}</span></span> : null}{r.x.numero ? <span translate="no">{` · ${r.x.numero}`}</span> : null}{' '}<FdEtatChip x={r.x} date={today} /></li>)}</ul></div>);
 }
 // 0.174.0-alpha.1 : certificat bio du fournisseur, à la saisie — intrants ajoutés à un lot ou à une préparation bio, et ceux des liqueurs et levains versés
-function BioAlerteSaisie({ Rd, f }) {
-  const { db } = useApp(); const date = isoOK(f.date) ? f.date : todayISO();
-  const x = useMemo(() => bioAlertesSaisie(db, Rd, f, date), [db, Rd, date, f.portionId, f.lotId, f.sourceLotId, f.sourcePortionId, f.prepId, f.ptype, f.qualifId, f.code, JSON.stringify([(f.sources || []).map((s) => s && s.portionId), (f.lignes || []).map((g) => [g && g.produitId, g && g.arrivageId]), (f.prepUses || []).map((u) => u && u.prepId), f.fonte && [f.fonte.sucreProduitId, f.fonte.sucreArrivageId]])]);
-  if (!x.alertes.length) return null; const D = x.alertes.filter((a) => !a.prepId); const P = x.alertes.filter((a) => a.prepId);
+// autres (0.178.0-alpha.1) : [{ f, Rd, titre }] — les autres contenants (ou lots) d'une saisie multiple, chacun jugé avec son vin, ses intrants et sa date
+function BioAlerteSaisie({ Rd, f, autres, titre }) {
+  const { db } = useApp(); const jour = (x) => (isoOK(x.date) ? x.date : todayISO()); const A = autres || [];
+  const cle = (x) => [jour(x), x.portionId, x.lotId, x.sourceLotId, x.sourcePortionId, x.prepId, x.ptype, x.qualifId, x.code, (x.sources || []).map((s) => s && s.portionId), (x.lignes || []).map((g) => [g && g.produitId, g && g.arrivageId]), (x.prepUses || []).map((u) => u && u.prepId), x.fonte && [x.fonte.sucreProduitId, x.fonte.sucreArrivageId]];
+  const L = useMemo(() => bioAlertesMulti(db, [{ f, Rd, date: jour(f), titre }, ...A.map((x) => ({ f: x.f, Rd: x.Rd, date: jour(x.f), titre: x.titre }))]), [db, Rd, titre, JSON.stringify([cle(f), ...A.map((x) => [x.titre, cle(x.f)])])]);
+  if (!L.length) return null; const D = L.filter((a) => !a.prepId); const P = L.filter((a) => a.prepId); const lots = uniq(L.flatMap((a) => a.lots)); const preps = uniq(L.flatMap((a) => a.preps));
+  const ou = (a) => (A.length && a.titres.length ? <span className="block text-xs text-ink2" translate="no" data-bio-contenants={a.titres.length}>{a.titres.join(' ; ')}</span> : null);
   return (
-    <div data-fd-alerte-bio={x.alertes.length} data-bio-preparations={P.length}><Notice tone="warn" title="Certificat bio du fournisseur">
-      {D.map((a, i) => <div key={i}>{`${fdProduitNom(db, 'intrants', a.produitId)} : ${a.msg}`}</div>)}
-      {P.length ? <div className={D.length ? 'mt-1' : ''}><div className="font-medium">Dans les préparations versées, au jour de leur ajout :</div>{P.map((a, i) => <div key={i} data-bio-prep={a.prep}><span translate="no">{`${a.prep} · ${fmtDate(a.date)} · `}</span><span>{`${fdProduitNom(db, 'intrants', a.produitId)} : ${a.msg}`}</span></div>)}</div> : null}
-      <div className="help">{x.cibles.lots.length ? `Lot bio : ${x.cibles.lots.join(', ')}. Enregistrement possible.` : `Préparation bio : ${x.cibles.prep}. Enregistrement possible.`}</div></Notice></div>
+    <div data-fd-alerte-bio={L.length} data-bio-preparations={P.length}><Notice tone="warn" title="Certificat bio du fournisseur">
+      {D.map((a, i) => <div key={i}>{`${fdProduitNom(db, 'intrants', a.produitId)} : ${a.msg}`}{ou(a)}</div>)}
+      {P.length ? <div className={D.length ? 'mt-1' : ''}><div className="font-medium">Dans les préparations versées, au jour de leur ajout :</div>{P.map((a, i) => <div key={i} data-bio-prep={a.prep}><span translate="no">{`${a.prep} · ${fmtDate(a.date)} · `}</span><span>{`${fdProduitNom(db, 'intrants', a.produitId)} : ${a.msg}`}</span>{ou(a)}</div>)}</div> : null}
+      <div className="help">{lots.length ? `Lot bio : ${lots.join(', ')}. Enregistrement possible.` : `Préparation bio : ${preps.join(', ')}. Enregistrement possible.`}</div></Notice></div>
   );
 }
 // lecture seule : module de la liste (maintenance : aussi l'Hygiène, où elle se range quand l'onglet Équipements n'est pas affiché)

@@ -2,18 +2,21 @@
    0.74.0-alpha.1 : « 🖨 Fiche à remplir » (intervention de maintenance), « 🖨 » sur chaque intervention.
    Moteur : 16c-plans-hygiene.js (plans, règles, tâches, contrôles à la saisie). */
 const ETAT_TACHE = { nonconforme: ['bad', 'Non-conformité'], retard: ['warn', 'En retard'], afaire: ['info', 'À faire'] };
-function usePlanTaches() { const { db } = useApp(); return useMemo(() => planTachesMemo(db, todayISO()), [db]); } // 0.58.0-alpha.2 : tâches partagées avec les badges des onglets
+function usePlanTaches() { const { db } = useApp(); return useMemo(() => tachesNonVues(db, planTachesMemo(db, todayISO())), [db]); /* 0.178.0-alpha.1 : sans les tâches marquées « vu » */ } // 0.58.0-alpha.2 : tâches partagées avec les badges des onglets
 
 // tâches et alertes : nettoyages dus, non-conformités à justifier, maintenance
 // quoi (0.28.0-alpha.1) : 'hygiene' (sans la maintenance, dans l'onglet Équipements), 'equipements' (maintenance et vérifications), sinon tout
 function HygAFaire({ quoi }) {
   const { db, act, openHyg } = useApp(); const T0 = usePlanTaches(); const [filtre, setFiltre] = useState(''); const [acq, setAcq] = useState(null); const [mt, setMt] = useState(null); const [eq, setEq] = useState(null);
   const [sel, setSel] = useState([]); // 0.78.0-alpha.2 (audit F05, choix validé) : tâches échues choisies pour une clôture en lot
-  const cloturable = (x) => (x.origine === 'nettoyage' || (x.origine === 'maintenance' && x.entreeId && !x.interventionId && !x.remiseId)) && (x.etat === 'retard' || x.etat === 'nonconforme'); // 0.160.0-alpha.1 : aussi une échéance de maintenance
-  const T = useMemo(() => (quoi === 'equipements' ? [...T0.filter((x) => x.origine === 'maintenance'), ...equipAlertes(db, todayISO())] : quoi === 'hygiene' ? T0.filter((x) => x.origine !== 'maintenance') : T0), [T0, db, quoi]);
+  // 0.178.0-alpha.1 (choix validé) : « Vu » et clôture pour toutes les tâches, celles « à faire » et les vérifications comprises, comme dans « Ma journée »
+  const { uid, moi } = useApp(); const droit = useJourneeDroit(); const vu = useJourneeVu({ taches: true }); const [ecarts, setEcarts] = useState(false); const [lieu, setLieu] = useState('');
+  const cloturable = (x) => droit(`t:${x.cle}`); const voyable = (x) => x.etat !== 'nonconforme' && cloturable(x);
+  const T = useMemo(() => (quoi === 'equipements' ? [...T0.filter((x) => x.origine === 'maintenance'), ...tachesNonVues(db, equipAlertes(db, todayISO()))] : quoi === 'hygiene' ? T0.filter((x) => x.origine !== 'maintenance') : T0), [T0, db, quoi]);
   // 0.79.0-alpha.1 (audit F19) : tâches du plan de nettoyage regroupées par ligne du plan (« Voir la ligne ») ; ligne visée depuis le plan
   const { setTab } = useApp(); const [ligne, setLigne] = useState(() => { const v = HYG_NAV_DEMANDE.taches; HYG_NAV_DEMANDE.taches = ''; return v; });
-  const L = T.filter((x) => (!filtre || x.origine === filtre || (filtre === 'nonconforme' && x.etat === 'nonconforme')) && (!ligne || x.entreeId === ligne));
+  const lieuxT = useMemo(() => new Map(T.map((x) => [x.cle, tacheLieux(db, x)])), [T, db]); const lieuOpts = useMemo(() => journeeLieuxOptions(db, [...lieuxT.values()].flat()), [lieuxT, db]); const lieuOk = lieuOpts.some((o) => o.value === lieu) ? lieu : '';
+  const L = T.filter((x) => (!lieuOk || (lieuxT.get(x.cle) || []).includes(lieuOk)) && (!filtre || x.origine === filtre || (filtre === 'nonconforme' && x.etat === 'nonconforme')) && (!ligne || x.entreeId === ligne));
   const voirLigne = (id) => { HYG_NAV_DEMANDE.ligne = id; setTab('hygiene', 'plan'); };
   const groupes = []; const parLigne = {}; L.forEach((x) => { if (x.origine !== 'nettoyage') { groupes.push({ x }); return; } if (!parLigne[x.entreeId]) { parLigne[x.entreeId] = { id: x.entreeId, T: [] }; groupes.push(parLigne[x.entreeId]); } parLigne[x.entreeId].T.push(x); });
   const eLigne = (id) => planNettoyage(db).find((e) => e.id === id);
@@ -24,9 +27,11 @@ function HygAFaire({ quoi }) {
             <span className="min-w-0 flex-1" style={{ flexBasis: 260 }}><span>{x.msg}</span>{x.report ? <span className="ml-2 text-xs text-ink2" data-tache-report={x.report.a}><span aria-hidden="true">🏖 </span>{hygReportTexte(x)}</span> : null}{x.echeance && x.etat !== 'nonconforme' ? <span className="ml-2 text-xs text-ink2">{`échéance ${fmtDate(x.echeance)}`}</span> : null}</span>
             <span className="flex flex-wrap gap-1">
               <Btn size="sm" kind={x.etat === 'nonconforme' ? '' : 'primary'} onClick={() => faire(x)}>{x.origine === 'verif' ? 'Mettre à jour la vérification' : x.origine === 'maintenance' ? maintTacheLibelle(x) : 'Enregistrer'}</Btn>
-              {cloturable(x) ? <Btn size="sm" onClick={() => setAcq({ T: [x], msg: x.msg })} title="Tâche vue : indiquez la raison (elle ne sera plus signalée)" data-tache-cloturer={x.cle}>Clôturer…</Btn> : x.etat === 'nonconforme' ? <Btn size="sm" onClick={() => setAcq({ T: [x], msg: x.msg })}>Clôturer…</Btn> : null}
+              {voyable(x) ? <BoutonVu cle={`t:${x.cle}`} onVu={vu} /> : null}
+              {cloturable(x) ? <Btn size="sm" onClick={() => setAcq({ T: [x], msg: x.msg })} title="Indiquez la raison : la tâche ne sera plus signalée" data-tache-cloturer={x.cle}>Clôturer…</Btn> : null}
             </span>
           </div>); };
+  const nEcarts = useMemo(() => journeeEcartsListe(db, todayISO()).length, [db]);
   const n = (k) => T.filter((x) => x.etat === k).length; const actif = planHygieneActif(db);
   const clos = (db.hygieneAcquits || []).filter((a) => a && (quoi !== 'equipements' || /^pm:/.test(String(a.id)))); // 0.160.0-alpha.1
   const faire = (x) => (x.origine === 'verif' ? setEq(x.equipementId) : x.origine === 'maintenance' ? setMt(maintTacheOuvrir(db, x)) : openHyg(hygPresetTache(db, x)));
@@ -34,10 +39,11 @@ function HygAFaire({ quoi }) {
     <div>
       {!actif ? <Notice tone="info" title="Plans d’hygiène en pause">{quoi === 'equipements' ? 'Aucune échéance de maintenance n’est calculée. Réactivez les plans dans Hygiène › Plan de nettoyage.' : 'Aucune tâche ni alerte n’est calculée. Réactivez-les dans l’onglet Plan de nettoyage.'}</Notice> : null}
       <Sec title={`À faire (${L.length})`} right={<SI plain value={filtre} onChange={setFiltre} options={quoi === 'equipements' ? [{ value: '', label: 'Tout' }, { value: 'maintenance', label: 'Maintenance' }, { value: 'verif', label: 'Vérifications périodiques' }] : [{ value: '', label: 'Tout' }, { value: 'nettoyage', label: 'Nettoyage et désinfection' }, ...(quoi === 'hygiene' ? [] : [{ value: 'maintenance', label: 'Maintenance' }]), { value: 'nonconforme', label: 'Non-conformités' }]} aria-label="Filtre des tâches" style={{ width: 'auto' }} />}>
-        <div className="mb-3 flex flex-wrap gap-2 text-sm" data-hyg-compteurs="">{n('nonconforme') ? <Chip tone="bad"><b>{n('nonconforme')}</b> non-conformité(s)</Chip> : null}{n('retard') ? <Chip tone="warn"><b>{n('retard')}</b> en retard</Chip> : null}{n('afaire') ? <Chip tone="info"><b>{n('afaire')}</b> à faire</Chip> : null}{!T.length && actif ? <Chip tone="ok">Rien en attente</Chip> : null}</div>
+        <div className="mb-3 flex flex-wrap gap-2 text-sm" data-hyg-compteurs="">{n('nonconforme') ? <Chip tone="bad"><b>{n('nonconforme')}</b> non-conformité(s)</Chip> : null}{n('retard') ? <Chip tone="warn"><b>{n('retard')}</b> en retard</Chip> : null}{n('afaire') ? <Chip tone="info"><b>{n('afaire')}</b> à faire</Chip> : null}{!T.length && actif ? <Chip tone="ok">Rien en attente</Chip> : null}<JourneeLieuFiltre options={lieuOpts} value={lieuOk} onChange={(v) => { setLieu(v); setSel([]); }} />{nEcarts ? <Btn size="sm" kind="ghost" className="ml-auto" onClick={() => setEcarts(true)} data-taches-ecarts-ouvrir="">{`Écartés et vus (${nEcarts})`}</Btn> : null}</div>
         {L.some(cloturable) ? <div className="mb-2 flex flex-wrap items-center gap-2" data-taches-lot="">
           <Btn size="sm" onClick={() => setSel(L.filter(cloturable).every((x) => sel.includes(x.cle)) ? [] : L.filter(cloturable).map((x) => x.cle))} data-taches-tout="">{L.filter(cloturable).every((x) => sel.includes(x.cle)) ? 'Tout désélectionner' : `Tout sélectionner (${L.filter(cloturable).length})`}</Btn>
-          {sel.length ? <Btn size="sm" kind="primary" onClick={() => { const T1 = L.filter((x) => sel.includes(x.cle)); setAcq({ T: T1, msg: `${T1.length} tâche(s) choisie(s)` }); }} data-taches-cloturer-sel="">{`Clôturer la sélection (${sel.filter((k) => L.some((x) => x.cle === k)).length})…`}</Btn> : null}</div> : null}
+          {sel.length ? <Btn size="sm" kind="primary" onClick={() => { const T1 = L.filter((x) => sel.includes(x.cle)); setAcq({ T: T1, msg: `${T1.length} tâche(s) choisie(s)` }); }} data-taches-cloturer-sel="">{`Clôturer la sélection (${sel.filter((k) => L.some((x) => x.cle === k)).length})…`}</Btn> : null}
+          {L.some((x) => sel.includes(x.cle) && voyable(x)) ? <Btn size="sm" onClick={() => { const r = vu(L.filter((x) => sel.includes(x.cle)).map((x) => `t:${x.cle}`)); if (r && r.ok) setSel([]); }} data-taches-vu-sel="">{`👁 Vu (${L.filter((x) => sel.includes(x.cle) && voyable(x)).length})`}</Btn> : null}</div> : null}
         {ligne ? <div className="mb-2" data-afaire-filtre-ligne={ligne}><Chip tone="info" className="gap-1"><span>Ligne du plan : </span><span translate="no">{(eLigne(ligne) || {}).libelle || ligne}</span><button type="button" className="opacity-70" onClick={() => setLigne('')} aria-label="Voir toutes les tâches">✕</button></Chip></div> : null}
         {L.length ? <div className="space-y-2" data-hyg-taches="">{groupes.map((g) => { if (g.x) return carte(g.x); const e = eLigne(g.id); return (
           <div key={`g:${g.id}`} className="space-y-1.5" data-afaire-ligne={g.id}>
@@ -49,10 +55,11 @@ function HygAFaire({ quoi }) {
       {clos.length ? <Sec title={`Tâches clôturées (${clos.length})`}>
         <Tbl rows={[...clos].reverse().slice(0, 50)} cols={[{ h: 'Date', r: (a) => <span className="num">{fmtDate(a.date)}</span> }, { h: 'Alerte', r: (a) => <span className="text-sm">{a.etat ? <Chip tone={(ETAT_TACHE[a.etat] || [])[0]} className="mr-1">{(ETAT_TACHE[a.etat] || [])[1] || a.etat}</Chip> : null}{a.msg || a.id}</span> }, { h: 'Raison', r: (a) => <span className="text-sm">{a.motif}</span> }]} />
       </Sec> : null}
-      {acq ? <FormSheet title={acq.T.length > 1 ? `Clôturer ${acq.T.length} tâches` : 'Clôturer une tâche'} sub={acq.msg} onClose={() => setAcq(null)} onSave={() => { const r = act((d) => hygAcquitterLot(d, acq.T.map((x) => ({ cle: x.cle, msg: x.msg, etat: x.etat })), { motif: acq.motif, date: todayISO() }), acq.T.length > 1 ? `${acq.T.length} tâches clôturées.` : 'Tâche clôturée.'); if (r && r.ok) { setAcq(null); setSel([]); } }} saveLabel="Clôturer">
+      {acq ? <FormSheet title={acq.T.length > 1 ? `Clôturer ${acq.T.length} tâches` : 'Clôturer une tâche'} sub={acq.msg} onClose={() => setAcq(null)} onSave={() => { const r = act((d) => (acq.T.some((x) => x.origine === 'verif') ? journeeEcarter(d, acq.T.map((x) => `t:${x.cle}`), { motif: acq.motif, par: uid || moi || '', taches: true }) : hygAcquitterLot(d, acq.T.map((x) => ({ cle: x.cle, msg: x.msg, etat: x.etat })), { motif: acq.motif, date: todayISO(), par: uid || moi || '' })), acq.T.length > 1 ? `${acq.T.length} tâches clôturées.` : 'Tâche clôturée.'); if (r && r.ok) { setAcq(null); setSel([]); } }} saveLabel="Clôturer">
         <div data-tache-cloture="">
         <Field label="Raison (gardée dans l’historique)" champ="motif" help="ex. rinçage fait mais pas enregistré ; cuve neuve ; cuve remplie avant l’échéance ; nettoyage fait par le prestataire…"><TA value={acq.motif || ''} onChange={(v) => setAcq({ ...acq, motif: v })} rows={3} aria-label="Raison de la clôture" /></Field></div>
       </FormSheet> : null}
+      {ecarts ? <JourneeEcartsSheet onClose={() => setEcarts(false)} /> : null}
       <MaintDialogue mt={mt} onClose={() => setMt(null)} />
       {eq ? <EquipForm id={eq} onClose={() => setEq(null)} /> : null}
     </div>

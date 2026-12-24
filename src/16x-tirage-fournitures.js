@@ -20,11 +20,15 @@ const FOURNITURE_TYPES = [
   { id: 'bouchon_mise', label: 'Bouchon ou obturateur de mise (liège, synthétique, vis)', caracs: ['fabricant', 'modele', 'diametre', 'matiere'], mots: /\b(bouchons?\s+(liege|li[eè]ge|synth|technique|colmat|agglo)|capsules?\s+(a|à)\s+vis|stelvin)\b/i },
   { id: 'capsule_surbouchage', label: 'Capsule de surbouchage (CRD ou non)', caracs: ['fabricant', 'modele', 'diametre', 'matiere', 'couleur'], mots: /\b(capsules?\s+(crd|de\s+surbouchage|complexe|etain|étain)|surbouchage)\b/i },
   { id: 'etiquette', label: 'Étiquette, contre-étiquette, collerette', caracs: ['fabricant', 'modele'], mots: /(^|[\s,;(«-])([eé]tiquettes?|collerettes?|contre-?[eé]tiquettes?)(?![a-zà-ÿ])/i },
+  // 0.181.0-alpha.1 : conditionnements de la mise (bag-in-box, fûts et kegs)
+  { id: 'poche', label: 'Poche de bag-in-box', caracs: ['fabricant', 'modele', 'format', 'matiere'], genre: 'bib', mots: /\b(poches?|outres?)\b/i },
+  { id: 'robinet', label: 'Robinet de bag-in-box', caracs: ['fabricant', 'modele', 'couleur'], genre: 'bib', mots: /\brobinets?\b/i },
+  { id: 'fut_consigne', label: 'Fût ou keg (consigné ou perdu)', caracs: ['fabricant', 'modele', 'format', 'matiere'], genre: 'fut', mots: /\b(kegs?|futs?\s+(consignes?|perdus?|inox)|key-?kegs?)\b/i },
   { id: 'autre', label: 'Autre fourniture de tirage', caracs: ['fabricant', 'modele'] },
 ];
 const FOURNITURE_CARACS = { verrier: 'Verrier', fabricant: 'Fabricant', modele: 'Modèle', format: 'Format', teinte: 'Teinte', bague: 'Bague (mm)', poids: 'Poids (g)', marquage: 'Marquage', diametre: 'Diamètre (mm)', matiere: 'Matière', couleur: 'Couleur', joint: 'Joint', contenance: 'Contenance (cols)' };
 const fournitureTypeDef = (t) => FOURNITURE_TYPES.find((x) => x.id === t) || null;
-const FOURNITURE_TYPES_ORDRE = ['capsule_surbouchage', 'bouchon_mise', 'etiquette', 'emballage', 'adjuvant', 'bouchon', 'obturateur', 'agrafe', 'capsule', 'bouteille'];
+const FOURNITURE_TYPES_ORDRE = ['robinet', 'poche', 'fut_consigne', 'capsule_surbouchage', 'bouchon_mise', 'etiquette', 'emballage', 'adjuvant', 'bouchon', 'obturateur', 'agrafe', 'capsule', 'bouteille'];
 // type d'une fourniture : choisi sur le produit, sinon deviné d'après le nom pour une matière sèche (jamais pour un produit œnologique)
 function fournitureTypeDe(p) {
   if (!p) return ''; if (p.fourniture && fournitureTypeDef(p.fourniture.type)) return p.fourniture.type;
@@ -40,6 +44,8 @@ const fournitureSuivi = (p) => !(p && p.suiviStock === false);
 // format d'une bouteille : choisi, sinon lu dans le nom (« magnum », « 75 cl »)
 function fournitureFormat(p) {
   const c = fournitureCaracs(p); if (c.format && tirageFormat(c.format)) return c.format;
+  const ge = (fournitureTypeDef(fournitureTypeDe(p)) || {}).genre || '';
+  if (ge) { const r = norm(p.nom || '').match(/(\d+(?:[.,]\d+)?)\s*(l|litres?)\b/); const g = r && TIRAGE_FORMATS.find((x) => x.genre === ge && Math.abs(x.L - num(r[1])) < 0.005); return fournitureTypeDe(p) !== 'robinet' && g ? g.id : ''; } // 0.181.0-alpha.1
   if (fournitureTypeDe(p) !== 'bouteille') return '';
   const n = norm(p.nom || ''); const f = TIRAGE_FORMATS.find((x) => n.includes(norm(x.label))); if (f) return f.id;
   // 0.58.0-alpha.2 : contenance en cL ou en L (« Bouteille 1,5 L »), puis nom du format (« Magnum champenois »)
@@ -49,7 +55,7 @@ function fournitureFormat(p) {
 const fournituresTirage = (db, type) => (db.produits || []).filter((p) => p && fournitureTypeDe(p) && (!type || fournitureTypeDe(p) === type));
 // 0.93.0-alpha.1 (audit E-M7) : fournitures montrées selon le module — Tirages (effervescents) ou Mise en bouteille (vins tranquilles) ;
 // bouteilles, emballages et « autres » des deux côtés ; `pour` absent ou inconnu : toutes (Intrants)
-const FOURNITURE_POUR = { tirage: ['bouteille', 'obturateur', 'capsule', 'bouchon', 'agrafe', 'adjuvant', 'emballage', 'autre'], mise: ['bouteille', 'bouchon_mise', 'capsule_surbouchage', 'etiquette', 'emballage', 'autre'] };
+const FOURNITURE_POUR = { tirage: ['bouteille', 'obturateur', 'capsule', 'bouchon', 'agrafe', 'adjuvant', 'emballage', 'autre'], mise: ['bouteille', 'bouchon_mise', 'capsule_surbouchage', 'etiquette', 'poche', 'robinet', 'fut_consigne', 'emballage', 'autre'] };
 const fournitureTypesPour = (pour) => (FOURNITURE_POUR[pour] ? FOURNITURE_TYPES.filter((t) => FOURNITURE_POUR[pour].includes(t.id)) : FOURNITURE_TYPES);
 const fournituresPour = (db, pour, type) => fournituresTirage(db, type).filter((p) => !FOURNITURE_POUR[pour] || FOURNITURE_POUR[pour].includes(fournitureTypeDe(p)));
 const fournituresAilleurs = (db, pour) => (FOURNITURE_POUR[pour] ? fournituresTirage(db).filter((p) => !FOURNITURE_POUR[pour].includes(fournitureTypeDe(p))).length : 0);
@@ -64,10 +70,12 @@ function fournitureSpec(f) {
 // cols + casse : une bouteille d'un format donné ne compte que les cols de ce format (casse au prorata) ; obturateurs, capsules,
 // bouchons et agrafes comptent tous les cols ; les autres fournitures se saisissent à la main
 function fournitureQteTirage(db, p, t) {
-  const type = fournitureTypeDe(p); const F = (t.formats || []).filter((f) => num(f.nb) > 0); const n = sum(F, (f) => num(f.nb)); const casse = num(t.casse);
+  const type = fournitureTypeDe(p); const F = (t.formats || []).filter((f) => num(f.nb) > 0); const genre = (f) => (tirageFormat(f.format) || {}).genre || ''; const n = sum(F, (f) => num(f.nb)); const casse = num(t.casse);
   if (!n) return null;
-  if (type === 'bouteille') { const fm = fournitureFormat(p); const nf = fm ? sum(F.filter((f) => (f.format || 'bouteille') === fm), (f) => num(f.nb)) : n; return Math.round(nf + casse * nf / n); }
-  if (['obturateur', 'capsule', 'bouchon', 'agrafe', 'bouchon_mise', 'capsule_surbouchage'].includes(type)) return Math.round(n + casse);
+  if (type === 'bouteille') { const fm = fournitureFormat(p); const nf = sum(F.filter((f) => (fm ? (f.format || 'bouteille') === fm : !['bib', 'fut'].includes(genre(f)))), (f) => num(f.nb)); return Math.round(nf + casse * nf / n); }
+  // 0.181.0-alpha.1 : poches, robinets et fûts d'après les conditionnements de leur genre ; bouchons et capsules, jamais pour un bag-in-box ni un fût
+  const ge = (fournitureTypeDef(type) || {}).genre; if (ge) { const fm = fournitureFormat(p); const k = sum(F.filter((f) => genre(f) === ge && (!fm || f.format === fm)), (f) => num(f.nb)); return Math.round(k + casse * k / n); }
+  if (['obturateur', 'capsule', 'bouchon', 'agrafe', 'bouchon_mise', 'capsule_surbouchage'].includes(type)) { const k = sum(F.filter((f) => !['bib', 'fut'].includes(genre(f))), (f) => num(f.nb)); return Math.round(k + casse * k / n); }
   return null;
 }
 // fournitures proposées pour un tirage : pour chaque format, la bouteille du format la plus en stock ; un obturateur et une capsule
@@ -75,7 +83,9 @@ function tirageFournituresProposees(db, R, t, types) {
   const F = (t.formats || []).filter((f) => num(f.nb) > 0); const out = [];
   const meilleur = (P) => { const L = P.map((p) => { const A = (db.arrivages || []).filter((a) => a.produitId === p.id).map((a) => ({ a, rest: arrivalRest(R, a) })).filter((x) => x.rest > 0).sort((x, y) => (x.a.date < y.a.date ? -1 : 1)); return { p, A, tot: sum(A, (x) => x.rest) }; }).filter((x) => x.p.actif !== false).sort((x, y) => y.tot - x.tot); return L[0] || null; };
   uniq(F.map((f) => f.format || 'bouteille')).forEach((fm) => { const P = fournituresTirage(db, 'bouteille').filter((p) => fournitureFormat(p) === fm || (!fournitureFormat(p) && fm === 'bouteille')); const m = meilleur(P); if (m) out.push({ produitId: m.p.id, arrivageId: m.A.length ? m.A[0].a.id : '', type: 'bouteille', format: fm }); });
-  (types || ['obturateur', 'capsule']).forEach((ty) => { /* 0.50.0-alpha.2 : mise en bouteille → bouchon de mise, capsule de surbouchage */ const m = meilleur(fournituresTirage(db, ty)); if (m) out.push({ produitId: m.p.id, arrivageId: m.A.length ? m.A[0].a.id : '', type: ty }); });
+  const GE = uniq(F.map((f) => (tirageFormat(f.format) || {}).genre || '')); const col = GE.some((g) => !['bib', 'fut'].includes(g)); // 0.181.0-alpha.1
+  if (types) F.forEach((f) => { const g = (tirageFormat(f.format) || {}).genre; const ty = g === 'bib' ? 'poche' : g === 'fut' ? 'fut_consigne' : ''; if (!ty) return; const m = meilleur(fournituresTirage(db, ty).filter((p) => { const x = fournitureFormat(p); return !x || x === f.format; })); if (m && !out.some((y) => y.produitId === m.p.id)) out.push({ produitId: m.p.id, arrivageId: m.A.length ? m.A[0].a.id : '', type: ty, format: f.format }); });
+  [...(col ? types || ['obturateur', 'capsule'] : []), ...(types && GE.includes('bib') ? ['robinet'] : [])].forEach((ty) => { /* 0.50.0-alpha.2 : mise en bouteille → bouchon de mise, capsule de surbouchage */ const m = meilleur(fournituresTirage(db, ty)); if (m) out.push({ produitId: m.p.id, arrivageId: m.A.length ? m.A[0].a.id : '', type: ty }); });
   return out.map((x) => ({ ...x, calc: fournitureQteTirage(db, _fProd(db, x.produitId), t) }));
 }
 // fournitures d'un tirage → trace (op.fournitures) et lignes décomptées (op.lignes, fourniture: true)

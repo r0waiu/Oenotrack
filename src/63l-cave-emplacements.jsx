@@ -47,23 +47,24 @@ function EmplacementsSerieForm({ preset, onClose, entete }) {
   </FormSheet>);
 }
 // bouteilles d'un emplacement (et de ses sous-emplacements) : tas, déplacement
-function EmplacementSheet({ id, onClose, onForm }) {
-  const { db, R, camp } = useApp(); const lect = useLectureSeule('cave'); const e = emplacementDe(db, id); const occ = useMemo(() => emplacementsOccupation(db, R), [db, R]);
+function EmplacementSheet({ id, date, onClose, onForm }) {
+  const { db, R: R0, camp } = useApp(); const R = useMemo(() => (date ? getR(db, date) : R0), [db, R0, date]); const lect0 = useLectureSeule('cave'); const lect = lect0 || !!date; /* 0.181.0-alpha.1 : contenu à une date passée */ const [rang, setRang] = useState(null); const [etq, setEtq] = useState(false); const e = emplacementDe(db, id); const occ = useMemo(() => emplacementsOccupation(db, R), [db, R]);
   if (!e) return <Sheet title="Emplacement introuvable" onClose={onClose}><Empty>Cet emplacement n’existe plus.</Empty></Sheet>;
   const ids = [id, ...emplacementDescendants(db, id)]; const rows = ids.flatMap((p) => ((occ.par[p] || {}).tas || []).map((c, k) => ({ id: `${p}|${k}`, place: p, ...c }))).sort((a, b) => frCompareNum(emplacementChemin(db, a.place), emplacementChemin(db, b.place)));
-  return (<Sheet title={emplacementChemin(db, id)} sub={[emplacementGenreNom(e.genre), `${fmt(occ.total(id))} flacon(s)`, hasNum(e.capacite) ? `capacité ${fmt(e.capacite)}` : ''].filter(Boolean).join(' · ')} onClose={onClose} footer={<Btn onClick={onClose}>Fermer</Btn>}>
-    <div data-emplacement-fiche={id}><EmplacementPlus id={id} />
+  return (<Sheet title={emplacementChemin(db, id)} sub={[date ? fmtDate(date) : '', emplacementGenreNom(e.genre), `${fmt(occ.total(id))} flacon(s)`, hasNum(e.capacite) ? `capacité ${fmt(e.capacite)}` : ''].filter(Boolean).join(' · ')} onClose={onClose} footer={<><Btn onClick={() => setEtq(true)} data-emplacement-etiquette="">🏷 Étiquette QR</Btn><Btn onClick={onClose}>Fermer</Btn></>}>
+    <div data-emplacement-fiche={id}>{date ? null : <EmplacementPlus id={id} />}
       <TblCartes rows={rows} empty="Aucun flacon rangé ici à ce jour." cols={[
-        { h: 'Emplacement', r: (c) => <span translate="no">{emplacementChemin(db, c.place)}</span> }, { h: 'Lot', r: (c) => <LotLink id={c.lotId} /> }, { h: 'État', r: (c) => <StadeChip id={c.stade} compact /> },
-        { h: 'Rangement', r: (c) => (c.cond === 'caisse' ? <span><span className="num">{fmt(btTasCaisses(c))}</span>{' × '}<span translate="no">{caisseCleNom(db, c)}</span></span> : c.cond ? <span>{btTasRangTexte(db, c)}</span> : '—') }, { h: 'Format', r: (c) => btFormatNom(c.format) || '—' }, { h: 'Flacons', cls: 'r', r: (c) => <b className="num">{fmt(c.nb)}</b> },
-        { h: '', r: (c) => (lect || camp.figee || !onForm ? null : <Btn size="sm" onClick={() => { onClose(); onForm({ type: 'deplacement_bouteilles', preset: { lotId: c.lotId, dePlace: c.place, deStade: '', format: '' } }); }} data-emplacement-deplacer="">Déplacer</Btn>) }]} />
+        { h: 'Emplacement', r: (c) => <span translate="no">{emplacementChemin(db, c.place)}</span> }, { h: 'Lot', r: (c) => <span className="inline-flex flex-wrap items-center gap-1"><LotLink id={c.lotId} />{c.fini ? <Chip tone="info"><span data-emplacement-fini={c.fini.id}>{flaconsRangGenre(c.fini)}</span> <span translate="no">{c.fini.code}</span></Chip> : null}</span> }, { h: 'État', r: (c) => <StadeChip id={c.stade} compact /> },
+        { h: 'Rangement', r: (c) => (c.cartons ? <span className="num">{`${fmt(c.cartons)} carton(s)`}</span> : c.cond === 'caisse' ? <span><span className="num">{fmt(btTasCaisses(c))}</span>{' × '}<span translate="no">{caisseCleNom(db, c)}</span></span> : c.cond ? <span>{btTasRangTexte(db, c)}</span> : '—') }, { h: 'Format', r: (c) => btFormatNom(c.format) || '—' }, { h: 'Flacons', cls: 'r', r: (c) => <b className="num">{fmt(c.nb)}</b> },
+        { h: '', r: (c) => (lect || camp.figee ? null : c.fini ? <Btn size="sm" onClick={() => setRang(c.fini)} data-emplacement-ranger-fini={c.fini.id}>Ranger ailleurs…</Btn> : !onForm ? null : <Btn size="sm" onClick={() => { onClose(); onForm({ type: 'deplacement_bouteilles', preset: { lotId: c.lotId, dePlace: c.place, deStade: '', format: '' } }); }} data-emplacement-deplacer="">Déplacer</Btn>) }]} />
+      {rang ? <FlaconsRangSheet s={{ type: rang.type, id: rang.id }} onClose={() => setRang(null)} /> : null}{etq ? <EmplacementsEtiquettesSheet ids={[id]} onClose={() => setEtq(false)} /> : null}
     </div>
   </Sheet>);
 }
 
 function EmplacementsVue({ onForm }) {
   const { db, R } = useApp(); const lect = useLectureSeule('cave'); const suppr = useSupprimer(); const act = useActFiche(); const creerLieu = useCreerLieu();
-  const sites = (db.sites || []).filter((s) => s && s.id); const [siteId, setSiteId] = useState(() => (sites[0] || {}).id || ''); const [form, setForm] = useState(null); const [serie, setSerie] = useState(null); const [ouv, setOuv] = useState(null); const [depl, setDepl] = useState(null); const [masques, setMasques] = useState(false); const [vue, setVue0] = useState(() => emplVueLire().vue); const setVue = (v) => { setVue0(v); emplVueEcrire({ vue: v }); }; // 0.175.0-alpha.1 : liste ou plan de cave
+  const sites = (db.sites || []).filter((s) => s && s.id); const [siteId, setSiteId] = useState(() => (sites[0] || {}).id || ''); const [form, setForm] = useState(null); const [serie, setSerie] = useState(null); const [ouv, setOuv] = useState(null); const [depl, setDepl] = useState(null); const [masques, setMasques] = useState(false); const [scan, setScan] = useState(false); const [etq, setEtq] = useState(false); const [vue, setVue0] = useState(() => emplVueLire().vue); const setVue = (v) => { setVue0(v); emplVueEcrire({ vue: v }); }; // 0.175.0-alpha.1 : liste ou plan de cave
   const cai = useMemo(() => emplacementsCaisses(db, R), [db, R]); const aCaisses = Object.keys(cai.par).length > 0 || emplacements(db).some((e) => num(e.capaciteCaisses) > 0); const tropC = useMemo(() => emplacementsTropCaisses(db, R), [db, R]);
   // 0.162.0-alpha.1 : un emplacement se crée et se modifie dans Paramètres › Lieux (sur place sans accès aux paramètres)
   const ouvrirEmp = (d) => { if (!creerLieu.ouvrir({ quoi: 'emp', ...d })) setForm(d); }; const ouvrirSerie = (p) => { if (!creerLieu.ouvrir({ quoi: 'serie', preset: p })) setSerie(p); };
@@ -84,6 +85,7 @@ function EmplacementsVue({ onForm }) {
       <span role="group" aria-label="Affichage" className="flex gap-1" data-emplacements-vue={vue}>{[['liste', 'Liste'], ['plan', 'Plan']].map(([k, l]) => <LieuTog key={k} on={vue === k} onClick={() => setVue(k)} data-emplacements-vue-choix={k}>{l}</LieuTog>)}</span>
       {sites.length > 1 ? <SI plain value={siteId} onChange={setSiteId} options={sites.map((s) => ({ value: s.id, label: s.nom }))} style={{ width: 'auto' }} aria-label="Site" /> : null}
       {nMasques ? <Check checked={masques} onChange={setMasques} label={`Afficher les masqués (${nMasques})`} /> : null}
+      <Btn onClick={() => setScan(true)} data-emplacements-scanner="">📷 Scanner</Btn>{arbre.length ? <Btn onClick={() => setEtq(true)} data-emplacements-etiquettes="">🏷 Étiquettes QR</Btn> : null}
       {lect ? null : <><Btn onClick={() => ouvrirSerie({ siteId })} data-emplacements-serie-ouvrir="">＋ Plusieurs emplacements</Btn><Btn kind="primary" onClick={() => ouvrirEmp({ preset: { siteId } })} data-emplacement-nouveau="">＋ Emplacement</Btn></>}</>}>
       {vue === 'plan' ? <EmplacementsPlan key={siteId} siteId={siteId} onForm={onForm} /> : arbre.length ? <div className="tblwrap"><table className="tbl" data-emplacements-arbre="">
         <thead><tr><th>Emplacement</th><th>Type</th><th className="r">Flacons</th><th className="r">Capacité</th>{aCaisses ? <th className="r">Caisses</th> : null}<th>Lots rangés ici</th><th /></tr></thead>
@@ -104,6 +106,7 @@ function EmplacementsVue({ onForm }) {
           </tr>); })}</tbody>
       </table></div> : <VideAction data="emplacements" titre="Aucun emplacement de cave" texte="Créez d’abord la cave, puis ses galeries, ses travées et ses piles : les flacons pourront y être rangés à chaque opération." action="＋ Emplacement" onAction={lect ? null : () => ouvrirEmp({ preset: { siteId } })} />}
     </Sec>
+    {scan ? <ScannerSheet pour="emp" onClose={() => setScan(false)} /> : null}{etq ? <EmplacementsEtiquettesSheet ids={arbre.map((x) => x.e.id)} onClose={() => setEtq(false)} /> : null}
     {form ? <EmplacementForm {...form} onClose={() => setForm(null)} /> : null}
     {serie ? <EmplacementsSerieForm preset={serie} onClose={() => setSerie(null)} /> : null}
     {ouv ? <EmplacementSheet id={ouv} onClose={() => setOuv(null)} onForm={onForm} /> : null}{depl ? <EmplacementDeplacerForm id={depl} onClose={() => setDepl(null)} /> : null}

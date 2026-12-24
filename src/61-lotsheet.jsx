@@ -244,7 +244,7 @@ function LotSheet({ id, onClose }) {
         <AnalysesBulletinTbl rows={ans} empty="Aucune analyse sur ce lot." cols={[{ h: 'Date', r: (a) => fmtDate(a.date) }, { h: 'Contenant prélevé', r: (a) => (a.contenantId ? contName(db, a.contenantId) : '—') }, { h: 'Valeurs', r: (a) => Object.keys(a.valeurs).map((k) => { const p = db.analysesParams.find((x) => x.id === k) || {}; return `${p.nom} ${fmt(a.valeurs[k], p.dec || 0)}${p.unite ? ' ' + p.unite : ''}`; }).join(' · ') }]} />
       </Sec>,
     operations: <Sec title="Opérations du lot">
-        <Tbl rows={opsAll} empty="Aucune opération." cols={[{ h: 'Date', r: (o) => fmtDate(o.date) }, { h: 'Opération', r: (o) => <span className="inline-flex flex-wrap items-center gap-1"><Chip tone={OP_TONE[o.type]}>{opNom(o)}</Chip><GroupeChip x={o} /></span> }, { h: 'Détail', r: (o) => opSummary(db, R, o) }, { h: 'Opérateur(s)', r: (o) => <OperateursChips ids={o.operateurs} /> }, { h: '', r: (o) => <WarnChip n={(R.warn[o.id] || []).length} verified={o.verifie} /> }]} />
+        <Tbl rows={opsAll} empty="Aucune opération." cols={[{ h: 'Date', r: (o) => fmtDate(o.date) }, { h: 'Opération', r: (o) => <span className="inline-flex flex-wrap items-center gap-1"><Chip tone={OP_TONE[o.type]}>{opNom(o)}</Chip><GroupeChip x={o} /></span> }, { h: 'Détail', r: (o) => <OpResume db={db} R={R} op={o} /> }, { h: 'Opérateur(s)', r: (o) => <OperateursChips ids={o.operateurs} /> }, { h: '', r: (o) => <WarnChip n={(R.warn[o.id] || []).length} verified={o.verifie} /> }]} />
       </Sec>,
   };
   return (
@@ -287,6 +287,7 @@ function FiniSheet({ id, onClose }) {
       <RpLotNotice kind="fini" id={f.id} />{/* 0.177.0-alpha.1 : réserve de propriété */}
       <CodesLot kind="fini" x={f} />
       {apports.length ? <Sec title="Transvasages versés dans ce lot" className="mb-5"><div data-fini-apports={apports.length}><Tbl rows={apports} cols={[{ h: 'Date', r: (o) => <span className="num">{fmtDate(o.date)}</span> }, { h: 'Flacons ajoutés', r: (o) => <span translate="no">{transvasageFlaconsTexte(transvasageFormats(o))}</span> }, { h: 'Flacons vidés', cls: 'r', r: (o) => <span className="num">{fmt(o.nb)}</span> }, { h: 'Opérateur(s)', r: (o) => <OperateursChips ids={o.operateurs} /> }]} /></div></Sec> : null}
+      <FlaconsRangTexte s={{ type: 'fini', id: f.id }} />
       <HabillagesDuFini fini={f} />
       <ConsoDuLot cible={{ type: 'fini', id: f.id }} />
       <DegFiniBloc finiId={f.id} />{/* 0.126.0-alpha.1 : dégustations du vin, de la cuve au flacon */}

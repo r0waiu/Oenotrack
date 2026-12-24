@@ -5,7 +5,7 @@
    appellations ; document expérimental tant qu'un dépôt réel n'a pas été accepté (16yb). */
 
 const remiseCle = (s) => (s.kind === 'fini' ? (s.finiId ? `f:${s.finiId}` : '') : s.lotId ? `t:${s.lotId}` : '');
-const remiseLigneVide = () => ({ cle: `r${Math.random().toString(36).slice(2, 9)}`, kind: 'tirage', lotId: '', finiId: '', nb: '', format: '', deStade: '', dePlace: '' });
+const remiseLigneVide = () => ({ cle: `r${Math.random().toString(36).slice(2, 9)}`, kind: 'tirage', lotId: '', finiId: '', nb: '', format: '', deStade: '', dePlace: '', deRangChoix: '' });
 
 // rappel de la règle du cahier des charges pour les lots choisis
 function RemiseRegleNotice({ regle, delai }) {
@@ -29,7 +29,7 @@ function RemiseCercleForm({ editId, preset, onClose }) {
   const R0 = useMemo(() => (isoOK(f.date) ? replayAvant(db, { date: f.date, seq: Infinity }, old ? [editId, ...cuveAutoDe(db, editId).map((o) => o.id)] : []) : replay(db)), [db, f.date, editId]); // eslint-disable-line react-hooks/exhaustive-deps
   const lots = useMemo(() => remiseLotsProposes(db, R0, editId), [db, R0, editId]);
   const majL = (cle, patch) => setF((x) => ({ ...x, sources: x.sources.map((s) => (s.cle === cle ? { ...s, ...patch } : s)) }));
-  const choisir = (cle, v) => { const [k, id] = String(v || '').split(':'); const l = lots.find((x) => x.kind === (k === 'f' ? 'fini' : 'tirage') && x.id === id); majL(cle, { kind: k === 'f' ? 'fini' : 'tirage', lotId: k === 't' ? id : '', finiId: k === 'f' ? id : '', format: '', deStade: '', dePlace: '', nb: l ? String(l.nb) : '' }); };
+  const choisir = (cle, v) => { const [k, id] = String(v || '').split(':'); const l = lots.find((x) => x.kind === (k === 'f' ? 'fini' : 'tirage') && x.id === id); majL(cle, { kind: k === 'f' ? 'fini' : 'tirage', lotId: k === 't' ? id : '', finiId: k === 'f' ? id : '', format: '', deStade: '', dePlace: '', deRangChoix: '', nb: l ? String(l.nb) : '' }); };
   const S = f.sources.filter((s) => (s.lotId || s.finiId) && num(s.nb) > 0); const btL = sum(S, (s) => num(s.nb) * remiseSourceL(db, R0, s));
   const lotIds = uniq(S.map((s) => (s.kind === 'fini' ? ((db.lotsFinis || []).find((x) => x.id === s.finiId) || {}).sourceLotId : s.lotId)).filter(Boolean));
   const regle = useMemo(() => (lotIds.length ? remiseRegle(db, R0, lotIds) : null), [db, R0, lotIds.join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -51,7 +51,7 @@ function RemiseCercleForm({ editId, preset, onClose }) {
           <div className="flex flex-wrap items-center gap-2"><span className="lbl" style={{ margin: 0 }}>Flacons remis en cercle</span>{lect ? null : <Btn size="sm" onClick={() => setF((x) => ({ ...x, sources: [...x.sources, remiseLigneVide()].slice(0, REMISE_SOURCES_MAX) }))} data-remise-ligne-ajouter="">＋ Autre lot</Btn>}</div>
           <div className="tblwrap tbl-cartes"><table className="tbl" data-remise-sources="">
             <thead><tr><th>Lot de flacons</th><th>Flacons</th><th>Flacons concernés</th><th className="r th-unite">Contenu (hL)</th><th /></tr></thead>
-            <tbody>{f.sources.map((s, i) => { const t = s.kind !== 'fini' && s.lotId ? R0.tir[s.lotId] : null; const nS = t ? btParStade(db, t).length : 0; const P = t ? btParPlace(db, t) : []; const nP = P.length > 1 || P.some((x) => x.place); const nF = t ? tirRestants(t).length : 0;
+            <tbody>{f.sources.map((s, i) => { const t = s.kind !== 'fini' && s.lotId ? R0.tir[s.lotId] : null; const nS = t ? btParStade(db, t).length : 0; const P = t ? btParPlace(db, t) : []; const nP = P.length > 1 || P.some((x) => x.place); const nF = t ? tirRestants(t).length : 0; const OR = t ? btDeRangOptions(db, t, btFiltreOp({ format: s.format, deStade: s.deStade, dePlace: s.dePlace })) : [];
               return (<tr key={s.cle} data-remise-ligne={i} data-champ={`sources.${i}`}>
                 <td className="tc-titre" style={{ minWidth: 240 }}><span className="tc-l">Lot de flacons</span><span data-champ={`sources.${i}.lotId`}><SI value={remiseCle(s)} onChange={(v) => choisir(s.cle, v)} placeholder="Lot sur lattes, sur pointes ou dégorgé…" disabled={lect} aria-label={`Lot de flacons, ligne ${i + 1}`} data-remise-lot={i}
                   options={lots.map((l) => ({ value: `${l.kind === 'fini' ? 'f' : 't'}:${l.id}`, label: `${l.code} · ${fmt(l.nb)} ${l.kind === 'fini' ? 'flacons dégorgés' : 'flacons sur lattes ou sur pointes'}` }))} /></span></td>
@@ -61,6 +61,7 @@ function RemiseCercleForm({ editId, preset, onClose }) {
                   {nF > 1 ? <span data-champ={`sources.${i}.format`}><SI plain value={s.format || ''} onChange={(v) => majL(s.cle, { format: v })} options={[{ value: '', label: 'Format…' }, ...btOptionsFormat(t)]} disabled={lect} aria-label={`Format, ligne ${i + 1}`} /></span> : null}
                   {nS > 1 ? <SI plain value={s.deStade || ''} onChange={(v) => majL(s.cle, { deStade: v })} options={btOptionsStade(db, t, 'État : indifférent')} disabled={lect} aria-label={`État des flacons, ligne ${i + 1}`} /> : null}
                   {nP ? <SI plain value={s.dePlace || ''} onChange={(v) => majL(s.cle, { dePlace: v })} options={btOptionsPlace(db, t).map((o, k) => (k ? o : { ...o, label: 'Emplacement : indifférent' }))} disabled={lect} aria-label={`Emplacement d’origine, ligne ${i + 1}`} /> : null}
+                  {OR.length > 1 || s.deRangChoix ? <SI plain value={s.deRangChoix || ''} onChange={(v) => majL(s.cle, { deRangChoix: v })} options={[{ value: '', label: 'Rangement : indifférent' }, ...OR.map((x) => ({ value: x.value, label: `${x.label} · ${fmt(x.nb)}` })), ...(s.deRangChoix && !OR.some((x) => x.value === s.deRangChoix) ? [{ value: s.deRangChoix, label: btDeRangLibelle(db, s.deRangChoix) }] : [])]} disabled={lect} aria-label={`Rangement d’origine, ligne ${i + 1}`} data-remise-rang={i} /> : null}
                 </span></td>
                 <td className="r num"><span className="tc-l">Contenu (hL)</span>{(s.lotId || s.finiId) && num(s.nb) > 0 ? fmt(num(s.nb) * remiseSourceL(db, R0, s) / 100, 2) : '—'}</td>
                 <td className="tc-actions">{lect || f.sources.length < 2 ? null : <Btn size="sm" kind="ghost" onClick={() => setF((x) => ({ ...x, sources: x.sources.filter((y) => y.cle !== s.cle) }))} aria-label={`Retirer la ligne ${i + 1}`} data-remise-ligne-retirer={i}>✕</Btn>}</td>

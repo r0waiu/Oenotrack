@@ -88,7 +88,7 @@ function EtiquettesSheet({ contIds, lieux, onClose }) {
 // relu aussitôt n'est pas recompté : scanSuiteAjouter), puis la liste devient la sélection de la Cuverie (opération sur ces contenants)
 // 0.174.0-alpha.1 : lit aussi l'étiquette d'un échantillon codé (sa fiche) ; pour === 'ech' (Analyses › Échantillons) : la liste à la suite est faite d'échantillons
 function ScannerSheet({ onClose, onSuite, pour }) {
-  const { db, showCont, showProduit, showLieu, openEchFiche, toast } = useApp(); const ech = pour === 'ech'; const nomDe = (id) => (ech ? (echDe(db, id) || {}).code || '?' : contName(db, id)); const vref = useRef(null); const fref = useRef(null);
+  const { db, showCont, showProduit, showEmplacement, showLieu, openEchFiche, toast } = useApp(); const ech = pour === 'ech'; const nomDe = (id) => (ech ? (echDe(db, id) || {}).code || '?' : contName(db, id)); const vref = useRef(null); const fref = useRef(null);
   const ok = typeof window !== 'undefined' && 'BarcodeDetector' in window && !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
   const [etat, setEtat] = useState(ok ? 'demarrage' : 'non'); const [nom, setNom] = useState('');
   const [suite, setSuite] = useState(false); const suiteRef = useRef(false); suiteRef.current = suite && !!onSuite;
@@ -113,6 +113,10 @@ function ScannerSheet({ onClose, onSuite, pour }) {
       if (suiteRef.current) { toast('Ce QR code est celui d’un produit : choisissez « Un contenant » pour ouvrir sa fiche.', 'bad'); return false; }
       if (!showProduit(x.produit.domaine, x.produit.id)) return false; onClose(); return true;
     }
+    if (x.emplacement) { // 0.181.0-alpha.1 : emplacement de cave ou palette
+      if (suiteRef.current) { toast('Ce QR code est celui d’un emplacement : choisissez « Un contenant » pour ouvrir sa fiche.', 'bad'); return false; }
+      if (!showEmplacement(x.emplacement)) return false; onClose(); return true;
+    }
     if (!db.contenants.some((c) => c.id === x.cuve)) { toast('Cette étiquette ne correspond à aucun contenant de cette base (autre exploitation, ou contenant supprimé).', 'bad'); return false; }
     if (suiteRef.current) return ajouter(x.cuve);
     onClose(); showCont(x.cuve); return true;
@@ -133,19 +137,20 @@ function ScannerSheet({ onClose, onSuite, pour }) {
   const photo = async (ev) => { const f = ev.target.files && ev.target.files[0]; ev.target.value = ''; if (!f) return; try { const det = new window.BarcodeDetector({ formats: ['qr_code'] }); const img = await createImageBitmap(f); const r = await det.detect(img); if (r && r[0]) ouvrir(r[0].rawValue); else toast('Aucun QR code lisible sur cette photo.', 'bad'); } catch (e) { toast('Lecture de la photo impossible sur cet appareil.', 'bad'); } };
   const trouver = () => { const n = norm(nom).trim(); if (!n) return;
     if (ech) { const e = echCodeChercher(db, nom); if (!e) { toast('Aucun échantillon de ce code.', 'bad'); return; } if (suiteRef.current) { ajouter(e.id); setNom(''); return; } onClose(); openEchFiche(e.id); return; }
+    if (pour === 'emp') { const e = emplacements(db).find((y) => norm(y.nom).trim() === n) || emplacements(db).find((y) => norm(emplacementChemin(db, y.id)).includes(n)); if (!e) { toast('Aucun emplacement de ce nom.', 'bad'); return; } onClose(); showEmplacement(e.id); return; }
     const c = db.contenants.find((x) => norm(x.nom).trim() === n) || db.contenants.find((x) => norm(x.nom).includes(n)); if (!c) { toast('Aucun contenant de ce nom.', 'bad'); return; } if (suiteRef.current) { ajouter(c.id); setNom(''); return; } onClose(); showCont(c.id); };
   const n = liste.ids.length;
   return (
-    <Sheet title="Scanner une étiquette" sub={ech ? 'QR code d’un échantillon' : 'QR code d’une cuve, d’un lieu, d’un produit ou d’un échantillon'} onClose={onClose} footer={<>{suite && onSuite ? <Btn kind="primary" disabled={!n} onClick={() => onSuite(liste.ids.slice())} data-scan-suite-ok="">{ech ? `☑ Choisir ces ${n} échantillon(s)` : `☑ Choisir l’opération pour ces ${n} contenant(s)`}</Btn> : null}<Btn onClick={onClose}>Fermer</Btn></>}>
+    <Sheet title="Scanner une étiquette" sub={ech ? 'QR code d’un échantillon' : pour === 'emp' ? 'QR code d’un emplacement de cave ou d’une palette' : 'QR code d’une cuve, d’un lieu, d’un produit ou d’un échantillon'} onClose={onClose} footer={<>{suite && onSuite ? <Btn kind="primary" disabled={!n} onClick={() => onSuite(liste.ids.slice())} data-scan-suite-ok="">{ech ? `☑ Choisir ces ${n} échantillon(s)` : `☑ Choisir l’opération pour ces ${n} contenant(s)`}</Btn> : null}<Btn onClick={onClose}>Fermer</Btn></>}>
       {onSuite ? <div className="mb-3 flex flex-wrap gap-1" role="group" aria-label="Mode de lecture">
         <button type="button" className={cx('btn btn-sm', !suite && 'btn-primary')} aria-pressed={!suite} onClick={() => setSuite(false)} data-scan-mode="un">{ech ? 'Un échantillon (ouvrir sa fiche)' : 'Un contenant (ouvrir sa fiche)'}</button>
         <button type="button" className={cx('btn btn-sm', suite && 'btn-primary')} aria-pressed={suite} onClick={() => setSuite(true)} data-scan-mode="suite">Plusieurs à la suite</button>
       </div> : null}
       {suite && onSuite ? <div className="mb-3" data-scan-liste={n}>{n ? <div className="flex flex-wrap gap-1">{liste.ids.map((id) => <span key={id} className="chip" data-scan-cont={id}><span translate="no">{nomDe(id)}</span> <button type="button" className="linkish" aria-label={`Retirer ${nomDe(id)} de la liste`} onClick={() => setListe(scanSuiteRetirer(listeRef.current, id))}>✕</button></span>)}</div> : <p className="help">{ech ? 'Passez d’une étiquette à l’autre : chaque échantillon lu s’ajoute à la liste. Puis marquez-les envoyés ou imprimez leurs étiquettes.' : 'Passez d’une étiquette à l’autre : chaque contenant lu s’ajoute à la liste. Puis choisissez l’opération à saisir sur tous.'}</p>}</div> : null}
       {ok ? <div className="scan-cadre"><video ref={vref} className="scan-video" playsInline muted aria-label="Appareil photo" />{etat !== 'actif' ? <div className="scan-msg">{etat === 'refuse' ? 'Accès à l’appareil photo refusé : autorisez-le dans les réglages du navigateur.' : etat === 'erreur' ? 'Appareil photo indisponible.' : 'Ouverture de l’appareil photo…'}</div> : <div className="scan-viseur" aria-hidden="true" />}</div>
-        : <Notice tone="info" title="Lecture directe indisponible dans ce navigateur">{ech ? 'Tapez le code de l’échantillon ci-dessous.' : 'Utilisez l’appareil photo du téléphone : une étiquette avec lien ouvre directement la fiche de la cuve dans Œnotrack en ligne. Sinon, tapez le nom de la cuve ci-dessous.'}</Notice>}
+        : <Notice tone="info" title="Lecture directe indisponible dans ce navigateur">{ech ? 'Tapez le code de l’échantillon ci-dessous.' : pour === 'emp' ? 'Tapez le nom de l’emplacement ci-dessous.' : 'Utilisez l’appareil photo du téléphone : une étiquette avec lien ouvre directement la fiche de la cuve dans Œnotrack en ligne. Sinon, tapez le nom de la cuve ci-dessous.'}</Notice>}
       {ok ? <div className="mt-2"><Btn size="sm" onClick={() => fref.current && fref.current.click()}>📷 Lire une photo</Btn><input ref={fref} type="file" accept="image/*" capture="environment" hidden onChange={photo} aria-label="Photo d’une étiquette" /></div> : null}
-      <div className="mt-4 flex flex-wrap items-end gap-2"><div className="min-w-0 flex-1"><Field label={ech ? 'Ou code de l’échantillon' : 'Ou nom de la cuve'}><TI value={nom} onChange={setNom} onKeyDown={(e) => { if (e.key === 'Enter') trouver(); }} placeholder={ech ? 'ex. EC26-0001' : 'ex. Cuve 12'} /></Field></div><Btn kind="primary" onClick={trouver}>Ouvrir la fiche</Btn></div>
+      <div className="mt-4 flex flex-wrap items-end gap-2"><div className="min-w-0 flex-1"><Field label={ech ? 'Ou code de l’échantillon' : pour === 'emp' ? 'Ou nom de l’emplacement' : 'Ou nom de la cuve'}><TI value={nom} onChange={setNom} onKeyDown={(e) => { if (e.key === 'Enter') trouver(); }} placeholder={ech ? 'ex. EC26-0001' : pour === 'emp' ? 'ex. Palette 12' : 'ex. Cuve 12'} /></Field></div><Btn kind="primary" onClick={trouver}>Ouvrir la fiche</Btn></div>
     </Sheet>
   );
 }

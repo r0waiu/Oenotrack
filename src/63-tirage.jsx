@@ -6,7 +6,7 @@
 function OpBtns({ op, onEdit }) {
   const { db, R, act, confirm } = useApp();
   if (isLocked(db, op.date)) return <Chip title="Campagne figée">🔒 figée</Chip>;
-  const del = () => opSupprimerDemander({ db, confirm, act }, op, { corps: `${opNom(op)} du ${fmtDate(op.date)} — ${opSummary(db, R, op)}.`, msg: 'Opération supprimée.' }); // 0.58.0-alpha.2 : éléments rattachés confirmés
+  const del = () => opSupprimerDemander({ db, confirm, act }, op, { corps: `${opNom(op)} du ${fmtDate(op.date)} — ${opSummaryEcran(db, R, op)}.`, msg: 'Opération supprimée.' }); // 0.58.0-alpha.2 : éléments rattachés confirmés
   return <LigneActions titre={`${opNom(op)} du ${fmtDate(op.date)}`} onModifier={() => onEdit(op.id)} onSupprimer={del} />; // 0.76.0-alpha.1 : « Supprimer… » dans « ⋯ »
 }
 
@@ -179,7 +179,7 @@ function TabCave() {
       </Sec>
       <Sec title="Mouvements en cave" data-vg="cave-mouvements"><TblCartes rows={mouvements} id="cave-mouvements" dates={(o) => o.date} empty="Aucun mouvement." cols={[
         { h: 'Opération', r: (o) => <Chip tone={OP_TONE[o.type]}>{opNom(o)}</Chip> }, { h: 'Date', r: (o) => <span className="num whitespace-nowrap">{fmtDate(o.date)}</span> },
-        { h: 'Lot', r: (o) => <span className="whitespace-nowrap"><LotLink id={o.type === 'degorgement' || o.type === 'casse' ? o.sourceLotId : o.lotId} /></span> }, { h: 'Détail', r: (o) => <span className="text-sm">{opSummary(db, R, o)}</span> },
+        { h: 'Lot', r: (o) => <span className="whitespace-nowrap"><LotLink id={o.type === 'degorgement' || o.type === 'casse' ? o.sourceLotId : o.lotId} /></span> }, { h: 'Détail', r: (o) => <span className="text-sm"><OpResume db={db} R={R} op={o} /></span> },
         { h: 'Opérateur(s)', r: (o) => <OperateursChips ids={o.operateurs} /> }, { h: '', r: (o) => <OpBtns op={o} onEdit={edit} /> }]} /></Sec>
       <TiragesEnregistres onForm={setForm} onEdit={edit} />
       </>}

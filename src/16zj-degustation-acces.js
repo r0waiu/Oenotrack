@@ -144,7 +144,8 @@ function degGuideeEtapes(db, d, ech, niveau) {
     out.push({ id: avis ? 'avis' : r.id, label: avis ? 'Mon avis' : r.label, icone: r.icone, aide: r.aide, criteres: r.criteres.filter((c) => !['aromes', 'defauts', 'note', 'decision'].includes(c.type) && c.ftType !== 'commentaire'),
       aromes: sp(r, 'aromes'), defauts: sp(r, 'defauts'), note: sp(r, 'note'), decision: sp(r, 'decision'), commentaire: sp(r, 'commentaire') }); });
   if (defautsAvis) { const a = out.find((e) => e.id === 'avis'); if (a) a.defauts = true; else out.push({ id: 'defauts', label: 'Altérations', icone: '⚠', aide: '', criteres: [], defauts: true }); }
-  return [...out.filter((e) => e.criteres.length || e.aromes || e.defauts || e.note || e.decision || e.commentaire), { id: 'recap', label: 'Récapitulatif', icone: '✓', aide: '', criteres: [] }];
+  if (degQuestions(d)) out.push({ id: 'questions', label: 'Questions de la séance', icone: '★', aide: '', criteres: [], questions: true }); // 0.180.0-alpha.1
+  return [...out.filter((e) => e.questions || e.criteres.length || e.aromes || e.defauts || e.note || e.decision || e.commentaire), { id: 'recap', label: 'Récapitulatif', icone: '✓', aide: '', criteres: [] }];
 }
 // texte d'une valeur de critère (récapitulatif, fiches imprimées)
 function dgValeurTexte(c, v) {
@@ -165,6 +166,7 @@ function degGuideeResume(db, d, ech, f, niveau) {
     if (e.note && hasNum(f.note)) out.push({ etape: e.id, label: 'Note', valeur: `${fmt(num(f.note), num(f.note) % 1 ? 1 : 0)} / ${B.total}` });
     if (e.decision && f.decision) out.push({ etape: e.id, label: 'Avis', valeur: (DG_DECISIONS.find((x) => x[0] === f.decision) || [])[1] || '' });
     if (e.commentaire && String(f.commentaire || '').trim()) out.push({ etape: e.id, label: 'Commentaire', valeur: String(f.commentaire).trim() });
+    if (e.questions) { if (f.preference) out.push({ etape: e.id, label: 'Appréciation', valeur: DG_HEDONIQUE[f.preference - 1] || '' }); Object.keys(f.jar || {}).forEach((k) => { if (DG_JAR_NIVEAUX[f.jar[k]]) out.push({ etape: e.id, label: dgJarLabel(k), valeur: DG_JAR_NIVEAUX[f.jar[k]] }); }); }
   });
   return out;
 }

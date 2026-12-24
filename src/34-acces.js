@@ -170,7 +170,7 @@ function moduleAutorise(db, uid, mod) {
   return niveauModule(db, uid, mod) !== 'aucun';
 }
 // module concerné par une opération
-const moduleDeType = (type, x) => (x && x.lie && x.lie.origineType && x.lie.origineType !== type ? moduleDeType(x.lie.origineType, {}) /* 0.102.0-alpha.1 : opération liée = droits de son opération d'origine */ : x && x.cuveAuto && x.cuveAuto.origineType && type === 'assemblage' && x.cuveAuto.origineType !== 'assemblage' ? moduleDeType(x.cuveAuto.origineType, {}) /* 0.64.0-alpha.1 : mélange automatique = droits de son opération d'origine */ : type === 'reprise' && x && x.sousType === 'remise_cercle' ? 'cave' /* 0.103.0-alpha.1 : remise en cercle */ : type === 'tirage' && x && (x.sousType === 'mise_bouteille' || (x.mise && typeof x.mise === 'object')) ? 'mise' : type === 'preparation' ? ((x && x.ptype) === 'liqueur_exp' ? 'degorgement' : x && ['pied_fa', 'pied_mlf'].includes(x.ptype) ? 'ops' /* 0.69.0-alpha.1 : pieds de cuve en Vinification */ : 'tirage') : type === 'alimentation' && x && x.piedDe ? 'ops' : ({ alimentation: 'tirage', tirage: 'tirage', degorgement: 'degorgement', casse: 'cave' /* 0.88.0-alpha.1 */, declassement: 'declass', apport: 'pressoir', pressurage: 'pressoir' })[type] || 'ops');
+const moduleDeType = (type, x) => (x && x.lie && x.lie.origineType && x.lie.origineType !== type ? moduleDeType(x.lie.origineType, {}) /* 0.102.0-alpha.1 : opération liée = droits de son opération d'origine */ : x && x.cuveAuto && x.cuveAuto.origineType && type === 'assemblage' && x.cuveAuto.origineType !== 'assemblage' ? moduleDeType(x.cuveAuto.origineType, {}) /* 0.64.0-alpha.1 : mélange automatique = droits de son opération d'origine */ : type === 'reprise' && x && x.sousType === 'remise_cercle' ? 'cave' /* 0.103.0-alpha.1 : remise en cercle */ : type === 'tirage' && x && (x.sousType === 'mise_bouteille' || (x.mise && typeof x.mise === 'object')) ? 'mise' : type === 'preparation' ? ((x && x.ptype) === 'liqueur_exp' ? 'degorgement' : x && ['pied_fa', 'pied_mlf'].includes(x.ptype) ? 'ops' /* 0.69.0-alpha.1 : pieds de cuve en Vinification */ : 'tirage') : type === 'alimentation' && x && x.piedDe ? 'ops' : type === 'etape' && etapeCaveEst(x) ? 'cave' /* 0.181.0-alpha.1 : étape sur des flacons, avec l'écriture sur la Cave ou les Opérations */ : ({ alimentation: 'tirage', tirage: 'tirage', degorgement: 'degorgement', casse: 'cave' /* 0.88.0-alpha.1 */, declassement: 'declass', apport: 'pressoir', pressurage: 'pressoir' })[type] || 'ops');
 
 /* ---------- gestion des utilisateurs et des profils (mots de passe déjà transformés en empreinte par l'appelant) ---------- */
 function securiteActiver(db, s) {
@@ -440,6 +440,12 @@ function gardeDroits(avant, apres, uid) {
       if (d.cree.length) audit.push({ uid, action: 'creation', type: k, resume: `${GARDE_NOMS[k]} : ${d.cree.length} ajout(s)` }); if (d.modif.length) audit.push({ uid, action: 'modification', type: k, resume: `${GARDE_NOMS[k]} : ${d.modif.length} modification(s)` }); if (d.suppr.length) audit.push({ uid, action: 'suppression', type: k, resume: `${GARDE_NOMS[k]} : ${d.suppr.length} suppression(s)` });
       continue;
     }
+    if (k === 'journeeEcartes') { // 0.178.0-alpha.1 : ligne vue, écartée ou remise dans « Ma journée » — droit d'écriture du module de la ligne ; remettre n'est pas supprimer une donnée
+      const d = diffParId(avant[k], apres[k]); if (!d.n) continue;
+      for (const x of [...d.cree, ...d.suppr, ...d.modif.map((y) => y.apres)]) { const M = journeeCleModules(x && x.id); if (!M.some(ecr)) return refus(`le profil ${nomP} ne permet pas de saisir dans « ${nomMod(M[0])} »`); }
+      audit.push({ uid, action: 'modification', type: k, resume: `${GARDE_NOMS[k]} : ${d.n} ligne(s)` });
+      continue;
+    }
     const m = GARDE_CLES[k];
     if (m) {
       // conséquences d'une opération (lots créés, alertes recalculées, opération à réaliser validée…) : couvertes par le droit sur l'opération
@@ -453,8 +459,8 @@ function gardeDroits(avant, apres, uid) {
       }
       const d = Array.isArray(apres[k]) ? diffParId(avant[k], apres[k], k === 'previsions' ? ['ficheOrdre'] : null) : null;
       if (d && !d.n) continue; // seulement le n° d'une fiche imprimée
-      if (!(ecr(m) || (['planMaintenance', 'maintenance'].includes(k) && ecr('equipements')) || (['compteursReleves', 'reglesMaintenance'].includes(k) && ecr('hygiene')) || (k === 'fournisseursMaintenance' && ecr('hygiene')) || (k === 'habillages' && ecr('mise')))) return refus(`le profil ${nomP} ne permet pas de saisir dans « ${nomMod(m)} »`);
-      if (d && d.suppr.length && !sp('supprimer') && k !== 'conformiteEcarts' /* 0.142.0-alpha.1 : remettre une alerte écartée n'est pas supprimer une donnée */) return refus(`le profil ${nomP} ne permet pas de supprimer (${GARDE_NOMS[k]})`);
+      if (!(ecr(m) || (['planMaintenance', 'maintenance'].includes(k) && ecr('equipements')) || (['compteursReleves', 'reglesMaintenance'].includes(k) && ecr('hygiene')) || (k === 'fournisseursMaintenance' && ecr('hygiene')) || (k === 'habillages' && ecr('mise')) || (['lotsFinis', 'habillages'].includes(k) && (ecr('cave') || ecr('mise')) && flaconsRangSeul(avant[k], apres[k]) /* 0.181.0-alpha.1 : rangement des flacons finis */))) return refus(`le profil ${nomP} ne permet pas de saisir dans « ${nomMod(m)} »`);
+      if (d && d.suppr.length && !sp('supprimer') && !['conformiteEcarts', 'hygieneAcquits'].includes(k) /* 0.142.0-alpha.1 : remettre une alerte écartée (0.178 : une tâche clôturée) n'est pas supprimer une donnée */) return refus(`le profil ${nomP} ne permet pas de supprimer (${GARDE_NOMS[k]})`);
       if (d) { if (d.cree.length) audit.push({ uid, action: 'creation', type: k, resume: `${GARDE_NOMS[k]} : ${d.cree.length} ajout(s)` }); if (d.modif.length) audit.push({ uid, action: 'modification', type: k, resume: `${GARDE_NOMS[k]} : ${d.modif.length} modification(s)` }); if (d.suppr.length) audit.push({ uid, action: 'suppression', type: k, resume: `${GARDE_NOMS[k]} : ${d.suppr.length} suppression(s)` }); }
       continue;
     }

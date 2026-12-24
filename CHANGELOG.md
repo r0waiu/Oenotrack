@@ -2,6 +2,44 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.181.0-alpha.1 — 24/12/2026
+
+- Cave : les flacons finis, les lots habillés et les cartons se rangent dans les emplacements de cave (« Ranger… »), comptent dans leur occupation et se voient sur le plan de cave, y compris à une date passée.
+- Étiquettes QR des emplacements et des palettes : le scanner ou l’appareil photo du téléphone ouvre leur fiche, avec ce qui y est rangé.
+- Cartons entamés d’un même lot réunis en cartons pleins, chaque flacon gardant son lot d’origine ; expédition d’un carton mise au compte d’un client lot par lot ; poches, robinets et fûts consignés suivis dans les fournitures de mise.
+- Remise en cercle, transvasage et « Autres lots » : rangement d’origine (pupitre, caisses) et emplacement choisis ligne par ligne, caisses par format, date et heure propres ; volume de liqueur différent pour chaque format rempli par un transvasage.
+- Cuverie : pastille de suivi sur chaque compartiment du plan, contenants à compartiments créés en série ou depuis un cahier d’épalement, contenants masqués du plan sur cet appareil seulement.
+- Saisies : autres contenants ajoutés par zone, par stade ou par type, hauteur au barème et documents joints sur chaque ligne, date propre à chaque contenant d’une réception, plusieurs cuves filtrées vers une même destination ; une étape de cave se saisit aussi avec le droit d’écriture de la Cave.
+
+## 0.180.0-alpha.1 — 24/12/2026
+
+- Dégustation : la décision peut retenir plusieurs essais, dans l’ordre et chacun avec son motif ; chaque essai retenu a ses mouvements à planifier.
+- Dégustation : décider sans clore la séance. Œnotrack prévient que des fiches peuvent encore arriver, garde le nombre de fiches reçues et signale celles arrivées depuis.
+- Dégustation : deux questions au choix dans une séance, « Ce vin vous plaît-il ? » (9 degrés) et « Juste comme il faut » ; résultats par vin, avec ce qui est à corriger. Les critères à choix sont comptés et comparés.
+- Dégustation : ajoutez vos descripteurs d’arômes dans les réglages ; « Résumer les avis » demande à l’assistant IA une synthèse, jamais enregistrée et sans décision.
+- Essais de dosage reliés à une liqueur d’expédition : son titre est repris, et la dose retenue est proposée au dégorgement du lot.
+- Projets d’assemblage : un projet peut en reprendre un autre, sans réserver deux fois ses volumes ; pertes prévues en % ou en litres, déduites des flacons.
+- Projets d’assemblage : une variante du plan des mouvements peut être demandée à l’assistant IA ; Œnotrack vérifie ses volumes et ne la suit que si vous l’utilisez.
+- Opérations : un avertissement quand le vin pris est réservé par un projet d’assemblage ou prévu par une opération « À réaliser » de la même cuve, jamais un refus.
+
+## 0.179.0-alpha.1 — 24/12/2026
+
+- Réception de moûts, carnet de pressoir, habillage et mise en carton : leurs formulaires se personnalisent comme les autres (champs masqués, repliés, obligatoires, valeurs par défaut, vos propres champs, conditions).
+- Champs conditionnels : la condition est vérifiée pour chaque contenant d’une saisie et pour chaque moût reçu, et elle est écrite à côté du champ sur les fiches à remplir.
+- « Ensuite ? » est proposé aussi après la mise en flacons, le mutage, l’encuvage, la cuve close, le suivi du levain, un marc validé ou une saisie sur plusieurs contenants ; il peut proposer une analyse à saisir ou un échantillon codé à prélever.
+- Échange du catalogue : vos modèles de fiches personnalisés sont dans le fichier, un formulaire s’exporte seul, et vos opérations absentes du fichier sont proposées au masquage (décochées, jamais supprimées).
+- Fiches d’enregistrement : les champs du formulaire de l’opération et vos champs ajoutés ont leur colonne, préremplie ; vos modèles personnalisés ne changent pas.
+- Le résumé de chaque opération est affiché dans votre langue ; vos données, les registres et les exports ne changent pas.
+
+## 0.178.0-alpha.1 — 24/12/2026
+
+- « Ma journée » : bouton « 👁 Vu » sur chaque ligne, ou pour les lignes cochées : elle disparaît sans raison à donner et revient à la prochaine échéance. « Écartés et vus » montre qui, quand et pourquoi ; « ↺ Remettre » annule.
+- Quatre rubriques de plus dans « Ma journée », chacune désactivable dans les seuils : échantillons à envoyer, résultats du laboratoire en attente (délai réglable), stock des produits d’hygiène, certificats NSF.
+- « Ma journée » et Hygiène › « À faire » se filtrent par lieu ; la journée s’imprime avec une case à cocher par ligne. Les tâches « à faire » et les vérifications périodiques se marquent « Vu » et s’écartent aussi.
+- Plan de cave imprimé : pastille de suivi au choix (remplissage, ouillage, fermentation, hygiène, dernière analyse, réservations), avec sa légende.
+- Laboratoire : n° de commande noté à l’envoi, imprimé, cherché et reconnu dans le fichier des résultats ; résultats saisis à la main depuis la fiche d’un échantillon, qui passe « Résultats reçus ».
+- Bulletin d’une entrée de moûts : rapproché aussi par l’échantillon codé et par la date de prélèvement. Saisie sur plusieurs contenants : l’alerte de certificat bio du fournisseur est évaluée pour chaque contenant.
+
 ## 0.177.0-alpha.1 — 24/12/2026
 
 - Comptes des partenaires : les réceptions, moûts, expéditions et mises en carton d’un client enregistrés sans compte sont listés, et se relient en les cochant.

@@ -330,8 +330,9 @@ function rtBlocHygiene(db, R, P, C) {
 }
 function rtBlocSorties(db, R, P, C) {
   const T = []; if (P.type !== 'finis' || !P.opt.identite) T.push(rtTableFinis(db, R, P));
-  T.push({ titre: 'Habillages et mises en carton', cols: [['Date', 'd'], ['Type'], ['Code'], ['Lot fini'], ['Flacons', 'n', 0], ['Cartons', 'n', 0], ['Destinataire'], ['Référence'], ['Désignation'], ['Encore en stock', 'n', 0]],
-    rows: P.habs.slice().sort(byDate).map((h) => { const f = habillageFini(db, h); return [h.date || '', h.type === 'carton' ? 'mise en carton' : 'habillage', h.code || '', f ? f.code || '' : '', num(h.nb), num(h.nbCartons), h.destinataire || '', h.ref || '', h.designation || '', habStock(db, { type: 'habillage', id: h.id })]; }), vide: 'Aucun habillage.' });
+  const avecCh = P.habs.some((h) => champsTexte(h, false)); // 0.179.0-alpha.1 : champs ajoutés aux formulaires d'habillage et de mise en carton
+  T.push({ titre: 'Habillages et mises en carton', cols: [['Date', 'd'], ['Type'], ['Code'], ['Lot fini'], ['Flacons', 'n', 0], ['Cartons', 'n', 0], ['Destinataire'], ['Référence'], ['Désignation'], ['Encore en stock', 'n', 0], ...(avecCh ? [['Champs ajoutés']] : [])],
+    rows: P.habs.slice().sort(byDate).map((h) => { const f = habillageFini(db, h); return [h.date || '', h.type === 'carton' ? 'mise en carton' : 'habillage', h.code || '', f ? f.code || '' : '', num(h.nb), num(h.nbCartons), h.destinataire || '', h.ref || '', h.designation || '', habStock(db, { type: 'habillage', id: h.id }), ...(avecCh ? [champsTexte(h, false)] : [])]; }), vide: 'Aucun habillage.' });
   const rows = [];
   C.ops.forEach((o) => {
     if (o.type === 'sortie') rows.push([o.date || '', C.code(((R.pinfo || {})[o.portionId] || {}).lotId), lotEstLies(R.lots[((R.pinfo || {})[o.portionId] || {}).lotId]) ? 'lies et bourbes' : 'vin en vrac', num(o.volL), '', o.motif || '', o.destinataire || '', o.ref || '']);
