@@ -4,7 +4,6 @@ const RPT_SECTIONS = [
   { id: 'origine', label: 'Origines (échelle, crus, apporteurs)' }, { id: 'intrants', label: 'Intrants cumulés (n° de lots fournisseurs)' }, { id: 'ops', label: 'Historique des opérations' },
   { id: 'analyses', label: 'Analyses' }, { id: 'hygiene', label: 'Hygiène' }, { id: 'genea', label: 'Généalogie (lots d’origine / dérivés)' },
 ];
-const RPT_KEY = 'oenotrack-rapport-sections';
 
 function RBar({ items }) {
   const l = items.filter((i) => i.share > 0.0005);
@@ -51,31 +50,6 @@ function RptLot({ id, S, brk }) {
     </div>
   );
 }
-function RptCont({ id, S, brk }) {
-  const { db, R } = useApp(); const c = db.contenants.find((x) => x.id === id); if (!c) return null;
-  const ps = Object.values(R.portions).filter((p) => p.contenantId === id); const vol = R.contVol[id] || 0; const comp = ps.length ? contentComp(db, R, id) : null;
-  const ops = db.ops.filter((o) => opConts(o, R).includes(id)).sort(byDate);
-  return (
-    <div className={cx('rpt-item', brk && 'pdf-break')}>
-      <h2>{c.nom} <span className="muted" style={{ fontWeight: 400 }}>— {lbl(db, 'typesContenant', c.type)} · {lbl(db, 'matieres', c.matiere)}</span></h2>
-      {S.ident ? <table><tbody>
-        <tr><th>Site</th><td>{siteName(db, c.siteId)}</td><th>Capacité</th><td>{fmtL(c.volMax)}</td></tr>
-        <tr><th>Volume</th><td>{fmtL(vol)} ({pct(c.volMax ? vol / c.volMax : 0)})</td><th>Statut / année</th><td>{c.statut === 'archive' ? 'archivé' : 'actif'}{c.annee ? ` · ${c.annee}` : ''}</td></tr>
-        {c.fabricant || baremeDe(db, c.id) ? <tr><th>Fabricant</th><td>{c.fabricant || '—'}</td><th>Barème de jaugeage</th><td>{baremeResume(db, c.id) || '—'}</td></tr> : null}
-        {comp ? <tr><th>Revendication</th><td>{uniq(ps.map((p) => (R.lots[p.lotId] || {}).qualif)).map(qLabel).join(' + ')}</td><th>{ECH.nom}</th><td>{eLabel(echelleInfo(comp).id)}</td></tr> : null}
-        {ps.length ? <tr><th>Stade</th><td>{uniq(ps.map((p) => stadeLabel(db, (R.lots[p.lotId] || {}).stade))).join(' + ')}</td><th>Couleur</th><td>{uniq(ps.map((p) => couleurLabel(db, (R.lots[p.lotId] || {}).couleur))).join(' + ')}</td></tr> : null}
-      </tbody></table> : null}
-      {S.contenu ? <><h3>Lots présents</h3><RTable head={['Lot', 'Désignation', 'Revendication', 'Volume', 'Depuis']} rows={ps.map((p) => { const l = R.lots[p.lotId] || {}; return [l.code, l.designation, qLabel(l.qualif), fmtL(p.vol), fmtDate(p.since)]; })} empty="Contenant vide." /></> : null}
-      {S.comp && comp ? <><h3>Composition du contenu{ps.length > 1 ? ` (mélange de ${ps.length} lots)` : ''}</h3><RComp comp={comp} keys={['cepages', 'millesimes', 'fractions', 'qualifs']} /></> : null}
-      {S.origine && comp ? <><h3>Origines</h3><RComp comp={comp} keys={['echelles', 'crus', 'apporteurs']} /></> : null}
-      {S.intrants && ps.length ? <><h3>Intrants cumulés du contenu</h3><RTable head={['Produit', 'N° lot fournisseur', 'Quantité', 'Ajouts', 'Portée', 'Contrôle']} rows={rIntrants(db, intrantsForLots(db, R, ps.map((p) => p.lotId), true))} empty="Aucun intrant." /></> : null}
-      {S.ops ? <><h3>Opérations sur ce contenant</h3><RTable head={['Date', 'Opération', 'Détail', 'Opérateur(s)']} rows={ops.map((o) => [fmtDate(o.date), opNom(o), opSummary(db, R, o), operateursNoms(db, o.operateurs)])} /></> : null}
-      {S.analyses ? <><h3>Analyses prélevées ici</h3><RTable head={['Date', 'Lot', 'Contenant', 'Résultats']} rows={rAnalyses(db, db.analyses.filter((a) => a.contenantId === id).sort(byDate))} empty="Aucune analyse." /></> : null}
-      {S.hygiene ? <><h3>Hygiène</h3><RTable head={['Date', 'Cible', 'Action', 'Produit', 'Opérateur(s)']} rows={rHyg(db, db.hygiene.filter((h) => hygVise(h, 'contenant', id)).sort(byDate))} empty="Aucune entrée." /></> : null}
-    </div>
-  );
-}
-
 // Sorties d'un rapport (0.28.0-alpha.1) : « 🖨 Imprimer » (boîte d'impression de l'appareil ; à défaut le PDF), « ⬇ PDF », « ⬇ HTML »
 function useReportOutput(ref, filename, opts = {}) {
   const { toast, db } = useApp();
@@ -111,47 +85,4 @@ function ImprimerListeFeuille({ nom, titre, sub, sections, orientation, onClose 
   </Sheet>);
 }
 const ReportHead = ({ title, sub, sansLogo, aucunLogo, noir }) => { const { db } = useApp(); const e = db.entreprise || {}; return (<div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 14 }}>{aucunLogo ? null : e.logo && !sansLogo ? <img src={e.logo} alt={e.nom || 'Logo'} style={{ maxHeight: 54, maxWidth: 170, objectFit: 'contain' }} /> : <LogoOenotrack variante="complet" hauteur={28} statique={noir ? 'noir' : true} />}<div><h1>{title}</h1><div className="muted" style={{ fontSize: 12 }}>{e.nom ? `${e.nom} · ` : ''}Œnotrack · {sub} · édité le {fmtDate(todayISO())}{db.sites.length ? ` · ${db.sites.map((s) => s.nom).join(', ')}` : ''}</div></div></div>); };
-
-function ReportDialog({ init, onClose }) {
-  const { db, R } = useApp();
-  const [kind] = useState('cont'); // 0.129.0-alpha.1 : contenants seulement — les lots passent par le rapport de traçabilité (70b)
-  const [ids, setIds] = useState(() => (init.ids && init.ids.length ? init.ids : []));
-  const [q, setQ] = useState('');
-  const [secs, setSecs] = useState(() => { try { const s = JSON.parse(window.localStorage.getItem(RPT_KEY) || 'null'); if (Array.isArray(s)) return s; } catch (e) { /* ignoré */ } return ['ident', 'contenu', 'comp', 'origine', 'intrants', 'ops']; });
-  const [view, setView] = useState(!!(init.ids && init.ids.length));
-  const ref = useRef(null);
-  useEffect(() => { try { window.localStorage.setItem(RPT_KEY, JSON.stringify(secs)); } catch (e) { /* ignoré */ } }, [secs]);
-  const all = kind === 'lot'
-    ? Object.values(R.lots).filter((l) => (R.lotVol[l.id] || 0) > 0.5 || (R.tir[l.id] || {}).nb > 0 || ids.includes(l.id)).sort((a, b) => frCompareNum(a.code, b.code)).map((l) => ({ id: l.id, label: `${l.code} — ${l.designation || ''}`, sub: `${fmtL(R.lotVol[l.id] || 0)} · ${qDef(l.qualif).court}` }))
-    : db.contenants.filter((c) => c.statut !== 'archive' || ids.includes(c.id)).sort((a, b) => frCompareNum(a.nom, b.nom)).map((c) => ({ id: c.id, label: c.nom, sub: `${siteName(db, c.siteId)} · ${fmtL(R.contVol[c.id] || 0)}` }));
-  const shown = all.filter((x) => norm(x.label + ' ' + x.sub).includes(norm(q)));
-  const S = Object.fromEntries(secs.map((s) => [s, true]));
-  const tog = (arr, set, v) => set(arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
-  const title = kind === 'lot' ? (ids.length === 1 ? `Rapport du lot ${lotCode(db, R, ids[0])}` : `Rapport de ${ids.length} lots`) : (ids.length === 1 ? `Rapport — ${contName(db, ids[0])}` : `Rapport de ${ids.length} contenants`);
-  const out = useReportOutput(ref, `oenotrack-rapport-${todayISO()}`);
-  return (
-    <Sheet wide title="Rapport de contenants" sub={view ? title : 'Choisissez les éléments et les rubriques à imprimer'} onClose={onClose}
-      footer={view ? <><Btn onClick={() => setView(false)} className="mr-auto">← Modifier la sélection</Btn><BoutonsSortie out={out} /></>
-        : <><Btn onClick={onClose}>Annuler</Btn><Btn kind="primary" disabled={!ids.length || !secs.length} onClick={() => setView(true)}>Aperçu du rapport ({ids.length})</Btn></>}>
-      {!view ? (
-        <div className="space-y-4">
-          <div className="grid2">
-            <Group label={`Éléments (${ids.length} sélectionné${ids.length > 1 ? 's' : ''})`}>
-              <div className="mb-2 flex flex-wrap gap-2"><input className="inp" style={{ flex: '1 1 160px', width: 'auto' }} placeholder="Filtrer…" value={q} onChange={(e) => setQ(e.target.value)} /><Btn size="sm" onClick={() => setIds(uniq([...ids, ...shown.map((x) => x.id)]))}>Tout cocher</Btn><Btn size="sm" onClick={() => setIds([])}>Aucun</Btn></div>
-              <div className="card max-h-72 overflow-y-auto p-2">{shown.length ? shown.map((x) => <div key={x.id} className="py-1"><Check checked={ids.includes(x.id)} onChange={() => tog(ids, setIds, x.id)} label={<span>{x.label} <span className="text-xs text-ink2">· {x.sub}</span></span>} /></div>) : <div className="text-sm text-ink2">Aucun élément.</div>}</div>
-            </Group>
-            <Group label="Rubriques à intégrer">
-              <div className="card p-2">{RPT_SECTIONS.filter((s) => kind === 'lot' || s.id !== 'genea').map((s) => <div key={s.id} className="py-1"><Check checked={secs.includes(s.id)} onChange={() => tog(secs, setSecs, s.id)} label={s.label} /></div>)}</div>
-              <div className="help">Vos rubriques sont mémorisées pour les prochains rapports. Chaque {kind === 'lot' ? 'lot' : 'contenant'} commence sur une nouvelle page.</div>
-            </Group>
-          </div>
-        </div>
-      ) : (
-        <div ref={ref} className="report">
-          <ReportHead title={title} sub={kind === 'lot' ? 'rapport de lots' : 'rapport de contenants'} />
-          {ids.map((id, i) => (kind === 'lot' ? <RptLot key={id} id={id} S={S} brk={i > 0} /> : <RptCont key={id} id={id} S={S} brk={i > 0} />))}
-        </div>
-      )}
-    </Sheet>
-  );
-}
+// 0.171.0-alpha.1 : l'ancien « Rapport de contenants » (ReportDialog) est un point de départ du rapport de traçabilité (25d, 70b)

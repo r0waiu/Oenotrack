@@ -71,7 +71,7 @@ const traceFinisTitre = (L) => { const m = (L || []).filter((f) => f.fini.mise).
 const DOCS_IMPRIMABLES = [
   ['Traçabilité', [
     { id: 'lots', titre: '🧾 Rapport de traçabilité', txt: 'Depuis des lots, un lot fini ou habillé, une période ou un intrant : l’essentiel (dose et n° de lot des intrants), le rapport complet, l’hygiène, l’audit bio ou Demeter, ou vos blocs. Impression, PDF, tableur, pièce d’audit.', rapport: 'lot' }, // 0.129.0-alpha.1
-    { id: 'conts', titre: '🛢 Rapport de contenants', txt: 'Un ou plusieurs contenants : contenu, historique, hygiène.', rapport: 'cont' },
+    { id: 'conts', titre: '🛢 Rapport de contenants', txt: 'Une ou plusieurs cuves : contenu, origine du vin, lots passés, opérations, analyses, hygiène.', rapport: 'cont' },
     { id: 'trace', titre: '🔎 Recherche de traçabilité', txt: 'Rappel de lot d’intrant, recherche par cru, parcelle ou partenaire, chaîne complète d’un lot : « 🖨 Rapport imprimable » après la recherche.', recherche: true },
   ]],
   ['Vinification', [
@@ -130,7 +130,7 @@ function RapportsPanel({ onRecherche }) {
   const nLots = Object.keys(R.lotVol).filter((l) => R.lotVol[l] > 0.5).length + Object.values(R.tir).filter((t) => t.nb > 0).length;
   const lien = (x) => {
     if (x.rapport === 'lot') return <Btn kind="primary" onClick={() => openRapportTrace({})} data-rapport-trace-ouvrir="">Composer un rapport…</Btn>;
-    if (x.rapport) return <Btn kind="primary" onClick={() => openReport({ kind: x.rapport, ids: [] })}>Choisir les contenants…</Btn>;
+    if (x.rapport) return <Btn kind="primary" onClick={() => openReport({ kind: x.rapport, ids: [] })} data-rapport-conts-ouvrir="">Choisir les contenants…</Btn>;
     if (x.recherche) return <Btn onClick={onRecherche}>Ouvrir la recherche…</Btn>;
     const eq = x.maintenance ? maintDansEquipements(db, uid) : false; const tab = x.maintenance ? (eq ? 'equipements' : 'hygiene') : x.tab; const sub = x.maintenance ? 'maintenance' : x.sub;
     if (!moduleActif(db, tab)) return <span className="help">{`module ${moduleNom(tab)} désactivé`}</span>;

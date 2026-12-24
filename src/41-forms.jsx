@@ -12,7 +12,7 @@ function useRd(db, date, editingId) {
 }
 function portionOptions(db, Rd, filter) {
   return Object.values(Rd.portions).filter((p) => !filter || filter(p)).sort((a, b) => contName(db, a.contenantId).localeCompare(contName(db, b.contenantId), 'fr', { numeric: true }))
-    .map((p) => { const l = Rd.lots[p.lotId] || {}; return { value: p.id, label: `${contName(db, p.contenantId)} · ${l.code || '?'} · ${stadeCourt(db, l.stade)}${l.couleur && l.couleur !== couleurDefaut(db) ? ` ${couleurLabel(db, l.couleur).toLowerCase()}` : ''} · ${fmtL(p.vol)} · ${qDef(l.qualif).court}` }; });
+    .map((p) => { const l = Rd.lots[p.lotId] || {}; return { value: p.id, label: `${contName(db, p.contenantId)} · ${l.code || '?'}${codeEtapeCote(db, l.id) ? ` (${codeEtapeCote(db, l.id)})` : ''} · ${stadeCourt(db, l.stade)}${l.couleur && l.couleur !== couleurDefaut(db) ? ` ${couleurLabel(db, l.couleur).toLowerCase()}` : ''} · ${fmtL(p.vol)} · ${qDef(l.qualif).court}` }; });
 }
 // 0.144.0-alpha.1 : un contenant à compartiments est remplacé par ses compartiments, à sa place (« Belon 3 › 1 »)
 const contOptions = (db, withArchived) => compOrdonner(db, contenantsTries(db, db.contenants.filter((c) => withArchived || c.statut !== 'archive'))).map((c) => ({ value: c.id, label: `${c.compDe ? compLibelle(db, c) : c.nom} (${fmtL(c.volMax)})${c.statut === 'archive' ? ' – archivé' : ''}` }));

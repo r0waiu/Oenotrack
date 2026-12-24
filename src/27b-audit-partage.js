@@ -94,7 +94,7 @@ function auditRapportAjouter(db, auditId, s, uid, R, maintenant) {
   if (!Array.isArray(a.rapports)) a.rapports = [];
   if (a.rapports.length >= AUDIT_RAPPORTS_MAX) return fail(`Au plus ${AUDIT_RAPPORTS_MAX} rapports préparés par audit.`);
   const id = nid(db, 'art'); const titre = String((s && s.titre) || P.titre || 'Rapport de traçabilité').trim().slice(0, 160);
-  a.rapports.push({ id, titre, depart, modele: { nom: m.nom, blocs: m.blocs, amont: m.amont, aval: m.aval }, par: uid || '', le: maintenant || auditNow() });
+  a.rapports.push({ id, titre, depart, modele: { nom: m.nom, blocs: m.blocs, amont: m.amont, aval: m.aval, ...rtModelePlus(m) }, par: uid || '', le: maintenant || auditNow() });
   return okr({ id });
 }
 function auditRapportRetirer(db, auditId, id) {
