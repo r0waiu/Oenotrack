@@ -215,7 +215,7 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
   const pvAJour = () => (ligne ? null : builtPv === built ? pv : built.spec ? previewOp(db, built.spec, editId) : null);
   // 0.99.0-alpha.1 : autres contenants — une spécification par contenant (mêmes règles que le premier), dépassements simulés sur toute la saisie
   // 0.102.0-alpha.1 : autres mouvements (transfert, soutirage, débourbage) — même chemin : une spécification par mouvement
-  const mouvsM = mouvOK ? mouvRemplis(f) : []; const estMouv = mouvsM.length > 0; const btsM = btOK ? btRemplies(f) : []; const estBt = btsM.length > 0; const cleL = estMouv ? 'mouvs' : estBt ? 'btLots' : 'multi';
+  const mouvsM = mouvOK ? mouvRemplis(f).filter((m) => !(cat.id === 'ouillage' && ouillageLignePleine(db, RdDe(ligneDate(f, m)), f, m))) : []; const estMouv = mouvsM.length > 0; const btsM = btOK ? btRemplies(f) : []; const estBt = btsM.length > 0; const cleL = estMouv ? 'mouvs' : estBt ? 'btLots' : 'multi';
   const lignesM = multiOK ? opMultiLignes(f) : []; const estMulti = lignesM.length > 0 || estMouv || estBt;
   const builtM = useMemo(() => (estBt ? btsM.map((a) => { const RL = RdDe(ligneDate(f, a)); const g = opMultiConditions(db, type, fcfg, btLigneForm(type, f, a), null, RL).g; const oldA = a.editId ? db.ops.find((o) => o.id === a.editId) || null : null; return { a, g, old: oldA, b: buildSpec(type, g, db, RL, oldA) }; }) : estMouv ? mouvsM.map((a) => { const RL = RdDe(ligneDate(f, a)); const g = opMultiConditions(db, type, fcfg, mouvLigneForm(db, f, a, RL), null, RL).g; const oldA = a.editId ? db.ops.find((o) => o.id === a.editId) || null : null; return { a, g, old: oldA, b: buildSpec(type, g, db, RL, oldA) }; }) : lignesM.length ? lignesM.map((a) => { const RL = RdDe(ligneDate(f, multiDates(a))); const { g, etat } = opMultiConditions(db, type, fcfg, opMultiLigneForm(db, type, f, a, Rd, false, RL), a, RL); const oldA = a.editId ? db.ops.find((o) => o.id === a.editId) || null : null; return { a, g, etat, old: oldA, b: buildSpec(type, g, db, RL, oldA) }; }) : []), [f, db, Rd, RdDe]); // eslint-disable-line react-hooks/exhaustive-deps
   const actionM = (old && old.groupe && old.groupe.action) || (plan0 && plan0.groupe && plan0.groupe.action) || (btOK ? btMultiAction(type, cat.id) : mouvOK ? mouvAction(type, cat.id) : opMultiAction(db, type, cat.id));
@@ -307,7 +307,7 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
       }, `${out.length} opération(s) enregistrée(s) en une saisie groupée.`, !!old);
       if (rm && rm.ok) { engage.current = true; onClose(); if (onFait) onFait();
         // 0.179.0-alpha.1 : « Ensuite ? » pour toutes les cuves de la saisie
-        if (!old && !gid && openEnsuite && Array.isArray(rm.ids)) { const E = [f, ...builtM.map((x) => x.g)].map((g, i) => ({ opId: rm.ids[i], f: g, ctx: fcContexte(db, RdDe(g.date), g) })); const P = ensuitePropositionsDe(db, cat.id, E); if (P.length) openEnsuite({ opId: rm.ids[0], props: P }); } }
+        if (!old && !gid && openEnsuite && Array.isArray(rm.ids)) { const E = [f, ...builtM.map((x) => x.g)].map((g, i) => ({ opId: rm.ids[i], f: g, ctx: fcContexte(db, RdDe(g.date), g) })); const P = ensuitePropositionsDe(db, cat.id, E); if (P.length) openEnsuite({ opId: rm.ids[0], props: P, n: out.length }); } }
       return;
     }
     // revendication du levain ou de la liqueur plus basse que celle du vin tiré : accepté (alerte de déclassement), après confirmation (0.42.0-alpha.1)
@@ -361,7 +361,7 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
 
   const echOf = (items) => { const e = {}; items.forEach((x) => { const k = cruEchelle(db, x.cruId) || 'inconnu'; e[k] = (e[k] || 0) + num(x.w); }); const t = sum(Object.values(e)); if (t > 0) Object.keys(e).forEach((k) => { e[k] /= t; }); return t > 0 ? echelleInfo({ echelles: e }) : null; };
   const srcEch = (srcs) => { const parts = srcs.filter((s) => s.portionId && num(s.volL) > 0 && pOf(s.portionId)).map((s) => ({ comp: composition(db, Rd, pOf(s.portionId).lotId), w: num(s.volL) })); return parts.length ? echelleInfo(mixComp(parts)) : null; };
-  const lignesProps = { db, Rd, onChange: (l) => upd({ lignes: l }), lignes: f.lignes };
+  const lignesProps = { db, Rd, catId: cat.id, onChange: (l) => upd({ lignes: l }), lignes: f.lignes };
   const body = () => {
     switch (type) {
       case 'apport': return (<>

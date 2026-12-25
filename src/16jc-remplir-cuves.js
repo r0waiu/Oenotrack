@@ -101,3 +101,37 @@ function mouvementPropose(db, R, { portionId, destId, pertesL, ouillage }) {
   if (pl.raison !== 'ok') return { volL: ouillage ? '' : stock, raison: 'sans_capacite' };
   return { volL: String(Math.min(r2(num(p.vol)), r2(pl.place + Math.max(0, num(pertesL) || 0)))), raison: '' };
 }
+
+/* ---------- 0.199.0-alpha.1 : « Ouiller ces fûts » en un geste (audit n° 2, E-M8), dose d'un intrant (E-m1) ---------- */
+/* contenants à ouiller réunis par vin : un groupe par lot (le plus gros du contenant), avec le vin proposé pour ouiller = une autre cuve qui
+   contient le même lot (jamais un autre vin d'office : il se choisit dans le formulaire). Contenant déjà plein d'après les volumes
+   enregistrés : gardé dans la saisie sans volume, il n'est pas ouillé tant qu'aucun volume n'est écrit.
+   → [{ lotId, contIds, pleins: [ids], manqueL, sourceId (cuve · lot) | '', preset }] */
+function ouillageGroupes(db, R, contIds) {
+  const G = {}; const vus = new Set(); const P = Object.values((R && R.portions) || {}).filter((p) => p && num(p.vol) > REMPLIR_TOLERANCE_L);
+  (contIds || []).forEach((cid) => { if (!cid || vus.has(cid)) return; vus.add(cid);
+    const p = P.filter((x) => x.contenantId === cid).sort((a, b) => num(b.vol) - num(a.vol))[0]; if (!p) return;
+    (G[p.lotId] = G[p.lotId] || { lotId: p.lotId, contIds: [] }).contIds.push(cid); });
+  return Object.values(G).map((g) => {
+    const vol = {}; const pleins = []; g.contIds.forEach((cid) => { const pl = remplirPlace(db, R, cid); if (pl.raison === 'ok') vol[cid] = r2(pl.place); else if (pl.raison === 'pleine') pleins.push(cid); });
+    const ordre = [...g.contIds.filter((c) => vol[c]), ...g.contIds.filter((c) => !vol[c])]; const manqueL = r2(sum(Object.values(vol), (v) => v));
+    const S = P.filter((p) => p.lotId === g.lotId && !g.contIds.includes(p.contenantId)).sort((a, b) => num(b.vol) - num(a.vol)); const src = S.find((p) => num(p.vol) >= manqueL) || S[0] || null;
+    // jamais plus que le vin de la source
+    let reste = src ? num(src.vol) : Infinity; const v = (cid) => { if (!vol[cid]) return ''; const x = r2(Math.min(vol[cid], reste)); reste -= x; return x > 0.005 ? String(x) : ''; };
+    const vols = ordre.map(v);
+    return { lotId: g.lotId, contIds: ordre, pleins, manqueL, sourceId: src ? src.id : '', preset: { ...(src ? { portionId: src.id } : {}), destId: ordre[0], volL: vols[0], mouvs: ordre.slice(1, MOUV_MAX).map((cid, i) => mouvLigneVide('source', { destId: cid, volL: vols[i + 1] })) } };
+  }).sort((a, b) => b.contIds.length - a.contIds.length);
+}
+// ligne d'un ouillage sans volume vers un contenant déjà plein : laissée de côté, elle n'empêche pas d'enregistrer les autres
+const ouillageLignePleine = (db, R, f, m) => !!m && !hasNum(m.volL) && !!mouvDest(f, m) && remplirPlace(db, R, mouvDest(f, m)).raison === 'pleine';
+// quantité (dans l'unité du produit) pour une dose en g/hL ou mL/hL et un volume → texte, '' si impossible
+function doseVersQte(dose, unite, volL) {
+  if (!doseUnit(unite) || !(num(volL) > 0) || !hasNum(dose) || !(num(dose) >= 0)) return '';
+  const un = toBase(1, unite); return un > 0 ? String(Math.round((num(dose) * (num(volL) / 100) / un) * 1000) / 1000) : '';
+}
+// produits de l'opération d'abord (sulfitage : sulfitants, levurage : levures…), puis les autres
+function intrantOrdreOp(L, catId) {
+  const fam = typeof PLANV_OP_FAMILLE !== 'undefined' ? PLANV_OP_FAMILLE[catId] : ''; if (!fam) return L;
+  const de = (p) => !!p && (p.famille || (typeof catFamilleDevine === 'function' ? catFamilleDevine(p.nom) : '')) === fam;
+  return [...L.filter(de), ...L.filter((p) => !de(p))];
+}

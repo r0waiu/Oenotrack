@@ -72,7 +72,7 @@ async function planVinifLireFichier(db, file) {
   const csv = /\.(csv|txt)$/i.test(file.name || '') || /text\//.test(file.type || '');
   const src = csv ? await lectureFichier(file) : await file.arrayBuffer();
   // lecture surveillée (garde des importations) : un classeur piégé ne peut pas modifier le cœur de l'application
-  const feuilles = gardeSurveiller(() => { const wb = window.XLSX.read(src, { type: csv ? 'string' : 'array' }); return wb.SheetNames.slice(0, 12).map((sn) => ({ nom: sn, rows: window.XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1, raw: false, defval: '' }), merges: wb.Sheets[sn]['!merges'] || [] })); });
+  const wb = await xlsxClasseur(src, csv ? 'string' : 'array'); const feuilles = gardeSurveiller(() => { return wb.SheetNames.slice(0, 12).map((sn) => ({ nom: sn, rows: window.XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1, raw: false, defval: '' }), merges: wb.Sheets[sn]['!merges'] || [] })); });
   const lus = feuilles.map((f) => ({ f, r: planVinifDepuisFeuille(db, f.rows.map((r) => (csv ? r.map(csvSansFormule) : r)), f.merges, { fichier: file.name }) }));
   const ok = lus.filter((x) => x.r.ok);
   if (!ok.length) throw new Error(lus.length ? lus[0].r.msg : 'Classeur vide.');

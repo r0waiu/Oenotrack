@@ -17,11 +17,11 @@ function FournisseurChoix({ value, onChange, ...p }) {
   return <SI value={value || ''} onChange={onChange} placeholder="Fournisseur ou « En stock »…" options={[{ value: FO_STOCK, label: 'En stock', t: true }, ...fos.map((f) => ({ value: f, label: f })), { value: FO_TOUS, label: 'Tous les produits', t: true }]} aria-label="Fournisseur" {...p} />;
 }
 // produits du fournisseur choisi : ceux de la cave, puis ceux de ses catalogues (ajoutés aux produits de la cave une fois choisis)
-function ProduitFournisseurChoix({ fo, value, onChange, cats, Rd, ...p }) {
+function ProduitFournisseurChoix({ fo, value, onChange, cats, Rd, catId, ...p }) { // catId (0.199.0-alpha.1) : produits de l'opération d'abord
   const { db, R, act } = useApp(); const RR = Rd || R;
   const L = useMemo(() => (fo ? intrantProduitsPour(db, RR, fo, cats) : { produits: [], catalogue: [] }), [db, RR, fo, cats]);
-  const opts = [...L.produits.sort((a, b) => a.nom.localeCompare(b.nom, 'fr')).map((x) => ({ value: x.id, label: `${x.nom} (${x.unite})` })),
-    ...L.catalogue.sort((a, b) => a.nom.localeCompare(b.nom, 'fr')).map((e) => ({ value: `cat:${e.id}`, label: `${e.nom} · ${e.marque} (catalogue)` }))];
+  const opts = [...intrantOrdreOp(L.produits.sort((a, b) => a.nom.localeCompare(b.nom, 'fr')), catId).map((x) => ({ value: x.id, label: `${x.nom} (${x.unite})` })),
+    ...intrantOrdreOp(L.catalogue.sort((a, b) => a.nom.localeCompare(b.nom, 'fr')), catId).map((e) => ({ value: `cat:${e.id}`, label: `${e.nom} · ${e.marque} (catalogue)` }))];
   if (value && !opts.some((o) => o.value === value)) { const pr = prodOf(db, value); opts.unshift({ value, label: `${pr.nom} (${pr.unite})` }); }
   const choisir = (v) => {
     if (!String(v || '').startsWith('cat:')) { onChange(v); return; }
@@ -125,7 +125,7 @@ function CatalogueImportSheet({ onClose, onFait }) {
       } else if (estTableur(file)) {
         setBusy('Lecture du tableur…'); try { await loadXlsx(); } catch (e) { /* message ci-dessous */ }
         if (!window.XLSX || !window.XLSX.read) throw new Error('lecture Excel indisponible (bibliothèque non chargée, hors ligne ?) : enregistrez le tableau en CSV');
-        const ab = await file.arrayBuffer(); const rows = gardeSurveiller(() => { const wb = window.XLSX.read(ab, { type: 'array' }); return wb.SheetNames.slice(0, 6).flatMap((sn) => window.XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1, raw: false, defval: '' })); });
+        const ab = await file.arrayBuffer(); const wb = await xlsxClasseur(ab, 'array'); const rows = gardeSurveiller(() => { return wb.SheetNames.slice(0, 6).flatMap((sn) => window.XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1, raw: false, defval: '' })); });
         const r = catalogueDepuisTableau(rows.slice(0, 5000)); if (!r.lignes.length) throw new Error(r.msg || 'aucun produit reconnu'); lignes = r.lignes;
       } else {
         if (estPdf(file)) { mode = 'pdf'; const r = await lireTextePdf(file, { onEtape: (t) => setBusy(t) }); texte = r.texte; if (r.vides === r.lues) throw new Error('ce PDF ne contient que des images, sans texte : demandez au fournisseur son catalogue en tableur, ou ajoutez les produits à la main'); if (r.vides) info = `${r.vides} page(s) sans texte (images) ignorée(s).`; }
