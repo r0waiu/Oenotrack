@@ -22,7 +22,7 @@ function Combo({ value, onChange, options, placeholder, className, disabled, aut
     return options.map((o, i) => {
       const L = norm(lb(o)); const all = norm(`${lb(o)} ${o.t && lg !== 'fr' ? o.label : ''} ${o.sub || ''} ${o.keys || ''} ${o.group || ''}`);
       if (!words.every((w) => all.includes(w))) return null;
-      const s = L.startsWith(t) ? 0 : L.split(/[\s\-'’().·/]+/).some((x) => x.startsWith(words[0])) ? 1 : L.includes(words[0]) ? 2 : 3;
+      const s = o.exacts && o.exacts.includes(t) ? -1 /* 0.200.0-alpha.1 : n° tapé en entier */ : L.startsWith(t) ? 0 : L.split(/[\s\-'’().·/]+/).some((x) => x.startsWith(words[0])) ? 1 : L.includes(words[0]) ? 2 : 3;
       return { o, s, i };
     }).filter(Boolean).sort((a, b) => a.s - b.s || a.i - b.i).map((x) => x.o);
   }, [options, q, typed, lg]); // eslint-disable-line react-hooks/exhaustive-deps

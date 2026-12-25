@@ -91,8 +91,9 @@ function traceOrigin(db, R, kind, id) {
     .filter((x) => x.share > 0.0005).sort((a, b) => b.share - a.share || frCompareNum(a.lot.code || '', b.lot.code || ''));
   const match = (cruId, apId, parcId) => (kind === 'cru' ? cruId === id : kind === 'apporteur' ? apId === id : kind === 'parcelle' ? parcId === id : cruEchelle(db, cruId) === id);
   const raisins = Object.values(R.raisins).filter((r) => match(r.cruId, r.apporteurId, r.parcelleId)).sort((a, b) => (a.date < b.date ? -1 : 1));
+  const ventes = ventesRaisins(db).filter((o) => match(o.cruId, o.venteRaisins.acheteurId, o.parcelleId)); // 0.200.0-alpha.1 : raisins vendus (ou achetés par ce partenaire)
   const mouts = []; db.ops.filter((o) => o.type === 'entree_mout').forEach((o) => (o.entrees || []).forEach((e) => { if (kind === 'apporteur' ? ligneApporteurs(e, o).some((a) => a.id === id) : match(e.cruId, '', e.parcelleId)) mouts.push({ op: o, e }); }));
   const ids = new Set(lots.map((l) => l.lotId));
   const finis = (db.lotsFinis || []).filter((f) => ids.has(f.sourceLotId)).map((f) => ({ fini: f, share: (lots.find((l) => l.lotId === f.sourceLotId) || {}).share || 0 }));
-  return { kind, id, lots, raisins, mouts, finis, tot: { kg: sum(raisins, (r) => r.kg), lMout: sum(mouts, (m) => m.e.volL), volExpo: sum(lots, (l) => l.vol * l.share), vol: sum(lots, (l) => l.vol), bottles: sum(lots, (l) => l.bottles), nLots: lots.length } };
+  return { kind, id, lots, raisins, ventes, mouts, finis, tot: { kg: sum(raisins, (r) => r.kg), kgVendus: sum(ventes, venteRaisinsKg), lMout: sum(mouts, (m) => m.e.volL), volExpo: sum(lots, (l) => l.vol * l.share), vol: sum(lots, (l) => l.vol), bottles: sum(lots, (l) => l.bottles), nLots: lots.length } };
 }

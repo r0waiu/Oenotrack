@@ -250,8 +250,8 @@ function rtBlocRaisins(db, R, P, C) {
   // période : aussi les pesées de la période qui ne sont pas encore pressées
   if (P.du) (db.ops || []).forEach((o) => { if (o && o.type === 'apport' && C.dans(o.date)) idsP.add(o.id); });
   const marcsDe = {}; press.forEach((p) => (p.charges || []).forEach((c) => { (marcsDe[c.apportId] = marcsDe[c.apportId] || []).push(p.marc && p.marc.num ? String(p.marc.num) : (p.parentSpec || {}).code || ''); }));
-  const pesees = [...idsP].map((id) => C.opDe[id]).filter((o) => o && o.type === 'apport').sort(byDate);
-  const T = [];
+  const pesees = [...idsP].map((id) => C.opDe[id]).filter((o) => o && o.type === 'apport' && !estVenteRaisins(o)).sort(byDate);
+  const T = []; const ventes = P.du ? ventesRaisins(db).filter((o) => C.dans(o.date)) : []; // 0.200.0-alpha.1 : raisins vendus de la période
   T.push({ titre: 'Pesées', cols: [['N° de pesée'], ['Date', 'd'], ['Heure'], ['Apporteur'], ['Cru'], ['Parcelle'], ['Cépage'], ['Revendication'], ['Poids net (kg)', 'n', 0], ['TAP (% vol)', 'n', 1], ['Ticket de pesée'], ['Marc n°'], ['État']],
     rows: pesees.map((o) => { const ps = o.pesee || {}; return [ps.num != null ? String(ps.num) : '', o.date || '', ps.heure || '', rtNomDe(db.apporteurs, o.apporteurId), rtNomDe(db.crus, o.cruId), rtNomDe(db.parcelles, o.parcelleId), apportCepageTexte(db, o), o.qualifId ? qLabel(o.qualifId) : '', num(o.kg), hasNum(ps.tap) ? num(ps.tap) : '', o.ref || '', uniq((marcsDe[o.id] || []).filter(Boolean)).join(', '), ps.refus ? 'refusée' : ps.etat || '']; }), vide: 'Aucune pesée.' });
   const rowsM = []; press.forEach((o) => { const kg = sum(o.charges || [], (c) => c.kg); const nums = uniq((o.charges || []).map((c) => { const a = C.opDe[c.apportId]; return a && a.pesee && a.pesee.num != null ? String(a.pesee.num) : ''; }).filter(Boolean)).join(', ');
@@ -261,6 +261,7 @@ function rtBlocRaisins(db, R, P, C) {
     const aps = ligneApporteurs(e, o).map((a) => `${rtNomDe(db.apporteurs, a.id)}${a.pct != null && a.pct !== '' && num(a.pct) < 100 ? ` ${fmt(a.pct)} %` : ''}`).filter(Boolean).join(', ');
     rowsE.push([o.date || '', ligneRef(o, e) || o.ref || '', e.numLot || '', e.compartiment || '', aps, lbl(db, 'cepages', e.cepageId), fracLabel(db, e.fractionId), rtNomDe(db.crus, e.cruId), e.qualifId ? qLabel(e.qualifId) : '', num(e.volL), e.analyses && hasNum(e.analyses.tap) ? num(e.analyses.tap) : '', dests]); }));
   T.push({ titre: 'Moûts reçus', cols: [['Date', 'd'], ['N° de bon'], ['N° de lot du moût'], ['Compartiment'], ['Apporteur'], ['Cépage'], ['Fraction'], ['Cru'], ['Revendication'], ['Volume', 'L'], ['TAP (% vol)', 'n', 1], ['Cuve et lot de cuve']], rows: rowsE, vide: 'Aucun moût reçu.' });
+  if (ventes.length) T.push({ titre: 'Raisins vendus', cols: VENTE_RAISINS_ENTETES.map((h, i) => (i === 0 ? [h, 'd'] : i === 9 ? [h, 'n', 0] : [h])), rows: ventes.map((o) => venteRaisinsLigne(db, o)), vide: 'Aucune vente de raisins.' });
   return T;
 }
 function rtBlocLots(db, R, P, C) {
@@ -270,14 +271,14 @@ function rtBlocLots(db, R, P, C) {
     const liens = (L.amont[l.id] || []).map((x) => `${C.code(x.id)} (${via[x.via] || x.via || 'lien'})`);
     const enf = uniq([...childrenOf(db, l.id).map((c) => c.code), ...(L.aval[l.id] || []).map((x) => C.code(x.id))].filter(Boolean));
     const E = ETAPES_TRACE.find((x) => x[0] === etapeLot(l));
-    return [E ? E[1] : '', l.code || '', l.designation || '', rtNature(db, l), l.date || '', o ? opNom(o) : '', [...src, ...liens].filter(Boolean).join(', '), enf.join(', '), finisOf(db, l.id).map((f) => f.code).join(', '), (l.codesPrecedents || []).map((x) => x && x.code).filter(Boolean).join(', '), l.codeFournisseur || '', RT_ROLES[P.role[l.id]] || ''];
+    return [E ? E[1] : '', l.code || '', l.designation || '', rtNature(db, l), l.date || '', o ? [opNom(o), tiragePrestaTexte(db, o)].filter(Boolean).join(' — ') : '', [...src, ...liens].filter(Boolean).join(', '), enf.join(', '), finisOf(db, l.id).map((f) => f.code).join(', '), (l.codesPrecedents || []).map((x) => x && x.code).filter(Boolean).join(', '), l.codeFournisseur || '', RT_ROLES[P.role[l.id]] || ''];
   });
   return [{ cols: [['Étape'], ['N° de lot'], ['Désignation'], ['Nature'], ['Créé le', 'd'], ['Créé par'], ['Lots d’origine'], ['Lots dérivés'], ['Lots finis'], ['Anciens n° de lot'], ['N° de lot fournisseur'], ['Rôle']], rows, vide: 'Aucun lot.' }];
 }
 // résumé de secours d'une opération (hors de l'interface) : produits, volumes, pertes
 function rtOpResume(db, R, o) {
   const L = (o.lignes || []).map((l) => { const p = prodOf(db, l.produitId); const a = rtArr(db, l.arrivageId); return `${p.nom || '?'} ${fmt(l.qty, 2)} ${p.unite || ''}${a.numLot ? ` (lot ${a.numLot})` : ''}`; }).join(' · ');
-  return [num(o.volL) > 0 ? fmtL(o.volL) : '', num(o.kg) > 0 ? `${fmt(o.kg)} kg` : '', num(o.nb) > 0 ? `${fmt(o.nb)} flacons` : '', o.motif || '', L, (o.pertes || []).length ? `pertes : ${fmtL(sum(o.pertes, (p) => p.volL))}` : ''].filter(Boolean).join(' · ');
+  return [num(o.volL) > 0 ? fmtL(o.volL) : '', num(o.kg) > 0 ? `${fmt(o.kg)} kg` : '', estVenteRaisins(o) ? `${fmt(venteRaisinsKg(o))} kg vendus à ${venteAcheteurNom(db, o)}` : '', num(o.nb) > 0 ? `${fmt(o.nb)} flacons` : '', tiragePrestaTexte(db, o), o.motif || '', L, (o.pertes || []).length ? `pertes : ${fmtL(sum(o.pertes, (p) => p.volL))}` : ''].filter(Boolean).join(' · ');
 }
 function rtBlocOperations(db, R, P, C) {
   const resume = typeof C.opts.resume === 'function' ? C.opts.resume : (o) => rtOpResume(db, R, o);

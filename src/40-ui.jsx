@@ -115,9 +115,19 @@ const subnavLibelle = (l) => { if (typeof l !== 'string') return l; const m = /^
      même identifiant (toujours aussi dans Paramètres › Réglages des modules) ;
    - pastille d'une page : `badgeTitre` = ce qu'elle compte, en clair (survol, lecteurs d'écran), `tone` = bad | warn | info. */
 const subnavReglages = (it) => !!(it && (it.reglages || it.label === '⚙ Réglages'));
-const SubNav = ({ value, onChange, items }) => {
+/* 0.200.0-alpha.1 (type de structure et niveau) : `module` = module de la barre ; ses pages cachées (Paramètres › Structure & affichage) n'y sont
+   pas. Une page cachée ouverte exprès (lien, recherche, bouton d'une autre page) est montrée tant qu'elle est ouverte ; si la page ouverte
+   vient d'être cachée, la première page affichée la remplace. */
+const SubNav = ({ value, onChange, items: tous, module: mod }) => {
+  const app = useApp(); const db = mod && app ? app.db : null; const nav = (db && app.nav) || {}; const avant = useRef(null); const expres = useRef('');
+  const cachee = (id) => !!db && !structureVisible(db, app.uid, `sub:${mod}:${id}`);
+  if (db) { if (nav.tab === mod && nav.sub === value) expres.current = value; else if (avant.current !== null && avant.current !== value && cachee(value)) expres.current = value; }
+  const chassee = !!db && cachee(value) && expres.current !== value; const items = db ? tous.filter((it) => (it.id === value && !chassee) || !cachee(it.id)) : tous;
+  useEffect(() => { avant.current = value; }, [value]);
+  useEffect(() => { if (chassee && items.length) onChange(items[0].id); }, [chassee]); // eslint-disable-line react-hooks/exhaustive-deps
   const pages = items.filter((it) => !subnavReglages(it)); const regl = items.filter(subnavReglages);
   const pastille = (it) => (it.badge ? <span className={cx('chip', `chip-${it.tone || 'warn'}`)} title={it.badgeTitre || undefined} aria-label={it.badgeTitre || undefined} data-pastille={it.badge}>{it.badge}</span> : null);
+  if (db && items.length < 2 && tous.length > 1) return null; // une seule page montrée : pas de barre
   return (
     <BandeDefilante dep={value} className="mb-4"><div className={cx('subtabs', regl.length && 'subtabs-avec-reglages')} role="tablist" data-bande="">
       {pages.map((it) => (<button key={it.id} type="button" role="tab" aria-selected={value === it.id} onClick={() => onChange(it.id)} className="subtab">{subnavLibelle(it.label)}{pastille(it)}</button>))}

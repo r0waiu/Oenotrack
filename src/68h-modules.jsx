@@ -25,7 +25,7 @@ function moduleContenu(db, R, id) {
 }
 
 function ModulesView() {
-  const { db, R, act, confirm } = useApp();
+  const { db, R, act, confirm, setTab } = useApp();
   const ids = modulesConnus(db); const [drag, setDrag] = useState(null); const listRef = useRef(null); // drag : { id, over }
   const nOff = ids.filter((id) => !moduleActif(db, id)).length; const perso = Array.isArray(db.settings.modulesOrdre);
   const deplacer = (id, delta) => act((d) => moduleDeplacer(d, id, delta));
@@ -47,6 +47,7 @@ function ModulesView() {
         Un module désactivé disparaît des onglets et de ses raccourcis, mais <b>aucune donnée n’est supprimée</b> : il revient tel quel dès qu’on le réactive.
         <b> Paramètres</b> reste toujours actif (bouton ⚙ de l’en-tête). Plusieurs modules sont réunis en espaces : <b>Vendanges</b>, <b>Vinification</b>, <b>Analyses & dégustation</b>, <b>Hygiène & matériel</b>, <b>Traçabilité & registres</b> ; chaque espace prend la place du premier de ses modules affichés. Ce réglage suit la base sur tous les appareils (synchronisation Drive comprise).
       </Notice>
+      <p className="help" data-modules-structure=""><span>Pour montrer moins d’écrans d’un coup selon votre activité, et pour réafficher une page cachée :</span> <button type="button" className="linkish" onClick={() => setTab('params', 'structure')}>Structure & affichage</button></p>{/* 0.200.0-alpha.1 */}
       <OngletDefautChoix />
       <ol className={cx('mod-liste', drag && 'drag-en-cours')} ref={listRef} onPointerMove={move} onPointerUp={up} onPointerCancel={() => setDrag(null)} aria-label="Ordre des modules">
         {vue.map((id, i) => {
@@ -57,7 +58,7 @@ function ModulesView() {
               <span className="mod-n num" aria-hidden="true">{i + 1}</span>
               <span className="mod-ic" aria-hidden="true">{moduleIcone(id)}</span>
               <div className="mod-txt">
-                <div className="mod-nom">{D.label}{ongletDe(id) !== id ? <Chip>{`dans « ${moduleNom(ongletDe(id))} »`}</Chip> : null}{id === accueil ? <Chip tone="info">s’ouvre au démarrage</Chip> : null}{!on ? <Chip>désactivé</Chip> : null}</div>
+                <div className="mod-nom">{D.label}{ongletDe(id) !== id ? <Chip>{`dans « ${moduleNom(ongletDe(id))} »`}</Chip> : null}{id === accueil ? <Chip tone="info">s’ouvre au démarrage</Chip> : null}{!on ? <Chip>désactivé</Chip> : !structureVisible(db, '', `module:${id}`) ? <span data-module-cache={id}><Chip>caché par le niveau de l’équipe</Chip></span> : null}</div>
                 <div className="mod-desc">{D.desc}</div>
                 <div className="mod-info">{c.txt}{!on && c.attente ? <span className="text-warn"> · ⚠ {c.attente}</span> : null}</div>
               </div>

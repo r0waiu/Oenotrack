@@ -166,6 +166,7 @@ function registreDoublons(db, objet, annee) {
 function registreAvantEnregistrer(db, old, op, opts) {
   opts = opts || {};
   if (op.type !== 'apport' && op.type !== 'pressurage') return okr();
+  if (op.sousType === VENTE_RAISINS) return okr(); // 0.200.0-alpha.1 : une vente de raisins n'entre pas au registre des pesées (aucun numéro)
   if (op.sousType === 'encuvage') return okr(); // 0.53.0-alpha.1 : l'encuvage d'une vendange rouge n'entre pas au carnet de pressoir
   const objet = op.type === 'apport' ? 'pesee' : 'marc';
   if (old && old[objet] && !op[objet]) op[objet] = clone(old[objet]); // formulaire des opérations : les données du registre sont gardées
@@ -255,6 +256,8 @@ function peseeSpec(db, f) {
   if (hasNum(f.caisses) && num(f.caisses) > 0) pesee.caisses = Math.round(num(f.caisses));
   if (f.etat) pesee.etat = f.etat; if (String(f.mention || '').trim()) pesee.mention = String(f.mention).trim();
   if (f.heureCueillette) pesee.heureCueillette = f.heureCueillette; if (f.balanceId) pesee.balanceId = f.balanceId;
+  // 0.200.0-alpha.1 : site de la pesée (facultatif)
+  if (f.siteId) { if (!quaiSiteOk(db, f.siteId)) return fail('Site introuvable.', { champ: 'siteId' }); pesee.siteId = f.siteId; }
   const q = quiSaisit(db, f.operateurs, !f.id); if (q.msg) return fail(q.msg, { champ: 'operateurs' });
   return okr({ spec: { type: 'apport', date: f.date, notes: String(f.notes || ''), ...(q.qui.length ? { operateurs: q.qui } : {}), cepageId: f.cepageId, complantation: cpl.length ? [f.cepageId, ...cpl.filter((c) => c !== f.cepageId)] : [], kg: net, qualifId: f.qualifId || 'conv', apporteurId: f.apporteurId || '', cruId: f.cruId || '', parcelleId: f.parcelleId || '', ref: String(f.ref || '').trim(), pesee } });
 }
@@ -266,7 +269,7 @@ function peseeSave(db, f, id, ctx) {
   const spec = r.spec;
   if (f.ia) spec.ia = f.ia; // 0.49.0-alpha.1 : pesée proposée par l'IA (ticket, bon de livraison), relue et validée
   // n°, saisie, validation (et ce qu'une version plus récente aurait ajouté) gardés ; ce que le formulaire saisit suit le formulaire
-  if (old && old.pesee) { const garde = {}; Object.keys(old.pesee).forEach((k) => { if (!PESEE_SAISIE.includes(k)) garde[k] = old.pesee[k]; }); spec.pesee = { ...garde, ...spec.pesee }; }
+  if (old && old.pesee) { const garde = {}; Object.keys(old.pesee).forEach((k) => { if (!PESEE_SAISIE.includes(k)) garde[k] = old.pesee[k]; }); spec.pesee = { ...garde, ...spec.pesee }; if (f.siteId === '') delete spec.pesee.siteId; /* 0.200.0-alpha.1 : site retiré ; absent du formulaire = gardé */ }
   // 0.69.0-alpha.1 : refus daté et signé ; une pesée déjà chargée dans un marc ne peut pas être refusée
   if (spec.pesee.refus) {
     if (old && r2(num(old.kg) - peseeReste(db, old.id)) > 0) return fail('Cette pesée est déjà chargée dans un marc : retirez-la d’abord du marc pour la refuser.', { champ: 'refusMotif' });
@@ -285,6 +288,7 @@ function peseeSave(db, f, id, ctx) {
 }
 function peseeValider(db, id, ctx) {
   ctx = ctx || {}; const op = db.ops.find((o) => o.id === id); if (!op || op.type !== 'apport') return fail('Pesée introuvable.');
+  if (estVenteRaisins(op)) return fail('Une vente de raisins ne s’inscrit pas au registre des pesées.'); // 0.200.0-alpha.1
   if (!op.pesee) { op.pesee = { num: numeroSuivant(db, 'pesee', yearOf(op.date)) }; }
   if (op.pesee.valide) return fail('Pesée déjà validée.');
   if (!heureOK(op.pesee.heure)) return fail('Indiquez d’abord l’heure de la pesée (Modifier).');
@@ -463,7 +467,7 @@ function registreAnnuler(db, id, ctx) {
 
 /* ---------- campagne : registre, carnet, relevés, bilan ---------- */
 const parNumero = (a, b, k) => (num((a[k] || {}).num) - num((b[k] || {}).num)) || (a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
-const peseesDe = (db, annee) => (db.ops || []).filter((o) => o.type === 'apport' && yearOf(o.date) === annee).sort((a, b) => parNumero(a, b, 'pesee'));
+const peseesDe = (db, annee) => (db.ops || []).filter((o) => o.type === 'apport' && yearOf(o.date) === annee && !estVenteRaisins(o)).sort((a, b) => parNumero(a, b, 'pesee'));
 const marcsDe = (db, annee) => (db.ops || []).filter((o) => o.type === 'pressurage' && o.sousType !== 'encuvage' && yearOf(o.date) === annee).sort((a, b) => parNumero(a, b, 'marc'));
 const annulesDe = (db, objet, annee) => (db.journalPressoir || []).filter((j) => j.objet === objet && j.action === 'annulation' && num(j.annee) === annee);
 const anneesPressoir = (db) => uniq([...(db.ops || []).filter((o) => o.type === 'apport' || o.type === 'pressurage').map((o) => yearOf(o.date)), yearOf(todayISO())]).filter(Boolean).sort((a, b) => b - a);

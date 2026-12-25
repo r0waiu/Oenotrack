@@ -6,13 +6,13 @@
 const RECHERCHE_PAGES = [
   { t: 'cuverie', s: 'plan', l: 'Plan de cave', m: 'cuve contenant carte zone site prêt consigne' }, { t: 'cuverie', s: 'lots', l: 'Lots', m: 'lot stock vin' }, { t: 'cuverie', s: 'liste', l: 'Contenants (liste)', m: 'cuve fût barrique foudre' }, { t: 'cuverie', s: 'fermentations', l: 'Fermentations', m: 'densité température relevé' }, { t: 'cuverie', s: 'jaugeage', l: 'Barèmes de jaugeage', m: 'épalement hauteur volume' },
   { t: 'ops', s: 'journal', l: 'Journal des opérations', m: 'opération historique corriger modifier supprimer' }, { t: 'ops', s: 'pieds', l: 'Pieds de cuve', m: 'levain levure' }, { t: 'ops', s: 'liqueurs', l: 'Liqueurs de chaptalisation', m: 'sucre enrichissement' }, { t: 'ops', s: 'declass', l: 'Déclassements', m: 'revendication', si: (db) => moduleActif(db, 'declass') }, { t: 'ops', s: 'catalogue', l: 'Catalogue des opérations', m: 'formulaire personnaliser masquer opération' },
-  { t: 'pressoir', s: 'pesees', l: 'Pesées', m: 'pesée raisin vendange ticket' }, { t: 'pressoir', s: 'marcs', l: 'Pressurages', m: 'marc carnet pressoir' }, { t: 'pressoir', s: 'releves', l: 'Relevés par apporteur', m: 'livreur kilos' }, { t: 'pressoir', s: 'bilan', l: 'Bilan', m: 'rendement kilos' },
+  { t: 'pressoir', s: 'pesees', l: 'Pesées', m: 'pesée raisin vendange ticket vente acheteur' }, { t: 'pressoir', s: 'marcs', l: 'Pressurages', m: 'marc carnet pressoir' }, { t: 'pressoir', s: 'releves', l: 'Relevés par apporteur', m: 'livreur kilos' }, { t: 'pressoir', s: 'bilan', l: 'Bilan', m: 'rendement kilos' }, { t: 'pressoir', s: 'contrats', l: 'Contrats & apports', m: 'contrat achat associé adhérent coopérative', si: (db) => caActif(db) }, // 0.200.0-alpha.1
   { t: 'tirage', s: 'preparer', l: 'Préparer', m: 'levain liqueur calcul tirage' }, { t: 'tirage', s: 'tirer', l: 'Tirer', m: 'chantier mixtion tirage' }, { t: 'tirage', s: 'fournitures', l: 'Fournitures', m: 'bouteille capsule bouchon' },
   { t: 'cave', s: 'bouteilles', l: 'Flacons', m: 'lattes remuage pointes bouteille' }, { t: 'cave', s: 'emplacements', l: 'Emplacements', m: 'galerie travée pile' }, { t: 'cave', s: 'remise', l: 'Remise en cercle', m: 'cuve flacons' }, { t: 'cave', s: 'caisses', l: 'Caisses & pupitres', m: 'gyropalette' },
-  { t: 'degorgement', s: 'degorger', l: 'Dégorger', m: 'dosage dégorgement' }, { t: 'degorgement', s: 'liqueurs', l: 'Liqueurs d’expédition', m: 'dosage' }, { t: 'degorgement', s: 'habillage', l: 'Habillage & expédition', m: 'carton étiquette' },
+  { t: 'degorgement', s: 'degorger', l: 'Dégorger', m: 'dosage dégorgement' }, { t: 'degorgement', s: 'liqueurs', l: 'Liqueurs d’expédition', m: 'dosage' }, { t: 'degorgement', s: 'habillage', l: 'Habillage & expédition', m: 'carton étiquette' }, { t: 'degorgement', s: 'transvasage', l: 'Transvasage', m: 'format flacon déclaration' }, // 0.200.0-alpha.1
   { t: 'mise', s: 'mettre', l: 'Mettre', m: 'mise bouteille flacons' }, { t: 'analyses', s: 'saisies', l: 'Saisies d’analyses', m: 'bulletin laboratoire' }, { t: 'analyses', s: 'echantillons', l: 'Échantillons', m: 'laboratoire code étiquette' },
   { t: 'degustation', s: 'seances', l: 'Dégustations', m: 'séance note' }, { t: 'degustation', s: 'fictifs', l: 'Projets d’assemblage', m: 'essai assemblage' },
-  { t: 'intrants', s: 'stocks', l: 'Stocks & arrivages', m: 'réception intrant lot fournisseur' }, { t: 'intrants', s: 'regles', l: 'Produits & règles par revendication', m: 'intrant dose autorisé bio' }, { t: 'intrants', s: 'fiches', l: 'Fiches FT & FDS', m: 'fiche technique sécurité document' }, { t: 'intrants', s: 'labels', l: 'Labels & cahiers des charges', m: 'plafond SO₂ bio' }, { t: 'intrants', s: 'fourn', l: 'Fournisseurs', m: 'certificat' },
+  { t: 'intrants', s: 'stocks', l: 'Stocks & arrivages', m: 'réception intrant lot fournisseur' }, { t: 'intrants', s: 'regles', l: 'Produits & règles par revendication', m: 'intrant dose autorisé bio' }, { t: 'intrants', s: 'fiches', l: 'Fiches FT & FDS', m: 'fiche technique sécurité document' }, { t: 'intrants', s: 'labels', l: 'Labels & cahiers des charges', m: 'plafond SO₂ bio' }, { t: 'intrants', s: 'fourn', l: 'Fournisseurs', m: 'certificat' }, { t: 'intrants', s: 'catalogues', l: 'Catalogues', m: 'fournisseur produit œnologique' }, // 0.200.0-alpha.1
   { t: 'hygiene', s: 'journal', l: 'Journal d’hygiène', m: 'nettoyage désinfection' }, { t: 'hygiene', s: 'afaire', l: 'À faire', m: 'nettoyage tâche retard' }, { t: 'hygiene', s: 'plan', l: 'Plan de nettoyage', m: 'fréquence échéance' }, { t: 'hygiene', s: 'produits', l: 'Produits d’hygiène', m: 'détergent désinfectant' },
   { t: 'equipements', s: 'parc', l: 'Parc', m: 'matériel équipement pompe' }, { t: 'equipements', s: 'maintenance', l: 'Maintenance', m: 'entretien panne' }, { t: 'equipements', s: 'verif', l: 'Vérifications', m: 'contrôle périodique étalonnage' },
   { t: 'trace', s: 'chercher', l: 'Chercher', m: 'traçabilité chaîne lot' }, { t: 'trace', s: 'rappel', l: 'Rappel d’un lot', m: 'bloquer retrait clients prévenir' }, { t: 'trace', s: 'audit', l: 'Audits', m: 'auditeur certification' }, { t: 'trace', s: 'conformite', l: 'Conformité réglementaire', m: 'alerte plafond dépassement' }, { t: 'trace', s: 'documents', l: 'Documents à imprimer', m: 'rapport fiche imprimer' },
@@ -20,6 +20,7 @@ const RECHERCHE_PAGES = [
 ];
 // mots courants des rubriques des Paramètres (leur libellé vient de PARAMS_ITEMS, 68-params)
 const RECHERCHE_RUBRIQUES = {
+  structure: 'vigneron négoce coopérative prestataire activité essentiel complet simplifier afficher masquer cacher page niveau', // 0.200.0-alpha.1
   entreprise: 'société adresse identifiant EVV accise', sites: 'bâtiment pièce local zone', apporteurs: 'client fournisseur vendeur partenaire certificat bio', profil: 'cru parcelle appellation région cépage', campagnes: 'année millésime figer', listes: 'cépage stade couleur fraction bio perte', codification: 'numéro de lot code règle', contenants: 'matière couleur forme cuve', calculs: 'coefficient seuil sucre alerte',
   utilisateurs: 'compte identifiant connexion profil', garde: 'virus fichier restauration', ia: 'intelligence artificielle clé', sauvegarde: 'copie synchronisation cloud', modules: 'onglet afficher masquer', experimental: 'douane DRM déclaration', carte: 'IGN parcelle', base: 'version thème',
 };
@@ -47,8 +48,12 @@ function pagesChercher(L, q, t) {
   const mots = rechercheMots(q); if (!mots.length || norm(q).trim().length < 3) return [];
   return (L || []).map((x, i) => ({ x, i, k: rechercheRang([x.l, x.m, x.ou], mots, t, true) })).filter((y) => y.k >= 0).sort((a, b) => a.k - b.k || a.i - b.i).map((y) => y.x);
 }
-// pages affichées et permises (`voir(module)`)
-const recherchePages = (db, voir) => RECHERCHE_PAGES.filter((x) => moduleActif(db, x.t) && (!voir || voir(x.t)) && (!x.si || x.si(db)));
+// pages affichées et permises (`voir(module)`) ; 0.200.0-alpha.1 : une page cachée (type de structure, niveau, module désactivé) est trouvée aussi,
+// marquée `cache` = clé de l'élément à réafficher dans Paramètres › Structure & affichage
+const recherchePages = (db, voir, uid) => RECHERCHE_PAGES.filter((x) => (uid !== undefined || moduleActif(db, x.t)) && (!voir || voir(x.t)) && (!x.si || x.si(db)))
+  .map((x) => { const c = uid === undefined ? '' : rechercheCache(db, uid, x.t, x.s); return c ? { ...x, cache: c } : x; });
+// clé de l'élément qui cache une page (le module d'abord), '' si elle est affichée
+const rechercheCache = (db, uid, mod, sub) => (!structureVisible(db, uid, `module:${mod}`) ? `module:${mod}` : sub && !structurePageVisible(db, uid, mod, sub) ? (mod === 'params' ? `params:${sub}` : `sub:${mod}:${sub}`) : '');
 
 /* ---------- trois guides de prise en main (demandés par l'audit) ---------- */
 GUIDES.unshift(
@@ -79,5 +84,17 @@ GUIDES.push(
       { titre: 'Saisir l’ouillage', texte: '« ＋ Opération » › « Ouillage » : cuve d’où vient le vin, fût à remplir, volume. « ＋ Autre destination » ajoute d’autres fûts remplis de la même cuve.', module: 'ops', sub: 'journal', cible: '[data-nouvelle-op] || [data-groupe]' },
       { titre: 'Ce que devient le lot', texte: 'Le vin d’ouillage rejoint le lot déjà dans le fût et sa composition en tient compte. S’il est d’une revendication inférieure, Œnotrack le signale.' },
       { titre: 'Régler le rappel', texte: 'Paramètres › Calculs œnologiques › « Suivi de la cuverie et « Ma journée » » : ouillage tous les n jours et délai avant retard.', module: 'params', sub: 'calculs', cible: '[data-suivi-seuils] || [data-params-item="calculs"] || [data-params-rubrique="calculs"] .params-retour' },
+    ] },
+);
+
+/* ---------- 0.200.0-alpha.1 : type de structure et niveau ---------- */
+GUIDES.unshift(
+  { id: 'structure', theme: 'prise', modules: [], titre: 'Montrer moins d’écrans, ou retrouver une page cachée', resume: 'Votre activité et le niveau Essentiel ou Complet règlent ce qui est affiché ; chaque page se réaffiche au même endroit.', mots: 'simplifier essentiel complet cacher masquer afficher page disparue menu vigneron négoce coopérative adhérent prestataire activité niveau',
+    etapes: [
+      { titre: 'Dire votre activité', texte: 'Paramètres › Structure & affichage : cochez Vigneron, Négoce, Coopérative ou Prestataire (plusieurs choix possibles). Ce qui est propre à une autre activité est caché.', module: 'params', sub: 'structure', cible: '[data-structure-type] || [data-params-item="structure"] || [data-params-rubrique="structure"] .params-retour' },
+      { titre: 'Choisir le niveau de l’équipe', texte: '« Essentiel » garde les écrans de tous les jours ; « Complet » montre tout ce qui sert à votre activité. Une page cachée revient d’elle-même dès qu’elle contient des données. Rien n’est supprimé.', module: 'params', sub: 'structure', cible: '[data-structure-niveau] || [data-params-item="structure"] || [data-params-rubrique="structure"] .params-retour' },
+      { titre: 'Choisir votre propre niveau', texte: '« Pour moi » : quand chacun a son identifiant, chaque personne peut passer en Essentiel ou en Complet, sur tous ses appareils, sans changer celui des autres. Le même choix est dans la fiche de son compte (son nom, en haut de la page).', module: 'params', sub: 'structure', cible: '[data-structure-moi] || [data-params-item="structure"] || [data-params-rubrique="structure"] .params-retour' },
+      { titre: 'Activer les options de votre activité', texte: 'Contrats d’achat, coopérative, vins de vos clients et documents administratifs (expérimentaux, activés par un administrateur) sont réunis plus bas sur la même page.', module: 'params', sub: 'structure', cible: '[data-structure-options] || [data-params-item="structure"] || [data-params-rubrique="structure"] .params-retour' },
+      { titre: 'Retrouver une page cachée', texte: 'Tapez son nom dans la recherche de l’en-tête : « Afficher » mène à son réglage. Choisissez « Toujours affiché », « Toujours masqué » ou « Automatique ».', module: 'params', sub: 'structure', cible: '[data-structure-elements] || [data-params-item="structure"] || [data-params-rubrique="structure"] .params-retour' },
     ] },
 );

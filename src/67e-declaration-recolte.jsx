@@ -141,9 +141,9 @@ function DrDestinations({ d, cols, lect, onDest }) {
   const { uid } = useApp(); const supprimer = useSupprimer(); const L = cols.flatMap((c) => c.destinations.map((x) => ({ ...x, c })));
   if (!L.length) return null;
   return (<div data-dr-destinations={L.length}><div className="lbl mb-1">Destinations de la récolte (G à J)</div>
-    <Tbl cols={[{ h: 'Produit', r: (x) => <span translate="no">{x.c.libelle}</span> }, { h: 'Ligne', r: (x) => x.ligne }, { h: 'Destinataire', r: (x) => <span translate="no">{`${x.nom}${x.ident ? ` · ${x.ident}` : ''}`}</span> },
-      { h: 'Raisins (kg)', r: (x) => (x.kg ? fmt(x.kg) : '—'), cls: 'r' }, { h: 'Moûts (hL)', r: (x) => (x.moutL ? drHLTexte(x.moutL) : '—'), cls: 'r' }, { h: 'Vin obtenu (hL)', r: (x) => drHLTexte(x.volL), cls: 'r' },
-      ...(lect ? [] : [{ h: '', r: (x) => <LigneActions titre={x.nom} onModifier={() => onDest(x.c.cle, x)} onSupprimer={() => supprimer('Retirer cette destination ?', (y) => drDeclDestinationRetirer(y, d.id, x.c.cle, x.id, uid), 'Destination retirée.')} /> }])]} rows={L} />
+    <Tbl cols={[{ h: 'Produit', r: (x) => <span translate="no">{x.c.libelle}</span> }, { h: 'Ligne', r: (x) => x.ligne }, { h: 'Destinataire', r: (x) => <><span translate="no">{`${x.nom}${x.ident ? ` · ${x.ident}` : ''}`}</span>{x.auto ? <span className="block text-xs text-ink2" data-dr-dest-vente="">d’après vos ventes de raisins</span> : null}</> },
+      { h: 'Raisins (kg)', r: (x) => (x.kg ? fmt(x.kg) : '—'), cls: 'r' }, { h: 'Moûts (hL)', r: (x) => (x.moutL ? drHLTexte(x.moutL) : '—'), cls: 'r' }, { h: 'Vin obtenu (hL)', r: (x) => (x.auto ? <span className="text-warn">à compléter</span> : drHLTexte(x.volL)), cls: 'r' },
+      ...(lect ? [] : [{ h: '', r: (x) => <LigneActions titre={x.nom} onModifier={() => onDest(x.c.cle, x)} onSupprimer={x.auto ? null : () => supprimer('Retirer cette destination ?', (y) => drDeclDestinationRetirer(y, d.id, x.c.cle, x.id, uid), 'Destination retirée.')} /> }])]} rows={L} />
   </div>);
 }
 function DrSites({ d, cols, lect }) {
@@ -159,7 +159,7 @@ function DrDestForm({ d, cle, x, onClose }) {
   const { db, uid } = useApp(); const act = useActFiche(); const [f, setF] = useState({ ...x, kg: x.kg ? String(x.kg) : '', moutL: x.moutL ? drHLTxt(x.moutL) : '', volL: x.volL ? drHLTxt(x.volL) : '' });
   const s = (k, v) => setF({ ...f, [k]: v }); const P = (db.apporteurs || []).filter(Boolean);
   const choisir = (pid) => { const p = P.find((y) => y.id === pid); setF({ ...f, partenaireId: pid, nom: p ? p.nom : f.nom, ident: p && p.ident ? p.ident : f.ident }); };
-  const enreg = () => { const r = act((y) => drDeclDestination(y, d.id, cle, { ...f, moutL: hasNum(f.moutL) ? num(f.moutL) * 100 : '', volL: hasNum(f.volL) ? num(f.volL) * 100 : '' }, x.id || null, uid), 'Destination enregistrée.'); if (r && r.ok) onClose(); };
+  const enreg = () => { const r = act((y) => drDeclDestination(y, d.id, cle, { ...f, moutL: hasNum(f.moutL) ? num(f.moutL) * 100 : '', volL: hasNum(f.volL) ? num(f.volL) * 100 : '' }, (!x.auto && x.id) || null, uid), 'Destination enregistrée.'); if (r && r.ok) onClose(); };
   return (<FormSheet title={x.id ? 'Modifier la destination' : 'Ajouter une destination'} sub="Volumes bruts, lies et bourbes comprises." onClose={onClose} onSave={enreg}>
     <div data-dr-dest-form="">
       <G><Field label="Destination" champ="ligne"><SI plain value={f.ligne} onChange={(v) => s('ligne', v)} options={DR_DESTINATIONS.map((g) => ({ value: g, label: `${g}. ${(DR_LIGNES.find((y) => y[0] === g) || [])[1]}` }))} aria-label="Destination de la récolte" data-dr-dest-ligne="" /></Field>

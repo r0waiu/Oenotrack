@@ -35,6 +35,8 @@ const SYNC_NOMS = {
   echantillons: ['échantillon de laboratoire', 'échantillons de laboratoire'], // 0.108.0-alpha.1
   journeeEcartes: ['ligne écartée de « Ma journée »', 'lignes écartées de « Ma journée »'], // 0.128.0-alpha.1
   tableauxReglages: ['réglage d’un tableau', 'réglages des tableaux'], // 0.145.0-alpha.1
+  ticketsImprimes: ['tickets de pesée imprimés', 'tickets de pesée imprimés'], // 0.200.0-alpha.1
+  structureChoix: ['niveau d’affichage d’une personne', 'niveaux d’affichage des personnes'], // 0.200.0-alpha.1
   listesProduits: ['modèle de liste de produits', 'modèles de liste de produits'], // 0.167.0-alpha.1
   registresQuestions: ['question aux registres', 'questions aux registres'], // 0.197.0-alpha.1
   rapportsTrace: ['modèle de rapport de traçabilité', 'modèles de rapport de traçabilité'], // 0.129.0-alpha.1
@@ -97,7 +99,7 @@ function syncEnsemble(b, l, r) {
   [...Lx, ...Rx].forEach((x) => { if (out.includes(x)) return; if (B.has(x) && (!Lx.includes(x) || !Rx.includes(x))) return; out.push(x); });
   return out;
 }
-const SYNC_ENSEMBLES = ['settings.modulesOff', 'settings.profilViticole.regions', 'settings.profilViticole.types'];
+const SYNC_ENSEMBLES = ['settings.structure.types' /* 0.200.0-alpha.1 */, 'settings.modulesOff', 'settings.profilViticole.regions', 'settings.profilViticole.types'];
 const syncTextes = (a) => a === undefined || (Array.isArray(a) && a.every((x) => typeof x === 'string'));
 // clés interdites (précaution) : jamais recopiées d'un objet reçu
 const SYNC_CLES_PIEGE = ['__proto__', 'constructor', 'prototype'];
@@ -225,7 +227,7 @@ const estCollection = (cle, ...arrs) => {
 };
 // sous-objets fusionnés eux aussi clé par clé : couleurs par revendication, par cépage, par niveau (chaque appareil peut en ajouter)
 // 0.58.0-alpha.2 (audit A20) : aussi le Vignoble (et ses exceptions), la carte, les documents expérimentaux, le référentiel et ses corrections
-const SYNC_SOUS_OBJETS = ['settings.ensuitePlus', 'apparence.qualifColors', 'apparence.cepageColors', 'apparence.echelleColors', 'settings.profilViticole', 'settings.profilViticole.forces', 'settings.carto', 'settings.carto.communes',
+const SYNC_SOUS_OBJETS = ['settings.structure', 'settings.structure.forces' /* 0.200.0-alpha.1 */, 'settings.ensuitePlus', 'apparence.qualifColors', 'apparence.cepageColors', 'apparence.echelleColors', 'settings.profilViticole', 'settings.profilViticole.forces', 'settings.carto', 'settings.carto.communes',
   'settings.exercice' /* 0.192.0-alpha.1 */, 'settings.experimental', 'settings.nsf' /* 0.163.0-alpha.1 */, 'settings.referentiel', 'settings.referentiel.exceptions', 'settings.referentiel.veille', 'settings.suiviSeuils' /* 0.107.0-alpha.1 */, 'settings.titres' /* 0.130.0-alpha.1 */, 'settings.travailFacon' /* 0.193.0-alpha.1 */, 'settings.travailFacon.postes', 'settings.suiviSeuils.rappels' /* 0.128.0-alpha.1 */, 'settings.labos', 'settings.labos.correspondances' /* 0.108.0-alpha.1 */, 'settings.liqueurs', 'settings.liqueurs.dosages' /* 0.111.0-alpha.1 */, 'settings.degustation', 'settings.degustation.seuilsEcart' /* 0.121.0-alpha.1 */, 'settings.degustation.aromesPlus' /* 0.180.0-alpha.1 */, 'settings.degustation.fichesEtapes' /* 0.123.0-alpha.1 */, 'settings.docsRechiffrement', 'settings.docsRechiffrement.faits' /* 0.124.0-alpha.1 */, 'settings.partenairesComptes', 'settings.partenairesComptes.ecartes' /* 0.177.0-alpha.1 */, 'settings.hygieneLieux', 'settings.hygieneLieux.places' /* 0.162.0-alpha.1 */, 'settings.couleursProduits', ...['nature', 'natureMaint', 'lieux', 'mention', 'rev', 'contact', 'classe'].map((k) => `settings.couleursProduits.${k}`) /* 0.168.0-alpha.1 */];
 // horodatages et auteurs d'un sous-objet : la plus récente des dates, sans conflit au journal
 const SYNC_SILENCIEUX = ['le', 'maj', 'modifLe', 'par'];
@@ -252,7 +254,7 @@ function syncObjet(cle, B, L, R, ctx) {
 }
 // 0.87.0-alpha.1 (audit, migrations datées) : traces d'une migration faite une fois par chaque appareil (même conversion, autre date) —
 // la plus ancienne est gardée, sans conflit au journal
-const SYNC_TRACES = ['settings.ops131', 'settings.ops117', 'settings.ops113', 'settings.termes047', 'settings.termes095', 'settings.termes105', 'settings.nomsCasse076', 'settings.frequences077', 'settings.eauHygiene083', 'settings.typeBelon097', 'settings.moduleMise050', 'settings.stadeMise050', 'settings.bioLibelle', 'settings.schemasConvertis'];
+const SYNC_TRACES = ['settings.profils200' /* 0.200.0-alpha.1 */, 'settings.ops131', 'settings.ops117', 'settings.ops113', 'settings.termes047', 'settings.termes095', 'settings.termes105', 'settings.nomsCasse076', 'settings.frequences077', 'settings.eauHygiene083', 'settings.typeBelon097', 'settings.moduleMise050', 'settings.stadeMise050', 'settings.bioLibelle', 'settings.schemasConvertis'];
 const syncTraceDate = (x) => (x && typeof x === 'object' && typeof x.le === 'string' ? x.le : '');
 function syncTraceGarder(l, r) { if (l === undefined) return r; if (r === undefined) return l; const a = syncTraceDate(l); const b = syncTraceDate(r); return a && b ? (b < a ? r : l) : a ? l : b ? r : l; }
 const SYNC_OBJETS = ['settings', 'entreprise', 'apparence', 'lists'];

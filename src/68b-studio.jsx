@@ -125,7 +125,7 @@ function ParcellesView() {
   const viser = (p, defiler) => { const c = parcelleCarteCible(db, p.id); if (!c) { if (defiler) toast('Parcelle non reliée au cadastre : ouvrez-la et saisissez sa référence cadastrale, ou choisissez-la sur la carte.', 'bad'); return; } setCible({ ...c, n: Date.now() });
     if (defiler) setTimeout(() => { const el = document.getElementById('carte-cadastre'); if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 30); };
   const rows = P.filter((p) => (!cru || p.cruId === cru) && (!q || norm(`${p.nom} ${p.lieuDit || ''} ${p.cadastre || ''} ${cruName(db, p.cruId)}`).includes(norm(q)))).sort((a, b) => cruName(db, a.cruId).localeCompare(cruName(db, b.cruId), 'fr') || a.nom.localeCompare(b.nom, 'fr'));
-  const kg = (id) => sum(Object.values(R.raisins).filter((r) => r.parcelleId === id), (r) => r.kg);
+  const kg = (id) => sum(Object.values(R.raisins).filter((r) => r.parcelleId === id), (r) => r.kg) + ventesKgParcelle(db, id); /* 0.200.0-alpha.1 : raisins vendus compris */
   const surf = sum(P, (p) => num(p.surface));
   return (
     <div>
@@ -133,7 +133,7 @@ function ParcellesView() {
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <input className="inp" style={{ width: 'auto', flex: '1 1 220px' }} placeholder="Rechercher une parcelle, un lieu-dit, un cadastre…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Rechercher une parcelle" />
         <div style={{ width: 240 }}><CruSelect value={cru} onChange={setCru} allowAdd={false} placeholder="Tous les crus" includeHidden /></div>{cru ? <Btn size="sm" kind="ghost" onClick={() => setCru('')}>Tous les crus</Btn> : null}
-        <Btn kind="primary" onClick={() => setForm({ preset: cru ? { cruId: cru } : {} })}>＋ Nouvelle parcelle</Btn>
+        <ImportNombreBtn sorte="parcelles" /><Btn kind="primary" onClick={() => setForm({ preset: cru ? { cruId: cru } : {} })}>＋ Nouvelle parcelle</Btn>
       </div>
       <Tbl rows={rows} onRow={(p) => { viser(p, false); setForm({ id: p.id }); }} empty={P.length ? 'Aucune parcelle ne correspond.' : 'Aucune parcelle : « ＋ Nouvelle parcelle » (nom, cru, lieu-dit, cadastre, surface, cépage). Vous pourrez ensuite la choisir dans un apport de vendange.'} cols={[
         { h: 'Parcelle', r: (p) => <b>{p.nom}</b> }, { h: 'Cru (village)', r: (p) => <span className="inline-flex flex-wrap items-center gap-1">{cruName(db, p.cruId)} <EChip id={cruEchelle(db, p.cruId)} compact /></span> },
@@ -165,7 +165,7 @@ function PartenairesNumBarre() {
   </div>);
 }
 function ApporteursView() {
-  const { db, R, act } = useApp(); const [form, setForm] = useState(null); const suppr = useSupprimer();
+  const { db, R, act, uid } = useApp(); const [form, setForm] = useState(null); const suppr = useSupprimer();
   const stat = (id) => {
     const r = Object.values(R.raisins).filter((x) => x.apporteurId === id);
     const m = db.ops.filter((o) => o.type === 'entree_mout').flatMap((o) => (o.entrees || []).map((e) => ({ e, a: ligneApporteurs(e, o).find((x) => x.id === id) })).filter((x) => x.a));
@@ -174,9 +174,10 @@ function ApporteursView() {
   };
   return (
     <div>
-      <div className="mb-3 flex flex-wrap items-center gap-2"><p className="mr-auto text-sm text-ink2">Viticulteurs, coopératives ou négociants : <b>apporteurs</b> de raisins ou de moûts (apports, entrées de moûts, plusieurs par compartiment) et <b>vendeurs de vins</b> (entrées de vin). Des crus par défaut peuvent être proposés à la saisie.</p><Btn kind="primary" onClick={() => setForm({})}>＋ Partenaire</Btn></div>
-      <PcReglageCard />
-      <CaReglageCard />
+      <div className="mb-3 flex flex-wrap items-center gap-2"><p className="mr-auto text-sm text-ink2">Viticulteurs, coopératives ou négociants : <b>apporteurs</b> de raisins ou de moûts (apports, entrées de moûts, plusieurs par compartiment) et <b>vendeurs de vins</b> (entrées de vin). Des crus par défaut peuvent être proposés à la saisie.</p><ImportNombreBtn sorte="partenaires" /><Btn kind="primary" onClick={() => setForm({})}>＋ Partenaire</Btn></div>
+      {/* 0.200.0-alpha.1 : options propres à une activité, réunies dans Structure & affichage ; ici seulement pour qui elles servent */}
+      {structureVisible(db, uid, 'option:clients') ? <PcReglageCard /> : null}
+      {structureVisible(db, uid, 'option:contrats') ? <CaReglageCard /> : null}
       <PartenairesNumBarre />
       <PartenairesCertificatsBarre onOuvrir={(id) => setForm({ id })} />
       <Tbl rows={db.apporteurs} onRow={(a) => setForm({ id: a.id })} empty={<VideAction data="partenaires" titre="Aucun partenaire" texte="Ajoutez vos apporteurs de raisins ou de moûts, vos vendeurs de vins et vos clients." action="＋ Partenaire" onAction={() => setForm({})} />} cols={[

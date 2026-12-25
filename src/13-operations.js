@@ -24,6 +24,7 @@ const OP_BASES_ICONES = { alimentation: '🧫', apport: '🍇', pressurage: '�
 const DEFAULT_OPERATIONS = () => ([
   // Vendange & moûts
   { id: 'apport', base: 'apport', label: 'Pesée de vendange', groupe: 'Vendange & moûts' },
+  { id: 'vente_raisins', base: 'apport', phases: ['mout'], label: 'Vente de raisins', groupe: 'Vendange & moûts', icone: '🍇', aide: 'Raisins vendus à la récolte, sans entrer en cave : parcelle, cépage, poids et acheteur. Repris par la déclaration de récolte et le rendement des parcelles.' }, // 0.200.0-alpha.1
   { id: 'pressurage', base: 'pressurage', couleurs: ['blanc', 'rose'], label: 'Pressurage', groupe: 'Vendange & moûts' },
   { id: 'entree_mout', base: 'entree_mout', label: 'Réception de moûts', groupe: 'Vendange & moûts' },
   { id: 'entree_vin', base: 'reprise', label: 'Réception de vin', groupe: 'Entrées & stock', icone: '⇲', aide: 'Vin reçu en contenant ou en flacons de tout format (sur lattes, sur pointes, dégorgés ou mis en flacons) : achat ou vin d’un partenaire, retour d’un stockage extérieur, ou stock de départ à la mise en service d’Œnotrack (l’origine se choisit dans le formulaire).' },

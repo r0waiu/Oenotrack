@@ -8,9 +8,9 @@ function useEquipTaches() { const { db } = useApp(); return useMemo(() => taches
 
 // fiche modifiable d'un équipement (identité, état, vérification périodique, champs à vous)
 function EquipForm({ id, onClose, onSaved }) {
-  const { db, act } = useApp(); const e0 = id ? equipementsDe(db).find((x) => x.id === id) : null;
+  const { db, act, uid, moi } = useApp(); const e0 = id ? equipementsDe(db).find((x) => x.id === id) : null;
   const [f, set, setF] = useDraft(() => { const v = e0 ? equipVerif(e0) : {}; return e0 ? { label: e0.label, categorie: equipCategorie(e0), marque: e0.marque || '', modele: e0.modele || '', numSerie: e0.numSerie || '', annee: e0.annee || '', fournisseur: e0.fournisseur || '', siteId: e0.siteId || '', emplacement: e0.emplacement || '', etat: e0.etat || 'service', contactVin: e0.contactVin || '', zones: equipZonesNorm(e0.zones), garantieJusquau: e0.garantieJusquau || '', notes: e0.notes || '', verif: { periodeMois: v.periodeMois || '', derniere: v.derniere || '', valideJusquau: (e0.balance && isoOK(e0.balance.valideJusquau) ? e0.balance.valideJusquau : (e0.verif || {}).valideJusquau) || '', organisme: v.organisme || '' }, champs: (e0.champs || []).map((c) => ({ ...c })), compteur: e0.compteur ? { unite: e0.compteur.unite || '', rappelJours: String(e0.compteur.rappelJours ?? '') } : { unite: '', rappelJours: '' } }
-    : { label: '', categorie: 'autre', marque: '', modele: '', numSerie: '', annee: '', fournisseur: '', siteId: '', emplacement: '', etat: 'service', contactVin: '', zones: [], garantieJusquau: '', notes: '', verif: { periodeMois: '', derniere: '', valideJusquau: '', organisme: '' }, champs: [], compteur: { unite: '', rappelJours: '' } }; });
+    : { label: '', categorie: 'autre', marque: '', modele: '', numSerie: '', annee: '', fournisseur: '', siteId: siteHabituel(db, uid, moi), emplacement: '', etat: 'service', contactVin: '', zones: [], garantieJusquau: '', notes: '', verif: { periodeMois: '', derniere: '', valideJusquau: '', organisme: '' }, champs: [], compteur: { unite: '', rappelJours: '' } }; });
   // nouvelle date de vérification ou périodicité : la validité suit (modifiable ensuite)
   const setV = (k, v) => setF((x) => { const w = { ...x.verif, [k]: v }; if ((k === 'derniere' || k === 'periodeMois') && isoOK(w.derniere) && num(w.periodeMois) > 0) w.valideJusquau = maintAjout(w.derniere, { n: Math.round(num(w.periodeMois)), unite: 'mois' }); return { ...x, verif: w }; });
   const setC = (i, p) => setF((x) => ({ ...x, champs: x.champs.map((c, j) => (j === i ? { ...c, ...p } : c)) }));
@@ -157,7 +157,7 @@ function TabEquipements() {
   const T = useEquipTaches(); const fdA = useFdBadge('maintenance'); // 0.147.0-alpha.1
   const items = [{ id: 'parc', label: 'Parc' }, { id: 'afaire', label: 'À faire', badge: T.length || null, badgeTitre: `${T.length} tâche(s) de maintenance ou de vérification à faire` }, { id: 'maintenance', label: 'Maintenance' }, { id: 'verif', label: 'Vérifications' }, { id: 'fournisseurs', label: 'Fournisseurs', badge: fdA.length || null, tone: fdA.some((r) => r.etat === 'expire') ? 'bad' : 'warn', badgeTitre: `${fdA.length} document(s) de fournisseurs expiré(s) ou à renouveler` }, { id: 'listes', label: '⚙ Réglages' }];
   const [sub, setSub] = useSousOnglet(items, 'parc');
-  return (<div data-equipements=""><SubNav value={sub} onChange={setSub} items={items} />
+  return (<div data-equipements=""><SubNav module="equipements" value={sub} onChange={setSub} items={items} />
     {sub === 'afaire' ? <HygAFaire quoi="equipements" /> : sub === 'maintenance' ? <MaintenanceOnglet /> : sub === 'verif' ? <EquipVerifications />    : sub === 'fournisseurs' ? <FournisseursDocsVue domaine="maintenance" /> : sub === 'listes' ? <HygListesView groupes={['equipements', 'maintenance']} /> : <EquipParc />}</div>);
 }
 TABS_REG.equipements = TabEquipements;

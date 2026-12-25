@@ -135,19 +135,19 @@ function IaSaisieChamp({ opIds, onOuvrir, disabled, contId }) {
   );
 }
 
-function NouvelleOpChoix({ groupes, versBouteilles, onChoisir, onChoisirPreset, onFermer, figee }) {
+function NouvelleOpChoix({ groupes, cachees, horsModules, versBouteilles, onChoisir, onChoisirPreset, onFermer, figee }) {
   const { db, uid, setTab } = useApp();
   useRetourCouche(true, onFermer); // 0.152.0-alpha.1
   const [q, setQ] = useState(''); const [choix, setChoixS] = useState(opsChoixLire); const champ = useRef(null);
-  const tous = useMemo(() => groupes.flatMap((g) => g.items), [groupes]);
+  const montrees = useMemo(() => groupes.flatMap((g) => g.items), [groupes]); const tous = useMemo(() => [...montrees, ...(horsModules || []), ...(cachees || [])], [montrees, horsModules, cachees]); // 0.200.0-alpha.1 : la recherche trouve aussi les opérations cachées
   const setChoix = (f) => setChoixS((c) => { const n = f(c); opsChoixEcrire(n); return n; });
   const fav = (t) => setChoix((c) => ({ ...c, favoris: c.favoris.includes(t) ? c.favoris.filter((x) => x !== t) : [...c.favoris, t] }));
   const choisir = (t) => { setChoix((c) => ({ ...c, recentes: [t, ...c.recentes.filter((x) => x !== t)].slice(0, OPS_RECENTES_MAX) })); onChoisir(t); };
   useEffect(() => { if (champ.current) { try { champ.current.focus({ preventScroll: true }); } catch (e) { champ.current.focus(); } } }, []);
   const favoris = uniq(choix.favoris.map(opFusionVers)).filter((t) => tous.includes(t)); const recentes = uniq(choix.recentes.map(opFusionVers)).filter((t) => tous.includes(t)); // 0.131.0-alpha.1 : un favori sur une opération fusionnée mène à l'opération gardée
   // 0.70.0-alpha.1 : filtre par couleur de vin (gardé sur cet appareil) — les opérations communes à tous les vins restent proposées
-  const couleur = choix.couleur || ''; const comptes = useMemo(() => opsCouleursComptes(db, tous), [db, tous]);
-  const phase = choix.phase || ''; const comptesP = useMemo(() => opsPhasesComptes(db, opsPourCouleur(db, tous, couleur)), [db, tous, couleur]); const phaseBout = useMemo(() => tous.some((t) => opPhasesDe(db, t).includes('bout')), [db, tous]); // 0.95.0-alpha.2
+  const couleur = choix.couleur || ''; const comptes = useMemo(() => opsCouleursComptes(db, montrees), [db, montrees]);
+  const phase = choix.phase || ''; const comptesP = useMemo(() => opsPhasesComptes(db, opsPourCouleur(db, montrees, couleur)), [db, montrees, couleur]); const phaseBout = useMemo(() => montrees.some((t) => opPhasesDe(db, t).includes('bout')), [db, montrees]); // 0.95.0-alpha.2
   const groupesC = couleur || phase ? groupes.map((g) => ({ ...g, items: g.items.filter((t) => opPourCouleur(db, t, couleur) && opPourPhase(db, t, phase)) })).filter((g) => g.items.length) : groupes;
   // 0.198.0-alpha.1 (audit E-M2) : noms avant l'aide, mots usuels, « SO2 » = « SO₂ » ; saisies des autres modules avec leur page
   const nq = opRechNorm(q); const trT = (x) => traduire(x);
@@ -180,8 +180,9 @@ function NouvelleOpChoix({ groupes, versBouteilles, onChoisir, onChoisirPreset, 
         </div> : <p className="help mb-2">☆ à côté d’une opération : l’épingler en favori (sur cet appareil).</p>}
         <div className="ops-familles grid gap-3">
           {groupesC.map((g) => (<div key={g.title} className="card p-3" data-groupe={g.title}><div className="lbl">{g.title}</div>{g.title === OP_GROUPE_VENDANGE && moduleActif(db, 'pressoir') && moduleAutorise(db, uid, 'pressoir') ? <div className="mb-2 text-sm" data-vers-pressoir=""><span className="text-ink2">Pesées et pressurages : </span><button type="button" className="linkish" onClick={() => setTab('pressoir')}>onglet Pressoir</button></div>
-            : g.title === OP_GROUPE_VENDANGE ? <div className="mb-2 text-sm" data-vers-pressoir=""><span className="text-ink2">{`Pesées de vendange : onglet Pressoir${moduleActif(db, 'pressoir') ? '' : ' (masqué)'}`}</span>{!moduleActif(db, 'pressoir') && moduleAutorise(db, uid, 'params') ? <> — <button type="button" className="linkish" onClick={() => setTab('params', 'modules')}>l’afficher</button></> : null}</div> : null}<div className="flex flex-wrap gap-2">{g.items.map((t) => btn(t))}</div></div>))}
+            : g.title === OP_GROUPE_VENDANGE ? <div className="mb-2 text-sm" data-vers-pressoir=""><span className="text-ink2">{`Pesées de vendange : onglet Pressoir${moduleActif(db, 'pressoir') ? '' : ' (masqué)'}`}</span>{!moduleActif(db, 'pressoir') && moduleAutorise(db, uid, 'params') ? <> — <button type="button" className="linkish" onClick={() => setTab('params', 'structure', 'module:pressoir')}>l’afficher</button></> : null}</div> : null}<div className="flex flex-wrap gap-2">{g.items.map((t) => btn(t))}</div></div>))}
           {versBouteilles.length ? <div className="card p-3" data-groupe={OP_GROUPE_BOUTEILLES} data-vers-bouteilles=""><div className="lbl">{OP_GROUPE_BOUTEILLES}</div><div className="text-sm text-ink2">Saisis dans leur onglet, avec le suivi des flacons :</div><ul className="mt-1 space-y-0.5 text-sm">{versBouteilles.map(([m, l]) => <li key={m}>{l} : <button type="button" className="linkish" onClick={() => setTab(m)} data-vers-module={m}>{`onglet ${moduleNom(m)}`}</button></li>)}</ul></div> : null}
+          {(horsModules || []).length ? <details className="card p-3" data-ops-hors-modules={horsModules.length}><summary className="lbl cursor-pointer">{`Opérations des modules masqués (${horsModules.length})`}</summary><div className="mt-2 flex flex-wrap gap-2">{horsModules.map((t) => btn(t))}</div></details> : null}
         </div>
       </>)}
     </div>
@@ -223,6 +224,9 @@ function TabOps() {
   const sousItems = [{ id: 'journal', label: 'Journal' }, { id: 'pieds', label: '🧫 Pieds de cuve' }, { id: 'liqueurs', label: 'Liqueurs de chaptalisation' }, ...(voirDeclass ? [{ id: 'declass', label: 'Déclassements', badge: nDeclass || null }] : []), ...(reservesPageVisible(db) ? [{ id: 'reserves', label: 'Réserves', badge: reservesBadge(db, R) }] : []) /* 0.176.0-alpha.1 */, ...(tfActif(db) ? [{ id: 'facon', label: 'Travail à façon 🧪', badge: tfBadge(db, R), badgeTitre: 'retours en retard', tone: 'bad' }] : []) /* 0.193.0-alpha.1 */, ...(voirCatalogue ? [{ id: 'catalogue', label: '⚙ Catalogue des opérations' }] : [])];
   // préparations, mixtions, remuage et dégorgement : saisis dans leur onglet (Tirages, Cave, Dégorgement) quand il est affiché
   const ailleurs = (x) => { const m = opModuleSaisie(db, x); return m !== 'ops' && moduleActif(db, m) && moduleAutorise(db, uid, m); };
+  // 0.200.0-alpha.1 : opération d'un module désactivé (Tirages, Cave, Dégorgement…) — plus mêlée à la vinification : rangée à part au niveau
+  // Complet, seulement trouvée par la recherche au niveau Essentiel (un module interdit par le profil : comme avant)
+  const horsModule = (x) => { const m = opModuleSaisie(db, x); return m !== 'ops' && !moduleActif(db, m); };
   const [sousOnglet, setSousOnglet] = useSousOnglet(sousItems, 'journal');
   const [form, setForm] = useState(null); const Tj = useTableau('journal-ops', JOURNAL_COLS, { dates: true }); /* 0.143.0-alpha.1 : période, colonnes, tri et filtres du journal */ const [colonnesOuvert, setColonnesOuvert] = useState(false); const [typeF, setTypeF] = useState(''); const [oprF, setOprF] = useState(''); const [q, setQ] = useState(''); const [openW, setOpenW] = useState({});
   const [verifF, setVerifF] = useState(false); const [nMax, setNMax] = useState(JOURNAL_PAGE); const [choixOuvert, setChoixOuvert] = useState(() => Date.now() - NOUVELLE_OP_DEMANDE.le < 3000); const btnNouv = useRef(null);
@@ -244,20 +248,22 @@ function TabOps() {
   const entrees = useMemo(() => (vue === 'groupe' ? journalRegrouper(rows, (r) => journalGid(r.op), comptes) : rows.map((r) => ({ kind: 'op', id: r.id, r }))), [rows, vue, comptes]);
   const vus = entrees.slice(0, nMax); const nGroupes = entrees.filter((e) => e.kind === 'groupe').length;
   const deplier = (gid) => setOuverts((o) => ({ ...o, [gid]: !o[gid] }));
-  const groupes = useMemo(() => opGroupes(db, (x) => x.base !== 'apport' && !opViaPressoir(db, { type: x.id }) && !ailleurs(x)), [db, uid]);
+  const groupesT = useMemo(() => opGroupes(db, (x) => (x.base !== 'apport' || x.id === VENTE_RAISINS) && !opViaPressoir(db, { type: x.id }) && !ailleurs(x)), [db, uid]);
+  const { groupes, cachees, horsModules } = useMemo(() => { const c = []; const h = []; const essentiel = structureNiveau(db, uid) === 'essentiel';
+    const G = groupesT.map((g) => ({ ...g, items: g.items.filter((id) => { if (horsModule(id)) { (essentiel ? c : h).push(id); return false; } if (!structureOpVisible(db, uid, id)) { c.push(id); return false; } return true; }) })).filter((g) => g.items.length); return { groupes: G, cachees: c, horsModules: h }; }, [groupesT, db, uid]);
   const oprs = operateursTries(db, true);
   const nCamp = db.ops.filter(inCamp).length; const nPlan = (db.previsions || []).filter((p) => p.statut === 'prevue').length; const toCheck = db.ops.filter((o) => inCamp(o) && (R.warn[o.id] || []).length && !o.verifie).length;
   const pending = db.alertes.filter((a) => a.statut === 'attente').length;
   // 0.53.0-alpha.1 : écoulage / pressurage des marcs avec leur recalage ; 0.58.0-alpha.2 : éléments rattachés aux lots listés et confirmés (44d)
   const del = (op) => opSupprimerDemander({ db, confirm, act }, op, { corps: `${opNom(op)} du ${fmtDate(op.date)} — ${opSummaryEcran(db, R, op)}. Les stocks seront recalculés.`, fn: (d, o) => (op.recalageId ? rougeOpSupprimer(d, op.id, o) : opDelete(d, op.id, o)), msg: 'Opération supprimée.' });
   const acts = (r) => <OpActions r={r} onEdit={() => setForm({ editId: r.op.id })} onDel={() => del(r.op)} />;
-  if (sousOnglet === 'reserves') return <div><SubNav value={sousOnglet} onChange={setSousOnglet} items={sousItems} /><ReservesVue /></div>; // 0.176.0-alpha.1
-  if (sousOnglet === 'facon') return <div><SubNav value={sousOnglet} onChange={setSousOnglet} items={sousItems} /><TravailFaconVue /></div>; // 0.193.0-alpha.1
-  if (sousOnglet === 'liqueurs') return <div><SubNav value={sousOnglet} onChange={setSousOnglet} items={sousItems} /><LiqueursChaptalVue /></div>; // 0.110.0-alpha.1
-  if (sousOnglet === 'pieds') return <div><SubNav value={sousOnglet} onChange={setSousOnglet} items={sousItems} /><PiedsCuveVue /></div>; // 0.69.0-alpha.1
-  if (sousOnglet === 'declass') return <div><SubNav value={sousOnglet} onChange={setSousOnglet} items={sousItems} /><TabDeclass /></div>;
-  if (sousOnglet === 'catalogue') return <div data-ops-catalogue=""><SubNav value={sousOnglet} onChange={setSousOnglet} items={sousItems} /><ParamsLecture /><OperationsView /></div>;
-  const versBouteilles = [['tirage', 'Préparations et tirages (mixtions)'], ['cave', 'Remuage'], ['degorgement', 'Dégorgement']].filter(([m]) => moduleActif(db, m) && moduleAutorise(db, uid, m));
+  if (sousOnglet === 'reserves') return <div><SubNav module="ops" value={sousOnglet} onChange={setSousOnglet} items={sousItems} /><ReservesVue /></div>; // 0.176.0-alpha.1
+  if (sousOnglet === 'facon') return <div><SubNav module="ops" value={sousOnglet} onChange={setSousOnglet} items={sousItems} /><TravailFaconVue /></div>; // 0.193.0-alpha.1
+  if (sousOnglet === 'liqueurs') return <div><SubNav module="ops" value={sousOnglet} onChange={setSousOnglet} items={sousItems} /><LiqueursChaptalVue /></div>; // 0.110.0-alpha.1
+  if (sousOnglet === 'pieds') return <div><SubNav module="ops" value={sousOnglet} onChange={setSousOnglet} items={sousItems} /><PiedsCuveVue /></div>; // 0.69.0-alpha.1
+  if (sousOnglet === 'declass') return <div><SubNav module="ops" value={sousOnglet} onChange={setSousOnglet} items={sousItems} /><TabDeclass /></div>;
+  if (sousOnglet === 'catalogue') return <div data-ops-catalogue=""><SubNav module="ops" value={sousOnglet} onChange={setSousOnglet} items={sousItems} /><ParamsLecture /><OperationsView /></div>;
+  const versBouteilles = [['tirage', 'Préparations et tirages (mixtions)'], ['cave', 'Remuage'], ['degorgement', 'Dégorgement']].filter(([m]) => moduleActif(db, m) && moduleAutorise(db, uid, m) && structureVisible(db, uid, `module:${m}`));
   const lotsOf = (r) => <div className="flex flex-wrap gap-x-2">{r.lots.map((id) => <LotLink key={id} id={id} />)}</div>;
   const contsOf = (r) => <div className="flex flex-wrap gap-x-2">{r.conts.map((id) => <ContLink key={id} id={id} />)}</div>;
   // 0.74.0-alpha.5 : ligne d'une opération (gid = groupe déplié : en retrait, sans pastille « groupe ») et ligne d'un groupe
@@ -309,7 +315,7 @@ function TabOps() {
       : <Empty><span>Aucune opération pour ces critères.</span>{typeF || oprF || q || verifF || tabFiltresActifs(Tj.filtres) ? <> <button type="button" className="linkish" onClick={effacer} data-effacer-filtre="">Effacer les filtres</button></> : null}</Empty>;
   return (
     <div>
-      {sousItems.length > 1 ? <SubNav value={sousOnglet} onChange={setSousOnglet} items={sousItems} /> : null}
+      {sousItems.length > 1 ? <SubNav module="ops" value={sousOnglet} onChange={setSousOnglet} items={sousItems} /> : null}
       <TfRappelNotice onOuvrir={() => setSousOnglet('facon')} />{/* 0.193.0-alpha.1 */}
       <div className="mb-5 grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))' }}>
         <Kpi label={`Opérations ${camp.nom}`} value={fmt(nCamp)} /><Kpi label="À vérifier" value={fmt(toCheck)} tone={toCheck ? 'warn' : undefined} sub="avertissements non bloquants" onClick={toCheck ? () => { Tj.setPeriode(null); setVerifF(true); } : undefined} va={toCheck ? 'Voir les opérations' : undefined} />
@@ -320,7 +326,7 @@ function TabOps() {
           <button ref={btnNouv} type="button" className={cx('btn', !choixOuvert && 'btn-primary')} aria-expanded={choixOuvert} aria-controls="nouvelle-op-choix" onClick={() => (choixOuvert ? fermerChoix() : ouvrirChoix())} data-nouvelle-op="" data-vg="ops-nouvelle">{choixOuvert ? '▴ Masquer le choix' : '＋ Nouvelle opération'}</button>
           {!choixOuvert ? <span className="text-sm text-ink2">Recherche, favoris et dernières opérations utilisées.</span> : null}
         </div>
-        {choixOuvert ? <div id="nouvelle-op-choix" className="mt-3"><NouvelleOpChoix groupes={groupes} versBouteilles={versBouteilles} figee={camp.figee} onChoisir={(t) => setForm({ type: t })} onChoisirPreset={(t, preset) => setForm({ type: t, preset })} onFermer={fermerChoix} /></div> : null}
+        {choixOuvert ? <div id="nouvelle-op-choix" className="mt-3"><NouvelleOpChoix groupes={groupes} cachees={cachees} horsModules={horsModules} versBouteilles={versBouteilles} figee={camp.figee} onChoisir={(t) => setForm({ type: t })} onChoisirPreset={(t, preset) => setForm({ type: t, preset })} onFermer={fermerChoix} /></div> : null}
         <Aide id="ops-nouvelle" className="mt-3" resume="« ✓ Valider » enregistre l’opération faite, « 📋 Planifier » la garde à réaliser.">
           <p className="text-sm">Dans chaque formulaire : « ✓ Valider » enregistre l’opération faite (stocks mis à jour) ou « 📋 Planifier (à réaliser) » la garde en attente, sans toucher aux stocks. Le journal ci-dessous garde toutes les opérations, tirage, cave et dégorgement compris. Astuce : « ⋯ », clic droit ou appui long sur un contenant du plan de cave pour lancer une opération directement dessus.</p>
         </Aide>

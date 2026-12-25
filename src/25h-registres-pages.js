@@ -40,7 +40,7 @@ const REG_GROUPES = [
   { id: 'travail', label: 'Listes de travail', aide: 'Listes et tableaux pour votre organisation.' },
 ];
 const REG_GROUPE_DEFAUT = {
-  exiges: ['comptes_produits', 'entrees_sorties', 'sorties', 'apports', 'pesees', 'carnet', 'enrichissement', 'acidite', 'manipulations', 'coupages', 'cuvees_mousseux', 'conditionnement', 'detention', 'sous_produits', 'intrants', 'arrivages', 'mises', 'transvasements', 'reserve_champagne', 'declassements', 'replis', 'operations', 'bilan', 'bilan_liqueurs', 'stocks'],
+  exiges: ['comptes_produits', 'entrees_sorties', 'sorties', 'apports', 'pesees', 'ventes_raisins', 'carnet', 'enrichissement', 'acidite', 'manipulations', 'coupages', 'cuvees_mousseux', 'conditionnement', 'detention', 'sous_produits', 'intrants', 'arrivages', 'mises', 'transvasements', 'reserve_champagne', 'declassements', 'replis', 'operations', 'bilan', 'bilan_liqueurs', 'stocks'],
   qualite: ['analyses', 'hygiene', 'stock_hygiene', 'produits_hygiene', 'produits_maintenance', 'intrants_fiches', 'degustations', 'fiches', 'lotsfinis', 'lots'],
 };
 const regGroupe = (g) => (g && REG_GROUPES.some((x) => x.id === g.groupe) ? g.groupe : g && REG_GROUPE_DEFAUT.exiges.includes(g.id) ? 'exiges' : g && REG_GROUPE_DEFAUT.qualite.includes(g.id) ? 'qualite' : 'travail');

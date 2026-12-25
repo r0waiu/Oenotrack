@@ -25,6 +25,8 @@ const repondre = async (page, ov, reponses) => {
   ok('… le basique est plus court que l’avancé', nB > 5 && nA > nB + 8, [nB, nA]);
   ok('… 0.58.0-alpha.2 : modes d’abord, préremplissage par l’IA replié en dessous', await page.evaluate(() => { const m = document.querySelector('[data-perso-modes]'); const i = document.querySelector('[data-aide="perso-ia"]'); return !!(m && i && (m.compareDocumentPosition(i) & Node.DOCUMENT_POSITION_FOLLOWING) && !i.open); }));
   await page.locator('[data-perso-mode="basique"]').click(); await page.waitForTimeout(300);
+  const debut = []; for (let k = 0; k < 4 && !(await page.locator('[data-perso-question="nom"]').count()); k++) { debut.push(await page.locator('[data-perso-question]').getAttribute('data-perso-question')); await page.locator('[data-perso-suivant]').click(); await page.waitForTimeout(150); }
+  ok('0.200.0-alpha.1 : l’activité et le niveau d’affichage d’abord', debut.join() === 'statut,niveau', debut);
   await page.locator('[data-perso-suivant]').click(); await page.waitForTimeout(200);
   ok('réponse obligatoire : le nom vide est refusé', /Réponse attendue/.test(await txt(ov())));
   let vdcVu = false;
@@ -83,6 +85,7 @@ const repondre = async (page, ov, reponses) => {
   ok('appliqué sur la base actuelle (lots gardés) : nom, EVV, 2 opérateurs (doublon écarté), campagne 2028-2029, onglet d’ouverture', d.lots.length === lots0 && d.entreprise.nom === 'Maison fictive' && d.settings.drm.cvi === '5100000000' && d.operateurs.filter((o) => /Fictiv|Fictif/.test(o.nom)).length === 2 && d.campagnes.some((c) => c.nom === '2028-2029') && d.settings.ongletDefaut === 'intrants', { ops: d.operateurs.map((o) => o.nom), camps: d.campagnes.map((c) => c.nom) });
   await page.locator('.overlay .btn', { hasText: 'Plus tard' }).click(); await page.waitForTimeout(300);
   await page.locator('[data-config-relancer]').click(); await page.waitForTimeout(300); await page.locator('[data-perso-mode="basique"]').click(); await page.waitForTimeout(300);
+  for (let k = 0; k < 4 && !(await page.locator('[data-perso-question="nom"]').count()); k++) { await page.locator('[data-perso-suivant]').click(); await page.waitForTimeout(150); }
   ok('relancé : réponses précédentes reprises (nom)', (await ov().getByLabel('Nom de votre exploitation').inputValue()) === 'Maison fictive');
   ok('aucune erreur (avancé)', errors.length === 0, errors); await browser.close();
 }

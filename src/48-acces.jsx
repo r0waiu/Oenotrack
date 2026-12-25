@@ -223,6 +223,7 @@ function CompteSheet({ onClose }) {
           <dt>Dernière connexion</dt><dd>{fmtDateHeure(derniereConnexion(db, uid)) || '—'}</dd>
           <dt>Verrouillage</dt><dd>{securiteReglages(db).verrouMin ? `après ${securiteReglages(db).verrouMin} min sans activité` : 'jamais automatique'}</dd></dl>
         <div className="flex flex-wrap gap-2"><Btn onClick={() => setMdp(true)}>🔑 Changer mon mot de passe</Btn>{droit('utilisateurs') ? <Btn onClick={() => { onClose(); setTab('params', 'utilisateurs'); }}>Gérer les utilisateurs et les droits</Btn> : null}</div>
+        <div data-compte-affichage=""><div className="lbl">Mon niveau d’affichage</div><StPourMoi /></div>{/* 0.200.0-alpha.1 : aussi pour les profils sans accès aux Paramètres */}
         <MesClesBloc />
       </div>
       {mdp ? <ChangerMdpSheet onClose={() => setMdp(false)} /> : null}
@@ -323,7 +324,7 @@ function UtilisateursListe() {
 }
 function UtilisateurForm({ id, onClose }) {
   const { db, act, toast } = useApp(); const u = utilisateurDe(db, id);
-  const [f, setF] = useState(() => ({ identifiant: u ? u.identifiant : '', nom: u ? u.nom || '' : '', profilId: u ? u.profilId : 'pf_operateur', operateurId: u ? u.operateurId || '' : '', mdp: u ? '' : mdpProvisoire(), doitChanger: true }));
+  const [f, setF] = useState(() => ({ identifiant: u ? u.identifiant : '', nom: u ? u.nom || '' : '', profilId: u ? u.profilId : 'pf_operateur', operateurId: u ? u.operateurId || '' : '', siteId: u ? u.siteId || '' : '', mdp: u ? '' : mdpProvisoire(), doitChanger: true }));
   const set = (k, v) => setF((x) => ({ ...x, [k]: v })); const [busy, setBusy] = useState(false);
   const p = profilDe(db, f.profilId);
   const save = async () => {
@@ -337,6 +338,7 @@ function UtilisateurForm({ id, onClose }) {
         <Field label="Nom affiché"><TI value={f.nom} onChange={(v) => set('nom', v)} placeholder="ex. Thomas Girard" /></Field></G>
       <G><Field label="Profil de droits" help={p ? p.description : ''}><ListeSelect className="inp" value={f.profilId} onChange={(e) => set('profilId', e.target.value)} aria-label="Profil de droits">{(db.profils || []).map((x) => <option key={x.id} value={x.id}>{x.nom}</option>)}</ListeSelect></Field>
         <Field label="Opérateur correspondant" help="Proposé d’office comme opérateur des opérations qu’il saisit."><ListeSelect className="inp" value={f.operateurId} onChange={(e) => { const v = e.target.value; set('operateurId', v); if (v && !f.nom) set('nom', operateurNom(db, v)); }} aria-label="Opérateur correspondant"><option value="">—</option>{operateursTries(db, false).map((o) => <option key={o.id} value={o.id}>{operateurPlein(o)}</option>)}</ListeSelect></Field></G>
+      <SiteHabituelChamp value={f.siteId} onChange={(v) => set('siteId', v)} />
       {!u ? <Group label="Mot de passe provisoire" help="À transmettre à la personne : elle choisira son propre mot de passe à la première connexion.">
         <div className="flex flex-wrap items-center gap-2"><div style={{ flex: '1 1 200px' }}><input className="inp num" value={f.mdp} onChange={(e) => set('mdp', e.target.value)} aria-label="Mot de passe provisoire" spellCheck={false} /></div><Btn size="sm" onClick={() => set('mdp', mdpProvisoire())}>↻ Autre</Btn></div>
         <div className="mt-2"><Check checked={f.doitChanger} onChange={(v) => set('doitChanger', v)} label="À changer à la première connexion" /></div></Group> : null}

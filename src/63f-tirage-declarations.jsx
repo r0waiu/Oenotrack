@@ -41,8 +41,8 @@ function DeclarationRapport({ db, R, d, refEl }) {
     </tbody></table>
     <h3>Volume effectif mis en œuvre</h3>
     <table className="rtbl" data-declaration-volumes=""><tbody>
-      {ligne('Vins', declHL(c.vinHL))}{ligne('Sucres et liqueurs', declHL(c.liqueurHL))}{ligne('Volume total tiré', declHL(c.totalHL))}
-      {ligne('Volume résultant d’exigences techniques particulières (VRTP)', `${declHL(c.vrtpHL)} · ${fmt(c.vrtpPct, 2)} % des volumes mis en œuvre, vins et liqueurs (au plus ${TIRAGE_VRTP_MAX_PCT} %)`)}
+      {ligne('Vins', declHL(c.vinHL))}{ligne('Sucres et liqueurs', c.aCompleter ? DECL_A_COMPLETER : declHL(c.liqueurHL))}{ligne('Volume total tiré', declHL(c.totalHL))}
+      {ligne('Volume résultant d’exigences techniques particulières (VRTP)', c.aCompleter ? DECL_A_COMPLETER : `${declHL(c.vrtpHL)} · ${fmt(c.vrtpPct, 2)} % des volumes mis en œuvre, vins et liqueurs (au plus ${TIRAGE_VRTP_MAX_PCT} %)`)}
       {ligne('Titre alcoométrique avant tirage', hasNum(ch.tav) ? `${fmt(num(ch.tav), 2)} % vol.` : '')}{ligne('Nombre de flacons tirés', `${fmt(c.nbCols)} (${fmt(c.eqBouteilles, 0)} équivalent bouteilles)`)}
     </tbody></table>
     <h3>Lots (ordre de la saisie en ligne)</h3>
@@ -111,7 +111,7 @@ function DeclarationForm({ id, type0, chantierId0, onClose }) {
             <td className="text-sm"><span translate="no">{l.formats.filter((x) => num(x.nb) > 0).map((x) => `${fmt(x.nb)} × ${(tirageFormat(x.format) || { label: x.format }).label}`).join(' · ')}</span></td>
             <td><TI value={l.revendications} onChange={(v) => setLot(l.opId, { revendications: v })} aria-label={`Revendications particulières du lot ${l.code}`} /></td></tr>)}
         </tbody></table></div> : null}
-        {c ? <p className="text-sm" data-finale-totaux=""><span>{`Vins ${declHL(c.vinHL)} · sucres et liqueurs ${declHL(c.liqueurHL)} · total tiré ${declHL(c.totalHL)} · ${fmt(c.nbCols)} flacons`}</span> <b className={c.vrtpPct > TIRAGE_VRTP_MAX_PCT ? 'text-bad' : ''}>{`VRTP ${declHL(c.vrtpHL)} (${fmt(c.vrtpPct, 2)} %)`}</b></p> : null}
+        {c ? <p className="text-sm" data-finale-totaux="">{c.aCompleter ? <span data-finale-a-completer="">{`Vins ${declHL(c.vinHL)} · total tiré ${declHL(c.totalHL)} · ${fmt(c.nbCols)} flacons · liqueur du prestataire et VRTP à compléter`}</span> : <><span>{`Vins ${declHL(c.vinHL)} · sucres et liqueurs ${declHL(c.liqueurHL)} · total tiré ${declHL(c.totalHL)} · ${fmt(c.nbCols)} flacons`}</span> <b className={c.vrtpPct > TIRAGE_VRTP_MAX_PCT ? 'text-bad' : ''}>{`VRTP ${declHL(c.vrtpHL)} (${fmt(c.vrtpPct, 2)} %)`}</b></>}</p> : null}
         {c && c.alertes.length ? <ul className="text-sm text-warn">{c.alertes.map((a) => <li key={a}>{`⚠ ${a}`}</li>)}</ul> : null}
       </>}
       <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(170px,1fr))' }}>
@@ -170,7 +170,7 @@ function OrdreTirageRapport({ db, R, chantierId, refEl }) {
     <p style={{ fontSize: 11 }}><span>Ligne :</span> <span>{TIRAGE_LIGNE.filter(([k]) => (c.ligne || {})[k]).map(([, l]) => l).join(', ') || '—'}</span>{(c.ligne || {}).nbBecs ? <span>{` · ${fmt(c.ligne.nbBecs)} becs`}</span> : null}</p>
     {o.lots.map((l) => <div key={l.opId} className="rpt-item" style={{ marginBottom: 10 }}>
       <h3><span translate="no">{l.code}</span>{l.designation ? <span translate="no">{` — ${l.designation}`}</span> : null}</h3>
-      <RTable head={['Date', 'Mode', 'Point de tirage', 'Formats', 'Vin (cuves)', 'Liqueur et levain']} rows={[[fmtDate(l.date), (TIRAGE_MODES.find((m) => m.id === l.mode) || { label: '—' }).label, hasNum(l.pointGL) ? `${fmt(num(l.pointGL), 1)} g/L` : '—', l.formats.map((f) => `${fmt(f.nb)} × ${(tirageFormat(f.format) || { label: f.format }).label}`).join(' · '), l.sources.map((s) => `${s.code} ${fmtL(s.volL)}`).join(' · ') || '—', l.preps.map((p) => `${p.code} ${fmtL(p.volL)}`).join(' · ') || '—']]} />
+      <RTable head={['Date', 'Mode', 'Point de tirage', 'Formats', 'Vin (cuves)', 'Liqueur et levain']} rows={[[fmtDate(l.date), tirageModeLabel(l.mode), hasNum(l.pointGL) ? `${fmt(num(l.pointGL), 1)} g/L` : '—', l.formats.map((f) => `${fmt(f.nb)} × ${(tirageFormat(f.format) || { label: f.format }).label}`).join(' · '), l.sources.map((s) => `${s.code} ${fmtL(s.volL)}`).join(' · ') || '—', l.prestation || l.preps.map((p) => `${p.code} ${fmtL(p.volL)}`).join(' · ') || '—']]} />
       {l.pompe && l.pompe.consignes ? <p style={{ fontSize: 11 }}>{`Pompe doseuse : liqueur ${fmt(num(l.pompe.consignes.liqueurPct), 2)} %, levain ${fmt(num(l.pompe.consignes.levainPct), 2)} % du volume tiré`}</p> : null}
       <RTable head={['Fournitures et intrants', 'Lot fournisseur', 'Quantité']} rows={[...l.fournitures.map((x) => [x.nom, x.numLot || '—', `${fmt(x.qty)} ${x.unite}`]), ...l.lignes.map((x) => [x.nom, x.numLot || '—', `${fmt(x.qty, 2)} ${x.unite}`])]} empty="Aucune fourniture saisie." />
     </div>)}

@@ -191,6 +191,6 @@ function FicheRelueDialog({ ficheId: f0, selection, onClose }) {
 function TabPrevisions() {
   const { nav } = useApp(); const items = [{ id: 'previsions', label: 'Opérations à réaliser' }, { id: 'fiches', label: 'Fiches imprimées' }, { id: 'modeles', label: 'Modèles de fiches' }];
   const [sub, setSub] = useState(items.some((i) => i.id === nav.sub) ? nav.sub : 'previsions');
-  return <div><SubNav value={sub} onChange={setSub} items={items} />{sub === 'previsions' ? <PrevisionsView /> : sub === 'fiches' ? <FichesLogView /> : <ModelesView />}</div>;
+  return <div><SubNav module="previsions" value={sub} onChange={setSub} items={items} />{sub === 'previsions' ? <PrevisionsView /> : sub === 'fiches' ? <FichesLogView /> : <ModelesView />}</div>;
 }
 TABS_REG.previsions = TabPrevisions;

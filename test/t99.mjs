@@ -84,6 +84,7 @@ const contenu = (b) => (b ? `${b.system}\n${typeof b.messages[0].content === 'st
   const bQ = dernier(/configurer l’application/);
   ok('Configuration : description et questions envoyées (sans le compte) ; réponses préremplies annoncées', !!bQ && /Récoltant fictif/.test(contenu(bQ)) && !/\ncompte \|/.test(contenu(bQ)) && /réponse\(s\) préremplie\(s\)/.test(await txt(page.locator('[data-perso-description]'))));
   await page.locator('[data-perso-mode="basique"]').click(); await page.waitForTimeout(300);
+  for (let k = 0; k < 4 && !(await page.locator('[data-perso-question="nom"]').count()); k++) { await page.locator('[data-perso-suivant]').click(); await page.waitForTimeout(150); } // 0.200.0-alpha.1 : activité et niveau d'abord
   { const v = await page.locator('[data-perso-question="nom"] input').inputValue().catch((e) => String(e).slice(0, 80)); const np = await page.locator('[data-perso-propose="nom"]').count(); const ne = (await db()).entreprise.nom;
   ok('… question relue écran par écran : nom prérempli, marqué « 🤖 proposé par l’IA, à relire » ; base inchangée', v === 'Domaine Fictif des Essais' && np === 1 && ne === nom0, [v, np, ne, nom0]); }
   await page.keyboard.press('Escape'); await page.waitForTimeout(300);

@@ -277,7 +277,7 @@ function TankCards({ conts, onOpen, onMenu, sel, suivi }) {
 }
 
 // 0.48.0-alpha.1 : première utilisation — une phrase, l'action principale, les barèmes, la configuration guidée
-function CuverieVide({ onNouveau, onBaremes, onQuestionnaire }) {
+function CuverieVide({ onNouveau, onPlusieurs, onImporter, onBaremes, onQuestionnaire }) { // 0.200.0-alpha.1 : plusieurs contenants et import dès le départ
   return (
     <div className="vide-accueil card" data-cuverie-vide="">
       <div className="vide-ic" aria-hidden="true">🛢</div>
@@ -285,6 +285,8 @@ function CuverieVide({ onNouveau, onBaremes, onQuestionnaire }) {
       <p className="text-sm text-ink2">Créez vos contenants (cuves, fûts, foudres…) : leur barème de jaugeage peut être importé en même temps. Les lots naîtront ensuite des opérations (pressurage, réception de moûts, réception de vin).</p>
       <div className="mt-3 flex flex-wrap justify-center gap-2">
         <Btn kind="primary" onClick={onNouveau} data-vg="cuverie-nouveau">＋ Créer votre premier contenant</Btn>
+        {onPlusieurs ? <Btn onClick={onPlusieurs} title="Plusieurs contenants identiques (fûts, barriques, cuves d’une même série) : seul le nom change" data-cont-lot-ouvrir="">＋ Plusieurs contenants</Btn> : null}
+        {onImporter ? <ImportNombreBtn sorte="contenants" onOuvrir={onImporter} /> : null}
         {onBaremes ? <Btn onClick={onBaremes} data-vide-baremes="">📏 Importer des barèmes de jaugeage</Btn> : null}
         {onQuestionnaire ? <Btn kind="ghost" onClick={onQuestionnaire} data-vide-questionnaire="">🧭 Configuration guidée</Btn> : null}
       </div>
@@ -294,7 +296,7 @@ function CuverieVide({ onNouveau, onBaremes, onQuestionnaire }) {
 
 function TabCuverie() {
   const { db, R, act, confirm, showCont, showLot, openMenu, setTab, nav, uid, secu, openQuestionnaire, rangerZone, toast, defaultDate, camp } = useApp();
-  const lectParams = useLectureSeule('params');
+  const lectParams = useLectureSeule('params'); const [impDlg, setImpDlg] = useState(false); // 0.200.0-alpha.1 : import en nombre
   // 0.39.0-alpha.1 : les barèmes de jaugeage (épalement) sont ici, avec les contenants (avant : Paramètres) ; droits des paramètres
   const voirBaremes = !secu || niveauModule(db, uid, 'params') !== 'aucun';
   const SOUS_CUVERIE = ['plan', 'cartes', 'lots', 'liste', 'fermentations', ...(voirBaremes ? ['jaugeage'] : [])];
@@ -376,9 +378,9 @@ function TabCuverie() {
         {!lectCuverie ? <button type="button" className="sitebtn" onClick={() => setOrdre({ vue: 'sites', siteId: siteActif })} title="Changer l’ordre des sites, des contenants et des zones" data-ordre-ouvrir=""><b>⇅ Ordre</b><span className="text-xs text-ink2">d’affichage</span></button> : null}
       </div>
       {siteZObj && vueCont && !cuverieVide ? <ZonesFiltre site={siteZObj} sel={zSel} onChange={setZSel} onNouvelle={lectCuverie || edit ? null : () => nouvelleZone(siteZObj.id)} /> : null}
-      <SubNav value={sub} onChange={(v) => { setSub(v); cuverieVueGarder(v); if (v !== 'plan') setEdit(false); }} items={[{ id: 'plan', label: 'Plan de cave' }, { id: 'cartes', label: 'Cartes' }, { id: 'lots', label: 'Lots' }, { id: 'liste', label: 'Contenants (liste)' }, { id: 'fermentations', label: '🌡 Fermentations', badge: fermSurv || undefined, tone: 'warn', badgeTitre: fermSurv ? `${fermSurv} cuve(s) en fermentation à surveiller` : undefined }, ...(voirBaremes ? [{ id: 'jaugeage', label: '📏 Barèmes de jaugeage' }] : [])]} />
+      <SubNav module="cuverie" value={sub} onChange={(v) => { setSub(v); cuverieVueGarder(v); if (v !== 'plan') setEdit(false); }} items={[{ id: 'plan', label: 'Plan de cave' }, { id: 'cartes', label: 'Cartes' }, { id: 'lots', label: 'Lots' }, { id: 'liste', label: 'Contenants (liste)' }, { id: 'fermentations', label: '🌡 Fermentations', badge: fermSurv || undefined, tone: 'warn', badgeTitre: fermSurv ? `${fermSurv} cuve(s) en fermentation à surveiller` : undefined }, ...(voirBaremes ? [{ id: 'jaugeage', label: '📏 Barèmes de jaugeage' }] : [])]} />
       {sub === 'jaugeage' ? <div data-cuverie-baremes=""><ParamsLecture /><BaremesView /></div> : null}
-      {cuverieVide && sub !== 'jaugeage' && sub !== 'fermentations' && (sub !== 'lots' || !Object.keys(R.lots).length) ? <CuverieVide onNouveau={() => setForm('new')} onBaremes={voirBaremes ? () => setSub('jaugeage') : null} onQuestionnaire={openQuestionnaire && !lectParams ? () => openQuestionnaire({ premiere: false }) : null} /> : null}
+      {cuverieVide && sub !== 'jaugeage' && sub !== 'fermentations' && (sub !== 'lots' || !Object.keys(R.lots).length) ? <CuverieVide onNouveau={() => setForm('new')} onPlusieurs={() => setLotForm(true)} onImporter={() => setImpDlg(true)} onBaremes={voirBaremes ? () => setSub('jaugeage') : null} onQuestionnaire={openQuestionnaire && !lectParams ? () => openQuestionnaire({ premiere: false }) : null} /> : null}
       {vueCont && !cuverieVide ? (
         tel && !edit ? (
           // 0.199.0-alpha.1 (audit n° 2, E-M9) : au téléphone, la recherche, le scanner et la sélection d'abord ; le reste dans « Filtres et outils »
@@ -398,6 +400,7 @@ function TabCuverie() {
             {!edit && !lectCuverie && vueCont ? <Btn onClick={() => setInv({ siteId: siteActif })} disabled={camp.figee} title="Volume attendu et volume mesuré de chaque contenant : seuls les écarts deviennent des jaugeages" data-inventaire-ouvrir="">📋 Inventaire</Btn> : null}
             {!edit && vueCont ? <MaterielPreteBtn /> : null}
             <Btn onClick={() => setLotForm(true)} title="Plusieurs contenants identiques (fûts, barriques, cuves d’une même série) : seul le nom change" data-cont-lot-ouvrir="">＋ Plusieurs contenants</Btn>
+            <ImportNombreBtn sorte="contenants" onOuvrir={() => setImpDlg(true)} />
             <Btn kind="primary" onClick={() => setForm('new')} data-vg="cuverie-nouveau">＋ Nouveau contenant</Btn>
             </RepliTel>
           </div>
@@ -416,6 +419,7 @@ function TabCuverie() {
             {!edit && !lectCuverie && vueCont ? <Btn onClick={() => setInv({ siteId: siteActif })} disabled={camp.figee} title="Volume attendu et volume mesuré de chaque contenant : seuls les écarts deviennent des jaugeages" data-inventaire-ouvrir="">📋 Inventaire</Btn> : null}
             {!edit && vueCont ? <MaterielPreteBtn /> : null}
             <Btn onClick={() => setLotForm(true)} title="Plusieurs contenants identiques (fûts, barriques, cuves d’une même série) : seul le nom change" data-cont-lot-ouvrir="">＋ Plusieurs contenants</Btn>
+            <ImportNombreBtn sorte="contenants" onOuvrir={() => setImpDlg(true)} />
             <Btn kind="primary" onClick={() => setForm('new')} data-vg="cuverie-nouveau">＋ Nouveau contenant</Btn>
           </div>
         </div>
@@ -462,6 +466,7 @@ function TabCuverie() {
         ]} />
       </>) : null}
       {form ? <ContForm id={form === 'new' ? null : form} siteId={siteActif} onClose={() => setForm(null)} /> : null}
+      {impDlg ? <ImportNombreSheet sorte="contenants" onClose={() => setImpDlg(false)} /> : null}
       {lotForm ? <ContLotForm siteId={siteActif} onClose={() => setLotForm(false)} /> : null}
       {siteForm ? <SiteForm id={siteForm === 'new' ? null : siteForm} onClose={() => setSiteForm(null)} onSaved={() => act((d) => { d.settings.siteActif = d.sites[d.sites.length - 1].id; return okr(); })} /> : null}
       {zoneForm ? <ZoneForm siteId={zoneForm.siteId} zone={zoneForm.zone} onClose={() => setZoneForm(null)} /> : null}

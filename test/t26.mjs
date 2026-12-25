@@ -20,7 +20,7 @@ await page.locator('[data-nouvelle-pesee]').click(); await page.waitForTimeout(4
 await pick(page, top().locator('input[aria-label="Parcelle"]'), 'Chéti', 'Les Chétillons');
 log('apport → cru :', await top().locator('input[aria-label="Cru (village)"]').inputValue(), '| apporteur :', await top().locator('input[aria-label="Apporteur"]').inputValue());
 await top().locator('[data-netkg]').fill('32');
-await top().locator('.sheet-f .btn-primary').click(); await page.waitForTimeout(400);
+await top().locator('.sheet-f .btn-primary').last().click(); await page.waitForTimeout(400);
 log('ticket après la pesée :', (await top().innerText()).replace(/\s+/g, ' ').slice(0, 60)); await page.keyboard.press('Escape'); await page.waitForTimeout(250);
 log('journal :', (await page.locator('main tbody tr').first().innerText()).replace(/\s+/g, ' ').slice(0, 140));
 // 3. traçabilité par parcelle
