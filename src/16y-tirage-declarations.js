@@ -35,6 +35,7 @@ function declPrealableCalcul(db, c) {
 const declDelaiHeures = (date, dateTirage) => (isoOK(date) && isoOK(dateTirage) ? (new Date(`${dateTirage}T00:00:00Z`) - new Date(`${date}T00:00:00Z`)) / 36e5 : null);
 
 /* ---------- déclaration de fin de tirage ---------- */
+const DECL_A_COMPLETER = 'à compléter';
 const declTirageOps = (db, d) => { const ids = Array.isArray(d.opIds) && d.opIds.length ? d.opIds : (d.chantierId ? chantierTirages(db, d.chantierId).map((o) => o.id) : []); return ids.map((id) => (db.ops || []).find((o) => o.id === id && o.type === 'tirage')).filter(Boolean).sort(byDate); };
 // revendications particulières proposées pour un lot : cru (si tout le lot), monocépage, revendication (bio…), tirage à façon
 function declRevendicationsLot(db, R, lotId, champs) {
@@ -68,10 +69,13 @@ function declFinaleCalcul(db, R, d) {
   const vinL = t('vinL'); const liqL = t('liqueurL'); const tireL = t('tireL'); const vrtpL = t('vrtpL'); const eauL = t('eauL');
   const vent = (cle, lab) => { const m = {}; L.forEach((l) => { const k = l[cle] || '?'; const x = (m[k] = m[k] || { cle: k, label: lab(k), nbCols: 0, eqBouteilles: 0, tireL: 0 }); x.nbCols += l.nbCols; x.eqBouteilles += l.eqBouteilles; x.tireL += l.bilan.tireL; }); return Object.values(m).sort((a, b) => b.tireL - a.tireL); };
   const alertes = []; const vrtpPct = vinL + liqL > 0 ? vrtpL / (vinL + liqL) * 100 : 0; // % des volumes mis en œuvre (vins et liqueurs)
-  if (vrtpPct > TIRAGE_VRTP_MAX_PCT + 1e-9) alertes.push(`VRTP ${fmt(vrtpPct, 2)} % : au-delà de ${TIRAGE_VRTP_MAX_PCT} % des volumes mis en œuvre.`);
+  // 0.200.0-alpha.1 : tirage par un prestataire sans volume de liqueur — ni liqueur ni VRTP calculés, à compléter
+  const aCompleter = L.filter((l) => l.bilan.vrtpInconnu).map((l) => l.code); const inc = aCompleter.length > 0;
+  if (inc) alertes.push(`À compléter : volume de liqueur et de levain du prestataire non saisi (${aCompleter.join(', ')}) ; sucres, liqueurs et VRTP ne sont pas calculés.`);
+  if (!inc && vrtpPct > TIRAGE_VRTP_MAX_PCT + 1e-9) alertes.push(`VRTP ${fmt(vrtpPct, 2)} % : au-delà de ${TIRAGE_VRTP_MAX_PCT} % des volumes mis en œuvre.`);
   if (L.some((l) => l.bilan.compoIncomplete)) alertes.push('Composition d’un levain non saisie : le VRTP est surestimé.');
   if (!L.length) alertes.push('Aucun lot de tirage dans cette déclaration.');
-  return { lots: L, vinHL: vinL / 100, liqueurHL: liqL / 100, totalHL: tireL / 100, vrtpHL: vrtpL / 100, vrtpPct, eauHL: eauL / 100, nbCols: sum(L, (l) => l.nbCols), eqBouteilles: sum(L, (l) => l.eqBouteilles), casse: sum(L, (l) => l.casse), dateFin: L.length ? L[L.length - 1].date : '', dateDebut: L.length ? L[0].date : '',
+  return { lots: L, vinHL: vinL / 100, liqueurHL: inc ? null : liqL / 100, totalHL: tireL / 100, vrtpHL: inc ? null : vrtpL / 100, vrtpPct: inc ? null : vrtpPct, ...(inc ? { aCompleter } : {}), eauHL: eauL / 100, nbCols: sum(L, (l) => l.nbCols), eqBouteilles: sum(L, (l) => l.eqBouteilles), casse: sum(L, (l) => l.casse), dateFin: L.length ? L[L.length - 1].date : '', dateDebut: L.length ? L[0].date : '',
     parRevendication: vent('qualif', (k) => qLabel(k)), parEchelle: vent('echelle', (k) => (eDef(k) || { label: 'Non précisée' }).label), parCouleur: vent('couleur', (k) => couleurLabel(db, k === '?' ? '' : k)), alertes };
 }
 // lignes CSV dans l'ordre de la saisie en ligne (une ligne par lot), puis les totaux
@@ -79,8 +83,8 @@ function declFinaleCsv(db, R, d) {
   const c = d.instantane && d.instantane.calcul ? d.instantane.calcul : declFinaleCalcul(db, R, d);
   const autresF = uniq(c.lots.flatMap((l) => l.autres.map((a) => a.format)));
   const tete = ['Lot', 'Date de tirage', 'Produit', 'Couleur', 'Revendication', 'Échelle des crus', 'Millésime', 'Cuvée', 'Demies', 'Bouteilles', 'Magnums', ...autresF.map((f) => (tirageFormat(f) || { label: f }).label), 'Total cols', 'Équivalent bouteilles', 'Revendications particulières', 'Volume tiré (hL)', 'Vin (hL)', 'Sucres et liqueurs (hL)', 'VRTP (hL)'];
-  const n = (v, k) => fmt(v, k).replace(/\s/g, '');
-  const lignes = c.lots.map((l) => [l.code, l.date, l.produit, couleurLabel(db, l.couleur), l.qualif ? qLabel(l.qualif) : '', l.echelle ? (eDef(l.echelle) || { label: l.echelle }).label : '', l.millesime || 'non millésimé', l.cuvee, l.colonnes.demie, l.colonnes.bouteille, l.colonnes.magnum, ...autresF.map((f) => sum(l.autres.filter((a) => a.format === f), (a) => a.nb)), l.nbCols, n(l.eqBouteilles, 0), l.revendications, n(l.bilan.tireL / 100, 4), n(l.bilan.vinL / 100, 4), n(l.bilan.liqueurL / 100, 4), n(l.bilan.vrtpL / 100, 4)]);
+  const n = (v, k) => (v == null ? DECL_A_COMPLETER : fmt(v, k).replace(/\s/g, ''));
+  const lignes = c.lots.map((l) => [l.code, l.date, l.produit, couleurLabel(db, l.couleur), l.qualif ? qLabel(l.qualif) : '', l.echelle ? (eDef(l.echelle) || { label: l.echelle }).label : '', l.millesime || 'non millésimé', l.cuvee, l.colonnes.demie, l.colonnes.bouteille, l.colonnes.magnum, ...autresF.map((f) => sum(l.autres.filter((a) => a.format === f), (a) => a.nb)), l.nbCols, n(l.eqBouteilles, 0), l.revendications, n(l.bilan.tireL / 100, 4), n(l.bilan.vinL / 100, 4), n(l.bilan.vrtpInconnu ? null : l.bilan.liqueurL / 100, 4), n(l.bilan.vrtpInconnu ? null : l.bilan.vrtpL / 100, 4)]);
   lignes.push(['TOTAL', c.dateFin, '', '', '', '', '', '', sum(c.lots, (l) => l.colonnes.demie), sum(c.lots, (l) => l.colonnes.bouteille), sum(c.lots, (l) => l.colonnes.magnum), ...autresF.map((f) => sum(c.lots, (l) => sum(l.autres.filter((a) => a.format === f), (a) => a.nb))), c.nbCols, n(c.eqBouteilles, 0), '', n(c.totalHL, 4), n(c.vinHL, 4), n(c.liqueurHL, 4), n(c.vrtpHL, 4)]);
   return [tete, ...lignes];
 }
@@ -145,7 +149,7 @@ function ordreTirage(db, R, chantierId) {
     const sources = (o.sources || []).map((s) => { const ps = ((R.lots || {})[s.lotId]) || lotById(db, s.lotId) || {}; return { code: ps.code || '', volL: num(s.volL), mixtion: !!ps.mixtion }; });
     const preps = (o.prepUses || []).map((u) => { const p = (R.preps || {})[u.prepId] || {}; return { code: p.code || '', ptype: p.ptype || '', volL: num(u.volL) }; });
     const fo = tirageFournituresDe(db, o).map((x) => { const a = (db.arrivages || []).find((y) => y.id === x.arrivageId) || {}; const p = ((db.produits || []).find((y) => y.id === x.produitId)) || {}; return { nom: p.nom || '', numLot: a.numLot || '', qty: num(x.qty), unite: p.unite || '' }; });
-    return { opId: o.id, code: lot.code || (o.lotSpec || {}).code || '', designation: lot.designation || '', date: o.date, mode: o.mode || '', pointGL: o.pointGL, formats: tirageFormatsDe(o), sources, preps, fournitures: fo, pompe: o.pompe || null, lignes: (o.lignes || []).filter((l) => !l.fourniture).map((l) => ({ nom: ((db.produits || []).find((p) => p.id === l.produitId) || {}).nom || '', qty: num(l.qty), unite: ((db.produits || []).find((p) => p.id === l.produitId) || {}).unite || '', numLot: ((db.arrivages || []).find((a) => a.id === l.arrivageId) || {}).numLot || '' })) };
+    return { opId: o.id, code: lot.code || (o.lotSpec || {}).code || '', designation: lot.designation || '', date: o.date, mode: tirageModeDe(o), prestation: tiragePrestaTexte(db, o), pointGL: o.pointGL, formats: tirageFormatsDe(o), sources, preps, fournitures: fo, pompe: o.pompe || null, lignes: (o.lignes || []).filter((l) => !l.fourniture).map((l) => ({ nom: ((db.produits || []).find((p) => p.id === l.produitId) || {}).nom || '', qty: num(l.qty), unite: ((db.produits || []).find((p) => p.id === l.produitId) || {}).unite || '', numLot: ((db.arrivages || []).find((a) => a.id === l.arrivageId) || {}).numLot || '' })) };
   });
   return { chantier: ch, lots, bilan: chantierBilan(db, R, chantierId) };
 }

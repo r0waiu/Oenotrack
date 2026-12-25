@@ -102,7 +102,10 @@ function drReceptions(db, R, a) {
   const reg = drReglage(db); const V = drVolumesPesees(db, R); const parc = (id) => (db.parcelles || []).find((p) => p && p.id === id) || null; const out = [];
   (db.ops || []).forEach((o) => {
     if (!o || !isoOK(o.date) || caCampagneDe(o.date) !== a) return;
-    if (o.type === 'apport' && o.sousType !== 'encuvage') {
+    if (estVenteRaisins(o)) { // 0.200.0-alpha.1 : raisins vendus (ligne G), comptés dans les kilos et la superficie, sans volume chez vous
+      const appId = venteAppellation(db, o); const couleur = venteCouleur(db, o, appId);
+      out.push({ opId: o.id, kind: 'vente', date: o.date, pid: '', propre: true, appellationId: appId, couleur, cle: drCle(appId, couleur), parcelleId: o.parcelleId || '', kg: venteRaisinsKg(o), kgNonPresse: 0, volL: 0, moutL: 0, sites: {}, estime: false, acheteurId: o.venteRaisins.acheteurId || '' });
+    } else if (o.type === 'apport' && o.sousType !== 'encuvage') {
       if (peseeRefusee(o)) return; const ps = o.pesee || {}; const p = parc(o.parcelleId); const v = V[o.id] || { volL: 0, kgPresses: 0, sites: {}, couleurs: {}, estime: false };
       const couleur = Object.keys(v.couleurs).sort((x, y) => v.couleurs[y] - v.couleurs[x])[0] || 'blanc'; const appId = ps.appellationId || (p && p.appellationId) || drAppDuCru(db, o.cruId || (p && p.cruId));
       out.push({ opId: o.id, kind: 'pesee', date: o.date, pid: o.apporteurId || '', propre: drEstPropre(db, o.apporteurId, reg), appellationId: appId, couleur, cle: drCle(appId, couleur), parcelleId: o.parcelleId || '',
@@ -139,7 +142,7 @@ function drCalcul(db, R, a) {
     const L = parCle[cle]; const { appellationId, couleur } = drCleDecoupe(cle); const s = sup(L); const reb = edrAppChampagne(db, appellationId) ? 0 : Math.round(sum(L.filter((r) => r.kind === 'pesee'), (r) => (parts[r.opId] || {}).rebecheL || 0)); const vol = Math.max(0, Math.round(sum(L, (r) => r.volL)) - reb); const sites = {};
     L.forEach((r) => Object.keys(r.sites).forEach((k) => { sites[k] = (sites[k] || 0) + r.sites[k]; }));
     return { cle, appellationId, couleur, libelle: drLibelle(db, appellationId, couleur), code: drCode(db, appellationId, couleur), zone: drZonePropose(db, appellationId), ares: s.ares, parcelles: s.parcelles,
-      kg: sum(L, (r) => r.kg), kgNonPresse: sum(L, (r) => r.kgNonPresse), moutL: sum(L, (r) => r.moutL), volL: vol, rebeche: reb, sites, estime: L.some((r) => r.estime), receptions: L.length, rendement: drRendement(db, appellationId, couleur), vinif: V[cle] || { liesL: 0, enrichL: 0, alcoolL: 0, moutApteL: 0 }, calcule: true };
+      kg: sum(L, (r) => r.kg), kgNonPresse: sum(L, (r) => r.kgNonPresse), moutL: sum(L, (r) => r.moutL), volL: vol, rebeche: reb, sites, estime: L.some((r) => r.estime), receptions: L.length, ventes: L.filter((r) => r.kind === 'vente').map((r) => ({ opId: r.opId, acheteurId: r.acheteurId, kg: r.kg })), rendement: drRendement(db, appellationId, couleur), vinif: V[cle] || { liesL: 0, enrichL: 0, alcoolL: 0, moutApteL: 0 }, calcule: true };
   }).sort((x, y) => x.libelle.localeCompare(y.libelle, 'fr'));
 }
 
@@ -169,7 +172,7 @@ function drColonnes(db, R, d) {
   return calc.map((c) => drColonne(db, c, d));
 }
 function drColonne(db, c, d) {
-  const o = ((d && d.valeurs) || {})[c.cle] || {}; const dest = (((d && d.destinations) || {})[c.cle] || []).filter(Boolean); const ov = (k) => (hasNum(o[k]) ? num(o[k]) : null); const corr = {};
+  const o = ((d && d.valeurs) || {})[c.cle] || {}; const destM = (((d && d.destinations) || {})[c.cle] || []).filter(Boolean); const dest = [...destM, ...venteDestinations(db, c.ventes, destM)]; const ov = (k) => (hasNum(o[k]) ? num(o[k]) : null); const corr = {};
   const val = (k, def) => { const x = ov(k); if (x != null) { corr[k] = true; return x; } return Math.max(0, Math.round(def)); };
   const ares = hasNum(o.ares) ? (corr.D = true, num(o.ares)) : c.ares; const motif = o.motif || '';
   const K = val('K', c.volL); const destL = sum(dest, (x) => num(x.volL)); const E = val('E', K + destL);
@@ -189,6 +192,9 @@ function drAlertes(db, c) {
   const A = []; const v = c.v; const dests = (c.destinations || []); const somme = sum(dests, (x) => num(x.volL)) + v.K;
   if (c.motif && v.E > 0) A.push({ k: 'motif', msg: 'Motif d’absence de récolte indiqué alors que la récolte totale n’est pas nulle (ligne F ou E à revoir).' });
   if (!c.motif && !(v.E > 0)) A.push({ k: 'vide', msg: 'Ni récolte totale (E) ni motif d’absence (F).' });
+  // 0.200.0-alpha.1 : raisins vendus d'après vos opérations
+  dests.filter((x) => x.auto).forEach((x) => A.push({ k: 'G', msg: `${fmt(x.kg)} kg de raisins vendus à ${x.nom || '?'} : indiquez le volume de vin obtenu (relevé de l’acheteur) dans la destination, ligne G.` }));
+  dests.filter((x) => !x.auto && x.ligne === 'G' && x.partenaireId).forEach((x) => { const kg = Math.round(sum((c.ventes || []).filter((y) => y.acheteurId === x.partenaireId), (y) => y.kg)); const ecrits = sum(dests.filter((y) => !y.auto && y.ligne === 'G' && y.partenaireId === x.partenaireId), (y) => num(y.kg)); if (kg > 0 && Math.abs(kg - ecrits) > 1 && !A.some((y) => y.k === 'Gkg' && y.pid === x.partenaireId)) A.push({ k: 'Gkg', pid: x.partenaireId, msg: `Ligne G : ${fmt(ecrits)} kg écrits pour ${x.nom}, ${fmt(kg)} kg d’après vos ventes de raisins.` }); });
   if (Math.abs(v.E - somme) > DR_TOLERANCE_L) A.push({ k: 'E', msg: `Récolte totale (E) ${drHLTexte(v.E)} hL : la somme des destinations G à K fait ${drHLTexte(somme)} hL.` });
   if (Math.abs(v.K - v.L - v.M) > DR_TOLERANCE_L) A.push({ k: 'K', msg: `Les lignes L et M (${drHLTexte(v.L + v.M)} hL) doivent égaler la ligne K (${drHLTexte(v.K)} hL), à 1 hL près.` });
   if (drMutage(db, c).hors) A.push({ k: 'mutage', msg: `${drHLTexte(c.vinif.moutApteL)} hL de moût muté(s) : un vin de liqueur (ratafia…) ne relève pas de cette appellation, à déclarer à part.` });

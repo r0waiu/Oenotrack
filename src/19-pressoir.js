@@ -166,6 +166,7 @@ function registreDoublons(db, objet, annee) {
 function registreAvantEnregistrer(db, old, op, opts) {
   opts = opts || {};
   if (op.type !== 'apport' && op.type !== 'pressurage') return okr();
+  if (op.sousType === VENTE_RAISINS) return okr(); // 0.200.0-alpha.1 : une vente de raisins n'entre pas au registre des pesées (aucun numéro)
   if (op.sousType === 'encuvage') return okr(); // 0.53.0-alpha.1 : l'encuvage d'une vendange rouge n'entre pas au carnet de pressoir
   const objet = op.type === 'apport' ? 'pesee' : 'marc';
   if (old && old[objet] && !op[objet]) op[objet] = clone(old[objet]); // formulaire des opérations : les données du registre sont gardées
@@ -287,6 +288,7 @@ function peseeSave(db, f, id, ctx) {
 }
 function peseeValider(db, id, ctx) {
   ctx = ctx || {}; const op = db.ops.find((o) => o.id === id); if (!op || op.type !== 'apport') return fail('Pesée introuvable.');
+  if (estVenteRaisins(op)) return fail('Une vente de raisins ne s’inscrit pas au registre des pesées.'); // 0.200.0-alpha.1
   if (!op.pesee) { op.pesee = { num: numeroSuivant(db, 'pesee', yearOf(op.date)) }; }
   if (op.pesee.valide) return fail('Pesée déjà validée.');
   if (!heureOK(op.pesee.heure)) return fail('Indiquez d’abord l’heure de la pesée (Modifier).');
@@ -465,7 +467,7 @@ function registreAnnuler(db, id, ctx) {
 
 /* ---------- campagne : registre, carnet, relevés, bilan ---------- */
 const parNumero = (a, b, k) => (num((a[k] || {}).num) - num((b[k] || {}).num)) || (a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
-const peseesDe = (db, annee) => (db.ops || []).filter((o) => o.type === 'apport' && yearOf(o.date) === annee).sort((a, b) => parNumero(a, b, 'pesee'));
+const peseesDe = (db, annee) => (db.ops || []).filter((o) => o.type === 'apport' && yearOf(o.date) === annee && !estVenteRaisins(o)).sort((a, b) => parNumero(a, b, 'pesee'));
 const marcsDe = (db, annee) => (db.ops || []).filter((o) => o.type === 'pressurage' && o.sousType !== 'encuvage' && yearOf(o.date) === annee).sort((a, b) => parNumero(a, b, 'marc'));
 const annulesDe = (db, objet, annee) => (db.journalPressoir || []).filter((j) => j.objet === objet && j.action === 'annulation' && num(j.annee) === annee);
 const anneesPressoir = (db) => uniq([...(db.ops || []).filter((o) => o.type === 'apport' || o.type === 'pressurage').map((o) => yearOf(o.date)), yearOf(todayISO())]).filter(Boolean).sort((a, b) => b - a);

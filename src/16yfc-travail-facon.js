@@ -136,7 +136,7 @@ function tfRefPossible(sens, leg, kind, x) {
   if (!x) return false; const j = tfJambe(sens, leg);
   if (kind === 'hab') return j === 'sortie' && x.type === 'carton';
   if (j === 'sortie') return (x.type === 'sortie' && !TF_SORTIES_EXCLUES.includes(x.sousType || '')) || (x.type === 'casse' && !!x.sortie && x.sortie.nature === 'vente');
-  return (x.type === 'reprise' && !estRemise(x) && !x.lie) || x.type === 'entree_mout' || (x.type === 'apport' && !peseeRefusee(x));
+  return (x.type === 'reprise' && !estRemise(x) && !x.lie) || x.type === 'entree_mout' || (x.type === 'apport' && !peseeRefusee(x) && !estVenteRaisins(x));
 }
 const tfRefSrc = (db, kind, id) => (kind === 'hab' ? (db.habillages || []) : (db.ops || [])).find((x) => x && x.id === id) || null;
 const tfRefs = (db, d, leg) => (Array.isArray(d && d[leg]) ? d[leg] : []).filter((r) => r && r.id).map((r) => ({ kind: r.kind === 'hab' ? 'hab' : 'op', id: r.id, src: tfRefSrc(db, r.kind, r.id) }));

@@ -124,7 +124,7 @@ function hygUsagesMateriel(db, R) {
   return U;
 }
 // jours de vendange : jours où l'on a pesé ou pressé
-const hygJoursVendange = (db) => uniq((db.ops || []).filter((o) => o.type === 'apport' || o.type === 'pressurage').map((o) => o.date).filter(isoOK)).sort();
+const hygJoursVendange = (db) => uniq((db.ops || []).filter((o) => (o.type === 'apport' && !estVenteRaisins(o)) || o.type === 'pressurage').map((o) => o.date).filter(isoOK)).sort();
 // entrées du journal d'hygiène par cible (triées par date)
 function hygIndex(db) { const I = {}; hygAPlat(db.hygiene).forEach((h) => { if (!h || !isoOK(h.date)) return; (I[`${h.cibleType}:${h.cibleId}`] = I[`${h.cibleType}:${h.cibleId}`] || []).push(h); }); Object.values(I).forEach((L) => L.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))); return I; }
 const hygFait = (I, cle, actionId, d1, d2) => (I[cle] || []).find((h) => hygSatisfait(actionId, h.actionId) && (!d1 || h.date >= d1) && (!d2 || h.date <= d2)) || null;

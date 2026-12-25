@@ -407,6 +407,7 @@ function PeseesView({ annee }) {
             {droits.annuler && !isLocked(db, o.date) && reste(o) >= num(o.kg) - 0.5 ? <Btn size="sm" kind="danger" onClick={() => setAnnul(o)}>Annuler</Btn> : null}</div> }]} /> : null}
         <p className="help mt-2">Chaque pesée reçoit un n° continu dans l’année ; une pesée annulée garde son n° (journal). « Presser » charge un marc avec le reste de la pesée ; les pesées sont aussi proposées dans chaque pressurage (onglet Pressurages).</p>
       </Sec>
+      <VentesRaisinsSec annee={annee} />{/* 0.200.0-alpha.1 */}
       {form ? <PeseeForm id={form.id} onClose={() => setForm(null)} onTicket={(id) => setTicket(id)} /> : null}
       {ticket ? <BonPesee id={ticket} onClose={() => setTicket(null)} /> : null}
       {lot ? <TicketsSheet ids={lot} onClose={() => setLot(null)} /> : null}

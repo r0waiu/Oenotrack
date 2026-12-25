@@ -368,6 +368,7 @@ const ecrLimite = (date, n) => { let d = date; let k = n; while (k > 0) { d = ad
 const ecrJour = (iso) => { const s = String(iso || ''); if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s; const t = new Date(s); return Number.isNaN(t.getTime()) ? '' : `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`; };
 // nature d'une écriture pour les délais ('' : relevé, changement de stade, jaugeage, préparation… sans délai)
 function ecrNature(kind, x) {
+  if (kind === 'op' && estVenteRaisins(x)) return ''; // 0.200.0-alpha.1 : raisins vendus, jamais entrés en cave
   if (kind === 'arrivage') return 'entrees'; if (kind === 'exp') return 'sorties'; if (kind === 'hab') return x.type === 'carton' ? 'sorties' : '';
   if (x.sousType === 'enrichissement' || x.enrichissement) return 'enrichissement'; if (['reprise', 'entree_mout', 'apport'].includes(x.type)) return 'entrees'; if (['sortie', 'casse'].includes(x.type)) return 'sorties';
   return ['suivi', 'etape', 'jaugeage', 'preparation', 'alimentation', 'declassement'].includes(x.type) ? '' : 'manipulations';

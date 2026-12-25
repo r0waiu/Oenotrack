@@ -248,7 +248,7 @@ function TabOps() {
   const entrees = useMemo(() => (vue === 'groupe' ? journalRegrouper(rows, (r) => journalGid(r.op), comptes) : rows.map((r) => ({ kind: 'op', id: r.id, r }))), [rows, vue, comptes]);
   const vus = entrees.slice(0, nMax); const nGroupes = entrees.filter((e) => e.kind === 'groupe').length;
   const deplier = (gid) => setOuverts((o) => ({ ...o, [gid]: !o[gid] }));
-  const groupesT = useMemo(() => opGroupes(db, (x) => x.base !== 'apport' && !opViaPressoir(db, { type: x.id }) && !ailleurs(x)), [db, uid]);
+  const groupesT = useMemo(() => opGroupes(db, (x) => (x.base !== 'apport' || x.id === VENTE_RAISINS) && !opViaPressoir(db, { type: x.id }) && !ailleurs(x)), [db, uid]);
   const { groupes, cachees, horsModules } = useMemo(() => { const c = []; const h = []; const essentiel = structureNiveau(db, uid) === 'essentiel';
     const G = groupesT.map((g) => ({ ...g, items: g.items.filter((id) => { if (horsModule(id)) { (essentiel ? c : h).push(id); return false; } if (!structureOpVisible(db, uid, id)) { c.push(id); return false; } return true; }) })).filter((g) => g.items.length); return { groupes: G, cachees: c, horsModules: h }; }, [groupesT, db, uid]);
   const oprs = operateursTries(db, true);

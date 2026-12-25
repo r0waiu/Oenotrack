@@ -125,7 +125,7 @@ function ParcellesView() {
   const viser = (p, defiler) => { const c = parcelleCarteCible(db, p.id); if (!c) { if (defiler) toast('Parcelle non reliée au cadastre : ouvrez-la et saisissez sa référence cadastrale, ou choisissez-la sur la carte.', 'bad'); return; } setCible({ ...c, n: Date.now() });
     if (defiler) setTimeout(() => { const el = document.getElementById('carte-cadastre'); if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 30); };
   const rows = P.filter((p) => (!cru || p.cruId === cru) && (!q || norm(`${p.nom} ${p.lieuDit || ''} ${p.cadastre || ''} ${cruName(db, p.cruId)}`).includes(norm(q)))).sort((a, b) => cruName(db, a.cruId).localeCompare(cruName(db, b.cruId), 'fr') || a.nom.localeCompare(b.nom, 'fr'));
-  const kg = (id) => sum(Object.values(R.raisins).filter((r) => r.parcelleId === id), (r) => r.kg);
+  const kg = (id) => sum(Object.values(R.raisins).filter((r) => r.parcelleId === id), (r) => r.kg) + ventesKgParcelle(db, id); /* 0.200.0-alpha.1 : raisins vendus compris */
   const surf = sum(P, (p) => num(p.surface));
   return (
     <div>
