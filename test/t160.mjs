@@ -102,7 +102,7 @@ const PREP = () => {
   const b = page.locator('main button', { hasText: 'Breakage on lees' }).first();
   ok('anglais : bouton « Breakage on lees »', (await b.count()) === 1, await page.locator('main button').allInnerTexts());
   if (await b.count()) {
-    await b.click(); await page.waitForTimeout(600); const f = page.locator('.overlay').last();
+    { const o = page.locator('[data-saisir-tel] > summary').first(); if (await o.count()) { await o.click(); await page.waitForTimeout(300); } } await b.click(); await page.waitForTimeout(600); const f = page.locator('.overlay').last();
     await choisir(page, f, 'sourceLotId', 'T160');
     await f.locator('[data-champ="nb"] input').fill('5000');
     const v = f.locator('button:has-text("✓")').first(); if (await v.count()) await v.click(); else { await f.locator('[data-sheet-plus]').click(); }
