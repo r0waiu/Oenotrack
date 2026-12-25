@@ -1,5 +1,5 @@
 // 0.201.0-alpha.1 (lot C) : champs des formulaires rangés dans « Plus de champs » au niveau « Essentiel » — niveau Complet inchangé (un seul
-// bloc pour les champs repliés), Essentiel (transfert : cinq champs rangés, bloc fermé, « Afficher tous les champs à leur place »), bloc
+// bloc pour les champs repliés), Essentiel (transfert : cinq champs rangés, bloc fermé, « Remettre ces champs à leur place »), bloc
 // ouvert d'office pour un champ rempli, refus d'un champ rangé (bloc ouvert, focus), éditeur (« replié en Essentiel », rien d'enregistré sans
 // réglage, formulaire figé puis « Rétablir l'origine »), formulaire propre (mise en flacons), Paramètres › Structure & affichage, anglais au
 // téléphone. Données fictives.
@@ -48,7 +48,7 @@ const niveau = async (page, n) => { await page.click('#tab-params'); await page.
   ok('2. bloc ouvert : les champs rangés sont là, avec le rappel du niveau', (await f.locator('[data-champ="lignes"]').isVisible()) && (await f.locator('[data-champ="equipementIds"]').isVisible()) && (await f.locator('[data-op-heure-ouvrir]').isVisible()) && /Essentiel/.test(await txt(bloc(f).locator('[data-champs-plus-aide]'))));
   await page.screenshot({ path: SC + '/shots/t294-transfert-bloc.png' });
   await bloc(f).locator('[data-champs-plus-tout]').click(); await page.waitForTimeout(300);
-  ok('2. « Afficher tous les champs à leur place » : plus de bloc, champs à leur place, « Ranger les champs peu utilisés »', (await f.locator('details[data-champs-plus]').count()) === 0 && (await f.locator('[data-champ="lignes"]').isVisible()) && (await f.locator('[data-champ="equipementIds"]').isVisible()) && /Ranger les champs peu utilisés/.test(await txt(f.locator('[data-champs-plus-aplat]'))));
+  ok('2. « Remettre ces champs à leur place » : plus de bloc, champs à leur place, « Ranger les champs peu utilisés »', (await f.locator('details[data-champs-plus]').count()) === 0 && (await f.locator('[data-champ="lignes"]').isVisible()) && (await f.locator('[data-champ="equipementIds"]').isVisible()) && /Ranger les champs peu utilisés/.test(await txt(f.locator('[data-champs-plus-aplat]'))));
   await f.locator('[data-champs-plus-aplat] button').click(); await page.waitForTimeout(300); e = await etat(f);
   ok('2. « Ranger… » : le bloc revient', !!e && e.n === 4, e);
   // ---------- 3. champ rangé rempli : heure saisie, opération enregistrée, bloc ouvert d'office à la correction
@@ -118,7 +118,7 @@ const niveau = async (page, n) => { await page.click('#tab-params'); await page.
   await ouvrirOp(page, 'soutirage'); const f = page.locator('.overlay').last(); const e = await etat(f);
   ok('8. anglais au téléphone, soutirage : « More fields (n) », fermé', !!e && e.n >= 4 && !e.ouvert && /More fields \(\d\)/.test(e.titre), e);
   await bloc(f).locator('> summary').click(); await page.waitForTimeout(300); const t8 = await txt(bloc(f));
-  ok('8. … bloc ouvert : rappel et lien traduits, page pas plus large que l’écran', /“Essential” level/.test(t8) && /Show all fields in their place/.test(t8) && (await page.evaluate(() => document.documentElement.scrollWidth)) <= 392, t8.slice(0, 400));
+  ok('8. … bloc ouvert : rappel et lien traduits, page pas plus large que l’écran', /“Essential” level/.test(t8) && /Put these fields back in their place/.test(t8) && (await page.evaluate(() => document.documentElement.scrollWidth)) <= 392, t8.slice(0, 400));
   await page.screenshot({ path: SC + '/shots/t294-tel.png' });
   await browser.close(); if (errors.length) { ko++; console.log('✗ erreurs de page', errors.slice(0, 5)); }
 }

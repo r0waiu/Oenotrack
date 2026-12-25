@@ -38,7 +38,7 @@ function ChampsPlusBloc() {
   return (<details className="cf-replie cf-plus" hidden={!n} open={ouvert} onToggle={(ev) => setOuvert(ev.currentTarget.open)} data-champs-plus={n} data-champs-plus-remplis={nR} data-champs-replies={nPerso || undefined} data-champs-essentiel={essentiel ? 'oui' : undefined}>
     <summary>{`Plus de champs (${n})`}{nR ? <span className="cp-replies-n">{` — dont ${nR} rempli(s)`}</span> : null}</summary>
     <div className="cf-plus-corps mt-2" ref={p.setCible} />
-    <div className="cf-plus-pied help">{essentiel ? <span data-champs-plus-aide="">Niveau « Essentiel » : les champs peu utilisés sont rangés ici. </span> : null}<button type="button" className="linkish" onClick={() => p.setAPlat(true)} data-champs-plus-tout="" title="Pour cette saisie seulement">Afficher tous les champs à leur place</button></div>
+    <div className="cf-plus-pied help">{essentiel ? <span data-champs-plus-aide="">Niveau « Essentiel » : les champs peu utilisés sont rangés ici. </span> : null}<button type="button" className="linkish" onClick={() => p.setAPlat(true)} data-champs-plus-tout="" title="Pour cette saisie seulement">Remettre ces champs à leur place</button></div>
   </details>);
 }
 // champ hors réglage (heure d'une opération du journal) rangé avec les autres au niveau « Essentiel »
@@ -65,7 +65,7 @@ function CF({ k, label, help, children, group, bare, className, replieTel, compt
   // bloc dont le libellé est intérieur (équipements, intrants…) : la mention « obligatoire » et l'aide réglée s'affichent dessous
   const inner = bare ? <div className="min-w-0 cf-bare" data-champ={k}>{(e.obligatoire && k !== 'operateurs') || (e.aide && k !== 'operateurs') ? <div className="min-w-0">{children}<div className="help">{e.obligatoire && k !== 'operateurs' ? <span className="cf-req">* obligatoire</span> : null}{e.obligatoire && e.aide ? ' · ' : ''}{e.aide || ''}</div></div> : children}</div>
     : group ? <Group label={lab} help={h} className={className} champ={k}>{children}</Group> : <Field label={lab} help={h} className={className} champ={k}>{children}</Field>;
-  // 0.201.0-alpha.1 : champ replié → dans le bloc « Plus de champs » du formulaire (à sa place si « Afficher tous les champs à leur place »)
+  // 0.201.0-alpha.1 : champ replié → dans le bloc « Plus de champs » du formulaire (à sa place si « Remettre ces champs à leur place »)
   if (plus && !plus.aPlat) return champPlusPortail(plus, <div ref={boite} hidden={creux || undefined} className={cx('cf-plus-champ', (bare || group) && 'plein')} data-cf-replie={k} data-cf-allege={e.allege ? '' : undefined} data-cf-compte={compte != null ? compte : undefined} style={{ order: champsStd(c.type).findIndex((x) => x.k === k) }}>{inner}</div>);
   if (replie && !plus) return <details className={cx('cf-replie', className)} data-champ={k} open={compte > 0 ? true : undefined} data-cf-compte={compte != null ? compte : undefined}><summary>{compte != null ? `${e.libelle || label} (${compte})` : (e.libelle || label)}{e.obligatoire ? ' *' : ''}</summary><div className="mt-2">{inner}</div></details>;
   if (tel && replieTel != null && !e.obligatoire) return <CfTelReplie k={k} label={e.libelle || label} n={replieTel}>{inner}</CfTelReplie>;
