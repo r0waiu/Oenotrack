@@ -106,7 +106,7 @@ function BalanceBandeau({ f, setF }) {
   return (
     <div className="card flex flex-wrap items-center gap-2 p-2 text-sm" data-balance-bandeau={etat} data-balance-poids={vue.poids === null || vue.poids === undefined ? '' : String(vue.poids)} data-balance-stable={etat === 'poids' ? (vue.stable ? 'oui' : 'non') : ''}>
       <span className="font-semibold">⚖ Balance :</span>
-      {etat === 'poids' ? <><b className="disp text-2xl num" aria-live="off" data-balance-direct="">{balancePoidsTxt(vue.poids)}</b><Chip tone={ton}>{balanceVueTexte(vue)}</Chip>{vue.brutOuNet === 'net' ? <Chip>net</Chip> : vue.brutOuNet === 'brut' ? <Chip>brut</Chip> : null}</>
+      {etat === 'poids' ? <><b className="disp num" style={{ fontSize: '1.6rem', lineHeight: 1.1 }} aria-live="off" data-balance-direct="">{balancePoidsTxt(vue.poids)}</b><Chip tone={ton}>{balanceVueTexte(vue)}</Chip>{vue.brutOuNet === 'net' ? <Chip>net</Chip> : vue.brutOuNet === 'brut' ? <Chip>brut</Chip> : null}</>
         : etat === 'absent' ? <span className="text-ink2">ce navigateur ne sait pas lire un port série ; saisissez le poids à la main.</span>
         : etat === 'sans-port' ? <><Chip tone="warn">balance non trouvée</Chip><span className="text-ink2">Branchez-la, ou choisissez de nouveau son port.</span><Btn size="sm" onClick={choisirPort} data-balance-port-rechoisir="">Choisir le port…</Btn></>
         : etat === 'erreur' ? <><Chip tone="warn">liaison coupée</Chip><span className="text-ink2">{info.msg || ''}</span><Btn size="sm" onClick={() => B.reessayer()} data-balance-reessayer="">Réessayer</Btn></>
@@ -176,14 +176,14 @@ function BalanceReglagesSec() {
         <span className="help">Câble série, adaptateur USB ou liaison Bluetooth série : le navigateur demande votre accord une fois, puis s’en souvient.</span>{E('port')}
       </div>
       <div className="mt-3 grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(170px,1fr))' }}>
-        <Field label="Vitesse (bauds)" champ="vitesse"><SI value={s.vitesse} onChange={(v) => set('vitesse', v)} options={opt(BALANCE_VITESSES)} aria-label="Vitesse" data-balance-vitesse="" />{E('vitesse')}</Field>
-        <Field label="Bits de données" champ="bits"><SI value={s.bits} onChange={(v) => set('bits', v)} options={opt([7, 8])} aria-label="Bits de données" /></Field>
-        <Field label="Parité" champ="parite"><SI value={s.parite} onChange={(v) => set('parite', v)} options={opt(BALANCE_PARITES)} aria-label="Parité" /></Field>
-        <Field label="Bits d’arrêt" champ="arret"><SI value={s.arret} onChange={(v) => set('arret', v)} options={opt([1, 2])} aria-label="Bits d’arrêt" /></Field>
-        <Field label="Fin de ligne" champ="fin"><SI value={s.fin} onChange={(v) => set('fin', v)} options={opt(BALANCE_FINS)} aria-label="Fin de ligne" data-balance-fin="" /></Field>
+        <Field label="Vitesse (bauds)" champ="vitesse"><SI plain value={s.vitesse} onChange={(v) => set('vitesse', v)} options={opt(BALANCE_VITESSES)} aria-label="Vitesse" data-balance-vitesse="" />{E('vitesse')}</Field>
+        <Field label="Bits de données" champ="bits"><SI plain value={s.bits} onChange={(v) => set('bits', v)} options={opt([7, 8])} aria-label="Bits de données" /></Field>
+        <Field label="Parité" champ="parite"><SI plain value={s.parite} onChange={(v) => set('parite', v)} options={opt(BALANCE_PARITES)} aria-label="Parité" /></Field>
+        <Field label="Bits d’arrêt" champ="arret"><SI plain value={s.arret} onChange={(v) => set('arret', v)} options={opt([1, 2])} aria-label="Bits d’arrêt" /></Field>
+        <Field label="Fin de ligne" champ="fin"><SI plain value={s.fin} onChange={(v) => set('fin', v)} options={opt(BALANCE_FINS)} aria-label="Fin de ligne" data-balance-fin="" /></Field>
       </div>
       <div className="mt-3 grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(240px,1fr))' }}>
-        <Field label="Format de la trame" champ="format" help={F[2]}><SI value={s.format} onChange={(v) => set('format', v)} options={opt(BALANCE_FORMATS)} aria-label="Format de la trame" data-balance-format="" /></Field>
+        <Field label="Format de la trame" champ="format" help={F[2]}><SI plain value={s.format} onChange={(v) => set('format', v)} options={opt(BALANCE_FORMATS)} aria-label="Format de la trame" data-balance-format="" /></Field>
         {s.format === 'position' ? <><Field label="Premier caractère du nombre" champ="debut"><NI entier value={s.debut} onChange={(v) => set('debut', v)} aria-label="Premier caractère du nombre" data-balance-debut="" />{E('debut')}</Field>
           <Field label="Nombre de caractères" champ="longueur"><NI entier value={s.longueur} onChange={(v) => set('longueur', v)} aria-label="Nombre de caractères" data-balance-longueur="" />{E('longueur')}</Field></> : null}
         {s.format === 'expression' ? <Field label="Expression" champ="expression" help="ex. ([0-9.]+) kg"><TI value={s.expression} onChange={(v) => set('expression', v)} aria-label="Expression" spellCheck={false} translate="no" data-balance-expression="" />{E('expression')}</Field> : null}
@@ -191,7 +191,7 @@ function BalanceReglagesSec() {
       <p className="help mt-1" data-balance-a-verifier="">{BALANCE_A_VERIFIER}</p>
       <details className="cf-replie mt-3" data-balance-avances="" open={!!(err && ['unite', 'coef', 'arrondi', 'commande', 'demandeS', 'muetS', 'stableN', 'porteeMin', 'porteeMax'].includes(err.champ)) || undefined}><summary>Unité, portée, stabilité, balance qui ne parle que sur demande</summary>
         <div className="mt-2 grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(200px,1fr))' }}>
-          <Field label="Unité, si la trame ne la dit pas" champ="unite"><SI value={s.unite} onChange={(v) => set('unite', v)} options={BALANCE_UNITES.map((u) => ({ value: u[0], label: u[0] }))} aria-label="Unité de la trame" /></Field>
+          <Field label="Unité, si la trame ne la dit pas" champ="unite"><SI plain value={s.unite} onChange={(v) => set('unite', v)} options={BALANCE_UNITES.map((u) => ({ value: u[0], label: u[0] }))} aria-label="Unité de la trame" /></Field>
           <Field label="Coefficient" champ="coef" help="1 = le poids tel que lu."><TI value={s.coef} onChange={(v) => set('coef', v)} inputMode="decimal" aria-label="Coefficient" />{E('coef')}</Field>
           <Field label="Arrondi (pas, en kg)" champ="arrondi" help="Vide : sans arrondi."><TI value={s.arrondi} onChange={(v) => set('arrondi', v)} inputMode="decimal" aria-label="Arrondi" />{E('arrondi')}</Field>
           <Field label="Portée : poids le plus petit (kg)" champ="porteeMin"><TI value={s.porteeMin} onChange={(v) => set('porteeMin', v)} inputMode="decimal" aria-label="Portée, poids le plus petit" />{E('porteeMin')}</Field>
@@ -207,7 +207,7 @@ function BalanceReglagesSec() {
           {serie ? (essai ? <Btn onClick={arreter} data-balance-arreter="">⏹ Arrêter</Btn> : <Btn kind="primary" onClick={essayer} data-balance-essayer="">▶ Essayer</Btn>) : null}
           {essai && essai.phase === 'ouverture' ? <span className="text-ink2">ouverture du port…</span> : null}
           {essai && essai.phase === 'erreur' ? <span data-balance-essai-msg=""><Chip tone="warn">liaison coupée</Chip>{' '}<span>{essai.msg || ''}</span></span> : null}
-          {vue ? (vue.etat === 'poids' ? <><span>Poids compris :</span><b className="disp text-2xl num">{balancePoidsTxt(vue.poids)}</b><Chip tone={vue.stable ? 'ok' : 'warn'}>{balanceVueTexte(vue)}</Chip>{vue.brutOuNet ? <Chip>{vue.brutOuNet === 'net' ? 'net' : vue.brutOuNet === 'brut' ? 'brut' : 'tare'}</Chip> : null}</> : <Chip tone="warn">{BALANCE_ETATS[vue.etat] || ''}</Chip>) : null}
+          {vue ? (vue.etat === 'poids' ? <><span>Poids compris :</span><b className="disp num" style={{ fontSize: '1.6rem', lineHeight: 1.1 }}>{balancePoidsTxt(vue.poids)}</b><Chip tone={vue.stable ? 'ok' : 'warn'}>{balanceVueTexte(vue)}</Chip>{vue.brutOuNet ? <Chip>{vue.brutOuNet === 'net' ? 'net' : vue.brutOuNet === 'brut' ? 'brut' : 'tare'}</Chip> : null}</> : <Chip tone="warn">{BALANCE_ETATS[vue.etat] || ''}</Chip>) : null}
           {essai && essai.phase === 'lecture' && essai.erreur ? <span className="text-xs text-warn">{essai.erreur}</span> : null}
         </div>
         {vue && vue.ambigu ? <p className="help mt-1" data-balance-ambigu="">La ligne contient plusieurs nombres : choisissez le format « Nombre à une position fixe » ou « Nombre trouvé par une expression ».</p> : null}

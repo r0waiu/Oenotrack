@@ -47,7 +47,7 @@ function balanceReglageNorm(x) {
 }
 // réglage saisi dans l'écran d'essai (textes du formulaire) → fail(msg, { champ }) ou okr({ reglage })
 function balanceReglageSet(avant, s) {
-  s = s || {}; const n = (k) => (s[k] === undefined ? (avant || BALANCE_DEFAUT)[k] : s[k]); const refus = (msg, champ) => fail(msg, { champ });
+  s = s || {}; const n = (k) => (s[k] !== undefined ? s[k] : avant && avant[k] !== undefined ? avant[k] : BALANCE_DEFAUT[k]); const refus = (msg, champ) => fail(msg, { champ });
   if (!BALANCE_VITESSES.includes(num(n('vitesse')))) return refus('Vitesse inconnue : de 1 200 à 115 200 bauds.', 'vitesse');
   if (![7, 8].includes(num(n('bits')))) return refus('Bits de données : 7 ou 8.', 'bits');
   if (!balanceDans(BALANCE_PARITES, n('parite'))) return refus('Parité inconnue.', 'parite');
