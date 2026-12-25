@@ -150,7 +150,10 @@ function structureForce(db, cle, S) {
    libre (rien de réglé), activite (propre à une autre activité), niveau (gardé pour Complet), donnees (contient des données), utile */
 function structureEtat(db, uid, cle0, o) {
   const cle = STRUCTURE_LIES[cle0] || cle0; if (STRUCTURE_FIXES.includes(cle)) return { visible: true, raison: 'fixe' };
-  const S = structureReglage(db); const f = structureForce(db, cle, S); if (f) return { visible: f === 'affiche', raison: 'force', force: f };
+  const S = structureReglage(db);
+  // réglage d'un module désactivé, rien de réglé : il reste dans Paramètres, comme avant (rien de perdu)
+  if (cle !== cle0 && cle0.startsWith('params:') && !S.defini && !S.forces[cle] && structureChoixDe(db, uid) !== 'essentiel') return { visible: true, raison: 'libre' };
+  const f = structureForce(db, cle, S); if (f) return { visible: f === 'affiche', raison: 'force', force: f };
   if (cle.startsWith('module:') && !moduleActif(db, cle.slice(7))) return { visible: false, raison: 'vignoble' };
   const niveau = structureChoixDe(db, uid) || S.niveau; if (!S.defini && niveau === 'complet') return { visible: true, raison: 'libre' };
   const el = structureElement(cle); const reg = cle.startsWith('registre:'); if (!el && !reg) return { visible: true, raison: 'libre' };
