@@ -96,7 +96,7 @@ await page.locator('main tbody tr', { hasText: 'Pesée de vendange' }).first().l
 ok('… une pesée déjà saisie se modifie dans le formulaire général (poids reçu)', !/Nouvelle pesée/.test(t) && /Poids reçu/i.test(t), t.slice(0, 200));
 await fermer();
 await page.locator('[data-vers-pressoir] button', { hasText: 'l’afficher' }).click(); await page.waitForTimeout(400);
-ok('… « l’afficher » ouvre Paramètres › Modules', (await page.locator('#tab-params').getAttribute('aria-current')) === 'page' && (await page.locator('main [data-module="pressoir"]').count()) === 1);
+ok('… « l’afficher » ouvre Paramètres › Structure & affichage', (await page.locator('#tab-params').getAttribute('aria-current')) === 'page' && (await page.locator('main [data-structure-element="module:pressoir"]').count()) === 1);
 ok('aucune erreur', !errors.length, errors);
 console.log(ko ? `\n${ko} ÉCHEC(S)` : '\nt48 : TOUT PASSE');
 await browser.close();
