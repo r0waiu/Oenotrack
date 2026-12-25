@@ -500,11 +500,12 @@ function ContSheet({ id, onClose, onBack, backLabel, onCloseAll }) {
   const [perso, setPerso] = useState(false); const [calc, setCalc] = useState(null); const [etiq, setEtiq] = useState(false);
   const { dispo } = useFicheDispo('cont');
   const c = db.contenants.find((x) => x.id === id);
-  const horsSites = useSites().raison('contenant', c); // 0.201.0-alpha.1 : contenant d'un site hors de ceux de la personne — fiche en lecture, raison au survol
+  const sitF = useSites(); const horsSites = sitF.raison('contenant', c); // 0.201.0-alpha.1 : contenant d'un site hors de ceux de la personne — fiche en lecture, raison au survol
   const ps = lotsOfCont(R, id);
   const comp = useMemo(() => contentComp(db, R, id), [db, R, id]);
   const cumul = useMemo(() => intrantsForLots(db, R, ps.map((p) => p.lotId), true), [db, R, id]);
   if (!c) return null;
+  if (sitF.masque && !sitF.siteVu(c.siteId)) return <Sheet title="Fiche non ouverte" onClose={onClose} onBack={onBack} backLabel={backLabel} onCloseAll={onCloseAll}><div data-sites-fiche-refusee=""><Empty>{SITES_MSG_MASQUE.contenant}</Empty></div></Sheet>; // 0.201.0-alpha.1 : fiche restée ouverte d'un site masqué
   const vol = contEstCadre(db, c) ? compVolCadre(db, R, c) : R.contVol[id] || 0; const mat = matOf(db, c); const ei = comp ? echelleInfo(comp) : null; // 0.144.0-alpha.1 : cadre = vin de ses compartiments
   const zoneDuCont = (() => { const zid = contZoneId(db, c); const st = siteDe(db, c.siteId); return zid && st ? (st.zones || []).find((z) => z.id === zid) : null; })(); // 0.72.0-alpha.1
   const ops = db.ops.filter((o) => opConts(o, R).includes(id)).sort(byDate).reverse();

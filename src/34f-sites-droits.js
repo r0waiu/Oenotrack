@@ -183,7 +183,16 @@ function siteRechercheVisible(db, uid, x, R) {
   if (x.type === 'cont') return siteElementVisible(db, L, 'contenant', x.id, R);
   if (x.type === 'lot') return siteElementVisible(db, L, 'lot', x.id, R);
   if (x.type === 'op') { const o = (db.ops || []).find((y) => y && y.id === x.id); return !o || siteElementVisible(db, L, 'op', o, R); }
+  if (x.type === 'ech') { const e = (db.echantillons || []).find((y) => y && y.id === x.id); return !e || siteElementVisible(db, L, 'echantillon', e, R); }
+  if (x.type === 'doc') { const d = (db.docs || []).find((y) => y && y.id === x.id); const c = d && d.cible; return !c || (c.type === 'contenant' ? siteElementVisible(db, L, 'contenant', c.id, R) : c.type === 'op' ? siteRechercheVisible(db, L, { type: 'op', id: c.id }, R) : true); }
   return true;
+}
+// fiche d'un contenant ou d'un emplacement d'un site masqué : elle ne s'ouvre pas (recherche, lien d'une étiquette QR « #cuve= », lien
+// depuis une autre fiche) ; '' = elle s'ouvre. « Lecture seule » : toujours ouverte.
+const SITES_MSG_MASQUE = { contenant: 'Ce contenant est sur un site masqué pour votre compte : sa fiche ne s’ouvre pas.', emplacement: 'Cet emplacement est sur un site masqué pour votre compte : sa fiche ne s’ouvre pas.' };
+function siteFicheRefus(db, uid, kind, x) {
+  const L = sitesLimiteDe(db, uid); if (!L || !L.masque || !SITES_MSG_MASQUE[kind]) return '';
+  return siteElementVisible(db, L, kind, x, null) ? '' : SITES_MSG_MASQUE[kind];
 }
 // tableau des fermentations ({ lignes, n, aSurveiller, comptes }) sans les cuves des sites masqués
 function fermTableauSites(db, F, uid) {

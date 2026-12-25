@@ -69,9 +69,27 @@ const comptes = async (page) => { await page.click('#tab-params'); await page.wa
   const rg = await txt(page.locator('[data-recherche-globale]'));
   await champ.fill('Cuve 01'); await page.waitForTimeout(500); const rg1 = await txt(page.locator('[data-recherche-globale]'));
   ok('2 : recherche — la cuve de l’autre site n’est pas trouvée, celle de son site oui', !/Foudre 01/.test(rg) && /Cuve 01/.test(rg1), [rg.slice(0, 200), rg1.slice(0, 200)]);
+  // lots et opérations d'un site masqué : jamais dans la recherche (un lot de son site, oui)
+  const rgDe = async (q) => { await champ.fill(q); await page.waitForTimeout(600); return page.locator('[data-recherche-globale] [data-rg]').evaluateAll((L) => L.map((x) => `${x.getAttribute('data-rg')}:${x.innerText.replace(/\s+/g, ' ')}`)); };
+  const codes = await page.evaluate(() => { const d = normalizeDb(JSON.parse(localStorage.getItem('oenotrack-db-v2'))); const R = getR(d); const lots = [...new Set(Object.values(R.portions).map((p) => p.lotId))]; const de = (s) => lots.filter((id) => siteElementListe(d, 'lot', id, R).join() === s).map((id) => R.lots[id].code); return { ici: de('site1')[0], ailleurs: de('site2') }; });
+  const rA = await rgDe('JAR-01'); const rB = await rgDe('AMP-01'); const rC = await rgDe(codes.ici); const rD = await rgDe('Amphore');
+  ok('2 : recherche — aucun lot, aucune opération ni aucune cuve d’un site masqué ; un lot de son site est trouvé', codes.ailleurs.includes('JAR-01') && !rA.some((x) => /^(lot|op|cont):/.test(x) && /JAR-01/.test(x)) && !rB.some((x) => /^(lot|op|cont):/.test(x)) && rC.some((x) => x.startsWith('lot:') && x.includes(codes.ici)) && !rD.some((x) => /^(lot|op|cont):/.test(x)), [rA, rB, rC, rD]);
   await champ.fill(''); await page.keyboard.press('Escape');
+  // lien d'une étiquette QR « #cuve= » : la fiche d'un contenant d'un site masqué ne s'ouvre pas ; celle d'une cuve de son site, oui
+  const ids = await page.evaluate(() => { const d = JSON.parse(localStorage.getItem('oenotrack-db-v2')); return { masque: d.contenants.find((c) => c.nom === 'Foudre 01').id, ici: d.contenants.find((c) => c.nom === 'Cuve 01').id }; });
+  await page.evaluate((id) => { window.location.hash = `#cuve=${id}`; }, ids.masque); await page.waitForTimeout(900);
+  const refusLien = await txt(page.locator('body'));
+  ok('2 : lien « #cuve= » d’un contenant d’un site masqué — fiche non ouverte, message clair', (await page.locator('.overlay').count()) === 0 && /Ce contenant est sur un site masqué pour votre compte : sa fiche ne s’ouvre pas\./.test(refusLien), refusLien.slice(-300));
+  await page.evaluate((id) => { window.location.hash = `#cuve=${id}`; }, ids.ici); await page.waitForTimeout(900);
+  ok('2 : lien « #cuve= » d’une cuve de son site — fiche ouverte', (await page.locator('.overlay').count()) === 1 && /Cuve 01/.test(await txt(ov(page))));
+  await page.keyboard.press('Escape'); await page.waitForTimeout(300);
   await page.click('#tab-trace'); await page.waitForTimeout(600);
   ok('2 : Traçabilité — jamais tronquée, c’est dit', (await page.locator('main [data-sites-complet]').count()) === 1 && /un document partiel serait faux/.test(await txt(page.locator('main [data-sites-complet]'))));
+  // lien vers un contenant d'un autre site depuis une liste complète (Traçabilité, par cru) : le nom, sans lien
+  await page.click('[data-trace-filtre="cru"]'); await page.waitForTimeout(300); await page.locator('main input[role=combobox]').first().click(); await page.waitForTimeout(300);
+  await page.locator('[role=option]').filter({ hasText: 'Le Mesnil-sur-Oger' }).first().click(); await page.waitForTimeout(800);
+  const liens = await page.evaluate(() => ({ sans: [...document.querySelectorAll('main [data-cont-site-masque]')].map((x) => x.textContent), avec: [...document.querySelectorAll('main button.linkish')].map((x) => x.textContent) }));
+  ok('2 : Traçabilité (complète) — une cuve d’un site masqué est nommée sans lien ; celles de son site gardent leur lien', liens.sans.includes('Foudre 01') && !liens.avec.includes('Foudre 01') && liens.avec.some((x) => /^Cuve \d/.test(x)), liens);
   // ---------- 3. « lecture seule »
   await poser(page, { ids: ['site1'], ailleurs: 'lecture' }); await connecter(page, 'chai');
   ok('3 : bandeau — les autres sites en lecture seule', (await page.locator('[data-sites-bandeau]').getAttribute('data-sites-bandeau')) === 'lecture' && /lecture seule/.test(await txt(page.locator('[data-sites-bandeau]'))));
