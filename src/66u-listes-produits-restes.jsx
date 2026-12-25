@@ -3,14 +3,14 @@
    produits sur les listes à l'écran (choix de l'appareil, mêmes couleurs que les impressions). */
 // une étiquette de produit : le texte est réduit jusqu'à tenir ; trop de données → signalée (data-lp-trop)
 function LpEtiquette({ T, l, P, contour, onTrop }) {
-  const ref = useRef(null); const c = T.reglage.couleur; const p = l.p; const mm = (x) => `${x}mm`; const cle = JSON.stringify([l.v, T.champs.map((x) => x.id), P.largeur, P.hauteur]);
+  const ref = useRef(null); const p = l.p; const mm = (x) => `${x}mm`; const cle = JSON.stringify([l.v, T.champs.map((x) => x.id), P.largeur, P.hauteur]);
   useLayoutEffect(() => {
     const e = ref.current; if (!e) return; let k = 1; const pose = () => e.style.setProperty('--lp-k', String(k)); pose(); while (k > 0.42 && (e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1)) { k -= 0.04; pose(); }
     const trop = e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1; e.dataset.lpTrop = trop ? 'oui' : 'non'; onTrop(l.id, trop);
   }, [cle]); // eslint-disable-line
-  const s = Math.max(9, Math.min(30, P.hauteur * 0.62)); const C = l.cp || [];
-  return (<div ref={ref} className={cx('etq lp-etq', contour && 'etq-contour')} style={{ width: mm(P.largeur), height: mm(P.hauteur), padding: mm(P.pad), ...cpStyle(C, c) }} data-lp-etiquette={l.id}>
-    <div className="lp-etq-t"><div className="lp-etq-nom" translate="no">{lpNom(p)}</div>{lpA(T, 'mention') ? <LpMention p={p} /> : null}<CpBandeau C={C} c={c} haut={5} />
+  const s = Math.max(9, Math.min(30, P.hauteur * 0.62)); const C = l.teintes;
+  return (<div ref={ref} className={cx('etq lp-etq', contour && 'etq-contour')} style={{ width: mm(P.largeur), height: mm(P.hauteur), padding: mm(P.pad), ...cpStyle(C) }} data-lp-etiquette={l.id}>
+    <div className="lp-etq-t"><div className="lp-etq-nom" translate="no">{lpNom(p)}</div>{lpA(T, 'mention') ? <LpMention p={p} /> : null}<CpBandeau C={C} haut={5} />
       {(lpA(T, 'pictos') && (p.pictos || []).length) || (lpA(T, 'epi') && (p.epi || []).length) ? <div className="lp-signaux">{lpA(T, 'pictos') ? <LpPictos p={p} size={s} /> : null}{lpA(T, 'epi') ? <LpEpi p={p} size={s * 0.85} /> : null}</div> : null}<LpDetails T={T} l={l} /></div>
     {lpA(T, 'qr') ? <LpQr dom={T.domaine} p={p} /> : null}</div>);
 }

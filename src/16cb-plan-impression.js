@@ -27,7 +27,7 @@ function planImpressionReglage(db) {
   const rub = Array.isArray(x.rubriques) ? x.rubriques.filter((r) => PLAN_IMP_RUBRIQUES.some((y) => y[0] === r)) : [];
   return { ...x, forme: PLAN_IMP_FORMES.some((f) => f[0] === x.forme) ? x.forme : 'tableau', rubriques: rub.length ? uniq(rub) : PLAN_IMP_RUBRIQUES_DEFAUT.slice(),
     groupe: PLAN_IMP_GROUPES.some((g) => g[0] === x.groupe) ? x.groupe : 'zone', logo: x.logo !== false, entete: { code: '', version: '', application: '', redacteur: '', approbateur: '', ...(x.entete || {}) }, historique: Array.isArray(x.historique) ? x.historique.filter(Boolean) : [],
-    introduction: planImpIntroNorm(x.introduction), sections: planImpSectionsNorm(x.sections), couleur: cpReglageNorm('hygiene', x.couleur) /* 0.168.0-alpha.1 */ };
+    introduction: planImpIntroNorm(x.introduction), sections: planImpSectionsNorm(x.sections), couleur: cpReglageNorm('hygiene', x.couleur, x[CP_COPIE]) /* 0.168.0-alpha.1 ; 0.202.0-alpha.1 : second critère relu de sa copie */ };
 }
 function planImpressionSet(db, s, uid) {
   const T = (v, n) => String(v == null ? '' : v).trim().slice(0, n); const a = planImpressionReglage(db); const e = (s && s.entete) || {};
@@ -42,7 +42,8 @@ function planImpressionSet(db, s, uid) {
     entete: { code: T(e.code !== undefined ? e.code : a.entete.code, 40), version: T(e.version !== undefined ? e.version : a.entete.version, 20), application: e.application !== undefined ? e.application : a.entete.application, redacteur: T(e.redacteur !== undefined ? e.redacteur : a.entete.redacteur, 80), approbateur: T(e.approbateur !== undefined ? e.approbateur : a.entete.approbateur, 80) },
     historique: hist, introduction: s.introduction !== undefined ? planImpIntroNorm(s.introduction) : a.introduction, sections: s.sections !== undefined ? planImpSectionsNorm(s.sections) : a.sections,
     // 0.168.0-alpha.1 : couleur des produits
-    ...(s.couleur !== undefined ? { couleur: cpReglageNorm('hygiene', s.couleur) } : {}),
+    // 0.202.0-alpha.1 : le second critère (bandeau) est aussi gardé à côté, pour une version antérieure qui réenregistre le modèle
+    ...(s.couleur !== undefined ? { couleur: cpReglageNorm('hygiene', s.couleur), ...cpCopieChamp(cpReglageNorm('hygiene', s.couleur), x0) } : {}),
     ...(s.modeleDocId !== undefined ? { modeleDocId: s.modeleDocId || '' } : {}), ...(s.ia ? { ia: s.ia } : {}), par: uid || '', le: new Date().toISOString() };
   return okr();
 }
