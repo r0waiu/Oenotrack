@@ -60,7 +60,7 @@ await etape('6. déclarations en double', async () => {
 });
 await etape('7. téléphone, anglais', async () => {
   await page.setViewportSize({ width: 390, height: 844 }); await page.evaluate(() => { localStorage.setItem('oenotrack-langue', 'en'); }); await page.reload(); await w(2000); await declaration(page, 'recolte'); await w(800); const large = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth); ok('7. déclarations rangées : traduites, rien ne dépasse', /Returns filed away/.test(await txt(page.locator('[data-decl-rangees]'))) && (await large()) <= 1, [await txt(page.locator('[data-decl-rangees]')), await large()]);
-  await page.click('#tab-cuverie'); await w(900); await page.locator('[data-mp-ouvrir]').click(); await w(600); const t = await txt(S()); ok('7. prêts et retours en anglais', /Loans and returns/.test(t) && !/\b(Prêt|rendre|Depuis|Rendus)\b/.test(t.replace(/Tonnellerie fictive|Loueur fictif/g, '')) && (await large()) <= 1, t.slice(0, 500)); await page.screenshot({ path: `${SC}/shots/t286-tel.png` });
+  await page.click('#tab-cuverie'); await w(900); await page.locator('[data-cuverie-outils] > summary').click(); await w(300); await page.locator('[data-mp-ouvrir]').click(); await w(600); const t = await txt(S()); ok('7. prêts et retours en anglais', /Loans and returns/.test(t) && !/\b(Prêt|rendre|Depuis|Rendus)\b/.test(t.replace(/Tonnellerie fictive|Loueur fictif/g, '')) && (await large()) <= 1, t.slice(0, 500)); await page.screenshot({ path: `${SC}/shots/t286-tel.png` });
 });
 ok('aucune erreur', !errors.length, errors.slice(0, 3)); await browser.close();
 console.log(ko ? `✗ ${ko} échec(s)` : 'TOUT PASSE'); process.exit(ko ? 1 : 0);
