@@ -293,6 +293,36 @@ button.opr-chip:hover{border-color:var(--accent);color:var(--accent)}
 .mod-sw.mini{width:34px;height:20px;cursor:inherit}
 .mod-sw.mini .mod-sw-k{width:14px;height:14px}
 .mod-sw.mini.on .mod-sw-k{left:16px}
+/* 0.202.0-alpha.1 — Structure & affichage : une carte par module, un interrupteur par ligne (piste .mod-sw) */
+.st-sw{display:inline-flex;align-items:center;justify-content:flex-end;gap:8px;flex:none;min-width:44px;min-height:44px;padding:0 2px;background:none;border:0;border-radius:999px;cursor:pointer;font-size:12px;color:var(--ink2);white-space:nowrap}
+.st-sw.on{color:var(--ink)}
+.st-sw .mod-sw{cursor:inherit;display:block}
+.st-sw .mod-sw:not(.on){border-color:var(--ink2)}
+.st-sw .mod-sw:not(.on) .mod-sw-k{background:var(--ink2);box-shadow:none}
+.st-sw:disabled{cursor:not-allowed}
+.st-sw:disabled .mod-sw{opacity:.55}
+.st-sw:focus-visible,.st-deplier:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.st-sw-l{min-width:42px;text-align:left}
+.st-carte{padding:0}
+.st-tete{display:flex;align-items:center;gap:8px;padding:4px 12px 4px 4px;border-radius:inherit}
+.st-deplier{display:flex;align-items:center;gap:8px;flex:1;min-width:0;min-height:52px;padding:4px 6px;background:none;border:0;border-radius:8px;text-align:left;color:inherit;cursor:pointer}
+.st-deplier:disabled{cursor:default}
+.st-chevron{flex:none;width:14px;color:var(--ink2);font-size:13px}
+.st-ic{flex:none;width:28px;text-align:center;font-size:20px;line-height:1}
+.st-titre{display:block;font-weight:600}
+.st-resume{display:block;font-size:12px;color:var(--ink2)}
+.st-off .st-titre,.st-cache .st-nom{color:var(--ink2)}
+.st-fixe{flex:none;font-size:12px;color:var(--ink2)}
+.st-corps{border-top:1px solid var(--line);padding:6px 12px 10px 34px}
+.st-groupe-t{margin-top:8px;font-size:12px;font-weight:600;letter-spacing:.02em;color:var(--ink2)}
+.st-groupe-n{font-weight:400}
+.st-ligne{display:flex;align-items:center;gap:8px;min-height:48px;padding:2px 0;border-top:1px solid var(--line)}
+.st-groupe-t+.st-ligne{border-top:0}
+.st-nom{font-weight:500;overflow-wrap:anywhere}
+.st-raison{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;font-size:12px;color:var(--ink2)}
+.st-auto{min-width:32px;justify-content:center;padding-left:6px;padding-right:6px}
+.st-aide{list-style:disc;padding-left:18px}
+@media (max-width:640px){.st-corps{padding-left:12px}.st-tete{padding-right:8px}}
 .mod-fl{display:inline-flex;gap:4px}
 .mod-fl .btn{min-width:34px;padding-left:0;padding-right:0;justify-content:center}
 @media (max-width:640px){.mod-ctl{width:100%;justify-content:flex-end;padding-left:62px}.mod-sw-l{min-width:0;margin-right:auto}}
