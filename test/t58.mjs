@@ -46,7 +46,7 @@ const init = () => { window.__imp = []; window.print = () => { window.dispatchEv
   r = await rub(); ok('fiche du lot : rubriques (stade, fermentation, composition… opérations) et « ⚙ Personnaliser la fiche »', r[0] === 'stades' && r.includes('fermentation') && r[r.length - 1] === 'operations' && (await ov().locator('button', { hasText: '⚙ Personnaliser la fiche' }).count()) === 1, r);
   for (let i = 0; i < 3; i++) { if (!(await page.locator('.overlay').count())) break; await page.keyboard.press('Escape'); await page.waitForTimeout(150); }
   // 4. saisie groupée : sélection multiple, sulfitage à 5 g/hL sur trois cuves
-  await page.locator('main button', { hasText: '☑ Sélection multiple' }).click(); await page.waitForTimeout(300);
+  await page.locator('[data-vg="selection-multiple"]').click(); await page.waitForTimeout(300);
   for (const n of ['Amphore 01', 'Bac T', 'Bombonne 01']) await page.locator('.tankcard', { hasText: n }).first().click();
   ok('sélection : trois cartes marquées, barre en bas avec les actions', (await page.locator('.tankcard.is-sel').count()) === 3 && /3 cuve\(s\) sélectionnée\(s\)/.test(await txt(page.locator('[data-selbar]'))) && /Sulfitage Levurage Collage/.test(await txt(page.locator('[data-selbar]'))));
   await page.locator('[data-selbar] button', { hasText: 'Sulfitage' }).click(); await page.waitForTimeout(500);
@@ -96,7 +96,7 @@ const init = () => { window.__imp = []; window.print = () => { window.dispatchEv
   ok('annulation du groupe : plus aucune opération du groupe', !(await db()).ops.some((o) => o.groupe && o.groupe.id === gid));
   // 5. relevés groupés (densité / température) planifiés puis validés en groupe ; fiche du jour
   await page.click('#tab-cuverie'); await page.waitForTimeout(300); await page.locator('main [role=tab]', { hasText: 'Cartes' }).click(); await page.waitForTimeout(300);
-  await page.locator('main button', { hasText: '☑ Sélection multiple' }).click(); await page.waitForTimeout(200);
+  await page.locator('[data-vg="selection-multiple"]').click(); await page.waitForTimeout(200);
   for (const n of ['Cuve D1', 'Cuve 10']) await page.locator('.tankcard', { hasText: n }).first().click();
   await page.locator('[data-selbar] button', { hasText: 'Relevé densité / température' }).click(); await page.waitForTimeout(500);
   await ov().locator('input[type=date]').fill('2026-11-21');
@@ -128,7 +128,7 @@ const init = () => { window.__imp = []; window.print = () => { window.dispatchEv
   const { browser, page, errors } = await open({ mobile: true, viewport: { width: 390, height: 844 }, date: '2026-11-21T10:00:00' });
   const ov = () => page.locator('.overlay').last();
   await page.click('#tab-cuverie'); await page.waitForTimeout(400); await page.locator('main [role=tab]', { hasText: 'Cartes' }).click(); await page.waitForTimeout(300);
-  await page.locator('main button', { hasText: '☑ Sélection multiple' }).click(); await page.waitForTimeout(200);
+  await page.locator('[data-vg="selection-multiple"]').click(); await page.waitForTimeout(200);
   for (const n of ['Cuve D1', 'Cuve 10']) await page.locator('.tankcard', { hasText: n }).first().click();
   const sw = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
   await page.locator('[data-selbar] [data-selbar-autres]').first().click(); await page.waitForTimeout(250); await page.locator('[data-selbar-act="etape"]').click(); await page.waitForTimeout(500); // 0.198.0-alpha.1 : au téléphone, rangé dans « ⋯ »

@@ -69,7 +69,7 @@ const fCsv = SC + '/catalogue-test.csv'; fs.writeFileSync(fCsv, Buffer.from(csv,
   await ov().locator('[data-rubrique=lots] button', { hasText: 'Intrant' }).first().click(); await page.waitForTimeout(600);
   const ajout = ov().locator('button', { hasText: '＋ Ajouter un intrant' }); if (!(await ov().locator('[data-ligne-intrant]').count())) { await ajout.first().click(); await page.waitForTimeout(250); }
   const lg = ov().locator('[data-ligne-intrant="0"]');
-  ok('ligne d’intrant : « Fournisseur » d’abord, produit inactif tant qu’il n’est pas choisi', (await lg.locator('[aria-label="Fournisseur"]').count()) === 1 && (await lg.locator('[aria-label="Produit"]').first().isDisabled()));
+  ok('ligne d’intrant (0.199) : produit d’abord, déjà ouvert sur « En stock », fournisseur modifiable', (await lg.locator('[aria-label="Fournisseur"]').count()) === 1 && !(await lg.locator('[aria-label="Produit"]').first().isDisabled()));
   await choisir(page, lg.locator('[aria-label="Fournisseur"]'), 'En stock');
   const so = await lg.locator('[aria-label="Produit"]').first(); const optStock = (await so.evaluate((e) => e.tagName)) === 'SELECT' ? await so.locator('option').allInnerTexts() : null;
   if (!optStock) { await so.click(); await page.waitForTimeout(200); }
@@ -111,7 +111,7 @@ const fCsv = SC + '/catalogue-test.csv'; fs.writeFileSync(fCsv, Buffer.from(csv,
   if (!(await ov().locator('[data-ligne-intrant]').count())) { await ov().locator('button', { hasText: '＋ Add an additive' }).first().click(); await page.waitForTimeout(250); }
   const lg = ov().locator('[data-ligne-intrant="0"]'); const ph = await lg.locator('[aria-label="Product"], [aria-label="Produit"]').first().evaluate((e) => e.getAttribute('placeholder') || (e.options && e.options[0] ? e.options[0].text : ''));
   const fph = await lg.locator('[aria-label="Supplier"], [aria-label="Fournisseur"]').first().evaluate((e) => e.getAttribute('placeholder') || (e.options && e.options[0] ? e.options[0].text : ''));
-  ok('… ligne d’intrant : « Supplier or “In stock”… », « Choose the supplier first »', /Supplier or “In stock”…/.test(fph) && /Choose the supplier first/.test(ph), [fph, ph]);
+  ok('… ligne d’intrant en anglais : « Supplier or “In stock”… », « Product… »', /Supplier or “In stock”…/.test(fph) && /Product/.test(ph), [fph, ph]);
   console.log('ERREURS', errors.length ? errors : 'aucune'); if (errors.length) ko++;
   await browser.close();
 }
