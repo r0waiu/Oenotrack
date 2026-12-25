@@ -11,6 +11,6 @@
       { titre: 'Ce que ce réglage ne fait pas', texte: 'Comme les autres droits, il organise le travail : il ne protège pas d’une personne laissée seule devant le poste, et la synchronisation transporte toujours toute la base sur chaque appareil.' },
     ] });
   const c = VISITE_CHAPITRES.find((x) => x.id === 'params');
-  if (c) c.etapes.push({ si: plusieursSites, cible: '[data-params-item="utilisateurs"]', ouvrir: '[data-params-retour]', titre: 'Sites de chaque personne', texte: 'Dans un compte, « Sites de cette personne » limite ses saisies à ses sites ; les autres sites sont en lecture seule ou masqués, au choix. Sans réglage, rien ne change.' });
+  if (c) c.etapes.push({ si: plusieursSites, cible: '[data-utilisateurs] || [data-activation]', sub: 'utilisateurs', titre: 'Sites de chaque personne', texte: 'Dans un compte, « Sites de cette personne » limite ses saisies à ses sites ; les autres sites sont en lecture seule ou masqués, au choix. Sans réglage, rien ne change.' });
   RECHERCHE_REGLAGES.push({ r: 'utilisateurs', l: 'Sites de chaque personne', m: 'site chai cuverie limiter restreindre droits lecture seule masquer masqué autres sites', c: '[data-utilisateurs] || [data-activation]' });
 }
