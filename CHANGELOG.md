@@ -2,6 +2,18 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.201.0-alpha.1 — 25/12/2026
+
+- Les droits de chaque personne peuvent être limités à ses sites : Paramètres › Utilisateurs & droits, dans un compte, « Sites de cette personne » — tous, ou certains sites — et, pour les autres sites, « lecture seule » ou « masqué ».
+- Une saisie qui touche un autre site est refusée avec le nom du site ; un mouvement entre deux sites demande les deux. En « masqué », les cuves, pesées, opérations, tâches d’hygiène et emplacements des autres sites ne sont plus montrés ; un lot réparti sur plusieurs sites reste visible avec ses seules cuves permises.
+- Traçabilité, registres et rapports restent complets, en lecture. Comme les autres droits, ce réglage organise le travail : il ne protège pas d’une personne laissée seule devant le poste, et la synchronisation transporte toujours toute la base.
+- Balance reliée : avec Chrome ou Edge, le poids de la balance (câble série, USB ou Bluetooth série) s’affiche en direct dans le formulaire de pesée ; « ⤓ Prendre » le reporte dans le poids brut, puis dans la tare, jamais d’office. Un poids instable, négatif ou hors de la portée demande une confirmation.
+- Vendanges › ⚙ Réglages › « ⚖ Balance reliée » : un écran d’essai montre ce que la balance envoie (texte, hexadécimal, poids compris) pour régler la vitesse et le format sur place. Les formats proposés sont à vérifier sur votre balance ; Œnotrack n’étalonne rien, et la pesée garde la mention « poids lu sur la balance ».
+- Formulaires allégés au niveau « Essentiel » : les champs peu utilisés de chaque opération (heure, équipements, documents joints, stade automatique, relevés secondaires…) sont rangés dans « Plus de champs », au bas du formulaire. Rien ne disparaît : le bloc s’ouvre d’office dès qu’un de ces champs est rempli ou refusé, et « Remettre ces champs à leur place » les remet à leur place pour la saisie en cours.
+- Un seul bloc « Plus de champs » par formulaire réunit désormais les champs repliés et les relevés repliés (avant « Plus de relevés »), à tous les niveaux.
+- Un formulaire que vous avez personnalisé n’est pas touché ; l’éditeur de formulaire dit quels champs sont « repliés en Essentiel », et enregistrer vos propres réglages fige le formulaire tel qu’affiché.
+- Le mot « œnologue » n’est plus employé dans l’application : les aides disent « à vérifier » ou renvoient à la fiche technique des produits, le dossier de contrôle « Œnologue-conseil » s’appelle « Conseiller », le profil de droits d’origine « Laboratoire / conseil », et la fonction proposée pour un opérateur « Conseiller ». Les textes réglementaires cités et les fonctions que vous avez saisies vous-même ne changent pas.
+
 ## 0.200.0-alpha.1 — 24/12/2026
 
 - Dites votre activité (vigneron, négoce, coopérative, prestataire) et choisissez le niveau « Essentiel » ou « Complet » : Œnotrack cache les écrans qui ne vous servent pas. Rien n’est supprimé, une page cachée revient dès qu’elle contient des données ou se réaffiche dans Paramètres › Structure & affichage.

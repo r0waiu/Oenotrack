@@ -48,7 +48,7 @@ function planVinifCreerVignoble(db, s, uid) {
   const ax = planVinifAxesVignoble(db, t); const E = PLANV_ETAPES_TYPES[t] || PLANV_ETAPES_TYPES.blanc;
   const lignes = E.filter(([, op]) => opDef(db, op)).map(([etape, op], i) => ({ id: `l${i + 1}`, type: 'etape', etape, produit: '', etendue: 'colonne', valeurs: {}, opId: op }));
   const nom = planVinifTexte(s.nom, 100) || `Plan — ${planVinifTypeLabel(t)}`;
-  return planVinifSave(db, { nom, typeVin: t, actif: true, ...ax, lignes, sousTitre: 'Doses à adapter à chaque lot, avec votre œnologue.', aVerifier: true }, null, uid);
+  return planVinifSave(db, { nom, typeVin: t, actif: true, ...ax, lignes, sousTitre: 'Doses à adapter à chaque lot.', aVerifier: true }, null, uid);
 }
 function planVinifTypeVinSet(db, id, typeVin, uid) {
   const p = plansVinifMaterialiser(db).find((x) => x && x.id === id); if (!p) return fail('Plan de vinification introuvable.');

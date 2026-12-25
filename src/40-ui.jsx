@@ -340,5 +340,5 @@ const lotCode = (db, R, id) => ((R && R.lots[id]) || lotById(db, id) || {}).code
 const arrOf = (db, id) => db.arrivages.find((a) => a.id === id) || {};
 const prepOf = (R, id) => (R && R.preps[id]) || {};
 function LotLink({ id }) { const { db, R, showLot } = useApp(); return <><button type="button" className="linkish" onClick={(e) => { e.stopPropagation(); showLot(id); }}>{lotCode(db, R, id)}</button><LotEtapeCote id={id} /></>; } // 0.171.0-alpha.1 : étape quand deux lots portent ce n°
-function ContLink({ id }) { const { db, showCont } = useApp(); return <button type="button" className="linkish" onClick={(e) => { e.stopPropagation(); showCont(id); }}>{contName(db, id)}</button>; }
+function ContLink({ id }) { const { db, showCont, uid } = useApp(); if (siteFicheRefus(db, uid, 'contenant', id)) return <span data-cont-site-masque="" title="Contenant d’un site masqué pour votre compte">{contName(db, id)}</span>; /* 0.201.0-alpha.1 : nom sans lien */ return <button type="button" className="linkish" onClick={(e) => { e.stopPropagation(); showCont(id); }}>{contName(db, id)}</button>; }
 const WarnChip = ({ n, verified }) => (n ? <Chip tone={verified ? '' : 'warn'} title="Avertissements non bloquants">{verified ? '✓ vérifié' : `⚠ à vérifier${n > 1 ? ` (${n})` : ''}`}</Chip> : null);

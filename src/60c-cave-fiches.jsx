@@ -112,7 +112,7 @@ function FermentationSection({ contId, lotId }) {
   const portion = Object.values(R.portions).find((p) => (lotId ? p.lotId === lotId : p.contenantId === contId && fa.includes(p.lotId)) && p.vol > 0);
   return (
     <Sec title="Fermentation" className="mb-5" right={!camp.figee ? <Btn size="sm" onClick={() => openOp('suivi', portion ? { portionId: portion.id } : {})}>＋ Relevé densité / T°</Btn> : null}>
-      {al ? <div className="mb-2" data-alerte-ferm={al.etat}><Notice tone={al.etat === 'arretee' ? 'bad' : 'warn'} title={al.etat === 'arretee' ? 'Fermentation arrêtée ?' : 'Fermentation lente'}><span>Baisse de densité : </span><b className="num">{pts1000(al.vitesse)}</b><span> point(s) par jour sur les </span><span className="num">{al.jours}</span><span> dernier(s) jour(s) ; seuil d’alerte : </span><span className="num">{pts1000(al.etat === 'arretee' ? reg.arret : reg.lente)}</span><span>. Vérifiez la température, l’azote assimilable et l’aération ; voyez avec votre œnologue.</span><div className="mt-2"><IaFermentationBouton contId={contId} lotId={lotId} /></div></Notice></div> : null}
+      {al ? <div className="mb-2" data-alerte-ferm={al.etat}><Notice tone={al.etat === 'arretee' ? 'bad' : 'warn'} title={al.etat === 'arretee' ? 'Fermentation arrêtée ?' : 'Fermentation lente'}><span>Baisse de densité : </span><b className="num">{pts1000(al.vitesse)}</b><span> point(s) par jour sur les </span><span className="num">{al.jours}</span><span> dernier(s) jour(s) ; seuil d’alerte : </span><span className="num">{pts1000(al.etat === 'arretee' ? reg.arret : reg.lente)}</span><span>. Vérifiez la température, l’azote assimilable et l’aération.</span><div className="mt-2"><IaFermentationBouton contId={contId} lotId={lotId} /></div></Notice></div> : null}
       {etat && !al && fa.length ? <div className="mb-2 flex flex-wrap items-center gap-2 text-sm"><Chip tone={etat.etat === 'active' ? 'ok' : etat.etat === 'finie' ? 'info' : ''}>{ETAT_FERM[etat.etat]}</Chip>{etat.vitesse != null ? <span className="text-ink2"><span>baisse de </span><span className="num">{pts1000(etat.vitesse)}</span><span> point(s) de densité par jour</span></span> : null}</div> : null}
       {etat && etat.ancien && fa.length ? <div className="mb-2"><Chip tone="warn">dernier relevé il y a {etat.age} jours</Chip></div> : null}
       {pts.length ? <CourbeFermentation points={pts} parCuve={!!lotId} /> : <Empty>Aucun relevé de densité ou de température pour l’instant : « + Relevé densité / T° », ou la saisie groupée depuis la cuverie.</Empty>}
@@ -122,7 +122,7 @@ function FermentationSection({ contId, lotId }) {
 
 /* 0.49.0-alpha.1 (IA08, usage « fermentation », niveau 2) — « 🤖 Pourquoi ? » sur une alerte de fermentation : courbe (jours relatifs,
    densité, température), intrants du lot et seuils envoyés (iaFermentationDonnees : ni code de lot ni nom de cuve) ; réponse affichée
-   (causes possibles, vérifications, actions à envisager), « à vérifier avec votre œnologue », jamais enregistrée. */
+   (causes possibles, vérifications, actions à envisager), « à vérifier », jamais enregistrée. */
 const IA_PROBABILITE = { forte: 'probabilité forte', moyenne: 'probabilité moyenne', faible: 'probabilité faible' };
 function IaFermentationBouton({ contId, lotId }) {
   const { db, R } = useApp(); const ia = useIaUsage(); const [busy, setBusy] = useState(false); const [rep, setRep] = useState(null);
@@ -137,7 +137,7 @@ function IaFermentationSheet({ rep, onClose }) {
   return (
     <Sheet title="Pourquoi cette alerte ?" sub="Explication proposée par l’IA" onClose={onClose} footer={<Btn kind="primary" onClick={onClose}>Fermer</Btn>}>
       <div className="space-y-4" data-ia-fermentation="">
-        <Notice tone="warn" title="À vérifier avec votre œnologue">Pistes proposées par l’IA d’après la courbe et les intrants du lot : ce n’est pas un diagnostic. Rien n’est enregistré.</Notice>
+        <Notice tone="warn" title="À vérifier">Pistes proposées par l’IA d’après la courbe et les intrants du lot : ce n’est pas un diagnostic. Rien n’est enregistré.</Notice>
         {v.resume ? <p className="text-sm" translate="no">{v.resume}</p> : null}
         {(v.causes || []).length ? <div><div className="lbl">Causes possibles</div><ul className="space-y-2">{v.causes.map((c, i) => <li key={i} className="rounded-md border border-line p-2 text-sm"><div className="flex flex-wrap items-center gap-2"><b translate="no">{c.cause}</b>{c.probabilite ? <Chip tone={c.probabilite === 'forte' ? 'warn' : ''}>{IA_PROBABILITE[c.probabilite]}</Chip> : null}</div>{c.explication ? <div className="mt-1 text-ink2" translate="no">{c.explication}</div> : null}</li>)}</ul></div> : null}
         {(v.verifications || []).length ? <div><div className="lbl">Vérifications</div>{liste(v.verifications)}</div> : null}
@@ -191,7 +191,7 @@ function CalculsSheet({ contId, lotId, onglet, onClose }) {
         </div>
         {so2 ? <div className="card p-3" data-so2-resultat=""><div className="lbl mb-0">SO₂ moléculaire (actif)</div><div className="disp text-2xl"><span className="num">{fmt(so2.moleculaire, 2)}</span> <span>mg/L</span></div><div className="text-sm text-ink2"><span>soit </span><span className="num">{fmt(so2.part * 100, 1)} %</span><span> du SO₂ libre · pKa estimé </span><span className="num">{fmt(so2.pka, 2)}</span></div></div> : <Empty>Indiquez le SO₂ libre et le pH.</Empty>}
         <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(200px,1fr))' }}>
-          <Field label="SO₂ moléculaire visé (mg/L)" help="Repère courant : 0,5 à 0,8 mg/L selon le vin ; à décider avec votre œnologue."><NI value={s.cible} onChange={(v) => setS({ ...s, cible: v })} /></Field>
+          <Field label="SO₂ moléculaire visé (mg/L)" help="Repère courant : 0,5 à 0,8 mg/L selon le vin."><NI value={s.cible} onChange={(v) => setS({ ...s, cible: v })} /></Field>
           {besoin != null ? <div className="card p-3" data-so2-besoin=""><div className="lbl mb-0">SO₂ libre nécessaire</div><div className="disp text-xl"><span className="num">{fmt(besoin, 0)}</span> <span>mg/L</span></div>{hasNum(s.libre) ? <div className="text-sm text-ink2">{besoin > num(s.libre) ? <><span>soit + </span><span className="num">{fmt(besoin - num(s.libre), 0)}</span><span> mg/L de SO₂ libre (une partie de l’ajout se combine)</span></> : <span>le SO₂ libre mesuré suffit</span>}</div> : null}</div> : null}
         </div>
         <p className="help">Estimation : SO₂ moléculaire = SO₂ libre ÷ (1 + 10^(pH − pKa)), pKa ≈ 1,81 dans l’eau à 20 °C, un peu plus élevé avec l’alcool et la température. Valeurs indicatives, à confirmer par votre laboratoire.</p>
@@ -224,7 +224,7 @@ function CalculsSheet({ contId, lotId, onglet, onClose }) {
             <Field label="Sucres de ce moût (g/L)"><NI value={e.prepSucres} onChange={(v) => setE({ ...e, prepSucres: v })} placeholder={en ? String(Math.round(en.sMout * 10) / 10) : ''} /></Field></div>
           {(() => { const q = chaptalLiqueurMout(e.prepVolHL, hasNum(e.prepSucres) ? e.prepSucres : en && en.sMout, titreL, db); return q != null ? <div className="text-sm"><span>Saccharose à dissoudre : </span><b className="num">{fmt(q, 1)}</b><span> kg</span></div> : null; })()}</div> : null}
         <Field label="Produit utilisé (facultatif)"><SI value={e.produitId} onChange={(v) => setE({ ...e, produitId: v })} placeholder="Sucre, liqueur, MCR…" options={prods.map((p) => ({ value: p.id, label: `${p.nom} (${p.unite})` }))} /></Field>
-        <p className="help">Formules des tables de chaptalisation du Comité Champagne : 16,83 g/L de glucose-fructose pour 1 % vol, hydrolyse du saccharose et augmentation de volume comprises. Estimation à confirmer avec votre œnologue ; l’enrichissement se déclare (registre et déclaration préalable selon la réglementation).</p>
+        <p className="help">Formules des tables de chaptalisation du Comité Champagne : 16,83 g/L de glucose-fructose pour 1 % vol, hydrolyse du saccharose et augmentation de volume comprises. Estimation à vérifier ; l’enrichissement se déclare (registre et déclaration préalable selon la réglementation).</p>
         {portion && en && !en.impossible && !camp.figee ? <Btn kind="primary" onClick={preparer}>Préparer l’opération d’enrichissement…</Btn> : null}
       </div>}
     </Sheet>

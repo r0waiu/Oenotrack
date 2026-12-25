@@ -49,10 +49,10 @@ function ModeleForm({ id, onClose }) {
 }
 
 function TabAnalyses() {
-  const { db, R, act, confirm, camp, openOp } = useApp();
+  const { db, R, act, confirm, camp, openOp } = useApp(); const sit = useSites(); // 0.201.0-alpha.1 : droits limités à un site
   const [sub, setSub] = useSousOnglet([{ id: 'saisies' }, { id: 'echantillons' }, { id: 'modeles' }], 'saisies'); const nEch = useMemo(() => echEnAttente(db).length, [db]); /* 0.108.0-alpha.1 : échantillons codés */ const [form, setForm] = useState(null); const [vueDoc, setVueDoc] = useState(null); const [lotF, setLotF] = useState(''); const [modF, setModF] = useState(''); const [contF, setContF] = useState('');
   // 0.58.0-alpha.2 : liste calculée une fois par base et par filtre, affichée par pages de 50 (« Afficher plus »), bulletins lus dans un index
-  const rows = useMemo(() => db.analyses.filter((a) => (!lotF || a.lotId === lotF) && (!modF || a.modeleId === modF) && (!contF || a.contenantId === contF)).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)), [db.analyses, lotF, modF, contF]);
+  const rows = useMemo(() => db.analyses.filter((a) => (!lotF || a.lotId === lotF) && (!modF || a.modeleId === modF) && (!contF || a.contenantId === contF) && sit.vu('analyse', a)).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)), [db.analyses, lotF, modF, contF, sit]);
   const bulletinDe = useMemo(() => analysesBulletinsIndex(db), [db.docs]);
   // 0.143.0-alpha.1 : pages de 50, période, tri et filtres faits par le tableau commun (sur toute la liste)
   const pivotIds = useMemo(() => (lotF ? uniq(rows.flatMap((a) => Object.keys(a.valeurs))).filter((k) => db.analysesParams.some((p) => p.id === k)) : []), [rows, lotF, db.analysesParams]);

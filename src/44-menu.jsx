@@ -84,7 +84,7 @@ function MenuDeroulant({ label, title, children, className, kind, size = 'sm', m
 
 function CtxMenu({ m, onClose }) {
   const { db, R, camp, act, showCont, showLot, openOp, openAnalyse, openDeg, niveau, secu, uid, openHyg, openReport, editCont, rangerZone, openMenu, openEnvoiDist } = useApp();
-  const c = db.contenants.find((x) => x.id === m.cid);
+  const c = db.contenants.find((x) => x.id === m.cid); const horsSites = useSites().raison('contenant', c); // 0.201.0-alpha.1
   const ps = c ? contParts(R, c.id).sort((a, b) => (a.since < b.since ? -1 : 1)) : [];
   const [sel, setSel] = useState(() => { const voulu = m.portionId || (Date.now() - CTX_PORTION.t < 1500 ? CTX_PORTION.id : null); return ps.some((q) => q.portionId === voulu) ? voulu : ps[0] ? ps[0].portionId : null; });
   useRetourCouche(true, onClose); // 0.152.0-alpha.1
@@ -108,6 +108,14 @@ function CtxMenu({ m, onClose }) {
     return () => { document.removeEventListener('pointerdown', down, true); window.removeEventListener('keydown', key, true); window.removeEventListener('resize', away); window.removeEventListener('blur', away); };
   }, []);
   if (!c) return null;
+  // 0.201.0-alpha.1 : contenant d'un site hors de ceux de la personne (« lecture seule ») — seule la fiche est proposée, avec la raison
+  if (horsSites) return (
+    <div ref={ref} className="ctxmenu" role="menu" aria-label={`Actions sur ${c.nom}`} style={narrow ? { left: 8, right: 8, bottom: 8, top: 'auto', maxHeight: '80vh' } : (pos || { left: m.x, top: m.y, visibility: 'hidden' })} onContextMenu={(e) => e.preventDefault()} onKeyDown={(e) => menuClavier(e, ref.current)} data-ctxmenu={c.id} data-ctxmenu-hors-sites="">
+      <div className="mh"><div className="flex items-center gap-2"><div className="disp min-w-0 flex-1 truncate text-lg leading-tight">{c.nom}</div><button type="button" className="btn btn-sm btn-ghost" onClick={onClose} aria-label="Fermer le menu">✕</button></div>
+        <div className="text-xs text-ink2">{horsSites}</div></div>
+      <MenuItem ic="▦" onClick={() => { onClose(); showCont(c.id); }}>Fiche du contenant</MenuItem>
+    </div>
+  );
   // 0.144.0-alpha.1 : un cadre ne reçoit jamais de vin — son menu mène à ses compartiments
   const kids = compDe(db, c.id); if (kids.length) {
     const go = (fn) => () => { onClose(); fn(); };

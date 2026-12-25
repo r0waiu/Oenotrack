@@ -81,7 +81,7 @@ function PeseeForm({ id, onClose, onTicket, reprise, preset }) { // preset (0.20
     const s0 = { date: defaultDate, heure: heureNow(), appellationId: A1.length === 1 ? A1[0].id : '', apporteurId: '', cruId: '', parcelleId: '', cepageId: (db.lists.cepages[0] || {}).id || '', complantation: [], qualifId: 'conv', mention: '', brutKg: '', tareKg: '', kg: '', caisses: '', etat: champEffectif(fcfg, 'pesee', 'etat').vis === 'masque' ? '' : 'sain', pourritureAcide: '', botrytis: '', oidium: '', refusee: false, refusMotif: '', refusPrecision: '', tap: '', trie: '', sucres: '', etatTrie: '', heureCueillette: '', balanceId: (bal[0] || {}).id || '', siteId: peseeSitePropose(db, { uid, moi, balanceId: (bal[0] || {}).id }), ref: '', notes: '', operateurs: moi ? [moi] : [], champs: {}, valider: true, motif: '' };
     return formulaireDefauts(db, 'pesee', 'pesee', s0, {}); // valeurs proposées par le formulaire personnalisé
   };
-  const [f, set, setF] = useDraft(() => { if (reprise) return reprise.f; /* 0.198.0-alpha.1 (audit E-M4) */ if (o) return ancienne(); const x = neuve(); const p = preset || {}; return { ...x, ...p, ...(p.apporteurId && !x.cruId && apporteurCruAuto(db, p.apporteurId) ? { cruId: apporteurCruAuto(db, p.apporteurId) } : {}) }; });
+  const [f, set, setF] = useDraft(() => { if (reprise) return reprise.f; /* 0.198.0-alpha.1 (audit E-M4) */ if (o) return { ...ancienne(), lu: peseeLuNorm(p0.lu) /* 0.201.0-alpha.1 : poids repris de la balance */ }; const x = neuve(); const p = preset || {}; return { ...x, ...p, ...(p.apporteurId && !x.cruId && apporteurCruAuto(db, p.apporteurId) ? { cruId: apporteurCruAuto(db, p.apporteurId) } : {}) }; });
   // 0.200.0-alpha.1 : pesées à la suite — le formulaire reste ouvert ; vierge = état proposé pour la pesée suivante, pas encore touché
   const depart = useRef(f); const vierge = useRef(null); const corps = useRef(null); const [suite, setSuite] = useState({ n: 0, der: '' }); const [dessus, setDessus] = useState(null);
   useEffect(() => { // premier champ touché de la pesée suivante : l'heure proposée devient celle de cette pesée
@@ -120,13 +120,13 @@ function PeseeForm({ id, onClose, onTicket, reprise, preset }) { // preset (0.20
   const save = async (suivante) => {
     const r = await actDep((d, o) => peseeSave(d, suite.n && !hasNum(f.brutKg) ? { ...f, tareKg: '' } : f, id || null, { motif: f.motif, par: uid, maintenant: pMaintenant(), valider: f.valider, ...o }), id ? 'Pesée modifiée.' : 'Pesée inscrite au registre.', !!id);
     if (!r || !r.ok) return;
-    if (suivante === true) { const x = peseeSuivante(neuve(), f, prefs.garder); if (!hasNum(f.brutKg)) x.tareKg = ''; vierge.current = x; setF(x); setIaLu(null); setEnPlace((db.settings || {}).operateurObligatoire ? ['operateurs'] : []); setSuite((s) => ({ n: s.n + 1, der: r.op.id })); return; }
+    if (suivante === true) { const x = peseeSuivante(neuve(), f, prefs.garder); if (!hasNum(f.brutKg)) x.tareKg = ''; else if (peseeLuNorm(f.lu).tare && x.tareKg === f.tareKg) x.lu = { tare: true }; /* 0.201.0-alpha.1 : tare lue sur la balance, gardée avec sa mention */ vierge.current = x; setF(x); setIaLu(null); setEnPlace((db.settings || {}).operateurObligatoire ? ['operateurs'] : []); setSuite((s) => ({ n: s.n + 1, der: r.op.id })); return; }
     onClose(); if (!id && onTicket && prefs.ticket) onTicket(r.op.id);
   };
   const enSuite = !o && !lecture;
   const num0 = p0.num || numeroSuivant(db, 'pesee', yearOf(f.date));
-  const btChamps = <><Field label="Poids brut (kg)" champ="brutKg"><NI value={f.brutKg} unite={'kg'} onChange={(v) => set('brutKg', v)} placeholder="ex. 4 300" aria-label="Poids brut" data-brut="" /></Field>
-    <Field label="Tare (kg)" champ="tareKg"><NI value={f.tareKg} unite={'kg'} onChange={(v) => set('tareKg', v)} placeholder="caisses, palettes" aria-label="Tare" data-tare="" /></Field></>;
+  const btChamps = <><Field label="Poids brut (kg)" champ="brutKg"><NI value={f.brutKg} unite={'kg'} onChange={(v) => setF((x) => ({ ...x, brutKg: v, ...(x.lu ? { lu: peseeLuSans(x.lu, 'brut') } : {}) }))} placeholder="ex. 4 300" aria-label="Poids brut" data-brut="" /></Field>
+    <Field label="Tare (kg)" champ="tareKg"><NI value={f.tareKg} unite={'kg'} onChange={(v) => setF((x) => ({ ...x, tareKg: v, ...(x.lu ? { lu: peseeLuSans(x.lu, 'tare') } : {}) }))} placeholder="caisses, palettes" aria-label="Tare" data-tare="" /></Field></>;
   const champBalance = <CF k="balanceId" label="Balance / bascule">{bal.length ? <SI value={f.balanceId} onChange={(v) => set('balanceId', v)} placeholder="Choisir…" options={bal.map((b) => ({ value: b.id, label: `${b.nom}${b.valideJusquau ? ` (vignette au ${fmtDate(b.valideJusquau)})` : ''}` }))} /> : <div className="help pt-2">Ajoutez la bascule dans Pressoir › Réglages.</div>}</CF>;
   const champHeureC = <CF k="heureCueillette" label={fac('heureCueillette', 'Heure de cueillette')}><input className="inp num" type="time" value={f.heureCueillette} onChange={(e) => set('heureCueillette', e.target.value)} aria-label="Heure de cueillette" /></CF>;
   const champRef = <CF k="ref" label={fac('ref', 'N° de bon / ticket')} className={dt('numero')}><TI value={f.ref} onChange={(v) => set('ref', v)} /></CF>;
@@ -162,6 +162,7 @@ function PeseeForm({ id, onClose, onTicket, reprise, preset }) { // preset (0.20
         <CF k="qualifId" label="Revendication"><SI value={f.qualifId} onChange={(v) => set('qualifId', v)} options={qualifOptions(db, f.qualifId)} /></CF></G>
       <VendeurBioNotice L={[{ pid: f.apporteurId, qualifId: f.qualifId }]} date={f.date} />
       <CF k="mention" label="Revendication particulière : mention, lieu-dit…" help={P.registre ? 'Inscrite au registre et reprise au carnet de pressoir (origine des raisins).' : ''}><TI value={f.mention} onChange={(v) => set('mention', v)} placeholder="ex. lieu-dit « Les Chétillons », mention premier cru…" /></CF>
+      {!lecture ? <BalanceBandeau f={f} setF={setF} /> : null}{/* 0.201.0-alpha.1 : balance reliée — poids en direct, « ⤓ Prendre » */}
       <Group label="Poids" className={dt('poids')}>
         <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(130px,1fr))' }}>
           {bt ? (btReplie ? <details className="cf-replie" data-champ="brutTare"><summary>{E('brutTare').libelle || 'Poids brut et tare'}{E('brutTare').obligatoire ? ' *' : ''}</summary><div className="mt-2 grid gap-2">{btChamps}</div></details> : btChamps) : null}
@@ -361,7 +362,8 @@ function PeseesView({ annee }) {
   const [form, setForm] = useState(null); const [ticket, setTicket] = useState(null); const [annul, setAnnul] = useState(null); const [q, setQ] = useState(''); const [jour, setJour] = useState(''); const [marc, setMarc] = useState(null);
   // 0.200.0-alpha.1 : filtres par apporteur et par site, choix de tickets à imprimer ensemble, reste à presser lu en une fois
   const [ap, setAp] = useState(''); const [site, setSite] = useState(''); const [choix, setChoix] = useState(null); const [lot, setLot] = useState(null);
-  const L0 = useMemo(() => peseesDe(db, annee).slice().reverse(), [db, annee]); const L = useMemo(() => peseesFiltrer(db, L0, { siteId: site }), [L0, site]); // eslint-disable-line react-hooks/exhaustive-deps
+  const sit = useSites(); // 0.201.0-alpha.1 : droits limités à un site — pesées des sites masqués non montrées
+  const L0 = useMemo(() => peseesDe(db, annee).filter((o) => sit.vu('pesee', o)).reverse(), [db, annee, sit]); const L = useMemo(() => peseesFiltrer(db, L0, { siteId: site }), [L0, site]); // eslint-disable-line react-hooks/exhaustive-deps
   const S = quaiSites(db); const aps = useMemo(() => uniq(L0.map((o) => o.apporteurId || '_expl')), [L0]); const imprimes = useMemo(() => ticketsImprimesDe(db), [db.ticketsImprimes]); const auj = todayISO();
   const texte = (o) => `${apporteurName(db, o.apporteurId)} ${o.apporteurId ? partenaireNumsTexte(apporteurDe(db, o.apporteurId)) : ''} ${peseeOrigine(db, o)} ${cruEchUn(db, o.cruId)} ${apportCepageTexte(db, o)} ${(o.pesee || {}).num || ''}`;
   const rows = useMemo(() => peseesFiltrer(db, L, { q, jour, apporteurId: ap, texte }), [L, q, jour, ap]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -398,7 +400,7 @@ function PeseesView({ annee }) {
           { h: 'Apporteur', r: (o) => (o.apporteurId ? apporteurName(db, o.apporteurId) : <span className="text-ink2">exploitation</span>) },
           { h: 'Origine', cls: 'hm', r: (o) => { const reste0 = [o.parcelleId ? parcelleName(db, o.parcelleId) : '', (o.pesee || {}).mention || ''].filter(Boolean).join(' · '); return <span className="text-sm">{o.cruId ? <span className="inline-flex flex-wrap items-center gap-1">{cruName(db, o.cruId)}<EchelleCru cruId={o.cruId} /></span> : null}{reste0 ? <span className="block">{reste0}</span> : null}{!o.cruId && !reste0 ? '—' : null}</span>; } },
           { h: 'Cépage', r: (o) => apportCepageTexte(db, o) }, { h: 'Revendication', cls: 'hm', r: (o) => <QChip id={o.qualifId} /> },
-          { h: 'Poids net', cls: 'r', r: (o) => <span className="num whitespace-nowrap" title={hasNum((o.pesee || {}).brutKg) ? `brut ${kgTxt(o.pesee.brutKg)} − tare ${kgTxt(o.pesee.tareKg)}` : ''}>{kgTxt(o.kg)}</span> },
+          { h: 'Poids net', cls: 'r', r: (o) => <span data-tab-texte={kgTxt(o.kg)}><span className="num whitespace-nowrap" title={hasNum((o.pesee || {}).brutKg) ? `brut ${kgTxt(o.pesee.brutKg)} − tare ${kgTxt(o.pesee.tareKg)}` : ''}>{kgTxt(o.kg)}</span><PeseeLuMention p={o.pesee || {}} /></span> },
           ...colsReleves,
           { h: 'Reste', cls: 'r', r: (o) => { const x = reste(o); return <span className={cx('num whitespace-nowrap', x > 0.5 ? 'text-warn' : 'text-ink2')}>{x > 0.5 ? kgTxt(x) : 'pressée'}</span>; } },
           { h: 'Statut', r: (o) => <span className="inline-flex flex-col items-start gap-0.5">{statutChip(o.pesee, 'pesee')}{imprimes.has(o.id) ? <span className="text-xs text-ink2" data-ticket-imprime={o.id}>{`ticket imprimé le ${fmtDate(String(imprimes.get(o.id)).slice(0, 10))}`}</span> : null}</span> },
@@ -516,7 +518,8 @@ function MarcForm({ id, onClose, preset, reprise }) {
 function MarcsView({ annee }) {
   const { db, act, camp, uid, showLot, openSchema, confirm } = useApp(); const droits = usePressoirDroits();
   const [form, setForm] = useState(null); const [annul, setAnnul] = useState(null); const [imp, setImp] = useState(false); const [bon, setBon] = useState(null);
-  const L = useMemo(() => marcsDe(db, annee).slice().reverse(), [db, annee]); const P = pressoirParams(db);
+  const sit = useSites(); // 0.201.0-alpha.1 : marcs des sites masqués non montrés
+  const L = useMemo(() => marcsDe(db, annee).filter((o) => sit.vu('op', o)).reverse(), [db, annee, sit]); const P = pressoirParams(db);
   // 0.58.0-alpha.2 : marcs sans dépendant (bouton « Annuler ») calculés une fois, sur un seul état rejoué (avant : un rejeu complet par marc)
   const sansDep = useMemo(() => { const Rf = getR(db); return new Set(L.filter((o) => !dependentsOf(db, o, Rf).length).map((o) => o.id)); }, [db, L]);
   // marc validé depuis le carnet : schéma de vinification proposé aux lots créés (0.31.0-alpha.1)
@@ -710,6 +713,7 @@ function ReglagesPressoirView({ annee }) {
           { h: 'État', r: (x) => (x.valideJusquau ? (x.valideJusquau < todayISO() ? <Chip tone="bad">périmée</Chip> : <Chip tone="ok">valable</Chip>) : <Chip>non renseignée</Chip>) }]} /></div>
         <p className="help mt-2">La pesée se fait sur le lieu du pressurage, avec une balance adaptée (vignette de vérification conseillée). Les équipements sont aussi dans Paramètres › Revendications, stades & listes › Équipements.</p>
       </Sec>
+      <BalanceReglagesSec />{/* 0.201.0-alpha.1 */}
       <Sec title={`Dates de la campagne ${annee}`}>
         <div className="flex flex-wrap gap-4">{[['finPressurage', 'Fin des pressurages'], ['remiseCarnets', 'Remise des carnets']].map(([k, l]) => <label key={k} className="block"><span className="lbl">{l}</span><DI value={((P.dates[annee] || {})[k]) || ''} disabled={!droits.params} onChange={(v) => act((d) => pressoirParamsSet(d, { dates: { [annee]: { [k]: v } } }))} aria-label={l} /></label>)}</div>
         <p className="help mt-2">Dates fixées chaque année par l’interprofession : facultatives, elles déclenchent un rappel dans le bilan.</p>

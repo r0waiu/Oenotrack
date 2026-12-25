@@ -36,7 +36,7 @@ const intrant = async (page, f, nomRe, qte) => { await f.locator('button', { has
   await fermer(page);
   // 3. filtration : « Plus de relevés », dégustation : densité masquée
   await ouvrirOp(page, 'filtration'); f = ov(); const rep = f.locator('[data-champs-replies]');
-  ok('3 : filtration — seuil et turbidité après affichés, quatre relevés rangés dans « Plus de relevés (4) », replié', (await cp(f, 'oseuil').isVisible()) && (await cp(f, 'oturbap').isVisible()) && (await rep.getAttribute('data-champs-replies')) === '4' && /Plus de relevés \(4\)/.test(await txt(rep.locator('summary'))) && !(await cp(f, 'ointegrite').isVisible()), await txt(rep));
+  ok('3 : filtration — seuil et turbidité après affichés, quatre relevés rangés dans « Plus de champs (4) » (0.201 : avant « Plus de relevés »), replié', (await cp(f, 'oseuil').isVisible()) && (await cp(f, 'oturbap').isVisible()) && (await rep.getAttribute('data-champs-replies')) === '4' && /Plus de champs \(4\)/.test(await txt(rep.locator('summary'))) && !(await cp(f, 'ointegrite').isVisible()), await txt(rep));
   await rep.locator('summary').click(); await page.waitForTimeout(250); await cp(f, 'ointegrite').locator('select').selectOption('Conforme'); await page.waitForTimeout(200);
   ok('3 : … ouvert — test d’intégrité, indice de colmatage, pression ; « dont 1 rempli(s) »', (await cp(f, 'ointegrite').isVisible()) && (await cp(f, 'ocolmatage').isVisible()) && /dont 1 rempli/.test(await txt(rep.locator('summary'))), await txt(rep.locator('summary')));
   await fermer(page);
@@ -47,7 +47,7 @@ const intrant = async (page, f, nomRe, qte) => { await f.locator('button', { has
   await page.evaluate(() => { const k = 'oenotrack-db-v2'; const d = JSON.parse(localStorage.getItem(k)); d.settings = d.settings || {}; d.settings.modulesOff = [...new Set([...(d.settings.modulesOff || []), 'degustation'])]; localStorage.setItem(k, JSON.stringify(d)); });
   await page.reload(); await page.waitForTimeout(1500);
   await ouvrirOp(page, 'degustation'); f = ov();
-  ok('4 : … module masqué — formulaire simple : densité et intrants masqués (« Afficher tous les champs (2 masqués) »), température repliée', (await f.locator('[data-champ="densite"]').count()) === 0 && /Afficher tous les champs \(2 masqués\)/.test(await txt(f)) && (await f.locator('details.cf-replie[data-champ="tempC"]').count()) === 1, (await txt(f)).slice(0, 400));
+  ok('4 : … module masqué — formulaire simple : densité et intrants masqués (« Afficher tous les champs (2 masqués) »), température repliée', (await f.locator('[data-champ="densite"]').count()) === 0 && /Afficher tous les champs \(2 masqués\)/.test(await txt(f)) && (await f.locator('details[data-champs-plus] [data-cf-replie="tempC"]').count()) === 1 /* 0.201.0-alpha.1 : dans « Plus de champs » */, (await txt(f)).slice(0, 400));
   await fermer(page);
   await page.evaluate(() => { const k = 'oenotrack-db-v2'; const d = JSON.parse(localStorage.getItem(k)); d.settings.modulesOff = (d.settings.modulesOff || []).filter((x) => x !== 'degustation'); localStorage.setItem(k, JSON.stringify(d)); });
   await page.reload(); await page.waitForTimeout(1500);
@@ -98,7 +98,7 @@ const intrant = async (page, f, nomRe, qte) => { await f.locator('button', { has
   const { browser, page, errors } = await open({ viewport: { width: 390, height: 844 }, date: '2026-11-27T10:00:00', init: () => { try { localStorage.setItem('oenotrack-langue', 'en'); } catch (e) { /* */ } } });
   const ov = () => page.locator('.overlay').last();
   await ouvrirOp(page, 'filtration'); const f = ov(); const t = await txt(f);
-  ok('7 : anglais au téléphone — « Filtration rating (µm) », « Turbidity after (NTU) », « More readings (4) », aucun mot français', /Filtration rating \(µm\)/i.test(t) && /Turbidity after \(NTU\)/i.test(t) && /More readings \(4\)/i.test(t) && !/Seuil|Turbidité|relevés|Plus de/i.test(t), t.slice(0, 700));
+  ok('7 : anglais au téléphone — « Filtration rating (µm) », « Turbidity after (NTU) », « More fields (4) », aucun mot français', /Filtration rating \(µm\)/i.test(t) && /Turbidity after \(NTU\)/i.test(t) && /More fields \(4\)/i.test(t) && !/Seuil|Turbidité|relevés|Plus de/i.test(t), t.slice(0, 700));
   await f.locator('[data-champs-replies] summary').click(); await page.waitForTimeout(300);
   const o = await f.locator('[data-champ-perso="ointegrite"] option').evaluateAll((x) => x.map((y) => y.textContent));
   ok('7 : … choix traduits (« Not done », « Compliant », « Non-compliant »), valeurs gardées en français', o.includes('Not done') && o.includes('Compliant') && (await f.locator('[data-champ-perso="ointegrite"] option').evaluateAll((x) => x.map((y) => y.value))).includes('Non réalisé'), o);

@@ -45,7 +45,7 @@ async function bulletinLireAnalyser(db, R, f, { onEtape, candidats, actif } = {}
 /* ---------- 0.49.0-alpha.1 (IA18) : commentaire d'un bulletin d'analyses par l'IA (usage « bulletinCommentaire », niveau 2) ----------
    Envoyé : les résultats (nom, valeur, unité), le stade, la couleur, le type de vin et la revendication du lot, le plafond de SO₂ total et
    les alertes déjà calculées par le moteur (jamais le code du lot, la cuve, les produits ni les volumes) ; aperçu avant le premier envoi.
-   Le commentaire complète les règles du moteur, « à vérifier avec votre œnologue » : rien n'est enregistré. */
+   Le commentaire complète les règles du moteur, « à vérifier » : rien n'est enregistré. */
 // discret : bouton caché quand l'usage n'est pas possible (liste des analyses : pas de bouton grisé sur chaque ligne)
 function BulletinCommentaireBouton({ lotId, valeurs, nouveaux, date, size = 'sm', discret }) {
   const [ouvert, setOuvert] = useState(false); const ia = useIaUsage();
@@ -64,7 +64,7 @@ function BulletinCommentaire({ lotId, valeurs, nouveaux, date, onClose }) {
   return (
     <Sheet title="🤖 Commentaire du bulletin" sub={`${lotCode(db, Rd, lotId)}${date ? ` · ${fmtDate(date)}` : ''}`} onClose={onClose} footer={<Btn onClick={onClose}>Fermer</Btn>}>
       <div className="space-y-3" data-bulletin-commentaire="">
-        <Notice tone="warn" title="À vérifier avec votre œnologue">L’IA complète les règles d’Œnotrack ; elle peut se tromper. Ce commentaire n’est pas enregistré.</Notice>
+        <Notice tone="warn" title="À vérifier">L’IA complète les règles d’Œnotrack ; elle peut se tromper. Ce commentaire n’est pas enregistré.</Notice>
         <Sec title="Règles d’Œnotrack">
           <div className="space-y-1 text-sm" data-commentaire-moteur="">
             {donnees.plafondSo2Total ? <div><span>Plafond de SO₂ total :</span> <b className="num">{`${fmt(donnees.plafondSo2Total.mgL)} mg/L`}</b>{donnees.plafondSo2Total.aVerifier ? <Chip tone="warn">à vérifier</Chip> : null}</div> : null}

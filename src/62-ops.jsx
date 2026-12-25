@@ -193,13 +193,13 @@ function NouvelleOpChoix({ groupes, cachees, horsModules, versBouteilles, onChoi
 function OpActions({ r, onEdit, onDel }) {
   const { db, openDocs, openTrace, openFiche } = useApp(); const op = r.op;
   const titre = `${opNom(op)} du ${fmtDate(op.date)}`; const nDocs = docsOf(db, 'op', op.id).filter((d) => !d.archive).length;
-  const fiche = op.type !== 'declassement' && !estRepliCuve(op); const liee = lieEst(op); const suppr = !r.locked && !liee; // 0.102.0-alpha.1 : une opération liée se corrige et se supprime avec son opération d'origine
+  const fiche = op.type !== 'declassement' && !estRepliCuve(op); const liee = lieEst(op); const suppr = !r.locked && !liee && !r.horsSites; /* 0.201.0-alpha.1 : opération d'un site hors de ceux de la personne — consultée seulement */ // 0.102.0-alpha.1 : une opération liée se corrige et se supprime avec son opération d'origine
   return (
     <div className="op-acts flex flex-wrap items-center gap-1" data-op-actions={op.id}>
       {traceOpOk(op) ? <Btn size="sm" kind="ghost" onClick={() => openTrace({ k: 'export', opId: op.id })} title="Fichier de traçabilité pour le destinataire" aria-label="Fichier de traçabilité pour le destinataire" data-trace-export-btn={op.id}>📤{(op.traceExports || []).length ? ' ✓' : ''}</Btn> : null}
       {(op.amont || []).length ? <Btn size="sm" kind="ghost" onClick={() => openTrace({ k: 'amont', opId: op.id })} title="Traçabilité amont (fichier de l’expéditeur)" aria-label="Traçabilité amont" data-trace-amont-btn={op.id}>📥</Btn> : null}
       {nDocs ? <DocsButton cible={{ type: 'op', id: op.id }} kind="op" title={titre} /> : null}
-      {r.locked ? <Chip title="Campagne figée">🔒 figée</Chip> : op.type !== 'declassement' || estRepli(op) ? <Btn size="sm" onClick={onEdit}>{liee ? 'Voir' : 'Modifier'}</Btn> : null}
+      {r.locked ? <Chip title="Campagne figée">🔒 figée</Chip> : op.type !== 'declassement' || estRepli(op) ? (r.horsSites ? <Btn size="sm" disabled title={r.horsSites} data-op-hors-sites={op.id}>Modifier</Btn> : <Btn size="sm" onClick={onEdit}>{liee ? 'Voir' : 'Modifier'}</Btn>) : null}
       {!nDocs || fiche || suppr ? <MenuDeroulant label="⋯" title="Autres actions" menuLabel={`Actions — ${titre}`} aria-label={`Autres actions — ${titre}`} data-op-menu={op.id}>{(fermer) => (<>
         {!nDocs ? <MenuItem ic="📎" onClick={() => { fermer(); openDocs({ type: 'op', id: op.id }, 'op', titre); }} aria-label={`Documents — ${titre}`}>Joindre des documents</MenuItem> : null}
         {fiche ? <MenuItem ic="🖨" onClick={() => { fermer(); openFiche([{ kind: 'op', id: op.id }]); }} aria-label="Fiche d’enregistrement" title="Fiche d’enregistrement à imprimer">Fiche d’enregistrement</MenuItem> : null}
@@ -215,7 +215,7 @@ function OpActions({ r, onEdit, onDel }) {
 // s'ouvre dans les 3 secondes ouvre le choix des opérations, un onglet déjà ouvert reçoit l'événement « oenotrack-nouvelle-op »)
 const NOUVELLE_OP_DEMANDE = { le: 0 };
 function TabOps() {
-  const { db, R, camp, act, confirm, setTab, uid, secu } = useApp();
+  const { db, R, camp, act, confirm, setTab, uid, secu } = useApp(); const sit = useSites(); // 0.201.0-alpha.1 : droits limités à un site
   // déclassements (0.27.0-alpha.2) : sous-onglet de « Opérations & Assemblages » (module activable, droits gardés)
   const voirDeclass = moduleActif(db, 'declass') && moduleAutorise(db, uid, 'declass'); const nDeclass = db.alertes.filter((a) => a.statut === 'attente').length;
   // 0.39.0-alpha.1 : catalogue des opérations (avant : Paramètres › Opérations), avec les droits des paramètres
@@ -237,10 +237,10 @@ function TabOps() {
   const inCamp = (o) => o.date >= camp.debut && o.date <= camp.fin;
   const kOf = (o) => (o.sousType && opDef(db, o.sousType) ? o.sousType : o.type);
   // 0.38.0-alpha.3 : liste recalculée quand la base ou un filtre change (plus à chaque rendu : toasts, synchronisation, menus)
-  const rows0 = useMemo(() => [...db.ops].filter((o) => tabDateDans(o.date, Tj.P) && quiOK(o) && (!typeF || kOf(o) === typeF || (typeF.startsWith('g:') && (opDef(db, kOf(o)) || {}).groupe === typeF.slice(2))) && (!verifF || ((R.warn[o.id] || []).length && !o.verifie)))
+  const rows0 = useMemo(() => [...db.ops].filter((o) => tabDateDans(o.date, Tj.P) && quiOK(o) && sit.vu('op', o) && (!typeF || kOf(o) === typeF || (typeF.startsWith('g:') && (opDef(db, kOf(o)) || {}).groupe === typeF.slice(2))) && (!verifF || ((R.warn[o.id] || []).length && !o.verifie)))
     .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : (b.seq || 0) - (a.seq || 0)))
-    .map((op) => ({ id: op.id, op, lots: opLots(op, R), conts: opConts(op, R), text: opSummary(db, R, op), vol: opVolume(op), warns: R.warn[op.id] || [], locked: isLocked(db, op.date) }))
-    .filter((r) => !q || norm(`${opNom(r.op)} ${r.text} ${r.op.notes || ''} ${r.lots.map((l) => lotCode(db, R, l)).join(' ')} ${r.conts.map((c) => contName(db, c)).join(' ')} ${operateursNoms(db, r.op.operateurs, ' ')}`).includes(norm(q))), [db, R, Tj.P.du, Tj.P.au, oprF, typeF, q, verifF]);
+    .map((op) => ({ id: op.id, op, lots: opLots(op, R), conts: opConts(op, R).filter((c) => sit.vu('contenant', c)), text: opSummary(db, R, op), vol: opVolume(op), warns: R.warn[op.id] || [], locked: isLocked(db, op.date), horsSites: sit.limite ? sit.raison('op', op) : '' }))
+    .filter((r) => !q || norm(`${opNom(r.op)} ${r.text} ${r.op.notes || ''} ${r.lots.map((l) => lotCode(db, R, l)).join(' ')} ${r.conts.map((c) => contName(db, c)).join(' ')} ${operateursNoms(db, r.op.operateurs, ' ')}`).includes(norm(q))), [db, R, Tj.P.du, Tj.P.au, oprF, typeF, q, verifF, sit]);
   const texteJ = (r, k) => journalTexte(db, R, r, k);
   const rows = useMemo(() => tabTraiter(rows0, { texte: texteJ, filtres: Tj.filtres, tri: Tj.tri, traduire: tabTraduire }), [rows0, JSON.stringify(Tj.filtres), JSON.stringify(Tj.tri)]);
   // 0.74.0-alpha.5 : une ligne par saisie groupée (à la place de sa première opération retenue), « n sur m » quand les filtres en écartent

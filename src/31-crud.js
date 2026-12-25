@@ -217,10 +217,10 @@ function apporteurSave(db, s, id) {
 }
 function apporteurDelete(db, id) { const n = apporteurUsage(db, id); if (n) return fail(`Ce partenaire est utilisé par ${n} opération(s) ou parcelle(s) : il ne peut pas être supprimé.`); if (fdDocs(db, 'partenaires', id).length) return fail('Des certificats sont rangés sur ce partenaire : retirez-les d’abord.'); db.apporteurs = db.apporteurs.filter((a) => a.id !== id); return okr(); }
 
-/* ---------- opérateurs : personnes qui réalisent les opérations (salariés, saisonniers, prestataires, œnologue…) ----------
+/* ---------- opérateurs : personnes qui réalisent les opérations (salariés, saisonniers, prestataires, conseillers…) ----------
    db.operateurs [{ id, prenom, nom, initiales, fonction, contact, notes, actif, creeLe }] ; une opération garde la liste des
    opérateurs qui l'ont faite (op.operateurs = [ids]) ; un opérateur qui a servi n'est jamais supprimé : il est archivé. */
-const OPERATEUR_FONCTIONS = ['Exploitant', 'Chef de cave', 'Caviste', 'Ouvrier de chai', 'Saisonnier', 'Apprenti', 'Stagiaire', 'Œnologue', 'Prestataire', 'Laboratoire'];
+const OPERATEUR_FONCTIONS = ['Exploitant', 'Chef de cave', 'Caviste', 'Ouvrier de chai', 'Saisonnier', 'Apprenti', 'Stagiaire', 'Conseiller', 'Prestataire', 'Laboratoire'];
 const operateurDe = (db, id) => (id ? ((db && db.operateurs) || []).find((x) => x && x.id === id) || null : null);
 const operateurPlein = (o) => (o ? [o.prenom, o.nom].map((x) => String(x || '').trim()).filter(Boolean).join(' ') : '');
 const operateurNom = (db, id) => operateurPlein(operateurDe(db, id));

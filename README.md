@@ -22,7 +22,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-0.200.0--alpha.1-8C6E2F">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.201.0--alpha.1-8C6E2F">
   <img alt="Licence" src="https://img.shields.io/badge/licence-tous%20droits%20r%C3%A9serv%C3%A9s-1E242B">
   <img alt="Langues" src="https://img.shields.io/badge/langues-FR%20%C2%B7%20EN%20%C2%B7%20ES%20%C2%B7%20IT%20%C2%B7%20DE%20%C2%B7%20PT-5B636D">
 </p>
@@ -223,7 +223,7 @@ L’onglet **Équipements** (après l’Hygiène) rassemble le matériel et son 
 - **Modifier directement** le tableau : chaque case s’enregistre en la quittant (Échap annule) ; insérer, monter, descendre ou retirer une ligne, la relier à une opération du catalogue.
 - **Variantes** selon l’apporteur, le cru, l’échelle, la revendication, le cépage, la fraction ou l’état sanitaire : la plus précise qui correspond au lot est retenue.
 - **Proposé à la création d’un lot** (marc validé, réception de moûts) : les étapes de sa colonne, dans l’ordre du tableau, avec les produits en stock et les quantités calculées sur le volume du lot, s’ajoutent en un clic dans **À réaliser** (sans date) ; la fiche du lot suit « étape n / m ».
-- **Imprimer** en A4 paysage, couleurs comprises. L’exemple fourni (doses génériques) est **à vérifier** avec votre œnologue. Les anciens schémas par lot ont été convertis en variantes du plan.
+- **Imprimer** en A4 paysage, couleurs comprises. L’exemple fourni (doses génériques) est **à vérifier**. Les anciens schémas par lot ont été convertis en variantes du plan.
 
 ## Tirage et prise de mousse
 

@@ -87,7 +87,7 @@ function LevainRapport({ db, R, prepId, refEl }) {
     <ReportHead title={`Levain ${p.code || ''}`} sub={`Plan de préparation et de propagation · ${qLabel(p.qualif)} · levain ${fmt(num(profil.levainPct), 1)} %`} />
     <h3>Préparation</h3><LevainEtapesTable etapes={et} />
     <h3>Propagation</h3><LevainTableau db={db} R={R} prepId={prepId} profil={profil} plan={plan} />
-    <p className="muted" style={{ fontSize: 10.5 }}>Densité au mustimètre matin et soir avant l’aération : au-dessus de {fmt(num(profil.etapes.densiteMin))} ; sinon ajouter {fmt(num(profil.etapes.rechargeGL))} g/L de sucre. Valeurs à vérifier avec votre œnologue.</p>
+    <p className="muted" style={{ fontSize: 10.5 }}>Densité au mustimètre matin et soir avant l’aération : au-dessus de {fmt(num(profil.etapes.densiteMin))} ; sinon ajouter {fmt(num(profil.etapes.rechargeGL))} g/L de sucre. Valeurs à vérifier.</p>
   </div>);
 }
 function LevainImpression({ prepId, onClose }) {
@@ -244,6 +244,6 @@ function TirageProfilCard() {
       {adj.map((a, i) => <div key={i} className="flex flex-wrap items-end gap-2"><Field label="Adjuvant"><TI value={a.nom || ''} onChange={(v) => setA(i, { nom: v })} aria-label="Adjuvant" /></Field><Field label="Dose (L/hL)"><NI value={a.doseLhL ?? ''} onChange={(v) => setA(i, { doseLhL: v })} aria-label="Dose de l’adjuvant" /></Field>{lect ? null : <Btn size="sm" kind="ghost" onClick={() => set('adjuvants', adj.filter((x, k) => k !== i))} aria-label="Retirer l’adjuvant">✕</Btn>}</div>)}
       {lect ? null : <div><Btn size="sm" onClick={() => set('adjuvants', [...adj, { id: `adj${Date.now().toString(36)}`, nom: '', doseLhL: '' }])}>＋ Adjuvant</Btn></div>}</div></Group>
     {lect ? null : <div className="flex flex-wrap gap-2"><Btn kind="primary" onClick={() => act((d) => tirageProfilSet(d, { ...p, adjuvants: adj.filter((a) => String(a.nom || '').trim()).map((a) => ({ ...a, nom: String(a.nom).trim(), doseLhL: num(a.doseLhL) })) }, uid), 'Profil de tirage enregistré.')}>Enregistrer le profil</Btn><Btn onClick={() => setP(clone(TIRAGE_PROFIL_DEFAUT()))}>Valeurs par défaut</Btn></div>}
-    <p className="help">Valeurs par défaut tirées des méthodes de cave courantes, à vérifier avec votre œnologue ; chaque levain et chaque calcul peut les ajuster. VRTP au tirage : au plus {TIRAGE_VRTP_MAX_PCT} % des volumes mis en œuvre ({TIRAGE_SOURCE_VRTP}).</p>
+    <p className="help">Valeurs par défaut tirées des méthodes de cave courantes, à vérifier ; chaque levain et chaque calcul peut les ajuster. VRTP au tirage : au plus {TIRAGE_VRTP_MAX_PCT} % des volumes mis en œuvre ({TIRAGE_SOURCE_VRTP}).</p>
   </div>);
 }

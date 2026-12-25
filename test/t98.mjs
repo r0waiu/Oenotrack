@@ -135,7 +135,7 @@ const images = (b) => ((b && b.messages && b.messages[0] && Array.isArray(b.mess
   ok('IA18 : aperçu avant le premier envoi : résultats, stade, revendication ; ni code de lot ni cuve', (await ap18.count()) === 1 && /"resultats"/.test(await txt(ap18)) && /"stade"/.test(await txt(ap18)) && !/"code"/.test(await txt(ap18)));
   await page.locator('[data-ia-toujours]').click(); await page.waitForTimeout(1200);
   const cm = page.locator('[data-bulletin-commentaire]');
-  ok('… commentaire affiché à côté des règles d’Œnotrack, « à vérifier avec votre œnologue »', /Recontrôler dans quinze jours/.test(await txt(cm)) && (await cm.locator('[data-commentaire-niveau="surveiller"]').count()) === 1 && /œnologue/.test(await txt(cm)) && (await cm.locator('[data-commentaire-moteur]').count()) === 1);
+  ok('… commentaire affiché à côté des règles d’Œnotrack, « à vérifier » (plus d’« œnologue », 0.201)', /Recontrôler dans quinze jours/.test(await txt(cm)) && (await cm.locator('[data-commentaire-niveau="surveiller"]').count()) === 1 && /À vérifier/i.test(await txt(cm)) && !/nologue/.test(await txt(cm)) && (await cm.locator('[data-commentaire-moteur]').count()) === 1);
   ok('… rien n’est enregistré ; accord gardé sur cet appareil', JSON.stringify((await db()).analyses) === avant && await page.evaluate(() => !!JSON.parse(localStorage.getItem('oenotrack-ia')).consentements.bulletinCommentaire));
   await page.screenshot({ path: `${SC}/shots/t98-commentaire.png` });
   await fermer();

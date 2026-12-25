@@ -10,7 +10,7 @@ function sampleDb0() {
   db.settings.campagneActive = '2026-2027'; db.meta.exemple = true;
   const K = { ct: {}, pr: {}, ar: {}, lot: {}, fo: {}, prep: {}, op: {}, apt: {} };
   const must = (r) => { if (!r.ok) throw new Error('Jeu d’exemple : ' + r.msg); return r; };
-  // qui fait quoi (opérateurs du domaine) : la cave aux cavistes, les intrants et les étapes au chef de cave, l'assemblage avec l'œnologue
+  // qui fait quoi (opérateurs du domaine) : la cave aux cavistes, les intrants et les étapes au chef de cave, l'assemblage avec la conseillère
   const OPR = {};
   const quiFait = (sp) => {
     const t = sp.type; const st = sp.sousType || ''; const saison = sp.date < '2026-08-01' ? OPR.mr : OPR.lf;
@@ -35,9 +35,9 @@ function sampleDb0() {
   [['Lefèvre Père & Fils', 'Cramant', { crusDefaut: crs('Cramant'), cruAuto: true }], ['GAEC des Crayères', 'Verzenay', { crusDefaut: crs('Verzenay', 'Verzy'), cruAuto: false }], ['EARL Marchand', 'Vincelles', {}],
     ['Domaine Hennequin', 'Vertus', { crusDefaut: crs('Vertus'), cruAuto: true }], ['Maison Dubois', 'Avize', { vendeur: true, crusDefaut: crs('Avize', 'Cramant', 'Mareuil-sur-Ay'), notes: 'Négociant : moûts et vins clairs' }]]
     .forEach(([nom, commune, x]) => { must(apporteurSave(db, { nom, commune, ...x })); K.apt[nom] = db.apporteurs.find((a) => a.nom === nom).id; });
-  // opérateurs : l'équipe du domaine, l'œnologue conseil et un saisonnier des vendanges 2025 (archivé en fin de jeu)
+  // opérateurs : l'équipe du domaine, la conseillère extérieure et un saisonnier des vendanges 2025 (archivé en fin de jeu)
   [['jm', 'Julien', 'Morel', 'Chef de cave', ''], ['sl', 'Sophie', 'Lambert', 'Caviste', ''], ['tg', 'Thomas', 'Girard', 'Ouvrier de chai', ''], ['lf', 'Léa', 'Fontaine', 'Saisonnier', 'Vendanges et fermentations 2026'],
-    ['cv', 'Claire', 'Vasseur', 'Œnologue', 'Œnologue conseil (laboratoire extérieur) : assemblages et dégustations'], ['mr', 'Marc', 'Rivière', 'Saisonnier', 'Vendanges 2025']]
+    ['cv', 'Claire', 'Vasseur', 'Conseillère', 'Conseil extérieur (laboratoire) : assemblages et dégustations'], ['mr', 'Marc', 'Rivière', 'Saisonnier', 'Vendanges 2025']]
     .forEach(([k, prenom, nom, fonction, notes]) => { OPR[k] = must(operateurSave(db, { prenom, nom, fonction, notes })).id; });
   // couleurs d'assemblages de cépages (exemples personnalisés)
   db.apparence.melanges = [{ id: 'mel1', nom: 'Blanc de noirs', cepages: ['pm', 'pn'], couleur: '#A24B5C' }, { id: 'mel2', nom: 'Trois cépages', cepages: ['chard', 'pm', 'pn'], couleur: '#D1A86A' }];

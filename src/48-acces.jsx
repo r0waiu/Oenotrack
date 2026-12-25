@@ -52,7 +52,7 @@ const dernierIdentEcrire = (v) => { try { window.localStorage.setItem(DERNIER_ID
 const appareilNom = () => { try { const ua = navigator.userAgent || ''; return /iPhone|iPad/.test(ua) ? 'iPhone / iPad' : /Android/.test(ua) ? 'Android' : /Macintosh|Mac OS/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'PC Windows' : /Linux/.test(ua) ? 'Linux' : 'appareil'; } catch (e) { return 'appareil'; } };
 const FAUSSE_EMPREINTE = { algo: 'PBKDF2-SHA256', iter: MDP_ITER, sel: 'AAAAAAAAAAAAAAAAAAAAAA==', cle: '-' }; // même temps de réponse pour un identifiant inconnu
 const mdpProvisoire = () => { const r = alea(8); const A = 'abcdefghjkmnpqrstuvwxyz'; const D = '23456789'; return `${A[r[0] % A.length].toUpperCase()}${A[r[1] % A.length]}${A[r[2] % A.length]}${A[r[3] % A.length]}-${D[r[4] % 8]}${D[r[5] % 8]}${D[r[6] % 8]}${D[r[7] % 8]}`; };
-const profilNom = (db, uOuId) => { const u = typeof uOuId === 'object' ? uOuId : utilisateurDe(db, uOuId); const p = profilDe(db, u); return p ? p.nom : 'sans profil'; };
+const profilNom = (db, uOuId) => { const u = typeof uOuId === 'object' ? uOuId : utilisateurDe(db, uOuId); const p = profilDe(db, u); return p ? profilNomAffiche(p) : 'sans profil'; };
 const derniereConnexion = (db, id) => { const L = (db.audit || []).filter((a) => a.uid === id && a.action === 'connexion'); return L.length ? L[L.length - 1].date : ''; };
 const fmtDateHeure = (iso) => { if (!iso) return ''; const d = new Date(iso); if (Number.isNaN(d.getTime())) return iso; return `${fmtDate(iso.slice(0, 10))} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 
@@ -215,10 +215,10 @@ function CompteSheet({ onClose }) {
   const { db, uid, verrouiller, deconnecter, setTab, droit } = useApp(); const u = utilisateurDe(db, uid); const [mdp, setMdp] = useState(false);
   if (!u) return null; const p = profilDe(db, u);
   return (
-    <Sheet title={u.nom || u.identifiant} sub={`Identifiant « ${u.identifiant} » · profil ${p ? `« ${p.nom} »` : 'aucun'}`} onClose={onClose}
+    <Sheet title={u.nom || u.identifiant} sub={`Identifiant « ${u.identifiant} » · profil ${p ? `« ${profilNomAffiche(p)} »` : 'aucun'}`} onClose={onClose}
       footer={<><Btn className="mr-auto" kind="danger" onClick={() => { onClose(); deconnecter(); }}>Se déconnecter</Btn><Btn onClick={() => { onClose(); verrouiller(); }}>🔒 Verrouiller</Btn><Btn kind="primary" onClick={onClose}>Fermer</Btn></>}>
       <div className="space-y-4">
-        <dl className="kv"><dt>Profil</dt><dd>{p ? p.nom : '—'}{p && p.description ? <div className="text-xs text-ink2">{p.description}</div> : null}</dd>
+        <dl className="kv"><dt>Profil</dt><dd>{p ? profilNomAffiche(p) : '—'}{p && p.description ? <div className="text-xs text-ink2">{p.description}</div> : null}</dd>
           <dt>Opérateur</dt><dd>{u.operateurId ? operateurNom(db, u.operateurId) : <span className="text-ink2">non relié (les opérations proposent l’opérateur de l’appareil)</span>}</dd>
           <dt>Dernière connexion</dt><dd>{fmtDateHeure(derniereConnexion(db, uid)) || '—'}</dd>
           <dt>Verrouillage</dt><dd>{securiteReglages(db).verrouMin ? `après ${securiteReglages(db).verrouMin} min sans activité` : 'jamais automatique'}</dd></dl>
@@ -312,6 +312,7 @@ function UtilisateursListe() {
         { h: 'Identifiant', r: (u) => <span className="whitespace-nowrap"><b>{u.identifiant}</b>{u.id === uid ? <Chip tone="info" className="ml-1">vous</Chip> : null}</span> },
         { h: 'Nom', r: (u) => u.nom || '' }, { h: 'Profil', r: (u) => <Chip tone={estAdmin(db, u.id) ? 'warn' : undefined}>{profilNom(db, u)}</Chip> },
         { h: 'Opérateur', cls: 'hm', r: (u) => (u.operateurId ? operateurNom(db, u.operateurId) : '—') },
+        ...(quaiSites(db).length > 1 ? [{ h: 'Sites', r: (u) => <SitesResumeCompte u={u} /> }] : []), // 0.201.0-alpha.1 : droits limités à un site
         { h: 'Dernière connexion', cls: 'hm', r: (u) => <span className="num whitespace-nowrap text-sm">{fmtDateHeure(derniereConnexion(db, u.id)) || '—'}</span> },
         { h: 'État', r: (u) => <span className="flex flex-wrap gap-1">{u.actif === false ? <Chip>désactivé</Chip> : <Chip tone="ok">actif</Chip>}{u.doitChanger && u.actif !== false ? <Chip tone="warn">mot de passe provisoire</Chip> : null}</span> },
         { h: '', r: (u) => <span className="flex flex-wrap gap-1"><Btn size="sm" onClick={() => setForm({ id: u.id })} aria-label={`Modifier ${u.identifiant}`}>Modifier</Btn><Btn size="sm" onClick={() => setReset(u.id)} aria-label={`Réinitialiser le mot de passe de ${u.identifiant}`} title="Réinitialiser le mot de passe">🔑</Btn>
@@ -324,21 +325,22 @@ function UtilisateursListe() {
 }
 function UtilisateurForm({ id, onClose }) {
   const { db, act, toast } = useApp(); const u = utilisateurDe(db, id);
-  const [f, setF] = useState(() => ({ identifiant: u ? u.identifiant : '', nom: u ? u.nom || '' : '', profilId: u ? u.profilId : 'pf_operateur', operateurId: u ? u.operateurId || '' : '', siteId: u ? u.siteId || '' : '', mdp: u ? '' : mdpProvisoire(), doitChanger: true }));
+  const [f, setF] = useState(() => ({ identifiant: u ? u.identifiant : '', nom: u ? u.nom || '' : '', profilId: u ? u.profilId : 'pf_operateur', operateurId: u ? u.operateurId || '' : '', siteId: u ? u.siteId || '' : '', sites: u ? sitesLimiteNorm(u.sites) : null, mdp: u ? '' : mdpProvisoire(), doitChanger: true }));
   const set = (k, v) => setF((x) => ({ ...x, [k]: v })); const [busy, setBusy] = useState(false);
   const p = profilDe(db, f.profilId);
   const save = async () => {
     if (busy) return; let h = null;
     if (!u) { const q = mdpQualite(f.mdp, securiteReglages(db).longueurMin); if (!q.note) { toast(`Mot de passe provisoire : ${q.msg}`, 'bad'); return; } setBusy(true); h = await mdpEmpreinte(f.mdp); setBusy(false); }
-    const r = act((d) => utilisateurSave(d, { ...f, mdp: h }, id), u ? 'Utilisateur modifié.' : `Utilisateur « ${f.identifiant.trim()} » créé : transmettez-lui son mot de passe provisoire.`); if (r && r.ok) onClose();
+    const r = act((d) => utilisateurSave(d, { ...f, sites: quaiSites(d).length > 1 ? f.sites : undefined, mdp: h }, id), u ? 'Utilisateur modifié.' : `Utilisateur « ${f.identifiant.trim()} » créé : transmettez-lui son mot de passe provisoire.`); if (r && r.ok) onClose();
   };
   return (
     <FormSheet title={u ? `Modifier ${u.identifiant}` : 'Nouvel utilisateur'} sub="Identifiant de connexion, profil de droits et opérateur correspondant." onClose={onClose} onSave={save} disabled={busy}>
       <G><Field label="Identifiant" help="Sans espace : prénom, prénom.nom, initiales…"><input className="inp" value={f.identifiant} onChange={(e) => set('identifiant', e.target.value)} autoCapitalize="off" spellCheck={false} aria-label="Identifiant" autoFocus={!u} /></Field>
         <Field label="Nom affiché"><TI value={f.nom} onChange={(v) => set('nom', v)} placeholder="ex. Thomas Girard" /></Field></G>
-      <G><Field label="Profil de droits" help={p ? p.description : ''}><ListeSelect className="inp" value={f.profilId} onChange={(e) => set('profilId', e.target.value)} aria-label="Profil de droits">{(db.profils || []).map((x) => <option key={x.id} value={x.id}>{x.nom}</option>)}</ListeSelect></Field>
+      <G><Field label="Profil de droits" help={p ? p.description : ''}><ListeSelect className="inp" value={f.profilId} onChange={(e) => set('profilId', e.target.value)} aria-label="Profil de droits">{(db.profils || []).map((x) => <option key={x.id} value={x.id}>{profilNomAffiche(x)}</option>)}</ListeSelect></Field>
         <Field label="Opérateur correspondant" help="Proposé d’office comme opérateur des opérations qu’il saisit."><ListeSelect className="inp" value={f.operateurId} onChange={(e) => { const v = e.target.value; set('operateurId', v); if (v && !f.nom) set('nom', operateurNom(db, v)); }} aria-label="Opérateur correspondant"><option value="">—</option>{operateursTries(db, false).map((o) => <option key={o.id} value={o.id}>{operateurPlein(o)}</option>)}</ListeSelect></Field></G>
       <SiteHabituelChamp value={f.siteId} onChange={(v) => set('siteId', v)} />
+      <SitesPersonneChamps value={f.sites} onChange={(v) => set('sites', v)} profilId={f.profilId} />{/* 0.201.0-alpha.1 : droits limités à un site */}
       {!u ? <Group label="Mot de passe provisoire" help="À transmettre à la personne : elle choisira son propre mot de passe à la première connexion.">
         <div className="flex flex-wrap items-center gap-2"><div style={{ flex: '1 1 200px' }}><input className="inp num" value={f.mdp} onChange={(e) => set('mdp', e.target.value)} aria-label="Mot de passe provisoire" spellCheck={false} /></div><Btn size="sm" onClick={() => set('mdp', mdpProvisoire())}>↻ Autre</Btn></div>
         <div className="mt-2"><Check checked={f.doitChanger} onChange={(v) => set('doitChanger', v)} label="À changer à la première connexion" /></div></Group> : null}
@@ -367,11 +369,11 @@ function ProfilsListe() {
       <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill,minmax(min(100%,280px),1fr))' }}>
         {(db.profils || []).map((p) => (
           <div key={p.id} className="card flex flex-col gap-2 p-3" data-profil={p.id}>
-            <div className="flex items-start justify-between gap-2"><b>{p.nom}</b><Chip>{nb(p.id)} utilisateur(s)</Chip></div>
+            <div className="flex items-start justify-between gap-2"><b>{profilNomAffiche(p)}</b><Chip>{nb(p.id)} utilisateur(s)</Chip></div>
             <div className="text-sm text-ink2">{p.description}</div>
             <div className="text-xs text-ink2">{profilResume(p)}</div>
             <div className="mt-auto flex flex-wrap gap-1"><Btn size="sm" onClick={() => setForm({ id: p.id })}>{p.fixe ? 'Voir' : 'Modifier'}</Btn><Btn size="sm" onClick={() => setForm({ id: null, base: p.id })}>Dupliquer</Btn>
-              {!p.fixe ? <Btn size="sm" kind="danger" onClick={async () => { if (await confirm({ title: `Supprimer le profil « ${p.nom} » ?`, ok: 'Supprimer', danger: true })) act((d) => profilDelete(d, p.id), 'Profil supprimé.'); }} aria-label={`Supprimer le profil ${p.nom}`}>✕</Btn> : null}</div>
+              {!p.fixe ? <Btn size="sm" kind="danger" onClick={async () => { if (await confirm({ title: `Supprimer le profil « ${profilNomAffiche(p)} » ?`, ok: 'Supprimer', danger: true })) act((d) => profilDelete(d, p.id), 'Profil supprimé.'); }} aria-label={`Supprimer le profil ${profilNomAffiche(p)}`}>✕</Btn> : null}</div>
           </div>))}
       </div>
       {form ? <ProfilForm id={form.id} base={form.base} onClose={() => setForm(null)} /> : null}
@@ -380,12 +382,12 @@ function ProfilsListe() {
 }
 function ProfilForm({ id, base, onClose }) {
   const { db, act } = useApp(); const p0 = profilDe(db, id || base); const fixe = !!(id && p0 && p0.fixe);
-  const [f, setF] = useState(() => ({ nom: id ? p0.nom : p0 ? `${p0.nom} (copie)` : '', description: p0 ? p0.description || '' : '', modules: { ...((p0 && p0.modules) || {}), ...Object.fromEntries(MODULES_DEFAUT.map((m) => [m, profilNiveau(p0, m)])) }, speciaux: { ...((p0 && p0.speciaux) || {}) }, degustation: profilDgDroits(p0 || { modules: {} }) }));
+  const [f, setF] = useState(() => ({ nom: id ? profilNomAffiche(p0) : p0 ? `${profilNomAffiche(p0)} (copie)` : '', description: p0 ? p0.description || '' : '', modules: { ...((p0 && p0.modules) || {}), ...Object.fromEntries(MODULES_DEFAUT.map((m) => [m, profilNiveau(p0, m)])) }, speciaux: { ...((p0 && p0.speciaux) || {}) }, degustation: profilDgDroits(p0 || { modules: {} }) }));
   const setM = (m, v) => setF((x) => ({ ...x, modules: { ...x.modules, [m]: v } })); const setS = (k, v) => setF((x) => ({ ...x, speciaux: { ...x.speciaux, [k]: v } }));
   const save = () => { if (fixe) { onClose(); return; } const r = act((d) => profilSave(d, f, id), id ? 'Profil modifié.' : 'Profil créé.'); if (r && r.ok) onClose(); };
   const tous = (v) => setF((x) => ({ ...x, modules: Object.fromEntries(MODULES_DEFAUT.map((m) => [m, v])) }));
   return (
-    <FormSheet wide title={fixe ? `Profil ${p0.nom}` : id ? `Modifier le profil ${p0.nom}` : 'Nouveau profil de droits'} sub={fixe ? 'Profil verrouillé : tous les droits, dont la gestion des utilisateurs.' : 'Accès à chaque module (aucun, lecture, saisie) et droits particuliers.'} onClose={onClose} onSave={save} saveLabel={fixe ? 'Fermer' : 'Enregistrer'}>
+    <FormSheet wide title={fixe ? `Profil ${profilNomAffiche(p0)}` : id ? `Modifier le profil ${profilNomAffiche(p0)}` : 'Nouveau profil de droits'} sub={fixe ? 'Profil verrouillé : tous les droits, dont la gestion des utilisateurs.' : 'Accès à chaque module (aucun, lecture, saisie) et droits particuliers.'} onClose={onClose} onSave={save} saveLabel={fixe ? 'Fermer' : 'Enregistrer'}>
       <G><Field label="Nom du profil"><TI value={f.nom} onChange={(v) => setF((x) => ({ ...x, nom: v }))} disabled={fixe} /></Field><Field label="Description"><TI value={f.description} onChange={(v) => setF((x) => ({ ...x, description: v }))} disabled={fixe} /></Field></G>
       <Group label="Accès aux modules">
         {!fixe ? <div className="mb-2 flex flex-wrap gap-1 text-xs"><span className="self-center text-ink2">Tout mettre en :</span>{DROITS_NIVEAUX.map(([v, l]) => <Btn key={v} size="sm" onClick={() => tous(v)}>{l}</Btn>)}</div> : null}

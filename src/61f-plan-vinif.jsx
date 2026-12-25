@@ -45,7 +45,7 @@ function PlanVinifRapport({ plan, colKey, refEl }) {
       <ReportHead title={plan.nom} sub={`Plan de vinification${t ? ` · ${t}` : ''}`} />
       <PlanVinifTableau plan={plan} colKey={colKey} />
       {plan.note ? <p className="muted" style={{ fontSize: 11 }}>{plan.note}</p> : null}
-      {plan.aVerifier ? <p className="muted" style={{ fontSize: 10.5 }}>Doses à vérifier avec votre œnologue et sur la fiche technique des produits.</p> : plan.verifieLe ? <p className="muted" style={{ fontSize: 10.5 }}>{`Vérifié le ${fmtDate(plan.verifieLe)}`}</p> : null}
+      {plan.aVerifier ? <p className="muted" style={{ fontSize: 10.5 }}>Doses à vérifier sur la fiche technique des produits.</p> : plan.verifieLe ? <p className="muted" style={{ fontSize: 10.5 }}>{`Vérifié le ${fmtDate(plan.verifieLe)}`}</p> : null}
     </div>
   );
 }
@@ -61,7 +61,7 @@ function PlanVinifImpression({ plan, onClose }) {
   const t = planVinifTitre(plan);
   const rendu = (forme) => (<>{forme === 'tableau' ? <PlanVinifTableau plan={plan} /> : forme === 'colonnes' ? <PlanVinifFichesColonnes plan={plan} /> : <PlanVinifGraphique plan={plan} lect />}
     {plan.note ? <p className="muted" style={{ fontSize: 11 }}>{plan.note}</p> : null}
-    {plan.aVerifier ? <p className="muted" style={{ fontSize: 10.5 }}>Doses à vérifier avec votre œnologue et sur la fiche technique des produits.</p> : plan.verifieLe ? <p className="muted" style={{ fontSize: 10.5 }}>{`Vérifié le ${fmtDate(plan.verifieLe)}`}</p> : null}</>);
+    {plan.aVerifier ? <p className="muted" style={{ fontSize: 10.5 }}>Doses à vérifier sur la fiche technique des produits.</p> : plan.verifieLe ? <p className="muted" style={{ fontSize: 10.5 }}>{`Vérifié le ${fmtDate(plan.verifieLe)}`}</p> : null}</>);
   return <ImpressionVisuelle cle="plan-vinif" formes={PLANV_IMP_FORMES} formeDefaut="graphique" paysage={['graphique', 'tableau']} titre={plan.nom} sous={`Plan de vinification${t ? ` · ${t}` : ''}`} nomFichier={`plan-vinification-${slug(plan.nom)}`} onClose={onClose} attrs={{ 'data-planv-rapport': '' }} plan="vinif" rendu={rendu} />;
 }
 
@@ -174,7 +174,7 @@ function PlanVinifForm({ id, base, onClose }) {
             <p className="help">Doses écrites comme dans votre document (« 4,3 cL/hL », « 10 g/hL », « 22 g/L », « 18 °C »…) : celles en g, cL ou mL par hL ou par L donnent une quantité calculée pour le volume d’un lot.</p>
           </div>
         </Group>
-        <Field label="Note"><TI value={f.note} onChange={(v) => set('note', v)} placeholder="ex. validé par l’œnologue" /></Field>
+        <Field label="Note"><TI value={f.note} onChange={(v) => set('note', v)} placeholder="ex. validé le 12 septembre" /></Field>
         <Check checked={f.verifie} onChange={(v) => set('verifie', v)} label="Plan vérifié (retire la mention « à vérifier »)" />
         {voir && apercu ? <div className="overflow-x-auto"><PlanVinifRapport plan={{ ...apercu, aVerifier: !f.verifie }} /></div> : null}
       </div>
@@ -191,7 +191,7 @@ function PlanVinifVue() {
   const ct = sel ? planConditionsTexte(db, sel) : '';
   return (
     <div data-planv="">
-      <Aide id="plan-vinif" resume="Les doses sont à adapter à chaque lot, avec votre œnologue.">
+      <Aide id="plan-vinif" resume="Les doses sont à adapter à chaque lot.">
         <span>Instruction de travail de la cave : pour chaque étape (sulfitage, enzymage, débourbage, levurage, enrichissement (saccharose, MCR), FML, stabilisation tartrique, filtration, tirage…), le produit et la dose selon le groupe de cépages, la revendication et la fraction.</span>{' '}
         <span>Modifiez directement les cases du tableau. À la création d’un lot, les étapes de sa colonne lui sont proposées dans l’ordre, comme opérations à réaliser ; une variante (partenaire, cru, échelle, revendication…) remplace le plan général pour les lots qui remplissent ses conditions.</span>
       </Aide>

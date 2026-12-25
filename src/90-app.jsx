@@ -124,6 +124,7 @@ function App() {
   const secu = securiteActive(db);
   const uSession = secu && session ? utilisateurDe(db, session.uid) : null;
   const uid = uSession && uSession.actif !== false ? uSession.id : ''; // reste le même pendant le verrouillage : la page dessous garde son état
+  SITES_SESSION.uid = uid; // 0.201.0-alpha.1 : droits limités à un site — les listes de choix de cuves lisent la personne connectée (40g)
   const nQuar = etroit ? syncQuarantaineNb(db, uid, secu) : 0; // 0.168.0-alpha.2 : changements de sécurité à décider, comptés sur « ⋯ »
   const verrouille = !!(uid && session.verrou);
   const ctrlEtat = useControleOuvert(); // 0.190.0-alpha.1 : contrôle ouvert sur place (69e) — seul écran affiché
@@ -273,7 +274,7 @@ function App() {
   nouvelleOpRef.current = nouvelleOp;
   const ouvrirOnglet = (o) => { const M = ongletMembres(o, visibles); const m = groupeMemo.current[o]; setTab(M.includes(m) ? m : M[0] || o); };
   const push = useCallback((k, id) => setStack((s) => { const top = s[s.length - 1]; if (top && top.k === k && top.id === id) return s; return [...s.filter((x) => !(x.k === k && x.id === id)), { k, id }]; }), []);
-  const showLot = useCallback((id) => push('lot', id), [push]); const showCont = useCallback((id) => push('cont', id), [push]); const showFini = useCallback((id) => push('fini', id), [push]);
+  const showLot = useCallback((id) => push('lot', id), [push]); const showCont = useCallback((id) => { const m = siteFicheRefus(dbRef.current, sessionRef.current, 'contenant', id); if (m) { toast(m, 'bad'); return; } /* 0.201.0-alpha.1 : contenant d'un site masqué — recherche, lien « #cuve= », lien d'une fiche */ push('cont', id); }, [push]); const showFini = useCallback((id) => push('fini', id), [push]);
   // lien direct vers la fiche d'une cuve (étiquette QR : …#cuve=identifiant, 0.29.0-alpha.1) : ouverte dès que l'application est prête (après connexion)
   const lienAttente = useRef(null);
   useEffect(() => { const lire = () => { const x = lienCuveLire(window.location.hash, window.location.search); if (x) { lienAttente.current = x.cuve; setLienN((n) => n + 1); } }; lire(); window.addEventListener('hashchange', lire); return () => window.removeEventListener('hashchange', lire); }, []);
@@ -299,7 +300,9 @@ function App() {
   // 0.181.0-alpha.1 : fiche d'un emplacement de cave, ouverte par son QR code (…#emplacement=identifiant)
   const showEmplacement = (id) => {
     if (!emplacementDe(dbRef.current, id)) { toast('Cette étiquette ne correspond à aucun emplacement de cette base (autre exploitation, ou emplacement supprimé).', 'bad'); return false; }
-    if (secu && niveauModule(dbRef.current, uid, 'cave') === 'aucun') { toast('Votre profil ne permet pas de consulter la cave.', 'bad'); return false; } push('emp', id); return true;
+    if (secu && niveauModule(dbRef.current, uid, 'cave') === 'aucun') { toast('Votre profil ne permet pas de consulter la cave.', 'bad'); return false; }
+    const mS = siteFicheRefus(dbRef.current, uid, 'emplacement', id); if (mS) { toast(mS, 'bad'); return false; } // 0.201.0-alpha.1 : emplacement d'un site masqué
+    push('emp', id); return true;
   };
   const lienEmp = useRef(''); const [lienEN, setLienEN] = useState(0);
   useEffect(() => { const lire = () => { const x = lienEmplacementLire(window.location.hash); if (x) { lienEmp.current = x.emplacement; setLienEN((n) => n + 1); } }; lire(); window.addEventListener('hashchange', lire); return () => window.removeEventListener('hashchange', lire); }, []);
@@ -450,7 +453,7 @@ function App() {
     }
   };
 
-  const hygTachesBadge = useMemo(() => { if (!moduleActif(db, 'hygiene')) return { n: 0, nc: 0 }; try { const T = tachesNonVues(db, planTachesMemo(db, todayISO())).filter((x) => !(x.origine === 'maintenance' && maintDansEquipements(db, uid))); /* 0.178.0-alpha.1 : sans les « vu » */ return { n: T.length, nc: T.filter((x) => x.etat === 'nonconforme').length }; } catch (e) { console.error(e); return { n: 0, nc: 0 }; } }, [db, uid]);
+  const hygTachesBadge = useMemo(() => { if (!moduleActif(db, 'hygiene')) return { n: 0, nc: 0 }; try { const T = tachesNonVues(db, planTachesMemo(db, todayISO())).filter((x) => !(x.origine === 'maintenance' && maintDansEquipements(db, uid)) && siteElementVisible(db, uid, 'tache', x)); /* 0.178.0-alpha.1 : sans les « vu » */ return { n: T.length, nc: T.filter((x) => x.etat === 'nonconforme').length }; } catch (e) { console.error(e); return { n: 0, nc: 0 }; } }, [db, uid]);
   const equipBadge = useMemo(() => { if (!maintDansEquipements(db, uid)) return null; try { const T = tachesNonVues(db, equipTaches(db, todayISO(), { memo: true })); return T.length ? { n: T.length, tone: T.some((x) => x.etat === 'retard' || x.interventionId) ? 'bad' : 'warn' } : null; } catch (e) { console.error(e); return null; } }, [db, uid]);
   const pendingAlerts = db.alertes.filter((a) => a.statut === 'attente').length;
   // 0.38.0-alpha.3 : un seul parcours des opérations (plus une recherche par avertissement), refait seulement quand la base change
@@ -467,7 +470,7 @@ function App() {
   const badgeTexte = (o, b) => { const M = ongletMembres(o, visibles).filter((m) => badge[m]); return M.map((m) => `${badge[m].n} ${BADGE_SENS[m] || ''}`.trim()).join(' · ') || String((b || {}).n || ''); };
   const aFaire = aFaireListe(badge, visibles);
   // 0.107.0-alpha.1 : « Ma journée » (remplace « À faire ») — tâches du jour ligne par ligne, plus ce que signalent les autres modules
-  const journee = useMemo(() => { try { return maJournee(db, R, { voir: (m) => visibles.includes(m) }); } catch (e) { console.error(e); return null; } }, [db, R, visibles.join(' ')]);
+  const journee = useMemo(() => { try { return journeeSites(db, R, maJournee(db, R, { voir: (m) => visibles.includes(m) }), uid); /* 0.201.0-alpha.1 : sans les sites masqués de la personne */ } catch (e) { console.error(e); return null; } }, [db, R, uid, visibles.join(' ')]);
   const journeeBadge = journeeTotal(journee, aFaire);
   const pastilleModule = (id) => (ONGLETS_GROUPES[id] || !visibles.includes(id) ? badgeDe(id) : badge[id] || null);
   const sheetLabel = (sh) => (sh.k === 'emp' ? emplacementChemin(db, sh.id) || 'emplacement' : sh.k === 'cont' ? contName(db, sh.id) : sh.k === 'lot' ? lotCode(db, R, sh.id) : sh.k === 'lieu' ? (lieuInfos(db, sh.id) || {}).nom || 'lieu' : sh.k === 'opr' ? operateurNom(db, sh.id) || 'opérateur' : ['phyg', 'pmaint', 'pintr'].includes(sh.k) ? (lpProduit(db, sh.k === 'pintr' ? 'intrants' : sh.k === 'pmaint' ? 'maintenance' : 'hygiene', sh.id) || {}).nom || 'produit' : ((db.lotsFinis || []).find((f) => f.id === sh.id) || {}).code || 'lot fini');
@@ -558,6 +561,7 @@ function App() {
         <CloudBandeau />{/* 0.74.0-alpha.2 : connexion au Drive à renouveler, visible sur tous les écrans */}
         <CloudAttenteBandeau />{/* 0.103.0-alpha.2 : dossier remplacé depuis un autre appareil — choix attendu avant toute réunion */}
         <CloudOuverture verrouille={verrouille} accueil={!!accueil} />
+        <SitesBandeau />{/* 0.201.0-alpha.1 : droits limités à un site — les sites de la personne */}
         <StabiliteBandeau incidents={stab.incidents} onVus={stab.vus} />{/* 0.84.0-alpha.1 : enregistreur de stabilité */}
         <RappelSauvegarde />
         {showMig ? <div className="wrap pb-3"><Notice tone="ok" title="Bienvenue dans Œnotrack">Vos données de « Cuverie champenoise » ont été reprises automatiquement (revendications, sites, liste des crus et apporteurs ajoutés). <button type="button" className="linkish" onClick={() => setShowMig(false)}>Masquer</button></Notice></div> : null}

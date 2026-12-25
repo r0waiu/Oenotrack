@@ -131,7 +131,7 @@ function SchemasView() {
     <>
       <Notice tone={nv ? 'warn' : 'info'} title="Schémas de vinification">
         <span>Suites d’opérations types (sulfitage, enzymage, débourbage, levurage, nutrition, suivis, fin de FA…) proposées à la création d’un lot selon son cépage, sa fraction et l’état sanitaire des raisins. Validé en un clic, un schéma devient des opérations à réaliser, quantités calculées sur le volume du lot.</span>{' '}
-        <span>Les exemples sont des valeurs courantes non officielles : adaptez-les avec votre œnologue.</span>{nv ? <>{' '}<span translate="no">{fmt(nv)}</span> <span>schéma(s) à vérifier.</span></> : null}
+        <span>Les exemples sont des valeurs courantes non officielles : adaptez-les à votre cave.</span>{nv ? <>{' '}<span translate="no">{fmt(nv)}</span> <span>schéma(s) à vérifier.</span></> : null}
       </Notice>
       <div className="my-3"><Check checked={reg.proposer} disabled={lect} onChange={(v) => act((d) => { d.settings.schemas = { ...((d.settings && d.settings.schemas) || {}), proposer: v }; return okr(); }, v ? 'Un schéma sera proposé à la création des lots.' : 'Plus de proposition automatique : appliquez un schéma depuis la fiche du lot.')} label="Proposer un schéma à la création d’un lot (pressurage validé, entrée de moûts)" /></div>
       <Sec title="Schémas" right={lect ? null : <Btn kind="primary" onClick={() => setForm({})}>＋ Nouveau schéma</Btn>}>

@@ -178,9 +178,9 @@ function LotBilan({ lotId }) {
 function LotSheet({ id, onClose }) {
   const { db, R, camp } = useApp(); const lot = R.lots[id];
   const [edit, setEdit] = useState(false); const [opForm, setOpForm] = useState(null); const [perso, setPerso] = useState(false); const [calc, setCalc] = useState(null);
-  const { dispo } = useFicheDispo('lot');
+  const { dispo } = useFicheDispo('lot'); const sit = useSites(); // 0.201.0-alpha.1 : droits limités à un site
   if (!lot) return <Sheet title="Lot introuvable" onClose={onClose}><Empty>Ce lot n’existe plus.</Empty></Sheet>;
-  const comp = composition(db, R, id); const ps = Object.values(R.portions).filter((p) => p.lotId === id); const vol = R.lotVol[id] || 0;
+  const comp = composition(db, R, id); const ps = Object.values(R.portions).filter((p) => p.lotId === id && sit.vu('contenant', p.contenantId)); /* « masqué » : seulement les cuves de ses sites */ const vol = R.lotVol[id] || 0;
   const tir = R.tir[id];
   const items = (o, colorOf, labelOf) => Object.keys(o).map((k, i) => ({ label: labelOf(k), share: o[k], color: colorOf(k, i) }));
   const myApps = R.apps.filter((a) => a.lotId === id && a.produitId);
@@ -204,7 +204,7 @@ function LotSheet({ id, onClose }) {
         <CompBlock comp={comp} />
         <div className="help mt-1">Calculée récursivement au prorata des volumes engagés dans chaque assemblage, jusqu’aux apports de vendange et entrées de moûts (cru, apporteur). Le classement d’un mélange est celui du cru de rang le plus bas.</div>
       </Sec>,
-    portions: <Sec title="Cuves du lot (contenant + volume)" className="mb-5">
+    portions: <Sec title="Cuves du lot (contenant + volume)" className="mb-5" right={sit.masque ? <SitesAussiAilleurs x={lot} /> : null}>
         <Tbl rows={ps} empty="Aucune cuve ne contient ce lot à ce jour." cols={[
           { h: 'Contenant', r: (p) => <ContLink id={p.contenantId} /> }, { h: 'Volume', cls: 'r', r: (p) => <span className="num">{fmtL(p.vol)}</span> }, { h: 'Depuis', cls: 'hm', r: (p) => fmtDate(p.since) },
           { h: 'Agir', r: (p) => <div className="flex flex-wrap gap-1">{opMenu(db).filter((x) => ['intrant', 'soutirage', 'filtration'].includes(x.id)).map((x) => <Btn key={x.id} size="sm" disabled={camp.figee} title={x.aide || ''} onClick={() => setOpForm({ type: x.id, preset: { portionId: p.id } })}>{x.label}</Btn>)}

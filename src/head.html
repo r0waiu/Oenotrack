@@ -1159,6 +1159,10 @@ html:has(.login-voile[data-verrou]) #fatal,html:has(.login-voile[data-verrou]) .
 .cp-champ{min-width:0}.cp-champ.plein{grid-column:1/-1}
 /* 0.96.0-alpha.1 — formulaires d'origine : durée avec son unité, champs repliés « Plus de relevés » */
 .cp-duree{display:flex;gap:6px;align-items:center}.cp-duree>.inp:first-child,.cp-duree>:first-child{flex:1 1 60px;min-width:0}.cp-duree>select.inp,.cp-duree>.liste-champ.inp{flex:0 0 auto;width:auto}
+/* 0.201.0-alpha.1 — bloc « Plus de champs » : champs repliés d'un formulaire réunis */
+.cf-plus-corps{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr))}
+.cf-plus-champ{min-width:0}.cf-plus-champ.plein,.cf-plus-perso{grid-column:1/-1}
+.cf-plus .cp-grille{border:0;padding:0;background:transparent}.cf-plus-pied{margin-top:10px}.cf-plus-aplat{font-size:13px}
 .cp-replies{margin-top:8px}.cp-replies .cp-grille{border:0;padding:0;background:transparent}.cp-replies-n{font-weight:400}
 /* 0.98.0-alpha.1 — assemblages fictifs : lignes de la recette, étapes de nettoyage du plan des mouvements */
 .af-part{display:grid;gap:8px 12px;grid-template-columns:minmax(220px,2fr) minmax(110px,150px) minmax(160px,1.4fr) auto;align-items:start;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface2)}

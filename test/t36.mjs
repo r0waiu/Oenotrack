@@ -66,7 +66,7 @@ s = sheet(); let t = await s.innerText();
 ok('formulaire : pertes masquées, libellé renommé, champs personnalisés', !has(t, 'Pertes (lies)') && has(t, 'Volume soutiré (hL)') && has(t, 'Température début') && has(t, 'Écart de température') && has(t, 'Contrôle visuel effectué'));
 ok('formulaire : « Afficher tous les champs (1 masqué) » et lien de personnalisation', t.includes('Afficher tous les champs (1 masqué)') && t.includes('Personnaliser ce formulaire'));
 ok('valeur par défaut : Pompe à pistons cochée', await s.locator('label', { hasText: 'Pompe à pistons' }).locator('input').isChecked());
-ok('notes repliées', (await s.locator('details.cf-replie[data-champ="notes"]').count()) === 1);
+ok('notes repliées', (await s.locator('details[data-champs-plus] [data-cf-replie="notes"]').count()) === 1 /* 0.201.0-alpha.1 : dans « Plus de champs » */);
 ok('champ « en haut » avant la date', (await s.locator('[data-champs-perso]').first().innerText()).toLowerCase().includes('température début'));
 await s.locator('input[aria-label="Température début"]').fill('14'); await s.locator('input[aria-label="Température fin"]').fill('12,5'); await page.waitForTimeout(150);
 ok('calcul en direct : −1,5 °C', /[-−]1,5 °C/.test(await s.locator('[data-calcul]').innerText()), await s.locator('[data-calcul]').innerText());
@@ -103,7 +103,7 @@ ok('modification : valeurs reprises', (await s.locator('input[aria-label="Tempé
 // personnaliser depuis le formulaire : notes de nouveau affichées
 await s.locator('button', { hasText: 'Personnaliser ce formulaire' }).click(); await page.waitForTimeout(400);
 await sheet().locator('[data-fe-champ="notes"] button[role=radio]', { hasText: 'Affiché' }).click(); await sheet().locator('.sheet-f .btn-primary').click(); await page.waitForTimeout(400);
-ok('réglage modifié depuis le formulaire : appliqué tout de suite', (await sheet().locator('details.cf-replie[data-champ="notes"]').count()) === 0 && has(await sheet().innerText(), 'Notes'));
+ok('réglage modifié depuis le formulaire : appliqué tout de suite', (await sheet().locator('[data-cf-replie="notes"]').count()) === 0 && has(await sheet().innerText(), 'Notes'));
 await page.keyboard.press('Escape'); await page.waitForTimeout(300);
 
 // 3. fiches à imprimer : les champs personnalisés sont des données pré-remplies

@@ -13,7 +13,7 @@
    « g|r » (cuvée et tailles d'une revendication réunies), « g » (tout le groupe de cépages).
    Import d'un tableur (planVinifDepuisFeuille) : lignes de cellules + cellules fusionnées, mise en page du modèle reconnue (titre,
    en-têtes groupes / revendications / fractionnement, étapes en 1re colonne, produits en 2e, doses ensuite).
-   Les doses de l'exemple sont des valeurs courantes, non officielles : à adapter avec votre œnologue (« à vérifier »). */
+   Les doses de l'exemple sont des valeurs courantes, non officielles (« à vérifier »). */
 const PLANV_TYPES = ['etape', 'section', 'note'];
 const PLANV_ETENDUES = ['colonne', 'revendication', 'groupe'];
 const PLANV_CHAMPS = ['nom', 'reference', 'version', 'sousTitre', 'note', 'actif', 'groupes', 'revendications', 'fractions', 'lignes', 'aVerifier', 'verifiePar', 'verifieLe', 'conditions']; // les autres (version suivante) sont gardés
@@ -48,7 +48,7 @@ function PLANV_EXEMPLE() {
       L('l16', 'Tirage', 'Sucre (point de tirage)', parRev('24 g/L'), { etendue: 'revendication' }),
       L('l17', 'Tirage', 'Levain de tirage', parRev('à préciser'), { etendue: 'revendication' }),
     ],
-    note: 'Exemple non officiel : doses courantes à adapter avec votre œnologue et à vérifier sur la fiche technique des produits.', exemple: true, aVerifier: true,
+    note: 'Exemple non officiel : doses courantes à vérifier sur la fiche technique des produits.', exemple: true, aVerifier: true,
   }];
 }
 const plansVinifDe = (db) => (Array.isArray(db && db.plansVinif) ? db.plansVinif.filter((p) => p && p.id && Array.isArray(p.lignes)) : PLANV_EXEMPLE());
