@@ -757,7 +757,7 @@ function TabPressoir() {
           options={[...optsC.map((o) => ({ value: o.value, label: `${yearOf(o.c.debut)} · campagne ${o.c.nom}` })), ...horsCamp.map((y) => ({ value: String(y), label: `${y} · hors campagne` }))].sort((x, y) => (x.label < y.label ? 1 : -1))} aria-label="Année des vendanges" data-pressoir-campagne="" plain />
           {!lectP ? <Btn size="sm" onClick={() => setNvCamp(true)} data-pressoir-nouvelle-campagne="">＋ Nouvelle campagne</Btn> : null}</span></div>
       {nvCamp ? <CampagneNouvelleSheet onClose={() => setNvCamp(false)} /> : null}
-      <SubNav value={sub} onChange={setSub} items={items} />
+      <SubNav module="pressoir" value={sub} onChange={setSub} items={items} />
       <V annee={annee} />
     </div>
   );

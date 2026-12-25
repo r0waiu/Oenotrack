@@ -165,7 +165,7 @@ function PartenairesNumBarre() {
   </div>);
 }
 function ApporteursView() {
-  const { db, R, act } = useApp(); const [form, setForm] = useState(null); const suppr = useSupprimer();
+  const { db, R, act, uid } = useApp(); const [form, setForm] = useState(null); const suppr = useSupprimer();
   const stat = (id) => {
     const r = Object.values(R.raisins).filter((x) => x.apporteurId === id);
     const m = db.ops.filter((o) => o.type === 'entree_mout').flatMap((o) => (o.entrees || []).map((e) => ({ e, a: ligneApporteurs(e, o).find((x) => x.id === id) })).filter((x) => x.a));
@@ -175,8 +175,9 @@ function ApporteursView() {
   return (
     <div>
       <div className="mb-3 flex flex-wrap items-center gap-2"><p className="mr-auto text-sm text-ink2">Viticulteurs, coopératives ou négociants : <b>apporteurs</b> de raisins ou de moûts (apports, entrées de moûts, plusieurs par compartiment) et <b>vendeurs de vins</b> (entrées de vin). Des crus par défaut peuvent être proposés à la saisie.</p><Btn kind="primary" onClick={() => setForm({})}>＋ Partenaire</Btn></div>
-      <PcReglageCard />
-      <CaReglageCard />
+      {/* 0.200.0-alpha.1 : options propres à une activité, réunies dans Structure & affichage ; ici seulement pour qui elles servent */}
+      {structureVisible(db, uid, 'option:clients') ? <PcReglageCard /> : null}
+      {structureVisible(db, uid, 'option:contrats') ? <CaReglageCard /> : null}
       <PartenairesNumBarre />
       <PartenairesCertificatsBarre onOuvrir={(id) => setForm({ id })} />
       <Tbl rows={db.apporteurs} onRow={(a) => setForm({ id: a.id })} empty={<VideAction data="partenaires" titre="Aucun partenaire" texte="Ajoutez vos apporteurs de raisins ou de moûts, vos vendeurs de vins et vos clients." action="＋ Partenaire" onAction={() => setForm({})} />} cols={[

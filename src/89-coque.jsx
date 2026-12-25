@@ -64,13 +64,16 @@ const RG_REPERES = { page: 'Page', reglage: 'Réglage', guide: 'Guide' };
 const rgSansIcone = (x) => String(x || '').replace(/^[^\p{L}\p{N}«]+/u, '');
 function rechercheReperes(db, uid, voir, q) {
   const t = (x) => traduire(x, LANGUE); const permis = paramsItemsPermis(db, uid); const ouParams = 'Paramètres';
-  const mods = modulesVisibles(db).filter((m) => m !== 'params' && MODULE_DEFS[m] && voir(m));
-  const pages = [...mods.map((m) => ({ type: 'page', id: m, l: moduleNom(m), ou: MODULE_DEFS[m].desc || '', tab: m })), ...recherchePages(db, voir).map((x) => ({ type: 'page', id: `${x.t}/${x.s}`, l: x.l, m: x.m, ou: moduleNom(x.t), sous: moduleNom(x.t), tab: x.t, sub: x.s }))];
-  const rub = permis.filter((i) => i.module || !paramsDeplaceOk(db, uid, i.id)).map((i) => ({ type: 'reglage', id: i.id, l: rgSansIcone(i.label), m: RECHERCHE_RUBRIQUES[i.id] || '', sous: i.module || PARAMS_DEPLACES[i.id] ? PARAMS_DEPLACES[i.id].ou : ouParams, tab: 'params', sub: i.id }));
+  // 0.200.0-alpha.1 : page cachée (type de structure, niveau, module désactivé) trouvée aussi : « Afficher » mène à son réglage
+  const mods = modulesConnus(db).filter((m) => m !== 'params' && MODULE_DEFS[m] && voir(m)); const cacheM = (m) => rechercheCache(db, uid, m);
+  const pages = [...mods.map((m) => ({ type: 'page', id: m, l: moduleNom(m), ou: MODULE_DEFS[m].desc || '', tab: m, cache: cacheM(m) })), ...recherchePages(db, voir, uid || '').map((x) => ({ type: 'page', id: `${x.t}/${x.s}`, l: x.l, m: x.m, ou: moduleNom(x.t), sous: moduleNom(x.t), tab: x.t, sub: x.s, cache: x.cache }))];
+  const rub = permis.filter((i) => i.module || !paramsDeplaceOk(db, uid, i.id)).map((i) => ({ type: 'reglage', cache: structureVisible(db, uid, `params:${i.id}`) ? '' : STRUCTURE_LIES[`params:${i.id}`] || `params:${i.id}`, id: i.id, l: rgSansIcone(i.label), m: RECHERCHE_RUBRIQUES[i.id] || '', sous: i.module || PARAMS_DEPLACES[i.id] ? PARAMS_DEPLACES[i.id].ou : ouParams, tab: 'params', sub: i.id }));
   const fins = RECHERCHE_REGLAGES.filter((x) => permis.some((i) => i.id === x.r)).map((x) => ({ type: 'reglage', id: `${x.r}/${x.l}`, l: x.l, m: x.m, sous: rgSansIcone((permis.find((i) => i.id === x.r) || {}).label), tab: 'params', sub: x.r, cible: x.c }));
-  const L = pagesChercher([...fins, ...rub, ...pages], q, t).slice(0, 7);
-  const G = guidesListe(db, voir); const g1 = guidesChercher(G, q, t, 1); const guides = (g1.length ? g1 : L.length ? [] : guidesChercher(G, q, t)).slice(0, 4);
-  return [...L.map((x) => ({ ...x, titre: x.l })), ...guides.map((g) => ({ type: 'guide', id: g.id, titre: g.titre, sous: g.resume }))];
+  // sans accès aux Paramètres : la page cachée s'ouvre telle quelle (montrée tant qu'elle est ouverte), un module désactivé n'est pas cité
+  const utiles = moduleAutorise(db, uid, 'params') ? pages : pages.filter((p) => moduleActif(db, p.tab)).map((p) => ({ ...p, cache: '' }));
+  const L = pagesChercher([...fins, ...rub, ...utiles], q, t).slice(0, 7);
+  const G = guidesListe(db, voir, (m, s) => structurePageVisible(db, uid, m, s)); const g1 = guidesChercher(G, q, t, 1); const guides = (g1.length ? g1 : L.length ? [] : guidesChercher(G, q, t)).slice(0, 4);
+  return [...L.map((x) => ({ ...x, titre: x.l, ...(x.cache ? { sous: 'Page cachée : à réafficher dans Paramètres › Structure & affichage' } : {}) })), ...guides.map((g) => ({ type: 'guide', id: g.id, titre: g.titre, sous: g.resume }))];
 }
 // la page ou la rubrique s'ouvre, puis l'endroit du réglage est amené à l'écran (cible « A || B » comme dans la visite)
 function repereOuvrir(x, setTab) {
@@ -113,7 +116,7 @@ function RechercheGlobale() {
     // opération, habillage ou mise en carton : sa chaîne de traçabilité, avec la saisie à un clic
     if (x && aSaisie(x)) { if (!voirTrace) { saisie(x); return; } TRACE_RECHERCHE_DEMANDE.q = q; TRACE_RECHERCHE_DEMANDE.cible = { type: x.type, id: x.id }; setOuvert(false); setQ(''); setTab('trace'); return; }
     setOuvert(false); setQ('');
-    if (!x) return; if (x.type === 'page' || x.type === 'reglage') { repereOuvrir(x, setTab); return; } if (x.type === 'guide') { openAide({ guide: x.id }); return; }
+    if (!x) return; if (x.cache) { setTab('params', 'structure', x.cache); return; } if (x.type === 'page' || x.type === 'reglage') { repereOuvrir(x, setTab); return; } if (x.type === 'guide') { openAide({ guide: x.id }); return; }
     if (x.type === 'lot') showLot(x.id); else if (x.type === 'fini') showFini(x.id); else if (x.type === 'cont') showCont(x.id); else if (x.type === 'lotp') setLotP(x.x); else if (x.type === 'ech') openEchFiche(x.id); else if (x.type === 'part') setPartFiche(x.id); else if (x.type === 'doc') setDoc((db.docs || []).find((y) => y && y.id === x.id) || null);
   };
   const toutVoir = () => { TRACE_RECHERCHE_DEMANDE.q = q; TRACE_RECHERCHE_DEMANDE.cible = null; setOuvert(false); setQ(''); setTab('trace'); };
@@ -132,9 +135,9 @@ function RechercheGlobale() {
       {ouvert && q.trim().length >= 2 ? (
         <div className="recherche-pop" id="recherche-g-liste" role="listbox" aria-label="Résultats">
           {res.length ? res.map((x, i) => (
-            <div key={`${x.type}:${x.id}`} id={`recherche-g-o${i}`} role="option" aria-selected={i === sel} onPointerDown={(e) => e.preventDefault()} onClick={() => ouvrir(x)} data-rg={x.type}>
+            <div key={`${x.type}:${x.id}`} id={`recherche-g-o${i}`} role="option" aria-selected={i === sel} onPointerDown={(e) => e.preventDefault()} onClick={() => ouvrir(x)} data-rg={x.type} data-rg-cache={x.cache || undefined}>
               <span className="rg-type">{rgType(db, x)}</span><span className="min-w-0 flex-1"><b translate={RG_REPERES[x.type] ? undefined : 'no'}>{x.titre}</b>{x.sous ? <span className="block text-xs text-ink2" translate={RG_REPERES[x.type] ? undefined : 'no'}>{x.sous}</span> : null}</span>
-              {aSaisie(x) && voirTrace ? <button type="button" className="btn btn-sm rg-saisie" tabIndex={-1} title="Ouvrir la saisie" aria-label="Ouvrir la saisie" onClick={(e) => { e.stopPropagation(); saisie(x); }} data-rg-saisie={x.id}>✎</button> : null}
+              {aSaisie(x) && voirTrace ? <button type="button" className="btn btn-sm rg-saisie" tabIndex={-1} title="Ouvrir la saisie" aria-label="Ouvrir la saisie" onClick={(e) => { e.stopPropagation(); saisie(x); }} data-rg-saisie={x.id}>✎</button> : null}{x.cache ? <span className="btn btn-sm" aria-hidden="true">Afficher</span> : null}
             </div>)) : <div className="p-2 text-sm text-ink2">Aucun résultat.</div>}
           {trace ? <div id={`recherche-g-o${res.length}`} role="option" aria-selected={sel === res.length} onPointerDown={(e) => e.preventDefault()} onClick={toutVoir} data-rg="trace"><span className="rg-type">🔎</span><span>Tout voir dans Traçabilité</span></div> : null}
         </div>) : null}

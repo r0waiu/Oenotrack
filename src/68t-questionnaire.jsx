@@ -82,7 +82,7 @@ function Questionnaire({ premiere, onClose, onVisite }) {
   const Q = mode ? persoQuestions(mode, rep, ctxQ) : []; const q = Q[i] || null; const apercu = mode && i >= Q.length;
   const plan = useMemo(() => (apercu ? persoPlan(db, mode, rep, ctxQ) : null), [apercu, db, mode, rep, ctxQ]);
   // 0.57.0-alpha.1 : vignobles ou appellations changés → types de vins recalculés (déduits des appellations cochées, sinon limités aux possibles)
-  const set = (v) => { setRep((x) => { const n = { ...x, [q.id]: v }; if (q.id === 'regions' || q.id === 'appellations') { const P = persoTypesPossibles(n); const A = Array.isArray(n.appellations) ? n.appellations.filter((id) => appRefDef(id) && persoRegionsDe(n).includes(appRefDef(id).region) || appEstVsig(appRefDef(id) || {})) : []; if (q.id === 'regions') n.appellations = A;
+  const set = (v) => { setRep((x) => { const n = { ...x, [q.id]: v }; if (q.id === 'statut') { const av = structureOptionsPour(structureTypesPerso(x)); const O = structureOptionsPour(structureTypesPerso(n)); n.suivis = O.filter((o) => !av.includes(o) || persoListe(x.suivis).includes(o)); } /* 0.200.0-alpha.1 : options de l'activité proposées, à décocher */ if (q.id === 'regions' || q.id === 'appellations') { const P = persoTypesPossibles(n); const A = Array.isArray(n.appellations) ? n.appellations.filter((id) => appRefDef(id) && persoRegionsDe(n).includes(appRefDef(id).region) || appEstVsig(appRefDef(id) || {})) : []; if (q.id === 'regions') n.appellations = A;
     const ded = A.length ? uniq(A.flatMap((id) => { const a = appRefDef(id); return a && !a.libre && !appEstVsig(a) ? appTypes(a) : []; })) : []; n.types = ded.length ? P.filter((t) => ded.includes(t)) : (x.types || []).filter((t) => P.includes(t)); } return n; }); setErr(''); setProposees((L) => L.filter((x) => x !== q.id)); };
   const preremplir = (reponses) => { setRep((x) => ({ ...x, ...reponses })); setProposees(Object.keys(reponses)); };
   const suivant = () => { const m = persoValider(q, rep[q.id], rep); if (m) { setErr(m); return; } setErr(''); setI(i + 1); };
@@ -122,11 +122,12 @@ function Questionnaire({ premiere, onClose, onVisite }) {
         <Aide id="perso-ia" replie className="mt-3" titre="🤖 Préremplir avec l’IA (facultatif)" resume="Décrivez l’exploitation en quelques phrases : les réponses proposées se relisent écran par écran."><PersoDescription onReponses={preremplir} /></Aide></> : apercu ? <div data-perso-apercu="">
         <h3 className="mb-2 font-semibold">Voici ce qui sera réglé</h3>
         {PERSO_SECTIONS.concat([['onglets', 'Onglets']]).map(([sid, slib]) => { const L = plan.changements.filter((c) => c.groupe === sid); return L.length ? <div key={sid} className="mb-2"><div className="lbl">{slib}</div><ul className="list-disc pl-5 text-sm">{L.map((c, k) => <li key={k}><span>{c.label}</span> : <span translate="no">{c.apres}</span></li>)}</ul></div> : null; })}
+        {plan.structure ? (() => { const d0 = plan.baseVide ? emptyDb() : db; const C = structureCaches({ ...d0, settings: { ...(d0.settings || {}), modulesOff: Object.keys(plan.modules).filter((m) => !plan.modules[m]), profilViticole: null, structure: { forces: plan.structure.forces } } }, plan.structure.types, plan.structure.niveau).filter((x) => x.raison === 'niveau' || x.raison === 'activite'); const M = C.filter((x) => x.groupe === 'modules'); return C.length ? (<div className="mb-2" data-perso-caches={C.length}><div className="lbl">Caché pour commencer</div><p className="text-sm">{M.map((x, i) => <span key={x.cle}>{i ? ', ' : ''}<span>{x.label}</span></span>)}{M.length ? ' ; ' : ''}<span>{`${C.length - M.length} page(s) ou réglage(s) moins courant(s)`}</span>. <span>Chacun revient dès qu’il contient des données.</span></p></div>) : null; })() : null}
         {nExtras ? <div className="mb-2" data-perso-extras=""><div className="lbl">Proposé par le parcours avec l’IA</div><ul className="list-disc pl-5 text-sm">
           {(extras.operations || []).map((o) => <li key={o.id}><span>{o.afficher ? 'Opération affichée' : 'Opération masquée'}</span> : <span translate="no">{o.label}</span></li>)}
           {(extras.fractions || []).map((f) => <li key={f.label}><span>Fraction de pressurage ajoutée</span> : <span translate="no">{f.label}</span></li>)}
 </ul></div> : null}
-        <p className="help"><span>Rien n’est supprimé : les onglets masqués se réaffichent dans Paramètres › Modules.</span>{plan.baseVide ? <span>{' '}Le jeu d’exemple est remplacé par une base vide.</span> : null}</p>
+        <p className="help"><span>Rien n’est supprimé : ce qui est caché se réaffiche dans Paramètres › Structure & affichage.</span>{plan.baseVide ? <span>{' '}Le jeu d’exemple est remplacé par une base vide.</span> : null}</p>
       </div> : <div data-perso-question={q.id}>
         <div className="perso-progres" aria-hidden="true"><div style={{ width: `${Math.round((i / Q.length) * 100)}%` }} /></div>
         <div className="mb-1 text-xs text-ink2"><span>{(PERSO_SECTIONS.find((s) => s[0] === q.section) || ['', ''])[1]}</span> · <span>{`question ${i + 1} / ${Q.length}`}</span></div>
@@ -171,12 +172,12 @@ function visiteRefermer(ref) { const sel = ref.current; ref.current = null; cons
 // 0.158.0-alpha.1 : cible rangée dans un repli fermé (filtres au téléphone) : le repli est ouvert le temps de l'étape, puis refermé
 const visiteReplier = (ref) => { const d = ref.current; ref.current = null; if (d && d.open && document.body.contains(d)) { const s = d.querySelector(':scope > summary'); if (s) s.click(); else d.open = false; } };
 function VisiteGuidee({ onClose, parcours, onFin }) {
-  const { db, nav, setTab, niveau } = useApp(); const ouvertRef = useRef(null); const cibleRef = useRef(''); const replRef = useRef(null);
+  const { db, nav, setTab, niveau, uid } = useApp(); const ouvertRef = useRef(null); const cibleRef = useRef(''); const replRef = useRef(null);
   useRetourCouche(true, onClose); // 0.152.0-alpha.1
   useEffect(() => () => { visiteRefermer(ouvertRef); visiteReplier(replRef); }, []);
   const voir = (m) => niveau(m) !== 'aucun';
-  const chapitres = useMemo(() => visiteChapitres(db, voir), [db]); // eslint-disable-line react-hooks/exhaustive-deps
-  const essentiel = useMemo(() => visiteEssentiel(db, voir), [db]); // eslint-disable-line react-hooks/exhaustive-deps
+  const chapitres = useMemo(() => visiteChapitres(db, voir, (m, s) => structurePageVisible(db, uid, m, s)), [db]); // eslint-disable-line react-hooks/exhaustive-deps
+  const essentiel = useMemo(() => visiteEssentiel(db, voir, (m, s) => structurePageVisible(db, uid, m, s)), [db]); // eslint-disable-line react-hooks/exhaustive-deps
   const [file, setFile] = useState(parcours || null); const [pos, setPos] = useState({ c: 0, e: 0, dir: 1 }); const [r, setR] = useState(null); const [pret, setPret] = useState(false); const [fin, setFin] = useState(false);
   const [hB, setHB] = useState(0); const bulleRef = useRef(null);
   const navRef = useRef(nav); navRef.current = nav; const elRef = useRef(null);

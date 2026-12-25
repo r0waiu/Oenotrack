@@ -10,7 +10,7 @@ function TabMise() {
   const choisir = (v) => { setVue(v); try { window.localStorage.setItem('oenotrack-mise-vue', v); } catch (e) { /* stockage indisponible */ } };
   useEffect(() => { if (nav && ids.includes(nav.sub)) choisir(nav.sub); }, [nav]);
   return (<div data-mise="">
-    <div className="no-print"><SubNav value={vue} onChange={choisir} items={MISE_VUES} /></div>
+    <div className="no-print"><SubNav module="mise" value={vue} onChange={choisir} items={MISE_VUES} /></div>
     {vue === 'reglages' ? <ConditionnementsReglages /> : vue === 'fournitures' ? <TirageFournitures pour="mise" /> : vue === 'habillage' ? <HabillageSec source="mise" /> : <MiseMettre />}
   </div>);
 }

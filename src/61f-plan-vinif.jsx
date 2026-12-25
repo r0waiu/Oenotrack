@@ -277,6 +277,6 @@ function TabPlan() {
   // 0.43.0-alpha.2 : « Schémas par lot » retiré (schémas convertis en variantes du plan) ; l'ancien identifiant mène au plan
   const items = [{ id: 'plan', label: 'Tableau du plan' }, { id: 'lot', label: 'Appliquer à un lot' }]; void voirSchemas; // 0.48.0-alpha.1 : plus le nom du module répété
   const [sub0, setSub] = useSousOnglet([...items, { id: 'schemas', label: '' }], 'plan'); const sub = sub0 === 'schemas' ? 'plan' : sub0;
-  return <div><SubNav value={sub} onChange={setSub} items={items} />{sub === 'lot' ? <PlanVinifLot /> : <PlanVinifVue />}</div>;
+  return <div><SubNav module="plan" value={sub} onChange={setSub} items={items} />{sub === 'lot' ? <PlanVinifLot /> : <PlanVinifVue />}</div>;
 }
 TABS_REG.plan = TabPlan;

@@ -70,10 +70,10 @@ function AideQuestionIa({ db, permis, niveau, onAller }) {
   </div>);
 }
 function AssistantAide({ onClose, guide0 }) {
-  const { db, setTab, niveau, montrerGuide } = useApp(); const [q, setQ] = useState(''); const [gid, setGid] = useState(guide0 || null);
+  const { db, setTab, niveau, montrerGuide, uid } = useApp(); const [q, setQ] = useState(''); const [gid, setGid] = useState(guide0 || null);
   const voir = (m) => niveau(m) !== 'aucun';
   const permis = useMemo(() => aideModulesPermis(db, niveau), [db]); // eslint-disable-line react-hooks/exhaustive-deps
-  const guides = useMemo(() => guidesListe(db, voir), [db]); // eslint-disable-line react-hooks/exhaustive-deps
+  const guides = useMemo(() => { const G = guidesListe(db, voir, (m, s) => structurePageVisible(db, uid, m, s)); return guide0 && !G.some((x) => x.id === guide0) ? [...G, ...guidesListe(db, voir).filter((x) => x.id === guide0)] : G; }, [db]); /* 0.200.0-alpha.1 : guides des écrans affichés, plus celui qu'on demande */ // eslint-disable-line react-hooks/exhaustive-deps
   const trouves = useMemo(() => guidesChercher(guides, q, (x) => traduire(x, LANGUE)), [guides, q]);
   const g = gid ? guides.find((x) => x.id === gid) : null;
   const aller = (l) => { onClose(); setTab(l.module, l.sub || undefined); };
