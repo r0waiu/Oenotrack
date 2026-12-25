@@ -29,7 +29,7 @@ function FdFournisseurForm({ domaine, id, onClose }) {
 
 // document d'un fournisseur (type, organisme, n°, validité, produits couverts, fichier)
 function FdDocForm({ domaine, fournisseurId, id, preset, fichier, onClose }) {
-  const { db, uid } = useApp(); const act = useActFiche(); const { add } = useDocActions(); const old = id ? fdDoc(db, id) : null; const p0 = preset || {};
+  const { db, uid } = useApp(); const part = domaine === 'partenaires'; /* 0.199.0-alpha.1 : certificat d'un vendeur, sans produits couverts */ const act = useActFiche(); const { add } = useDocActions(); const old = id ? fdDoc(db, id) : null; const p0 = preset || {};
   const [f, setF] = useState(() => ({ fournisseurId: old ? old.fournisseurId : p0.fournisseurId || fournisseurId || '', type: old ? old.type : p0.type || '', organisme: old ? old.organisme || '' : p0.organisme || '', numero: old ? old.numero || '' : p0.numero || '',
     debut: old ? old.debut || '' : p0.debut || '', fin: old ? old.fin || '' : p0.fin || '', portee: old ? old.portee || 'tous' : p0.portee || 'tous', produitIds: old ? (old.produitIds || []).slice() : (p0.produitIds || []).slice(), notes: old ? old.notes || '' : p0.notes || '', ia: p0.ia || null,
     typeTexte: old ? fdTypeNom(old.type) : p0.type ? fdTypeNom(p0.type) : '' })); // 0.150.0-alpha.1 : type choisi ou saisi
@@ -44,21 +44,21 @@ function FdDocForm({ domaine, fournisseurId, id, preset, fichier, onClose }) {
     onClose(r.id);
   };
   const fourn = domaine === 'intrants' ? db.fournisseurs : fdListe(db, domaine);
-  return (<FormSheet title={old ? 'Modifier le document' : 'Nouveau document du fournisseur'} sub="Certificat ou attestation : dates de validité, organisme, produits couverts." onClose={() => onClose(null)} onSave={save}>
+  return (<FormSheet title={old ? 'Modifier le document' : part ? 'Nouveau document du partenaire' : 'Nouveau document du fournisseur'} sub={part ? 'Certificat ou attestation : organisme et dates de validité.' : 'Certificat ou attestation : dates de validité, organisme, produits couverts.'} onClose={() => onClose(null)} onSave={save}>
     <div className="space-y-3" data-fd-doc-form={domaine}>
-      <G><Field label="Fournisseur" champ="fournisseurId"><SI plain value={f.fournisseurId} onChange={(v) => setF((x) => ({ ...x, fournisseurId: v, produitIds: [] }))} options={[{ value: '', label: 'Choisir…' }, ...fourn.slice().sort((a, b) => String(a.nom).localeCompare(String(b.nom), 'fr')).map((x) => ({ value: x.id, label: x.nom }))]} aria-label="Fournisseur" data-fd-fournisseur="" /></Field>
+      <G><Field label={part ? 'Partenaire' : 'Fournisseur'} champ="fournisseurId"><SI plain value={f.fournisseurId} onChange={(v) => setF((x) => ({ ...x, fournisseurId: v, produitIds: [] }))} options={[{ value: '', label: 'Choisir…' }, ...fourn.slice().sort((a, b) => String(a.nom).localeCompare(String(b.nom), 'fr')).map((x) => ({ value: x.id, label: x.nom }))]} aria-label={part ? 'Partenaire' : 'Fournisseur'} data-fd-fournisseur="" /></Field>
         <Field label="Type de document" champ="type" help={f.typeTexte && !typeId ? 'Nouveau type : il sera ajouté à la liste des types de documents.' : 'Choisissez dans la liste ou saisissez un nouveau type.'}><ComboLibre value={f.typeTexte} onChange={(v) => set('typeTexte', v)} options={fdTypesOptions(typeId).map((o) => ({ value: o.label, label: o.label }))} placeholder="Choisir ou saisir…" aria-label="Type de document" data-fd-type="" /></Field></G>
       <G><Field label="Organisme (certificateur, laboratoire…)"><TI value={f.organisme} onChange={(v) => set('organisme', v)} aria-label="Organisme" data-fd-organisme="" /></Field>
         <Field label="N° du certificat ou de l’attestation"><TI value={f.numero} onChange={(v) => set('numero', v)} aria-label="Numéro du document" data-fd-numero="" /></Field></G>
       <G><Field label="Valable à partir du" champ="debut"><DI value={f.debut} onChange={(v) => set('debut', v)} aria-label="Début de validité" data-fd-debut="" /></Field>
         <Field label="Valable jusqu’au" champ="fin" help={`Rappel ${FD_BIENTOT_JOURS} jours avant (pastille de l’onglet).`}><DI value={f.fin} onChange={(v) => set('fin', v)} aria-label="Fin de validité" data-fd-fin="" /></Field></G>
-      <Group label="Produits couverts" champ="produitIds">
+      {part ? null : <Group label="Produits couverts" champ="produitIds">
         <div className="flex flex-wrap gap-x-4 gap-y-1" data-fd-portee="">
           <label className="inline-flex items-center gap-1.5"><input type="radio" checked={f.portee !== 'produits'} onChange={() => set('portee', 'tous')} data-fd-portee-choix="tous" />{' '}Tous ses produits</label>
           <label className="inline-flex items-center gap-1.5"><input type="radio" checked={f.portee === 'produits'} onChange={() => set('portee', 'produits')} data-fd-portee-choix="produits" />{' '}Certains produits</label>
         </div>
         {f.portee === 'produits' ? (produits.length ? <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1" data-fd-produits="">{produits.map((p) => <span key={p.id} data-fd-produit={p.id}><Check checked={f.produitIds.includes(p.id)} onChange={() => tog(p.id)} label={<span translate="no">{p.nom}</span>} /></span>)}</div> : <p className="help mt-2">Aucun produit de ce fournisseur pour l’instant.</p>) : null}
-      </Group>
+      </Group>}
       <Field label="Notes"><TA value={f.notes} onChange={(v) => set('notes', v)} /></Field>
       {old ? <div><div className="lbl mb-1">Fichier</div><DocsMateriel cible={{ type: 'fournisseurDoc', id }} kind="fournisseurDoc" /></div>
         : <div data-fd-fichier="">{fichiers.length ? <><p className="text-sm">{`Fichier joint à l’enregistrement : `}<span translate="no">{fichiers.map((x) => x.name).join(', ')}</span></p>
@@ -86,8 +86,8 @@ function FdDocsBloc({ domaine, fid, lect, titre, cle = 'fournisseur', vide }) {
     { h: 'Validité', r: (x) => <FdEtatChip x={x} date={today} /> },
     { h: 'Produits couverts', r: (x) => <span className="text-xs" translate={x.portee === 'produits' ? 'no' : undefined}>{fdPorteeTexte(db, x.domaine, x)}</span> },
     { h: 'Document', r: (x) => { const F = fdFichiers(db, x.id); return F.length ? <span className="inline-flex flex-wrap items-center gap-1"><button type="button" className="linkish" onClick={(e) => { e.stopPropagation(); setView(F[0]); }} data-fd-fichier-ouvrir={x.id}><DocNomAffiche d={F[0]} origine={false} /></button><DocRenommerBtn d={F[0]} locked={lect} />{docRenomme(F[0]) ? <span className="block w-full text-xs text-ink2" data-doc-fichier-origine={F[0].id}><span>fichier :</span>{' '}<span translate="no">{F[0].nom}</span></span> : null}</span> : '—'; } }, // 0.149.0-alpha.1 : nom du document, renommable,
-    { h: '', r: (x) => (lect ? null : <LigneActions titre={fdTypeNom(x.type)} onModifier={() => ouvrirDoc(x)} onSupprimer={() => suppr(`Retirer « ${fdTypeNom(x.type)} » ?`, (d) => fdDocDelete(d, x.id), 'Document retiré.', { corps: 'Le document et son fichier sont retirés de la fiche du fournisseur.' })}>{fdRemplace(db, x) ? null : (fermer) => <MenuItem ic="🤖" disabled={!!busy} onClick={() => { fermer(); chercher(x.id); }} data-fd-doc-chercher={x.id}>Chercher sa nouvelle version</MenuItem>}</LigneActions>) }];
-  const boutons = lect ? null : <div className="flex flex-wrap gap-2"><IaBouton usage="docFournisseurMaj" busy={busy === true} onClick={() => chercher()} data-fd-ia-versions={cle === 'fournisseur' ? '' : fid}>Chercher les nouvelles versions</IaBouton><Btn kind="primary" onClick={() => setForm({})} data-fd-doc-nouveau={cle === 'fournisseur' ? '' : fid}>＋ Document</Btn></div>;
+    { h: '', r: (x) => (lect ? null : <LigneActions titre={fdTypeNom(x.type)} onModifier={() => ouvrirDoc(x)} onSupprimer={() => suppr(`Retirer « ${fdTypeNom(x.type)} » ?`, (d) => fdDocDelete(d, x.id), 'Document retiré.', { corps: domaine === 'partenaires' ? 'Le document et son fichier sont retirés de la fiche du partenaire.' : 'Le document et son fichier sont retirés de la fiche du fournisseur.' })}>{fdRemplace(db, x) || domaine === 'partenaires' ? null : (fermer) => <MenuItem ic="🤖" disabled={!!busy} onClick={() => { fermer(); chercher(x.id); }} data-fd-doc-chercher={x.id}>Chercher sa nouvelle version</MenuItem>}</LigneActions>) }].filter((c) => domaine !== 'partenaires' || c.h !== 'Produits couverts');
+  const boutons = lect ? null : <div className="flex flex-wrap gap-2">{domaine === 'partenaires' ? null : <IaBouton usage="docFournisseurMaj" busy={busy === true} onClick={() => chercher()} data-fd-ia-versions={cle === 'fournisseur' ? '' : fid}>Chercher les nouvelles versions</IaBouton>}<Btn kind="primary" onClick={() => setForm({})} data-fd-doc-nouveau={cle === 'fournisseur' ? '' : fid}>＋ Document</Btn></div>;
   const corps = (<>
     {typeof busy === 'string' && busy ? <p className="mb-2 flex items-center gap-2 text-sm" role="status"><Sablier taille={18} /><span>Recherche de la nouvelle version…</span></p> : null}
     <Tbl rows={D.actuels} id={`${cle}-documents`} perso={false} empty={vide || 'Aucun document : rangez ici les certificats (bio, ISO 22000…) et les attestations du fournisseur.'} onRow={lect ? null : ouvrirDoc} cols={cols} />
@@ -255,10 +255,10 @@ function FdDepotSheet({ domaine, onClose }) {
 function FdSyntheseSheet({ domaine, onClose }) {
   const { db } = useApp(); const ref = useRef(null); const S = fdSynthese(db, domaine, todayISO()); const out = useReportOutput(ref, `documents-fournisseurs-${domaine}`, { orientation: 'paysage' });
   const cell = (c) => (c ? `${fdEtatNom(c.etat)}${isoOK(c.fin) ? ` (${fmtDate(c.fin)})` : ''}${c.partiel ? ' — certains produits' : ''}` : '—');
-  return (<Sheet wide title="Fiche de synthèse des fournisseurs" sub={(fdDomaineDef(domaine) || [])[1]} onClose={onClose} footer={<><BoutonsSortie out={out} /><Btn onClick={onClose}>Fermer</Btn></>}>
+  return (<Sheet wide title={domaine === 'partenaires' ? 'Fiche de synthèse des partenaires' : 'Fiche de synthèse des fournisseurs'} sub={(fdDomaineDef(domaine) || [])[1]} onClose={onClose} footer={<><BoutonsSortie out={out} /><Btn onClick={onClose}>Fermer</Btn></>}>
     <div className="overflow-x-auto"><div ref={ref} className="report" data-fd-synthese={domaine}>
-      <ReportHead title="Documents et certifications des fournisseurs" sub={`${(fdDomaineDef(domaine) || [])[1]} — au ${fmtDate(S.date)}`} />
-      {S.types.length ? <RTable head={['Fournisseur', 'Produits', ...S.types.map(fdTypeNom)]} rows={S.lignes.map((l) => [l.f.nom, String(l.produits), ...S.types.map((t) => cell(l.cases[t]))])} /> : <p>Aucun document rangé sur les fournisseurs.</p>}
+      <ReportHead title={domaine === 'partenaires' ? 'Certificats et attestations des partenaires' : 'Documents et certifications des fournisseurs'} sub={`${(fdDomaineDef(domaine) || [])[1]} — au ${fmtDate(S.date)}`} />
+      {S.types.length ? <RTable head={domaine === 'partenaires' ? ['Partenaire', ...S.types.map(fdTypeNom)] : ['Fournisseur', 'Produits', ...S.types.map(fdTypeNom)]} rows={S.lignes.map((l) => [l.f.nom, ...(domaine === 'partenaires' ? [] : [String(l.produits)]), ...S.types.map((t) => cell(l.cases[t]))])} /> : <p>Aucun document rangé sur les fournisseurs.</p>}
       <p className="muted">{`« Expire bientôt » : moins de ${FD_BIENTOT_JOURS} jours. Un document remplacé par un plus récent n’apparaît pas.`}</p>
     </div></div>
   </Sheet>);

@@ -14,7 +14,7 @@ const JOURNEE_PEREMPTION_JOURS = 30;
 const journeeMarques = (db) => new Map((Array.isArray(db && db.journeeEcartes) ? db.journeeEcartes : []).filter((x) => x && x.id && isoOK(x.le)).map((x) => [x.id, x]));
 // état d'une ligne qui la fait revenir quand il change
 function journeeSig(l) {
-  if (!l) return ''; if (l.sorte === 'prevision' || l.sorte === 'groupe') return l.date || '';
+  if (!l) return ''; if (l.sorte === 'prevision' || l.sorte === 'groupe' || l.sorte === 'retour') return l.date || '';
   if (l.sorte === 'stock') return [l.negatif ? 'negatif' : '', l.bas ? 'bas' : '', ...(l.perimes || []).map((x) => `p:${x}`), ...(l.bientot || []).map((x) => `b:${x}`)].filter(Boolean).join('|');
   if (l.sorte === 'nsf') return `${l.etat}|${l.prochaine || ''}`; return '';
 }
@@ -59,6 +59,7 @@ function journeeObjet(db, R, l) {
   if (!l) return ''; const RR = R || getR(db); const lots = (ids) => (ids || []).map((id) => (RR.lots[id] || {}).code).filter(Boolean).join(', ');
   if (l.sorte === 'tache') return String((l.tache && l.tache.msg) || '').slice(0, 300);
   if (l.sorte === 'prevision' || l.sorte === 'groupe') { const p = (db.previsions || []).find((x) => x && x.id === (l.prevId || (l.prevIds || [])[0])); return p ? `${opNom(p)}${l.sorte === 'groupe' ? ` (${l.prevIds.length})` : p.resume ? ` — ${p.resume}` : ''}`.slice(0, 300) : ''; }
+  if (l.sorte === 'retour') { const x = mpDe(db, l.pretId); return x ? [mpNom(db, x), mpTiers(db, x)].filter(Boolean).join(' · ') : ''; } // 0.199.0-alpha.1
   if (l.sorte === 'releve' || l.sorte === 'ouillage') return [contName(db, l.contId), lots(l.lotId ? [l.lotId] : l.lotIds)].filter(Boolean).join(' · ');
   if (l.sorte === 'echantillon' || l.sorte === 'resultat') { const e = echDe(db, l.echId); return e ? `${e.code} · ${echCibleTexte(db, RR, e)}` : ''; }
   if (l.sorte === 'stock') { const p = hygDef(db, l.produitId); return p ? p.nom : ''; } if (l.sorte === 'nsf') { const p = maintProdDef(db, l.produitId); return p ? p.nom : ''; }
@@ -73,6 +74,7 @@ function journeeProchaines(db, L, jour) {
   (L || []).forEach((l) => {
     if (l.sorte === 'releve') M.set(l.cle, addDays(jour, S.releveJours)); else if (l.sorte === 'ouillage') M.set(l.cle, addDays(jour, S.ouillageJours));
     else if (l.sorte === 'echantillon' || l.sorte === 'resultat') M.set(l.cle, addDays(jour, S.resultatsJours));
+    else if (l.sorte === 'retour') M.set(l.cle, addDays(jour, JOURNEE_VU_SANS_DATE_JOURS));
     else if (l.sorte === 'tache') { const x = l.tache; if (x.origine === 'nettoyage') { M.set(l.cle, ''); if (x.cible && (x.typo === 'calendaire' || x.regleId)) net.push(l); } else M.set(l.cle, journeeProchaineMaint(db, x, jour)); }
     else M.set(l.cle, '');
   });
@@ -117,7 +119,7 @@ function journeeVoir(db, cles, o) {
 // → [{ cle, genre: 'vu' | 'ecarte', sorte, objet, par, le, quand, motif, jusqua, source: 'marque' | 'acquit' | 'prevision', actif }] du plus récent au plus ancien
 function journeeEcartsListe(db, aujourdhui) {
   const jour = aujourdhui || todayISO(); const S = suiviSeuils(db); const lim = addDays(jour, -JOURNEE_ECARTS_JOURS); const R = getR(db); const out = [];
-  const genre = { fr: 'releve', ou: 'ouillage', ec: 'echantillon', er: 'resultat', hs: 'stock', ns: 'nsf', t: 'tache', p: 'prevision', pg: 'groupe' };
+  const genre = { fr: 'releve', ou: 'ouillage', ec: 'echantillon', er: 'resultat', hs: 'stock', ns: 'nsf', rt: 'retour', t: 'tache', p: 'prevision', pg: 'groupe' };
   journeeMarques(db).forEach((m) => {
     const k = m.id.split(':')[0]; const sorte = m.sorte || genre[k] || ''; const it = k === 'fr' ? S.releveJours : k === 'ou' ? S.ouillageJours : 0;
     const actif = isoOK(m.jusqua) ? jour < m.jusqua : it ? joursEntre(m.le, jour) < it : m.le >= addDays(jour, -365); if (!actif) return;
@@ -143,7 +145,7 @@ function journeeRemettre(db, cles) {
 // modules dont le droit d'écriture permet de marquer une ligne (un seul suffit)
 function journeeCleModules(cle) {
   const k = String(cle || ''); if (k.startsWith('t:eq:')) return ['equipements']; if (k.startsWith('t:pm:') || k.startsWith('ns:')) return ['hygiene', 'equipements']; if (k.startsWith('t:') || k.startsWith('hs:')) return ['hygiene'];
-  if (k.startsWith('p:') || k.startsWith('pg:')) return ['previsions']; if (k.startsWith('ec:') || k.startsWith('er:')) return ['analyses']; return ['ops'];
+  if (k.startsWith('p:') || k.startsWith('pg:')) return ['previsions']; if (k.startsWith('ec:') || k.startsWith('er:')) return ['analyses']; if (k.startsWith('rt:')) return ['cuverie']; return ['ops'];
 }
 
 /* ---------- lieux : filtre de « Ma journée » et de « À faire » ---------- */

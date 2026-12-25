@@ -83,6 +83,7 @@ function MouvsAutres({ db, Rd, type, ouillage, f, setF, lignesB, sim, lecture, p
             <td className="r num"><span className="tc-l">Reçu</span>{hasNum(m.volL) ? fmtL(recu) : '—'}</td>
             <td className="tc-actions"><span className="flex flex-wrap items-center gap-1">
               {dep.length ? <Chip tone="bad">dépassement</Chip> : null}
+              {ouillage && ouillageLignePleine(db, RL, f, m) ? <span data-mouv-plein-deja={i}><Chip title="Écrivez un volume pour l’ouiller quand même.">déjà plein : laissé de côté</Chip></span> : null}
               {y && y.b.error && !vide && !principalKo ? <span data-mouv-erreur={i}><Chip tone="warn" title={y.b.error}>à compléter</Chip></span> : null}
               <OpLigneDocsBtn a={m} pieces={pieces} setPieces={setPieces} lecture={lecture} nom={titre} data={i} />{/* 0.196.0-alpha.1 */}
               {lecture ? null : <Btn size="sm" kind="ghost" onClick={() => retirer(m.cle)} aria-label={`Retirer le mouvement ${titre}`} title="Retirer ce mouvement de la saisie" data-mouv-retirer={i}>✕</Btn>}

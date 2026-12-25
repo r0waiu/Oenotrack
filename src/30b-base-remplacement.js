@@ -15,7 +15,7 @@
      synchronisation d'avant (33-cloud.js, 68f-drive.jsx). */
 
 // collections de données de l'exploitation : une seule d'entre elles non vide suffit à dire que la base contient des saisies
-const BASE_DONNEES_METIER = ['ecrituresChaine' /* 0.191.0-alpha.1 */, 'blocages', 'rappels', 'contenants', 'lots', 'lotsFinis', 'ops', 'analyses', 'arrivages', 'produits', 'fournisseurs', 'hygiene', 'parcelles', 'apporteurs', 'docs', 'previsions', 'fiches',
+const BASE_DONNEES_METIER = ['materielPrete' /* 0.199.0-alpha.1 */, 'ecrituresChaine' /* 0.191.0-alpha.1 */, 'blocages', 'rappels', 'contenants', 'lots', 'lotsFinis', 'ops', 'analyses', 'arrivages', 'produits', 'fournisseurs', 'hygiene', 'parcelles', 'apporteurs', 'docs', 'previsions', 'fiches',
   'maintenance', 'compteursReleves', 'hygieneAcquits', 'habillages', 'regulStocks', 'chantiersTirage', 'chantiersMise', 'declarationsTirage', 'baremes', 'produitsHygiene', 'produitsMaintenance', 'mouvementsMaintenance', 'soleras' /* 0.176.0-alpha.1 */, 'mouvementsHygiene',
   'dossiersFacon', 'plansLieux', 'plansCuverie', 'plansVinif', 'declarationsRecolte', 'declarationsProduction', 'declarationsAnnuelles', 'bilansBio', 'reglesFrequence', 'reglesMaintenance', 'codifRegles', 'codifTables', 'codifModelesExpl', 'audits', 'degustations', 'assemblagesFictifs', 'fichesDegustation', 'titresMouvement', 'contratsAchat', 'comptesMouvements', 'comptesAttributions', 'emplacements', 'caissesRefs', 'caissesMouvements', 'fournisseursHygiene', 'fournisseursMaintenance', 'fournisseursDocs', 'declarationsRemise', 'declarationsTransvasage', 'echantillons'];
 // lignes des plans d'hygiène : seules comptent celles que l'exploitation a créées ou modifiées (les lignes du modèle d'origine portent modele: true)

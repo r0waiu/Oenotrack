@@ -335,6 +335,7 @@ function TabCuverie() {
   const conts = db.contenants.filter((c) => !c.compDe && (contOkF(c) || cadVus.has(c.id))); const contsTries = contenantsTries(db, conts); // 0.62.0-alpha.1 : ordre choisi par site
   const contsListe = contsTries.flatMap((c) => [c, ...compDe(db, c.id).filter((k) => contOkF(k) || !q)]).concat(contsF.filter((c) => c.compDe && !conts.some((p) => p.id === c.compDe)));
   // 0.48.0-alpha.1 : première utilisation (aucun contenant dans la base) ≠ site sans contenant ≠ filtre sans résultat
+  const tel = useTel(); // 0.199.0-alpha.1 (audit n° 2, E-M9)
   const cuverieVide = !db.contenants.length; const filtre = filter !== 'actif' || depF || !!q;
   const effacerFiltre = () => { setFilter('actif'); setDepF(false); setQ(''); };
   const voirDepasses = () => { setDepF(true); setFilter('tous'); setQ(''); if (sub !== 'plan' && sub !== 'cartes' && sub !== 'liste') setSub('liste'); };
@@ -379,6 +380,28 @@ function TabCuverie() {
       {sub === 'jaugeage' ? <div data-cuverie-baremes=""><ParamsLecture /><BaremesView /></div> : null}
       {cuverieVide && sub !== 'jaugeage' && sub !== 'fermentations' && (sub !== 'lots' || !Object.keys(R.lots).length) ? <CuverieVide onNouveau={() => setForm('new')} onBaremes={voirBaremes ? () => setSub('jaugeage') : null} onQuestionnaire={openQuestionnaire && !lectParams ? () => openQuestionnaire({ premiere: false }) : null} /> : null}
       {vueCont && !cuverieVide ? (
+        tel && !edit ? (
+          // 0.199.0-alpha.1 (audit n° 2, E-M9) : au téléphone, la recherche, le scanner et la sélection d'abord ; le reste dans « Filtres et outils »
+          <div className="mb-3 grid gap-2" data-cuverie-barre-tel="">
+            <div className="flex items-center gap-2">
+              <div style={{ flex: '1 1 96px', minWidth: 96 }}><TI value={q} onChange={setQ} placeholder="Rechercher une cuve…" aria-label="Rechercher un contenant" /></div>
+              {!edit ? <><Btn size="sm" onClick={() => setScan(true)} title="Lire l’étiquette QR d’une cuve">📷 Scanner</Btn><Btn size="sm" kind={selMode ? 'primary' : undefined} aria-pressed={selMode} aria-label="Sélection multiple" data-vg="selection-multiple" onClick={() => (selMode ? finSel() : setSelMode(true))} title="Choisir plusieurs cuves pour une saisie groupée (sulfitage, levurage, relevés…) ou leurs étiquettes">{selMode ? '✓ En cours' : '☑ Sélection'}</Btn></> : null}
+            </div>
+            {depF ? <button type="button" className="chip chip-bad" onClick={() => setDepF(false)} aria-label="Retirer le filtre des capacités dépassées" data-filtre-depasse="">⚠ Capacités dépassées ✕</button> : null}
+            <RepliTel titre="Filtres et outils" data-cuverie-outils="">
+              <div className="flex gap-1">{[['actif', 'Actifs'], ['archive', 'Archivés'], ['tous', 'Tous']].map(([k, l]) => <button key={k} type="button" className={cx('btn btn-sm', filter === k && 'btn-primary')} onClick={() => setFilter(k)}>{l}</button>)}</div>
+              {sub === 'plan' || sub === 'cartes' ? <RepliTel titre="🎨 Affichage et légende" data-cuverie-affichage=""><VueChoix /><SuiviChoix theme={suiviTh} onChange={setSuiviTh} /><LegendeTel /></RepliTel> : null}
+              {(sub === 'cartes' || sub === 'liste') && !lectCuverie ? <Btn size="sm" onClick={() => setOrdre({ vue: 'contenants', siteId: siteActif })} data-ordre-contenants="">⇅ Ordre des contenants</Btn> : null}
+            {sub === 'plan' ? (edit
+              ? <><Btn onClick={() => nouvelleZone((sitesShown[0] || db.sites[0]).id)}>＋ Zone</Btn><Btn onClick={() => setFondDlg((sitesShown[0] || db.sites[0]).id)} title="Murs, portes et textes sous les cuves ; plan importé et redessiné" data-plan-fond-ouvrir="">🗺 Fond du plan</Btn><Btn onClick={reorg}>Réorganiser</Btn><Btn kind="primary" onClick={() => setEdit(false)}>🔒 Verrouiller le plan</Btn></>
+              : <><Btn onClick={() => setPrintPlan(true)} title="Plan imprimable (PDF) avec les légendes de votre choix">🖨 Imprimer le plan</Btn><Btn onClick={() => setEdit(true)} title="Déplacer les contenants pour reproduire l’organisation réelle de la cuverie">🔓 Modifier le plan</Btn></>) : null}
+            {!edit && !lectCuverie && vueCont ? <Btn onClick={() => setInv({ siteId: siteActif })} disabled={camp.figee} title="Volume attendu et volume mesuré de chaque contenant : seuls les écarts deviennent des jaugeages" data-inventaire-ouvrir="">📋 Inventaire</Btn> : null}
+            {!edit && vueCont ? <MaterielPreteBtn /> : null}
+            <Btn onClick={() => setLotForm(true)} title="Plusieurs contenants identiques (fûts, barriques, cuves d’une même série) : seul le nom change" data-cont-lot-ouvrir="">＋ Plusieurs contenants</Btn>
+            <Btn kind="primary" onClick={() => setForm('new')} data-vg="cuverie-nouveau">＋ Nouveau contenant</Btn>
+            </RepliTel>
+          </div>
+        ) : (
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <div className="flex gap-1">{[['actif', 'Actifs'], ['archive', 'Archivés'], ['tous', 'Tous']].map(([k, l]) => <button key={k} type="button" className={cx('btn btn-sm', filter === k && 'btn-primary')} onClick={() => setFilter(k)}>{l}</button>)}</div>
           <div className="w-44"><TI value={q} onChange={setQ} placeholder="Rechercher une cuve…" aria-label="Rechercher un contenant" /></div>
@@ -391,10 +414,12 @@ function TabCuverie() {
               ? <><Btn onClick={() => nouvelleZone((sitesShown[0] || db.sites[0]).id)}>＋ Zone</Btn><Btn onClick={() => setFondDlg((sitesShown[0] || db.sites[0]).id)} title="Murs, portes et textes sous les cuves ; plan importé et redessiné" data-plan-fond-ouvrir="">🗺 Fond du plan</Btn><Btn onClick={reorg}>Réorganiser</Btn><Btn kind="primary" onClick={() => setEdit(false)}>🔒 Verrouiller le plan</Btn></>
               : <><Btn onClick={() => setPrintPlan(true)} title="Plan imprimable (PDF) avec les légendes de votre choix">🖨 Imprimer le plan</Btn><Btn onClick={() => setEdit(true)} title="Déplacer les contenants pour reproduire l’organisation réelle de la cuverie">🔓 Modifier le plan</Btn></>) : null}
             {!edit && !lectCuverie && vueCont ? <Btn onClick={() => setInv({ siteId: siteActif })} disabled={camp.figee} title="Volume attendu et volume mesuré de chaque contenant : seuls les écarts deviennent des jaugeages" data-inventaire-ouvrir="">📋 Inventaire</Btn> : null}
+            {!edit && vueCont ? <MaterielPreteBtn /> : null}
             <Btn onClick={() => setLotForm(true)} title="Plusieurs contenants identiques (fûts, barriques, cuves d’une même série) : seul le nom change" data-cont-lot-ouvrir="">＋ Plusieurs contenants</Btn>
             <Btn kind="primary" onClick={() => setForm('new')} data-vg="cuverie-nouveau">＋ Nouveau contenant</Btn>
           </div>
         </div>
+        )
       ) : null}
       {sub === 'plan' && !cuverieVide ? (<>
         {!edit ? <SuiviLegende suivi={suivi} /> : null}{edit ? <div className="mb-3"><Notice tone="info" title="Plan déverrouillé">Glissez les contenants (ou les zones) pour reproduire l’organisation réelle ; au clavier : flèches. Un toucher ouvre la fiche. Quand c’est fini, « Verrouiller le plan » pour éviter tout déplacement accidentel.</Notice></div> : <LegendeBureau />}
@@ -527,7 +552,7 @@ function ContSheet({ id, onClose, onBack, backLabel, onCloseAll }) {
           <dt>Apparence</dt><dd className="flex items-center gap-2"><span className="swatch" style={{ background: mat.couleur }} />{lbl(db, 'matieres', c.matiere)} · {formeLabel(formeOf(db, c))}</dd>
           {!c.compDe ? <><dt>Zone</dt><dd className="flex flex-wrap items-center gap-2">{zoneDuCont ? <span data-cont-zone="" translate="no">{zoneDuCont.label || '—'}</span> : <span className="text-ink2">Hors zone</span>}<Btn size="sm" className="no-print" onClick={() => rangerZone([id])} data-cont-zone-changer="">{zoneDuCont ? '📍 Changer' : '📍 Ranger dans une zone'}</Btn></dd>
           <dt>Plan de cave</dt><dd className="flex flex-wrap items-center gap-2"><span data-cont-plan={contHorsPlan(c) ? 'masque' : 'affiche'}>{contHorsPlan(c) ? 'Masqué du plan' : 'Affiché sur le plan'}</span><Btn size="sm" className="no-print" onClick={() => act((d) => contsPlanMasquer(d, [id], !contHorsPlan(c)), contHorsPlan(c) ? 'Contenant remis sur le plan.' : 'Contenant masqué du plan : il reste dans les cartes et la liste.')} data-cont-plan-changer="">{contHorsPlan(c) ? '👁 Remettre sur le plan' : '🙈 Masquer du plan'}</Btn>{contHorsPlan(c) ? null : <ContPlanIci id={id} />}</dd></> : null}
-          {c.fut && futResume(c) ? <><dt>Fût</dt><dd data-cont-fut=""><FutResume c={c} /></dd></> : null}{c.notes ? <><dt>Notes</dt><dd>{c.notes}</dd></> : null}</dl>
+          {c.fut && futResume(c) ? <><dt>Fût</dt><dd data-cont-fut=""><FutResume c={c} /></dd></> : null}<MpContLigne c={c} />{c.notes ? <><dt>Notes</dt><dd>{c.notes}</dd></> : null}</dl>
         {R.capOver[id] ? <Notice tone="bad" title="À vérifier">Le volume dépasse la capacité maximale du contenant.</Notice> : null}
         <div className="ml-auto flex flex-wrap gap-1 self-start no-print"><Btn size="sm" onClick={() => setCalc('so2')} disabled={!ps.length} title="SO₂ moléculaire, enrichissement">🧪 Calculs</Btn><Btn size="sm" onClick={() => setPerso(true)} title="Rubriques affichées et leur ordre">⚙ Personnaliser la fiche</Btn></div>
       </div>

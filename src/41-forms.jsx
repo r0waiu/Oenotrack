@@ -11,8 +11,9 @@ function useRd(db, date, editingId) {
   }, [db, date, cle]);
 }
 function portionOptions(db, Rd, filter) {
+  const B = blocagesActifs(db).length ? (l) => (blocageDe(db, 'lot', l) ? { sub: BLOC_OPTION } : {}) : () => ({}); // 0.199.0-alpha.1 : lot bloqué dit dans la liste, jamais retiré
   return Object.values(Rd.portions).filter((p) => !filter || filter(p)).sort((a, b) => contName(db, a.contenantId).localeCompare(contName(db, b.contenantId), 'fr', { numeric: true }))
-    .map((p) => { const l = Rd.lots[p.lotId] || {}; return { value: p.id, label: `${contName(db, p.contenantId)} · ${l.code || '?'}${codeEtapeCote(db, l.id) ? ` (${codeEtapeCote(db, l.id)})` : ''} · ${stadeCourt(db, l.stade)}${l.couleur && l.couleur !== couleurDefaut(db) ? ` ${couleurLabel(db, l.couleur).toLowerCase()}` : ''} · ${fmtL(p.vol)} · ${qDef(l.qualif).court}` }; });
+    .map((p) => { const l = Rd.lots[p.lotId] || {}; return { value: p.id, ...B(p.lotId), label: `${contName(db, p.contenantId)} · ${l.code || '?'}${codeEtapeCote(db, l.id) ? ` (${codeEtapeCote(db, l.id)})` : ''} · ${stadeCourt(db, l.stade)}${l.couleur && l.couleur !== couleurDefaut(db) ? ` ${couleurLabel(db, l.couleur).toLowerCase()}` : ''} · ${fmtL(p.vol)} · ${qDef(l.qualif).court}` }; });
 }
 // 0.144.0-alpha.1 : un contenant à compartiments est remplacé par ses compartiments, à sa place (« Belon 3 › 1 »)
 // 0.198.0-alpha.1 (audit E-C1) : Rd (état rejoué à la date de la saisie) → la liste dit ce que chaque cuve contient déjà
@@ -26,11 +27,16 @@ function PortionSelect({ db, Rd, value, onChange, filter, placeholder = 'Choisir
 /* ---------- lignes d'intrants (fournisseur, produit + lot fournisseur + quantité) ---------- */
 // 0.30.0-alpha.1 : le fournisseur (ou « En stock ») se choisit à chaque ligne, puis ses produits (y compris ceux de ses catalogues) ;
 // un produit sans lot fournisseur se reçoit depuis la ligne (« ＋ Réception… »)
-function LignesEditor({ db, Rd, lignes, onChange, qualif, vol, cats, hideDose, addLabel = '＋ Ajouter un intrant' }) {
+function LignesEditor({ db, Rd, lignes, onChange, qualif, vol, cats, hideDose, catId, addLabel = '＋ Ajouter un intrant' }) {
   const [recep, setRecep] = useState(null);
+  // 0.199.0-alpha.1 (audit E-m2) : une nouvelle ligne propose d'abord les produits en stock ; sans rien en stock, tous les produits
+  const foNeuf = () => (db.arrivages.some((a) => { const p = prodOf(db, a.produitId); return p.nom && p.actif !== false && (!cats || cats.includes(p.categorie)) && arrivalRest(Rd, a) > 1e-6; }) ? FO_STOCK : FO_TOUS);
+  // une quantité saisie par sa dose suit le volume traité (E-m1)
+  const volD = !hideDose && num(vol) > 0 ? num(vol) : 0; const volAv = useRef(volD);
+  useEffect(() => { if (volAv.current === volD) return; volAv.current = volD; if (!volD || !lignes.some((l) => hasNum(l._dose))) return; onChange(lignes.map((l) => (hasNum(l._dose) ? { ...l, qty: doseVersQte(l._dose, prodOf(db, l.produitId).unite, volD) || l.qty } : l))); }, [volD]); // eslint-disable-line react-hooks/exhaustive-deps
   const arrivals = (pid) => db.arrivages.filter((a) => a.produitId === pid).map((a) => ({ a, rest: arrivalRest(Rd, a) })).sort((x, y) => (x.a.dluo || '9999') < (y.a.dluo || '9999') ? -1 : 1);
   const upd = (i, patch) => onChange(lignes.map((l, k) => (k === i ? { ...l, ...patch } : l)));
-  const setProd = (i, pid, fo) => { const first = arrivals(pid).find((x) => x.rest > 0) || arrivals(pid)[0]; upd(i, { produitId: pid, arrivageId: first ? first.a.id : '', _fo: fo }); };
+  const setProd = (i, pid, fo) => { const first = arrivals(pid).find((x) => x.rest > 0) || arrivals(pid)[0]; upd(i, { produitId: pid, arrivageId: first ? first.a.id : '', _fo: fo, _dose: undefined }); };
   return (
     <div className="space-y-2">
       {lignes.map((l, i) => {
@@ -44,11 +50,12 @@ function LignesEditor({ db, Rd, lignes, onChange, qualif, vol, cats, hideDose, a
         return (
           <div key={i} className="rounded-md border border-line p-2">
             <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(170px,1fr))' }} data-ligne-intrant={i}>
-              <Group label="Fournisseur"><FournisseurChoix value={fo} onChange={(v) => upd(i, { _fo: v, produitId: v === fo ? l.produitId : '', arrivageId: v === fo ? l.arrivageId : '' })} /></Group>
-              <Group label="Produit"><ProduitFournisseurChoix fo={fo} value={l.produitId} cats={cats} Rd={Rd} onChange={(v) => setProd(i, v, fo)} /></Group>
-              <Group label="Lot fournisseur (arrivage)"><div className="flex gap-2"><SI value={l.arrivageId} onChange={(v) => upd(i, { arrivageId: v })} placeholder={l.produitId ? (arrs.length ? 'Lot fournisseur…' : 'Aucun arrivage') : '—'} aria-label={`Lot fournisseur, intrant ${i + 1}`} options={arrs.map((x) => ({ value: x.a.id, label: `${x.a.numLot} · reste ${fmt(x.rest, 2)} ${pr.unite}${x.a.dluo ? ' · DDM ' + fmtDate(x.a.dluo) : ''}` }))} />
+              <Group label="Produit"><ProduitFournisseurChoix fo={fo} value={l.produitId} cats={cats} Rd={Rd} catId={catId} onChange={(v) => setProd(i, v, fo)} /></Group>
+              <Group label="Proposer les produits de"><FournisseurChoix value={fo} onChange={(v) => upd(i, { _fo: v, produitId: v === fo ? l.produitId : '', arrivageId: v === fo ? l.arrivageId : '' })} /></Group>
+              <Group label="Lot fournisseur (arrivage)"><div className="flex gap-2"><SI value={l.arrivageId} onChange={(v) => upd(i, { arrivageId: v })} placeholder={l.produitId ? (arrs.length ? 'Lot fournisseur…' : 'Aucun arrivage') : '—'} aria-label={`Lot fournisseur, intrant ${i + 1}`} options={blocOptions(db, arrs.map((x) => ({ value: x.a.id, label: `${x.a.numLot} · reste ${fmt(x.rest, 2)} ${pr.unite}${x.a.dluo ? ' · DDM ' + fmtDate(x.a.dluo) : ''}` })), 'arrivage')} />
                 {l.produitId && !arrs.some((x) => x.rest > 1e-6) ? <Btn size="sm" onClick={() => setRecep({ i, produitId: l.produitId })} title="Enregistrer la réception d’un lot fournisseur de ce produit">＋ Réception…</Btn> : null}</div></Group>
-              <Group label={`Quantité${pr.unite ? ` (${pr.unite})` : ''}`}><div className="flex gap-2"><NI value={l.qty} unite={pr.unite} onChange={(v) => upd(i, { qty: v })} placeholder="0" aria-label={`Quantité, intrant ${i + 1}`} /><Btn kind="danger" size="sm" aria-label="Retirer la ligne" onClick={() => onChange(lignes.filter((_, k) => k !== i))}>✕</Btn></div></Group>
+              <Group label={`Quantité${pr.unite ? ` (${pr.unite})` : ''}`}><div className="flex gap-2"><NI value={l.qty} unite={pr.unite} onChange={(v) => upd(i, { qty: v, _dose: undefined })} placeholder="0" aria-label={`Quantité, intrant ${i + 1}`} /><Btn kind="danger" size="sm" aria-label="Retirer la ligne" onClick={() => onChange(lignes.filter((_, k) => k !== i))}>✕</Btn></div></Group>
+              {volD && l.produitId && doseUnit(pr.unite) ? <Group label={`ou dose (${doseUnit(pr.unite)})`}><NI value={hasNum(l._dose) ? l._dose : dose != null && num(l.qty) > 0 ? String(Math.round(dose * 100) / 100).replace('.', ',') : ''} onChange={(v) => upd(i, { _dose: v, qty: hasNum(v) ? doseVersQte(v, pr.unite, volD) : '' })} aria-label={`Dose, intrant ${i + 1}`} data-ligne-dose={i} /></Group> : null}
             </div>
             <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
               {dose != null && num(l.qty) > 0 ? <Chip tone={over ? 'bad' : ''}>{fmt(dose, 1)} {doseUnit(pr.unite)}{rule && rule.autorise && rule.doseMax != null && rule.doseMax !== '' ? ` / max ${fmt(rule.doseMax, 1)}` : ''}</Chip> : null}
@@ -59,7 +66,7 @@ function LignesEditor({ db, Rd, lignes, onChange, qualif, vol, cats, hideDose, a
           </div>
         );
       })}
-      <Btn size="sm" onClick={() => onChange([...lignes, { produitId: '', arrivageId: '', qty: '', _fo: '' }])}>{addLabel}</Btn>
+      <Btn size="sm" onClick={() => onChange([...lignes, { produitId: '', arrivageId: '', qty: '', _fo: foNeuf() }])}>{addLabel}</Btn>
       {recep ? <ArrivageForm produitId0={recep.produitId} onClose={() => setRecep(null)} onSaved={(aid) => upd(recep.i, { arrivageId: aid })} /> : null}
     </div>
   );

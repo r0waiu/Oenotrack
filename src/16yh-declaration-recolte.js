@@ -146,7 +146,7 @@ function drCalcul(db, R, a) {
 // ----- déclarations -----
 const drDecls = (db) => (Array.isArray(db && db.declarationsRecolte) ? db.declarationsRecolte : []).filter(Boolean);
 const drDeclDe = (db, id) => drDecls(db).find((d) => d.id === id) || null;
-const drDeclCampagne = (db, a) => drDecls(db).find((d) => num(d.campagne) === num(a)) || null;
+const drDeclCampagne = (db, a) => ddRetenue(drDecls(db).filter((d) => num(d.campagne) === num(a))); // 0.199.0-alpha.1 : une déclaration rangée ne compte plus (16ym)
 function drDeclarant(db) {
   const e = db.entreprise || {}; const id = typeof entrepriseIdentifiants === 'function' ? entrepriseIdentifiants(db) : {};
   return { nom: String(e.nom || ''), adresse: String(e.adresse || ''), evv: id.evv || '', accise: id.accise || '', recoltant: id.recoltant || '' };

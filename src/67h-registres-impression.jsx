@@ -10,10 +10,20 @@ function regCelluleVue(v, titre) {
 }
 const regTaille = (n) => (n <= 8 ? 'reg-t1' : n <= 12 ? 'reg-t2' : n <= 16 ? 'reg-t3' : 'reg-t4');
 // tableau d'un registre à imprimer : colonnes sans valeur non imprimées (et dites), titres repris en haut de chaque page, totaux en fin de tableau
+/* 0.199.0-alpha.1 (audit n° 2, I-11) : largeur minimale d'une colonne = son mot le plus long (en caractères), tant que la feuille le permet ;
+   les registres de plus de seize colonnes coupaient « Conventionnel » en deux alors que d'autres colonnes restaient larges */
+const REG_CARS = 190;
+function regLargeurs(titres, lignes, ix) {
+  const mot = (v) => String(v === null || v === undefined ? '' : v).split(/[\s/·,;-]+/).reduce((m, x) => Math.max(m, x.length), 0);
+  const W = ix.map((j) => Math.max(3, mot(titres[j]), ...lignes.slice(0, 400).map((r) => (typeof r[j] === 'number' ? mot(regCellule(r[j], titres[j])) : mot(r[j])))));
+  let cap = 18; while (cap > 6 && sum(W, (w) => Math.min(w, cap)) > REG_CARS) cap -= 1;
+  return sum(W, (w) => Math.min(w, cap)) > REG_CARS ? null : W.map((w) => Math.min(w, cap));
+}
 function RegTableau({ id, titres, lignes, totaux, vide, tout }) {
   if (!lignes.length) return <div className="muted">{vide || 'Aucune ligne pour cette période.'}</div>;
   const U = tout ? { ix: titres.map((h, j) => j), vides: [] } : regColonnesUtiles(titres, lignes); const T = totaux || []; const num0 = U.ix.map((j) => lignes.some((r) => typeof r[j] === 'number'));
-  return (<><table className={cx('reg-table', regTaille(U.ix.length))} data-tete-repetee="" data-reg-table={id || ''}><thead><tr>{U.ix.map((j, k) => <th key={j} className={num0[k] ? 'reg-n' : undefined}>{titres[j]}</th>)}</tr></thead>
+  const larg = U.ix.length > 16 ? regLargeurs(titres, lignes, U.ix) : null;
+  return (<><table className={cx('reg-table', regTaille(U.ix.length))} data-tete-repetee="" data-reg-table={id || ''}><thead><tr>{U.ix.map((j, k) => <th key={j} className={num0[k] ? 'reg-n' : undefined} style={larg ? { minWidth: `${larg[k]}ch` } : undefined}>{titres[j]}</th>)}</tr></thead>
     <tbody>{lignes.map((r, i) => <tr key={i}>{U.ix.map((j, k) => <td key={j} className={num0[k] ? 'reg-n' : undefined}>{regCelluleVue(r[j], titres[j])}</td>)}</tr>)}
       {T.map((x, i) => <tr key={`t${i}`} className="reg-total" data-reg-total="">{U.ix.map((j, k) => <td key={j} className={num0[k] ? 'reg-n' : undefined}>{k === 0 ? <b>{x.label}</b> : x.cells[j] === '' ? '' : <b>{regCellule(x.cells[j], titres[j])}</b>}</td>)}</tr>)}</tbody></table>
     {U.campagne ? <p className="muted reg-vides"><span>Campagne de toutes les lignes :</span> <span translate="no">{U.campagne}</span></p> : null}

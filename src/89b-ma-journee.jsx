@@ -24,6 +24,25 @@ function JourneeLigne({ l, children, titre, detail, chips, coche, onVu }) {
   );
 }
 
+// 0.199.0-alpha.1 (audit n° 2, E-M8) : fûts à ouiller réunis par vin ; un geste par vin, la source proposée est une autre cuve du même lot
+function OuillerFutsSheet({ lignes, onClose }) {
+  const { db, openOp } = useApp(); const Rj = getR(db, todayISO()); const G = ouillageGroupes(db, Rj, (lignes || []).map((l) => l.contId));
+  return (
+    <Sheet title="Ouiller ces fûts" sub="Une saisie par vin : le volume qui manque est proposé pour chaque fût." onClose={onClose} footer={<Btn onClick={onClose}>Fermer</Btn>}>
+      <div className="space-y-2" data-ouiller-groupes={G.length}>
+        {G.map((g) => { const src = g.sourceId ? Rj.portions[g.sourceId] : null; return (
+          <div key={g.lotId} className="card card-pad flex flex-wrap items-center gap-2" data-ouiller-lot={g.lotId}>
+            <span className="min-w-0 flex-1 text-sm">
+              <b translate="no">{(Rj.lots[g.lotId] || {}).code}</b>{' '}<span className="text-ink2" translate="no">{g.contIds.map((c) => contName(db, c)).join(', ')}</span>
+              <span className="block text-xs text-ink2">{g.manqueL > 0 ? <span>{`Volume qui manque : ${fmtL(g.manqueL)}`}</span> : <span>Fûts pleins d’après les volumes enregistrés : écrivez les volumes ajoutés.</span>}{' · '}{src ? <span><span>Vin proposé :</span>{' '}<span translate="no">{contName(db, src.contenantId)}</span></span> : <span>Vin d’ouillage à choisir</span>}</span>
+            </span>
+            <Btn size="sm" kind="primary" onClick={() => openOp('ouillage', g.preset)} data-ouiller-ok={g.lotId}>{`⤓ Ouiller (${g.contIds.length})`}</Btn>
+          </div>); })}
+        {!G.length ? <p className="text-sm text-ink2">Tous les fûts dus sont ouillés.</p> : null}
+      </div>
+    </Sheet>
+  );
+}
 function MaJourneeSheet({ journee, autres, texte, visibles, onTab, onClose }) {
   const { db, R, openOp, openGroupe, openHyg, showCont, showLot, camp, setTab, toast, openEchFiche, openAnalyse } = useApp();
   const [tout, setTout] = useState({}); const [mt, setMt] = useState(null); const [eq, setEq] = useState(null);
@@ -32,7 +51,7 @@ function MaJourneeSheet({ journee, autres, texte, visibles, onTab, onClose }) {
   const lectOps = useLectureSeule('ops'); const lectPrev = useLectureSeule('previsions'); const lectHyg = useLectureSeule('hygiene'); const lectEq = useLectureSeule('equipements');
   // 0.178.0-alpha.1 : « Vu », écartés et vus, filtre par lieu, impression, rubriques nouvelles (échantillons, résultats, stock d'hygiène, NSF)
   const droit = useJourneeDroit(); const lectAna = useLectureSeule('analyses'); const vu = useJourneeVu({ visibles }); const [ecarts, setEcarts] = useState(false); const [imp, setImp] = useState(false); const [lieu, setLieu0] = useState(() => journeePrefLire().lieu); const setLieu = (v) => { setLieu0(v); journeePrefEcrire({ lieu: v }); }; // 0.196.0-alpha.1 : lieu retenu sur l'appareil
-  const [autre, setAutre] = useState(null);
+  const [autre, setAutre] = useState(null); const [ouiller, setOuiller] = useState(null);
   const J0 = journee || { sections: [], n: 0, tons: {} }; const lieuxDe = useMemo(() => new Map(J0.sections.flatMap((s) => s.lignes).map((l) => [l.cle, journeeLieux(db, R, l)])), [journee, db, R]);
   const lieuOpts = useMemo(() => journeeLieuxOptions(db, [...lieuxDe.values()].flat()), [lieuxDe, db]); const lieuOk = lieuOpts.some((o) => o.value === lieu) ? lieu : '';
   const J = useMemo(() => { if (!lieuOk) return J0; const sections = J0.sections.map((s) => { const L = s.lignes.filter((l) => (lieuxDe.get(l.cle) || []).includes(lieuOk)); return { ...s, lignes: L, n: L.length }; }); const tons = { bad: 0, warn: 0, info: 0 }; sections.forEach((s) => s.lignes.forEach((l) => { if (l.tone in tons) tons[l.tone] += 1; })); return { ...J0, sections, tons, n: sections.reduce((a, s) => a + s.n, 0) }; }, [journee, lieuxDe, lieuOk]);
@@ -46,6 +65,8 @@ function MaJourneeSheet({ journee, autres, texte, visibles, onTab, onClose }) {
   const prev = (id) => (db.previsions || []).find((p) => p && p.id === id);
   const lotsTexte = (ids) => (ids || []).map((id) => (R.lots[id] || {}).code).filter(Boolean).join(', ');
   const relevesGroupe = (L) => { const ids = uniq(L.map((l) => l.contId)); const r = opMultiPreset(getR(db, todayISO()), ids); if (!r.preset.portionId) { toast('Ces cuves sont vides à cette date.', 'bad'); return; } openOp('suivi', r.preset); };
+  // 0.199.0-alpha.1 (audit n° 2, E-M8) : tous les fûts dus en une saisie, par vin
+  const ouillerGroupe = (L) => { const G = ouillageGroupes(db, getR(db, todayISO()), L.map((l) => l.contId)); if (!G.length) { toast('Ces contenants sont vides à cette date.', 'bad'); return; } if (G.length === 1) openOp('ouillage', G[0].preset); else setOuiller(G.map((g) => g.lotId)); };
   const ligne = (l) => {
     if (l.sorte === 'prevision' || l.sorte === 'groupe') {
       const p = prev(l.sorte === 'groupe' ? l.prevIds[0] : l.prevId); if (!p) return null;
@@ -86,6 +107,12 @@ function MaJourneeSheet({ journee, autres, texte, visibles, onTab, onClose }) {
           : <Btn size="sm" kind="primary" onClick={() => openAnalyse({ echantillonId: l.echId })} data-journee-action={l.cle}>＋ Saisir les résultats</Btn>}
       </JourneeLigne>);
     }
+    if (l.sorte === 'retour') { // 0.199.0-alpha.1 : fût ou matériel prêté dont la date de retour est arrivée
+      const t = journeeTextes(db, R, l);
+      return (<JourneeLigne key={l.cle} l={l} coche={cocheDe(l)} onVu={vuDe(l)} titre={<span translate="no">{t.titre}</span>} detail={<JourneeDetail L={t.detail} />}>
+        {droit(l.cle) ? <Btn size="sm" kind="primary" onClick={() => setAutre({ k: 'retour', id: l.pretId })} data-journee-action={l.cle}>✓ Rendu</Btn> : null}
+      </JourneeLigne>);
+    }
     if (l.sorte === 'stock' || l.sorte === 'nsf') {
       const t = journeeTextes(db, R, l); const lect = l.sorte === 'stock' ? lectHyg : lectHyg && lectEq; const seul = l.perimes && l.perimes.length && !l.negatif && !l.bas;
       return (<JourneeLigne key={l.cle} l={l} coche={cocheDe(l)} onVu={vuDe(l)} titre={<span translate="no">{t.titre}</span>} detail={<JourneeDetail L={t.detail} />}>
@@ -95,7 +122,7 @@ function MaJourneeSheet({ journee, autres, texte, visibles, onTab, onClose }) {
     }
     return null;
   };
-  const lienSection = (s) => (s.id === 'previsions' ? ['previsions', ''] : s.id === 'releves' ? ['cuverie', 'fermentations'] : s.id === 'ouillages' ? ['cuverie', 'plan'] : s.id === 'echantillons' || s.id === 'resultats' ? ['analyses', 'echantillons'] : s.id === 'stock' ? ['hygiene', 'produits'] : [visibles.includes('hygiene') ? 'hygiene' : 'equipements', '']);
+  const lienSection = (s) => (s.id === 'previsions' ? ['previsions', ''] : s.id === 'releves' ? ['cuverie', 'fermentations'] : s.id === 'ouillages' ? ['cuverie', 'plan'] : s.id === 'echantillons' || s.id === 'resultats' ? ['analyses', 'echantillons'] : s.id === 'stock' ? ['hygiene', 'produits'] : s.id === 'retours' ? ['cuverie', 'plan'] : [visibles.includes('hygiene') ? 'hygiene' : 'equipements', '']);
   const jourTxt = fmtDate(J.jour || todayISO());
   return (
     <Sheet title="Ma journée" sub={`Aujourd’hui, ${jourTxt}`} onClose={onClose}>
@@ -119,6 +146,7 @@ function MaJourneeSheet({ journee, autres, texte, visibles, onTab, onClose }) {
                 <span className="ml-auto flex flex-wrap gap-1">
                   {s.id === 'echantillons' && s.n > 1 && !lectAna && !figee ? <Btn size="sm" onClick={() => setAutre({ k: 'envoi', ids: s.lignes.map((l) => l.echId) })} data-journee-envoi="">{`📤 Envoyer ensemble (${s.n})`}</Btn> : null}
                   {s.id === 'releves' && s.n > 1 && !lectOps && !figee ? <Btn size="sm" onClick={() => relevesGroupe(s.lignes)} data-journee-releves="">{`＋ Relevés de ces cuves (${uniq(s.lignes.map((l) => l.contId)).length})`}</Btn> : null}
+                  {s.id === 'ouillages' && s.n > 1 && !lectOps && !figee ? <Btn size="sm" onClick={() => ouillerGroupe(s.lignes)} data-journee-ouiller="">{`⤓ Ouiller ces fûts (${s.n})`}</Btn> : null}
                   {(() => { const E = s.lignes.filter(ecartable); if (!E.length) return null; const tous = E.every((l) => sel.includes(l.cle));
                     return <Btn size="sm" kind="ghost" onClick={() => setSel((S) => (tous ? S.filter((k) => !E.some((l) => l.cle === k)) : uniq([...S, ...E.map((l) => l.cle)])))} aria-pressed={tous} data-journee-tout-choisir={s.id}>{tous ? 'Tout décocher' : `Tout cocher (${E.length})`}</Btn>; })()}
                   {visibles.includes(m) ? <Btn size="sm" kind="ghost" onClick={() => voirModule(m, sub)} data-journee-module={s.id}>Ouvrir le module ›</Btn> : null}
@@ -142,12 +170,14 @@ function MaJourneeSheet({ journee, autres, texte, visibles, onTab, onClose }) {
         <span className="ml-auto flex flex-wrap gap-1"><Btn size="sm" kind="ghost" onClick={() => setSel([])} data-journee-decocher="">Tout décocher</Btn>{selL.some(journeeVoyable) ? <Btn size="sm" onClick={() => { const r = vu(selL.map((l) => l.cle)); if (r && r.ok) setSel([]); }} data-journee-vu-sel="">{`👁 Vu (${selL.filter(journeeVoyable).length})`}</Btn> : null}<Btn size="sm" kind="primary" onClick={() => setEcarter(true)} data-journee-ecarter="">{`Écarter la sélection (${selL.length})…`}</Btn></span>
       </div> : null}
       {ecarter && selL.length ? <JourneeEcarterSheet lignes={selL} jour={J.jour || todayISO()} visibles={visibles} onClose={() => setEcarter(false)} onFait={(n) => { setEcarter(false); setSel([]); toast(`${n} ligne(s) écartée(s) de « Ma journée ».`); }} /> : null}
+      {ouiller ? <OuillerFutsSheet lignes={J.sections.filter((s) => s.id === 'ouillages').flatMap((s) => s.lignes)} onClose={() => setOuiller(null)} /> : null}
       {ecarts ? <JourneeEcartsSheet onClose={() => setEcarts(false)} /> : null}
       {imp ? <JourneeImprimerSheet sections={J.sections} jour={J.jour || todayISO()} lieu={lieuOk ? (lieuOpts.find((o) => o.value === lieuOk) || {}).label : ''} onClose={() => setImp(false)} /> : null}
       {autre && autre.k === 'envoi' ? <EchEnvoiSheet ids={autre.ids} onClose={() => setAutre(null)} /> : null}
       {autre && autre.k === 'nsf' ? <MaintProduitFicheSeule id={autre.id} onClose={() => setAutre(null)} /> : null}
       {autre && autre.k === 'reception' ? <HygReceptionSheet produitId={autre.id} onClose={() => setAutre(null)} /> : null}
       {autre && (autre.k === 'sortie' || autre.k === 'regul') ? <HygMouvForm produitId={autre.id} type={autre.k} onClose={() => setAutre(null)} /> : null}
+      {autre && autre.k === 'retour' ? <MpRendreSheet id={autre.id} onClose={() => setAutre(null)} /> : null}
       <MaintDialogue mt={mt} onClose={() => setMt(null)} />
       {eq ? <EquipForm id={eq} onClose={() => setEq(null)} /> : null}
     </Sheet>

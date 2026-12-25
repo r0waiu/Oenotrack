@@ -142,6 +142,6 @@ function cdcCepagesManquants(db, appId) {
 function cdcCepagesAjouter(db, appId, noms) {
   const M = cdcCepagesManquants(db, appId); const L = (noms || M).filter((n) => M.includes(n)); if (!L.length) return fail('Aucun cépage à ajouter.');
   if (!Array.isArray(db.lists.cepages)) db.lists.cepages = [];
-  L.forEach((n) => { let id = `cep_${norm(n).replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 24)}`; let k = 2; while (db.lists.cepages.some((c) => c.id === id)) { id = `${id}_${k}`; k += 1; } db.lists.cepages.push({ id, label: n }); });
+  L.forEach((n) => { let id = `cep_${norm(n).replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 24)}`; let k = 2; while (db.lists.cepages.some((c) => c.id === id)) { id = `${id}_${k}`; k += 1; } db.lists.cepages.push({ id, label: n.charAt(0).toLocaleUpperCase('fr') + n.slice(1) }); }); // 0.199.0-alpha.1 (audit n° 2, I-20) : majuscule, comme les autres cépages
   return okr({ n: L.length });
 }

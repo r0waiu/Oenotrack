@@ -24,6 +24,7 @@ function EssaiAnalyseForm({ cible, analyseId, onClose }) {
       <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill,minmax(180px,1fr))' }} data-champ="valeurs">{ess.map(champ)}</div>
       {autres.length ? <details className="mt-3" data-essai-autres=""><summary className="text-sm">{`Autres paramètres (${autres.length})`}</summary><div className="mt-2 grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill,minmax(180px,1fr))' }}>{autres.map(champ)}</div></details> : null}
       <Field label="Notes" className="mt-3"><TA rows={2} value={notes} onChange={setNotes} placeholder="Laboratoire de la cave, appareil, remarque…" /></Field>
+      {a ? <div className="mt-3"><EcrSuivi kind="analyse" id={a.id} date={a.date} /></div> : null}
       <p className="help mt-2">L’analyse reste attachée à l’essai : elle n’entre jamais dans les analyses d’un lot.</p>
     </div>
   </Sheet>);

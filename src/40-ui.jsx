@@ -272,7 +272,7 @@ function Sheet({ title, sub, onClose, onBack, backLabel, onCloseAll, children, f
 // 0.76.0-alpha.1 (audit d'ergonomie) : colonne qui porte une unité (hL, mg/L, g/hL…) → titre en casse normale (jamais « HL ») ;
 // au téléphone (< 768 px), le tableau passe en cartes (libellé de chaque colonne au-dessus de sa valeur, 1re colonne titrée = titre de la
 // carte) comme TblCartes — cartes={false} garde le tableau (registres larges, première colonne figée)
-const TBL_UNITE_RE = /\((?:[^()]*[^A-Za-zÀ-ÿ])?(?:hL|mL|cL|mg|g|kg|ha|mm|cm|m²|m³|bar|L\/\w+|\w+\/L|\w+\/hL|\w+\/ha)(?:[^A-Za-zÀ-ÿ][^()]*)?\)/;
+const TBL_UNITE_RE = /\((?:[^()]*[^A-Za-zÀ-ÿ])?(?:hL|mL|cL|mg|g|kg|ha|mm|cm|m²|m³|bar|vol|L\/\w+|\w+\/L|\w+\/hL|\w+\/ha)(?:[^A-Za-zÀ-ÿ][^()]*)?\)/;
 const thUnite = (h) => typeof h === 'string' && TBL_UNITE_RE.test(h);
 const thCls = (c) => cx(c.cls, thUnite(c.h) && 'th-unite') || undefined;
 // 0.93.0-alpha.1 (audit E-M2) : une ligne qui s'ouvre au clic s'ouvre aussi au clavier (Tab jusqu'à la ligne, puis Entrée ou Espace) ;

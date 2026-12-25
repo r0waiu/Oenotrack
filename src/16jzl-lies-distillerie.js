@@ -185,7 +185,7 @@ function distBon(db, R, cle) {
     direct = true; liesEnvoisDirects(o).filter((d) => ops0.includes(o) || K.has(distDocCle(d.envoiDist.destinataire, d.envoiDist.ref))).forEach((d) => { tete = tete || { destinataire: d.envoiDist.destinataire || '', ref: d.envoiDist.ref || '', document: d.envoiDist.document || '', transporteur: '' }; liesSourcesDepot(db, R, o, d.volL).forEach((s) => ajoute(o, s.lotId, '', d.typeId === 'bourbes' ? 'Bourbes' : 'Lies', s.volL, d.envoiDist.tav)); });
   });
   if (!lignes.length || !tete) return null;
-  return { cle, date: o0.date, heure: o0.heure || '', operateurs: operateursNoms(db, o0.operateurs) || '', notes: o0.notes || '', direct, origine: direct ? uniq(ops.filter((o) => !distEstEnvoi(o)).map((o) => `${opNom(o)}${o.marc && o.marc.num ? ` n° ${o.marc.num}` : ''}`)).join(', ') : '', ...tete, lignes, totalL: r2(sum(lignes, (x) => x.volL)), apTotalHL: lignes.some((x) => x.apHL !== null) ? Math.round(sum(lignes, (x) => num(x.apHL)) * 10000) / 10000 : null };
+  return { cle, date: o0.date, heure: o0.heure || '', operateurs: operateursNoms(db, o0.operateurs) || '', notes: o0.notes || '', direct, origine: direct ? uniq(ops.filter((o) => !distEstEnvoi(o)).map((o) => `${opNom(o)}${o.marc && o.marc.num ? ` n° ${o.marc.num}` : ''}`)).join(', ') : '', ...tete, marcs: marcsDuDocument(db, tete.destinataire, tete.ref) /* 0.199.0-alpha.1 */, lignes, totalL: r2(sum(lignes, (x) => x.volL)), apTotalHL: lignes.some((x) => x.apHL !== null) ? Math.round(sum(lignes, (x) => num(x.apHL)) * 10000) / 10000 : null };
 }
 // lots et volumes d'un dépôt envoyé directement
 function liesSourcesDepot(db, R, op, vol) {

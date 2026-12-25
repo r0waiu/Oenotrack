@@ -21,9 +21,9 @@ Méthode : chaque collection modifiée avec un profil en lecture seule, puis ave
 | S-08 | mineur | document compressé démesuré décompressé en entier avant le contrôle | corrigé : arrêt au budget |
 | S-09, S-10 | mineur | l'IA recevait des noms non annoncés (dégustation, recherche d'un produit) | corrigé : noms remplacés, texte de l'usage complété |
 | S-11, S-12 | mineur | contrôle des droits incomplet pour les documents et les éléments sans identifiant | corrigé |
-| S-07 | mineur | mois validé : une suite plus longue reçue écarte celle de l'appareil (montré, pas demandé) ; document expérimental | à décider (accord d'un administrateur) |
-| S-13 | mineur | bibliothèque des tableurs xlsx 0.18.5 : deux défauts connus, l'un surveillé, l'autre peut figer l'onglet | à décider (version 0.20.3 hors du registre npm, ou lecture à part) |
-| S-14 | mineur | actions GitHub désignées par étiquette et non par empreinte | à décider |
+| S-07 | mineur | mois validé : une suite plus longue reçue écarte celle de l'appareil (montré, pas demandé) ; document expérimental | corrigé en 0.199.0-alpha.1 (accord demandé) |
+| S-13 | mineur | bibliothèque des tableurs xlsx 0.18.5 : deux défauts connus, l'un surveillé, l'autre peut figer l'onglet | corrigé en 0.199.0-alpha.1 (lecture à part, arrêtée après 45 s) |
+| S-14 | mineur | actions GitHub désignées par étiquette et non par empreinte | corrigé en 0.199.0-alpha.1 |
 
 Sain : droits de toutes les autres collections, chiffrement, coffre, relais Google, politique de sécurité de la page, service hors ligne, injections, aucun secret dans le dépôt. Rappel : les identifiants organisent le travail, ils ne protègent pas d'une personne laissée seule devant le poste.
 
@@ -60,12 +60,12 @@ Méthode : parcours réels au bureau et au téléphone, clics comptés, base con
 | E-M5 | majeur | bloquer un lot : huit clics, par le rappel seulement | corrigé : pastille « bloqué » cliquable, « Bloquer ce lot… » sur l'arrivage |
 | E-M6 | majeur | première configuration préremplie avec l'exemple fictif | corrigé |
 | E-M7 | majeur | arrivage d'un produit inconnu : impasse | corrigé : produit créé sans quitter l'arrivage |
-| E-M8 | majeur | ouiller plusieurs fûts : laborieux | amélioré (les fûts non vides sont proposés) ; un seul geste « Ouiller ces fûts » à décider |
-| E-M9 | majeur | il faut défiler avant de voir l'objet de la page (Cuverie, Journal, Cave au téléphone) | à décider (choix de présentation) |
+| E-M8 | majeur | ouiller plusieurs fûts : laborieux | amélioré (les fûts non vides sont proposés) ; un seul geste « Ouiller ces fûts » : fait en 0.199.0-alpha.1 |
+| E-M9 | majeur | il faut défiler avant de voir l'objet de la page (Cuverie, Journal, Cave au téléphone) | corrigé en 0.199.0-alpha.1 (filtres et saisies repliés) |
 | E-M10 | majeur | messages qui citent d'anciens noms de pages | corrigé |
 | E-M11 | majeur | aucun moyen de chercher un réglage | corrigé : recherche dans Paramètres et dans l'en-tête ; « Comment faire ? » classe ses réponses |
 | E-m3 à E-m5, E-m7 à E-m17 | mineurs | flacons préremplis au dégorgement, refus sans champ, base vide, noms de pages, cibles tactiles, noms accessibles, clavier… | corrigés |
-| E-m1, E-m2, E-m6 | mineurs | sulfitage saisi en quantité seulement ; fournisseur demandé avant le produit ; tâches annoncées sur une base vide | à décider |
+| E-m1, E-m2, E-m6 | mineurs | sulfitage saisi en quantité seulement ; fournisseur demandé avant le produit ; tâches annoncées sur une base vide | corrigé en 0.199.0-alpha.1, sauf la base vide (0.200) |
 
 Sain : refus sous le bon champ pour 69 opérations sur 70 ; clavier et focus ; pas de débordement à 390 px ni à 400 % de zoom ; suppression confirmée et annulable ; recherche d'un lot, rappel et dossier de contrôle en un à trois clics.
 
@@ -82,7 +82,7 @@ Méthode : 96 écrans et 48 pages de détail à six largeurs et en sept couples 
 | I-05 | majeur | téléphone : nom de l'opération coupé dans le titre | corrigé |
 | I-06 | majeur | téléphone : fiche d'un équipement et aperçus plus larges que l'écran | corrigé |
 | I-07 à I-10, I-13, I-16, I-17, I-19 | mineurs | cartes de cuves larges, recherche écrasée, options de listes coupées, pastilles perdues dans le PDF, débordements en allemand, bas du menu latéral, contrastes de trois chartes, accords | corrigés |
-| I-11, I-12, I-14, I-15, I-18, I-20, I-21 | mineurs | mots coupés et largeurs dans certains tableaux imprimés, résumés d'opérations à moitié traduits, blocs collés, petites incohérences de style, espaces insécables | à décider |
+| I-11, I-12, I-14, I-15, I-18, I-20, I-21 | mineurs | mots coupés et largeurs dans certains tableaux imprimés, résumés d'opérations à moitié traduits, blocs collés, petites incohérences de style, espaces insécables | corrigé en 0.199.0-alpha.1, sauf les espaces insécables |
 
 Sain : aucune page plus large que l'écran ailleurs ; mode sombre lisible ; registres et dossiers à présenter corrects ; aucune erreur dans la console ; aucun montant ni prix affiché.
 

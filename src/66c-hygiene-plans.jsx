@@ -308,6 +308,7 @@ function MaintInterventionForm({ id, preset, cloturer, onClose }) {
       <OperateursPicker value={f.operateurs} onChange={(v) => set('operateurs', v)} label={panne ? 'Signalée par' : 'Opérateur(s)'} />
       <Field label="Notes"><TA value={f.notes} onChange={(v) => set('notes', v)} rows={2} /></Field>
       {id ? <DocsPanel cible={{ type: 'maintenance', id }} kind="op" locked={isLocked(db, f.date)} /> : null}
+      {m0 ? <EcrSuivi kind="maintenance" id={m0.id} date={m0.date} /> : null}{/* 0.199.0-alpha.1 : correction gardée, motif */}
     </FormSheet>
   );
 }
@@ -349,7 +350,7 @@ function PlanImpression({ quoi, onClose }) {
   if (!maint) return <PlanNettoyageImpression onClose={onClose} logigramme={logigramme} frise={frise} />;
   const peutCouleurs = impPeutEnregistrer(db, uid, 'maintenance');
   return (<>
-    <ImpressionVisuelle cle={maint ? 'plan-maintenance' : 'plan-nettoyage'} plan={maint ? 'maintenance' : 'nettoyage'} formeDefaut="tableau" titre={titre} sous={`Mis en place le ${fmtDate(planDepuis(db))}`} nomFichier={maint ? 'plan-de-maintenance' : 'plan-de-nettoyage'} onClose={onClose} attrs={{ 'data-plan-impression': '' }} aide="À imprimer pour le classeur qualité"
+    <ImpressionVisuelle cle={maint ? 'plan-maintenance' : 'plan-nettoyage'} paysage={maint ? ['tableau'] : undefined} plan={maint ? 'maintenance' : 'nettoyage'} formeDefaut="tableau" titre={titre} sous={`Mis en place le ${fmtDate(planDepuis(db))}`} nomFichier={maint ? 'plan-de-maintenance' : 'plan-de-nettoyage'} onClose={onClose} attrs={{ 'data-plan-impression': '' }} aide="À imprimer pour le classeur qualité"
       reglages={peutCouleurs || cc.param ? <div className="mb-3 flex flex-wrap items-center gap-2">{peutCouleurs ? <Btn size="sm" onClick={() => setReglerCouleurs(true)} data-pm-couleurs-ouvrir="">🎨 Couleurs…</Btn> : null}<span className="help" data-pm-couleurs={cc.param}>{(planMaintCouleurParams().find((p) => p.id === cc.param) || {}).label}</span></div> : null}
       rendu={(forme) => <><CpLegende L={planMaintLegende(db, M.map(cpL), cc)} c={cc} />{forme === 'logigramme' ? logigramme() : forme === 'frise' ? frise() : tableau()}</>}
       note={maint ? 'Préventive : planifiée pour éviter les pannes ; réglementaire : imposée par la réglementation (registre de sécurité) ; curative : en cas de panne.' : 'Porter les protections indiquées sur la FDS de chaque produit ; ne jamais mélanger de produits purs ; rincer systématiquement après le temps de contact.'} />

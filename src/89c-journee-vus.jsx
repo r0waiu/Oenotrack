@@ -1,8 +1,8 @@
 /* ============ MA JOURNÉE : « VU », ÉCARTÉS ET VUS, FILTRE PAR LIEU, IMPRESSION (0.178.0-alpha.1) ============
    Moteur : 16jja-journee-vus.js. Repris par « Ma journée » (89b) et Hygiène › « À faire » (66c). */
-const JOURNEE_SORTES_LIBELLES = { prevision: 'Opération à réaliser', groupe: 'Opération à réaliser', releve: 'Relevé de fermentation', ouillage: 'Ouillage', tache: 'Hygiène et maintenance', echantillon: 'Échantillon à envoyer', resultat: 'Résultat en attente', stock: 'Stock d’hygiène', nsf: 'Certificat NSF' };
+const JOURNEE_SORTES_LIBELLES = { prevision: 'Opération à réaliser', groupe: 'Opération à réaliser', releve: 'Relevé de fermentation', ouillage: 'Ouillage', tache: 'Hygiène et maintenance', retour: 'Matériel à rendre ou à récupérer', echantillon: 'Échantillon à envoyer', resultat: 'Résultat en attente', stock: 'Stock d’hygiène', nsf: 'Certificat NSF' };
 // droit d'écrire dans l'un des modules de la ligne (même règle que le contrôle des droits, 34-acces)
-function useJourneeDroit() { const L = { ops: useLectureSeule('ops'), previsions: useLectureSeule('previsions'), hygiene: useLectureSeule('hygiene'), equipements: useLectureSeule('equipements'), analyses: useLectureSeule('analyses') }; return (cle) => journeeCleModules(cle).some((m) => !L[m]); }
+function useJourneeDroit() { const L = { ops: useLectureSeule('ops'), previsions: useLectureSeule('previsions'), hygiene: useLectureSeule('hygiene'), equipements: useLectureSeule('equipements'), analyses: useLectureSeule('analyses'), cuverie: useLectureSeule('cuverie') }; return (cle) => journeeCleModules(cle).some((m) => !L[m]); }
 // marquer « vu » : message avec la date de retour quand il n'y a qu'une ligne ; taches : clés de tâches de « À faire »
 function useJourneeVu({ visibles, taches } = {}) {
   const { act, uid, moi, toast } = useApp();
@@ -28,6 +28,7 @@ function journeeTextes(db, R, l) {
   if (l.sorte === 'echantillon') { const e = echDe(db, l.echId) || {}; return { titre: journeeObjet(db, R, l), donnee: true, detail: [`Prélevé le ${fmtDate(l.date)}`, jours(l.age), e.demandes ? `Analyses demandées : ${e.demandes}` : ''].filter(Boolean) }; }
   if (l.sorte === 'resultat') { const e = echDe(db, l.echId) || {}; return { titre: journeeObjet(db, R, l), donnee: true, detail: [`Envoyé le ${fmtDate(l.date)}`, jours(l.age), e.commande ? `commande n° ${e.commande}` : '', e.labo || ''].filter(Boolean) }; }
   if (l.sorte === 'stock') { const p = hygDef(db, l.produitId); return { titre: p ? hygNomAffiche(p) : '', donnee: true, detail: [l.negatif ? 'Stock négatif : à recompter' : l.bas ? 'Stock bas' : '', `en stock : ${fmt(l.stock)} ${(p && p.unite) || ''}`.trim(), l.perimes.length ? `lot(s) périmé(s) : ${l.perimes.join(', ')}` : '', l.bientot.length ? `lot(s) périmé(s) dans moins de 30 jours : ${l.bientot.join(', ')}` : ''].filter(Boolean) }; }
+  if (l.sorte === 'retour') return { titre: journeeObjet(db, R, l), donnee: true, detail: [l.sens === 'donne' ? `à récupérer le ${fmtDate(l.date)}` : `à rendre le ${fmtDate(l.date)}`] }; // 0.199.0-alpha.1
   return { titre: journeeObjet(db, R, l), donnee: true, detail: [l.texte || ''].filter(Boolean) };
 }
 // phrases d'une ligne séparées par « · », chacune dans son élément (traduite seule)

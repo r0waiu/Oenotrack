@@ -19,6 +19,7 @@ const SYNC_LOCAL = { settings: ['siteActif', 'campagneActive'] };
 // clé d'identité des éléments sans identifiant
 const SYNC_CLES = { regles: (x) => `${x.produitId}|${x.qualifId}`, 'lists.stadesMelanges': (x) => [x.a, x.b].sort().join('+') };
 const SYNC_NOMS = {
+  materielPrete: ['matériel prêté ou consigné', 'matériels prêtés ou consignés'], // 0.199.0-alpha.1
   ecritures: ['correction gardée', 'corrections gardées'], ecrituresChaine: ['écriture numérotée', 'écritures numérotées'], // 0.191.0-alpha.1
   blocages: ['lot bloqué', 'lots bloqués'], rappels: ['rappel ou exercice de traçabilité', 'rappels et exercices de traçabilité'], // 0.190.0-alpha.1
   impressionsPlans: ['mise en page de l’impression d’un plan', 'mises en page des impressions des plans'], // 0.101.0-alpha.1
@@ -302,7 +303,7 @@ const SYNC_CODES = [['lots', 'code', 'lot'], ['lotsFinis', 'code', 'lot fini'], 
   ['declarationsTirage', 'numero', 'déclaration de tirage'], ['declarationsRemise', 'numero', 'déclaration de remise en cercle'], ['declarationsTransvasage', 'numero', 'déclaration de transvasement'], ['declarationsRecolte', 'numero', 'déclaration de récolte'], ['declarationsProduction', 'numero', 'déclaration de production'], ['declarationsAnnuelles', 'numero', 'déclaration annuelle']];
 function syncCodesDoubles(db) {
   const out = []; const voir = (cle, nom, code) => { const c = String(code || '').trim(); if (!c) return; const k = `${cle}|${c}`; out.push({ k, cle, nom, code: c }); };
-  SYNC_CODES.forEach(([cle, champ, nom]) => { if (cle !== 'lots') (Array.isArray(db[cle]) ? db[cle] : []).forEach((x) => { if (x && typeof x === 'object') voir(cle, nom, x[champ]); }); });
+  SYNC_CODES.forEach(([cle, champ, nom]) => { if (cle !== 'lots') (Array.isArray(db[cle]) ? db[cle] : []).forEach((x) => { if (x && typeof x === 'object' && !x.rangeLe) voir(cle, nom, x[champ]); }); }); // 0.199.0-alpha.1 : une déclaration rangée n'est plus un doublon
   // 0.127.0-alpha.1 : lots — le même n° à deux étapes différentes est accepté ; seuls deux lots nés à la même étape sont signalés
   codeDoublesEtape(db).forEach((g) => { const k = `lots|${g.etape}|${g.code}`; out.push({ k, cle: 'lots', nom: 'lot', code: g.code }, { k, cle: 'lots', nom: 'lot', code: g.code }); });
   (Array.isArray(db.ops) ? db.ops : []).forEach((o) => { if (o && o.type === 'entree_mout' && Array.isArray(o.entrees)) o.entrees.forEach((e) => { if (e && e.numLot) voir('mouts', 'moût reçu', e.numLot); }); });

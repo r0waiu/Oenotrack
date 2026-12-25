@@ -18,7 +18,7 @@ function FictifForm({ id, preset, onClose, onFait }) {
   const setPart = (i, p) => set({ parts: f.parts.map((x, j) => (j === i ? { ...x, ...p } : x)) });
   const ap = useMemo(() => fictifApercu(db, R, f, id || ''), [db, R, f, id]); const c = ap.calc;
   // 0.120.0-alpha.1 : un lot réparti dans plusieurs cuves peut revenir, une ligne par cuve ; jamais quand une autre ligne le prend en entier
-  const options = (lotId, i) => lots.filter((l) => l.lotId === lotId || !f.parts.some((p, j) => j !== i && p.lotId === l.lotId && !p.contenantId)).map((l) => { const r = sum(res[l.lotId] || [], (x) => x.volL); return { value: l.lotId, label: `${l.code} · ${qLabel(l.qualif)} · ${fmtL(l.stockL)}${r > 0 ? ` (dont ${fmtL(r)} réservés)` : ''}` }; });
+  const options = (lotId, i) => blocOptions(db, lots.filter((l) => l.lotId === lotId || !f.parts.some((p, j) => j !== i && p.lotId === l.lotId && !p.contenantId)).map((l) => { const r = sum(res[l.lotId] || [], (x) => x.volL); return { value: l.lotId, label: `${l.code} · ${qLabel(l.qualif)} · ${fmtL(l.stockL)}${r > 0 ? ` (dont ${fmtL(r)} réservés)` : ''}` }; }), 'lot');
   const basculer = (v) => { if (v === f.saisie) return; set({ saisie: v }); };
   const valider = () => {
     const s = { nom: f.nom, date: f.date, saisie: f.saisie, parts: f.parts, pertes: f.pertes, volL: f.volL, destId: f.destId, citerneL: f.citerneL, formatL: f.formatL, notes: f.notes };

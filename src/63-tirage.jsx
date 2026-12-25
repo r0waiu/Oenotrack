@@ -113,12 +113,14 @@ function TabTirageTirer({ onPreparer }) {
       </div>
       <ChantiersSec onForm={setForm} />
       <Sec title="Saisir" right={camp.figee ? <Chip tone="bad">Campagne figée : saisie impossible</Chip> : null}>
+        <RepliTel titre="＋ Saisir une opération" className="repli-saisir" data-saisir-tel="">
         <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,260px),1fr))' }}>
           <div className="card p-3" data-vg="tirage-nouveau"><div className="lbl">Lot de tirage</div><Btn kind="primary" disabled={camp.figee} onClick={() => setForm({ type: 'tirage' })}>＋ Nouveau tirage</Btn><p className="help">Mixtion en cuve, pompe doseuse ou méthode ancestrale (une seule à la fois) → lot de tirage, en flacons sur lattes ; à rattacher de préférence à un chantier.</p></div>
           <div className="card p-3" data-preparations-lien=""><div className="lbl">Préparations</div><button type="button" className="linkish text-left" onClick={onPreparer}>{`Préparations disponibles (${nDispo}) → Préparer`}</button><p className="help">Levains, pieds de cuve et liqueurs de tirage se créent et se suivent dans « Préparer ».</p></div>
           <AutresOpsModule mod="tirage" sauf={['tirage', 'preparation']} onForm={setForm} />
         </div>
         <p className="help mt-2">Les flacons tirés se suivent ensuite dans <VersModule id="cave">la Cave</VersModule>{moduleActif(db, 'cave') ? null : 'la Cave'} puis au <VersModule id="degorgement">Dégorgement</VersModule>{moduleActif(db, 'degorgement') ? null : 'Dégorgement'}.</p>
+        </RepliTel>
       </Sec>
       {moduleActif(db, 'cave') ? null : <TiragesEnregistres onForm={setForm} onEdit={edit} />}
       {form ? <OpForm type={form.type} editId={form.editId} preset={form.preset} onClose={() => setForm(null)} /> : null}
@@ -156,12 +158,14 @@ function TabCave() {
         <Kpi label="Flacons dégorgés" value={fmt(sum(tirs, (t) => t.deg || 0))} sub="sorties de la cave" />
       </div>
       <Sec title="Saisir" data-vg="cave-saisir" right={camp.figee ? <Chip tone="bad">Campagne figée : saisie impossible</Chip> : null}>
+        <RepliTel titre="＋ Saisir une opération" className="repli-saisir" data-saisir-tel="">
         <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,260px),1fr))' }}>
           <div className="card p-3"><div className="lbl">Remuage</div><Btn kind="primary" disabled={camp.figee || !enCave.length} onClick={() => remuage('')}>Remuage / mise sur pointes</Btn><p className="help">Gyropalettes ou pupitres : les flacons remués passent au stade « {stadeLabel(db, pointe)} » — tout le lot, ou seulement un nombre de flacons.</p></div>
           <div className="card p-3"><div className="lbl">Entrée de flacons</div><Btn disabled={camp.figee} onClick={() => setForm({ type: 'entree_vin', preset: { kind: 'bouteilles', origine: 'depart' } })} data-cave-reception="">Réception de flacons</Btn><p className="help">Stock de départ, achat ou retour de flacons sur lattes, sur pointes, dégorgés ou mis en flacons, de tout format : l’origine se choisit dans le formulaire.</p></div>
           <div className="card p-3"><div className="lbl">Changement de stade</div><Btn disabled={camp.figee || !enCave.length} onClick={() => setForm({ type: 'etape' })}>Autre étape en cave</Btn><p className="help">Mise en cave, retournement, contrôle… sur un lot de tirage.</p></div>
           <AutresOpsModule mod="cave" sauf={['remuage']} onForm={setForm} />
         </div>
+        </RepliTel>
       </Sec>
       <Sec title="Flacons en cave (lots de tirage)" data-vg="cave-bouteilles" right={<><Check checked={tous} onChange={setTous} label="Afficher aussi les lots soldés" />{lectCave ? null : <Btn disabled={camp.figee || !enCave.length} onClick={() => setInv(true)} title="Compter les flacons par lot et par emplacement : seuls les écarts sont enregistrés" data-bt-inventaire-ouvrir="">📋 Inventaire</Btn>}<ImprimerListe nom="cave-bouteilles" titre="Flacons en cave" sub={`${fmt(sum(enCave, (t) => t.nb))} flacons sur lattes · ${enCave.length} lot(s) de tirage`} sections={() => [
           { titre: 'Flacons en cave (lots de tirage)', head: ['Lot de tirage', 'Revendication', 'Stade', 'Emplacements', 'Tirage / entrée', 'Âge', 'Mises', 'Dégorgés', 'Cassés', 'En stock'], rows: vus.map((t) => [lotCode(db, R, t.lotId), qLabel((R.lots[t.lotId] || {}).qualif), btParStade(db, t).length > 1 ? btParStade(db, t).map((x) => `${fmt(x.nb)} ${stadeCourt(db, x.stade)}`).join(' · ') : stadeLabel(db, stade(t)), btParPlace(db, t).filter((x) => x.place).map((x) => `${x.chemin} : ${fmt(x.nb)}`).join(' · '), `${fmtDate(t.date)}${t.reprise ? ' (reprise)' : ''}`, ageTxt(moisDepuis(t.date)), fmt(t.mis), fmt(t.deg || 0), fmt(t.casseLattes || 0), fmt(t.nb)]) },
@@ -219,12 +223,14 @@ function TabDegorgement() {
         <Kpi label="Liqueurs disponibles" value={fmt(liqDispo)} sub="liqueurs d’expédition" onClick={() => choisir('liqueurs')} va="Voir les liqueurs" />
       </div>
       <Sec title="Saisir" data-vg="degorgement-saisir" right={camp.figee ? <Chip tone="bad">Campagne figée : saisie impossible</Chip> : null}>
+        <RepliTel titre="＋ Saisir une opération" className="repli-saisir" data-saisir-tel="">
         <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,260px),1fr))' }}>
           <div className="card p-3"><div className="lbl">Dégorgement</div><Btn kind="primary" disabled={camp.figee || !aDeg.length} onClick={() => degorger(null)}>＋ Nouveau dégorgement</Btn><p className="help">Sort les flacons de la cave et crée un lot fini tracé (dosage, liqueur, bouchage).</p></div>
           <div className="card p-3" data-liqueurs-lien=""><div className="lbl">Liqueur d’expédition</div><Btn onClick={() => choisir('liqueurs')}>Liqueurs d’expédition →</Btn><p className="help">{liqDispo ? `${liqDispo} liqueur(s) disponible(s) : elles se préparent et se suivent dans « Liqueurs d’expédition ».` : 'Aucune liqueur disponible : préparez-la dans « Liqueurs d’expédition ».'}</p></div>
           <AutresOpsModule mod="degorgement" sauf={['degorgement']} onForm={setForm} />
         </div>
         <p className="help mt-2">Parcours de chaque lot fini : vins de base (Vinification) → tirage → cave → dégorgement ; la fiche du lot fini retrace toutes les étapes.</p>
+        </RepliTel>
       </Sec>
       <Sec title="Lots à dégorger" data-vg="degorgement-lots" right={<ImprimerListe nom="degorgement" titre="Dégorgement" sub={`${fmt(sum(aDeg, (t) => t.nb))} flacons à dégorger · ${finis.length} lot(s) fini(s)`} sections={() => [
         { titre: 'Lots à dégorger', head: ['Lot de tirage', 'Revendication', 'Stade', 'Âge', 'En stock'], rows: aDeg.map((t) => [lotCode(db, R, t.lotId), qLabel((R.lots[t.lotId] || {}).qualif), stadeLabel(db, stade(t)), ageTxt(moisDepuis(t.date)), fmt(t.nb)]) },

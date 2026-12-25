@@ -26,6 +26,7 @@ function ProductionVue() {
     </div>
     {champagne ? <Notice tone="info" title="Champagne"><span data-dp-champagne="">{DP_MENTION_CHAMPAGNE}</span></Notice> : null}
     {calc.exclus ? <p className="help" data-dp-exclus={calc.exclus}>{`${calc.exclus} achat(s) gardé(s) dans votre déclaration de récolte (achats de vendanges d’un récoltant) : ils ne figurent pas ici.`}</p> : null}
+    <DeclDoublesBloc coll="declarationsProduction" d={d} lect={lect} />
     <Sec title={`Déclaration de production ${a}`} data-dp-declaration={d ? d.statut : 'aucune'}
       right={d ? <>
         <Chip tone={depose ? 'ok' : 'info'} data-dp-statut={d.statut}>{depose ? `Déposée le ${fmtDate(d.deposeLe)}${d.reference ? ` · ${d.reference}` : ''}` : 'Brouillon'}</Chip>
@@ -44,7 +45,7 @@ function ProductionVue() {
         {(d.historique || []).length ? <p className="help" data-dp-historique="">{`Déjà déposée ${d.historique.length} fois, puis rouverte : ${d.historique.map((h) => `${h.reference || '—'} (${fmtDate(h.deposeLe)}) — ${h.motif}`).join(' ; ')}`}</p> : null}
       </> : <div className="space-y-2" data-dp-apercu={L.length}>
         {L.length ? <p className="help">{`${L.length} ligne(s) d’après vos pesées et vos entrées de moûts : ${dpRecapProduits(L).map((p) => `${p.libelle} (${drHLTexte(p.volRaisins + p.volMouts)} hL)`).join(', ')}.`}</p> : <p className="help">{type === 'cooperative' ? 'Aucun apport pour ces vendanges.' : 'Aucun achat de raisins ni de moûts pour ces vendanges.'}</p>}
-        {lect ? null : <Btn kind="primary" onClick={() => act((x) => dpDeclCreer(x, a, type, uid), 'Brouillon de déclaration préparé.')} data-dp-creer="">{`Préparer la déclaration de production ${a}`}</Btn>}
+        {lect ? null : <Btn kind="primary" onClick={() => act((x) => ddAppareil(x, 'declarationsProduction', dpDeclCreer(x, a, type, uid), appareilInfo().nom), 'Brouillon de déclaration préparé.')} data-dp-creer="">{`Préparer la déclaration de production ${a}`}</Btn>}
       </div>}
     </Sec>
     {imp && d ? <DpDeclSheet d={d} onClose={() => setImp(false)} /> : null}

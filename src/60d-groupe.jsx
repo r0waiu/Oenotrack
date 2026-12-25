@@ -194,7 +194,7 @@ function GroupeForm({ action: a0, contIds, gid: gidCorr, prevGid, onClose, onFai
       {A.intrant ? <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(200px,1fr))' }}>
         <Group label="Fournisseur"><FournisseurChoix value={foG} onChange={(v) => { setFoG(v); if (v !== foG) setC((x) => ({ ...x, produitId: '', arrivageId: '' })); }} /></Group>
         <Group label="Produit"><ProduitFournisseurChoix fo={foG} value={c.produitId} cats={['oeno', 'aux']} Rd={Rd} onChange={choisirProduit} /></Group>
-        <Group label="Lot fournisseur (arrivage)"><SI value={c.arrivageId} onChange={(v) => setCc('arrivageId', v)} placeholder={pr ? (arrs.length ? 'Lot fournisseur…' : 'Aucun arrivage') : '—'} options={arrs.map((x) => ({ value: x.a.id, label: `${x.a.numLot} · reste ${fmt(x.rest, 2)} ${unite}` }))} /></Group>
+        <Group label="Lot fournisseur (arrivage)"><SI value={c.arrivageId} onChange={(v) => setCc('arrivageId', v)} placeholder={pr ? (arrs.length ? 'Lot fournisseur…' : 'Aucun arrivage') : '—'} options={blocOptions(db, arrs.map((x) => ({ value: x.a.id, label: `${x.a.numLot} · reste ${fmt(x.rest, 2)} ${unite}` })), 'arrivage')} /></Group>
         <Field label={<>Dose{doseUnit(unite) ? <span translate="no"> ({doseUnit(unite)})</span> : null}</>} help="Commune à toutes les cuves (modifiable ligne par ligne) : la quantité de chaque cuve = dose × volume."><NI value={c.dose} onChange={(v) => setCc('dose', v)} placeholder="ex. 3" disabled={!pr || !doseUnit(unite)} /></Field>
       </div> : null}
       <div className="tblwrap"><table className="tbl" data-groupe-lignes="">
