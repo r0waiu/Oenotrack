@@ -45,8 +45,8 @@ function FermTrace({ pts }) {
   return <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} className="ferm-trace" role="img" aria-label="Densité des derniers jours"><polyline points={p} fill="none" stroke="currentColor" strokeWidth="2" /></svg>;
 }
 function FermentationsVue({ onGroupe }) {
-  const { db, R, showCont, showLot, openOp, camp, setTab } = useApp(); const lect = useLectureSeule('ops');
-  const F = useMemo(() => fermTableau(db, R, todayISO()), [db, R]);
+  const { db, R, showCont, showLot, openOp, camp, setTab, uid } = useApp(); const lect = useLectureSeule('ops');
+  const F = useMemo(() => fermTableauSites(db, fermTableau(db, R, todayISO()), uid), [db, R, uid]); // 0.201.0-alpha.1 : sans les sites masqués de la personne
   const [tout, setTout] = useState(false);
   const vues = tout || !F.aSurveiller ? F.lignes : F.lignes.filter((l) => l.surveiller);
   const reg = fermReglages(db);

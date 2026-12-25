@@ -185,3 +185,9 @@ function siteRechercheVisible(db, uid, x, R) {
   if (x.type === 'op') { const o = (db.ops || []).find((y) => y && y.id === x.id); return !o || siteElementVisible(db, L, 'op', o, R); }
   return true;
 }
+// tableau des fermentations ({ lignes, n, aSurveiller, comptes }) sans les cuves des sites masqués
+function fermTableauSites(db, F, uid) {
+  const L = sitesLimiteDe(db, uid); if (!F || !L || !L.masque) return F;
+  const lignes = F.lignes.filter((l) => siteElementVisible(db, L, 'contenant', l.contId)); const comptes = {}; lignes.forEach((l) => { comptes[l.etat] = (comptes[l.etat] || 0) + 1; });
+  return { ...F, lignes, n: lignes.length, aSurveiller: lignes.filter((l) => l.surveiller).length, comptes };
+}

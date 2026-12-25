@@ -306,7 +306,7 @@ function TabCuverie() {
   // 0.106.0-alpha.1 : pastille de suivi (thème choisi sur cet appareil), cuves en fermentation à surveiller (pastille du sous-onglet)
   const [suiviTh, setSuiviTh] = useSuiviTheme(); const vueCont = sub === 'plan' || sub === 'cartes' || sub === 'liste';
   const suivi = useMemo(() => (suiviTh && (sub === 'plan' || sub === 'cartes') ? cuverieSuivi(db, R, suiviTh, todayISO()) : null), [db, R, suiviTh, sub]);
-  const fermSurv = useMemo(() => fermTableau(db, R, todayISO()).aSurveiller, [db, R]);
+  const fermSurv = useMemo(() => fermTableauSites(db, fermTableau(db, R, todayISO()), uid).aSurveiller, [db, R, uid]); // 0.201.0-alpha.1 : sans les sites masqués de la personne
   const [selMode, setSelMode] = useState(false); const [sel, setSel] = useState([]); const [grp, setGrp] = useState(null); const [etiq, setEtiq] = useState(null); const [scan, setScan] = useState(false);
   // 0.144.0-alpha.1 : en sélection, toucher un cadre choisit (ou retire) tous ses compartiments
   const ouvrir = (id) => { if (!selMode) { showCont(id); return; } const kids = compDe(db, id).filter((k) => k.statut !== 'archive').map((k) => k.id); const ids = kids.length ? kids : [id]; setSel((s) => (ids.every((x) => s.includes(x)) ? s.filter((x) => !ids.includes(x)) : uniq([...s, ...ids]))); };
