@@ -34,7 +34,7 @@ function ChampsPlusBloc() {
   useEffect(() => { if (nR > vu.current) setOuvert(true); vu.current = nR; }, [nR]);
   if (!p) return null;
   const essentiel = !!(c.cfg && (c.cfg.allege || []).length);
-  if (p.aPlat) return n ? <div className="cf-plus-aplat" data-champs-plus-aplat={n}><button type="button" className="linkish" onClick={() => p.setAPlat(false)}>{`▸ Ranger les champs peu utilisés (${n})`}</button></div> : null;
+  if (p.aPlat) return n ? <div className="cf-plus-aplat" data-champs-plus-aplat={n}><button type="button" className="linkish" onClick={() => p.setAPlat(false)}>▸ Ranger les champs peu utilisés</button></div> : null;
   return (<details className="cf-replie cf-plus" hidden={!n} open={ouvert} onToggle={(ev) => setOuvert(ev.currentTarget.open)} data-champs-plus={n} data-champs-plus-remplis={nR} data-champs-replies={nPerso || undefined} data-champs-essentiel={essentiel ? 'oui' : undefined}>
     <summary>{`Plus de champs (${n})`}{nR ? <span className="cp-replies-n">{` — dont ${nR} rempli(s)`}</span> : null}</summary>
     <div className="cf-plus-corps mt-2" ref={p.setCible} />

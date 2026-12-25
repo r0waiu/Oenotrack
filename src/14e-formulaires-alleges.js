@@ -67,13 +67,11 @@ function formulaireAllegeIntact(catId, type, cfg) {
   const n = formulaireAllegeRetirer(cfg); const rp = formulairePersoNorm(type, n.perso || []); if (rp.msg) return false; const champs = formulaireChampsNorm(type, n.champs || {});
   return formulaireAOrigine(catId) ? formulaireEgalOrigine(catId, champs, rp.perso) : !Object.keys(champs).length && !rp.perso.length;
 }
-// à enregistrer depuis l'éditeur : formulaire resté d'origine → sans les rangements automatiques (il continue de suivre le niveau de chacun) ;
-// formulaire personnalisé → tel qu'affiché, rangements compris (figé : plus de rangement automatique)
-const formulaireAllegeAEnregistrer = (catId, type, cfg) => (formulaireAllegeIntact(catId, type, cfg) ? formulaireAllegeRetirer(cfg) : cfg);
 // liste lisible des champs rangés au niveau « Essentiel » pour un formulaire encore d'origine : [{ k, label, perso?, libre? }]
-function formulaireAllegeListe(db, catId, type) {
-  const t = type || formulaireTypeDe(db, catId); if (formulaireBrut(db, catId)) return [];
-  const cfg = formulaireAllege(formulaireDe(db, catId), t); const L = [];
+// origine = true : ce que rangerait le formulaire d'origine, même si l'opération a aujourd'hui un formulaire personnalisé (éditeur, après « Rétablir l'origine »)
+function formulaireAllegeListe(db, catId, type, origine) {
+  const t = type || formulaireTypeDe(db, catId); if (formulaireBrut(db, catId) && !origine) return [];
+  const o = formulaireOrigine(catId) || { champs: {}, perso: [] }; const cfg = formulaireAllege(formulaireBrut(db, catId) ? { id: catId, champs: o.champs, perso: o.perso, perso_: false } : formulaireDe(db, catId), t); const L = [];
   (cfg.allege || []).forEach((k) => {
     if (k.startsWith('perso:')) { const p = cfg.perso.find((x) => `perso:${x.id}` === k); if (p) L.push({ k, label: p.label, perso: true }); return; }
     const s = champStd(t, k); L.push(s ? { k, label: s.label } : { k, label: k === 'heure' ? 'Heure de l’opération' : k, libre: true });
