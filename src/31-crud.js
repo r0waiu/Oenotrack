@@ -213,7 +213,7 @@ function apporteurSave(db, s, id) {
   let rid = id; if (id) { const ex = db.apporteurs.find((x) => x.id === id); Object.assign(ex, item); if (associe === null) delete ex.associe; } else { rid = nid(db, 'apt'); db.apporteurs.push({ id: rid, ...item }); }
   db.apporteurs.sort((a, b) => a.nom.localeCompare(b.nom, 'fr')); return okr({ id: rid });
 }
-function apporteurDelete(db, id) { const n = apporteurUsage(db, id); if (n) return fail(`Ce partenaire est utilisé par ${n} opération(s) ou parcelle(s) : il ne peut pas être supprimé.`); db.apporteurs = db.apporteurs.filter((a) => a.id !== id); return okr(); }
+function apporteurDelete(db, id) { const n = apporteurUsage(db, id); if (n) return fail(`Ce partenaire est utilisé par ${n} opération(s) ou parcelle(s) : il ne peut pas être supprimé.`); if (fdDocs(db, 'partenaires', id).length) return fail('Des certificats sont rangés sur ce partenaire : retirez-les d’abord.'); db.apporteurs = db.apporteurs.filter((a) => a.id !== id); return okr(); }
 
 /* ---------- opérateurs : personnes qui réalisent les opérations (salariés, saisonniers, prestataires, œnologue…) ----------
    db.operateurs [{ id, prenom, nom, initiales, fonction, contact, notes, actif, creeLe }] ; une opération garde la liste des
@@ -507,6 +507,7 @@ function contDelete(db, id) {
 function contDeleteSeul(db, id) {
   const used = db.ops.some((o) => JSON.stringify(o).includes(`"${id}"`)) || db.analyses.some((a) => a.contenantId === id) || db.hygiene.some((h) => hygVise(h, 'contenant', id));
   if (used) return fail('Ce contenant a un historique : archivez-le plutôt que de le supprimer.');
+  if (mpTous(db).some((x) => x.contenantId === id)) return fail('Un prêt est noté sur ce contenant : archivez-le plutôt que de le supprimer.'); // 0.199.0-alpha.1
   if (contDocs(db, id).length) return fail('Des documents sont joints à ce contenant : archivez-le plutôt que de le supprimer.'); // 0.72.0-alpha.1
   // 0.91.0-alpha.1 (audit M-M14) : contenant désigné par une ligne du plan de nettoyage ou une opération à réaliser → jamais supprimé
   const ref = refsPendantes(db, 'contenant', id); if (ref.total) return fail(`Ce contenant est encore cité par ${ref.plan} ligne(s) du plan de nettoyage et ${ref.previsions} opération(s) à réaliser : archivez-le plutôt que de le supprimer, ou retirez-le d’abord.`);

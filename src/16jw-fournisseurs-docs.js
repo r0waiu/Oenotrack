@@ -22,7 +22,8 @@ const FD_DOMAINES = [
   ['maintenance', 'Fournisseurs des produits de maintenance', 'fournisseursMaintenance', 'produitsMaintenance', 'equipements'],
 ];
 const FD_DOMAINES_IDS = FD_DOMAINES.map((x) => x[0]);
-const fdDomaineDef = (d) => FD_DOMAINES.find((x) => x[0] === d) || null;
+// 0.199.0-alpha.1 : 'partenaires' (16jwb) suit les mêmes documents, sans être une liste de fournisseurs de produits
+const fdDomaineDef = (d) => FD_DOMAINES.find((x) => x[0] === d) || (d === 'partenaires' ? FD_PARTENAIRES : null);
 const fdModule = (d) => (fdDomaineDef(d) || [])[4] || 'intrants';
 const FD_PREFIXES = { hygiene: 'fh', maintenance: 'fm' };
 const FD_BIENTOT_JOURS = 30;
@@ -161,8 +162,8 @@ function fdRemplace(db, x) {
     && ((isoOK(y.fin) && isoOK(x.fin) && y.fin > x.fin) || (!isoOK(y.fin) && isoOK(y.debut) && isoOK(x.debut) && y.debut > x.debut)));
 }
 function fdDocControle(db, s) {
-  const d = s.domaine; if (!FD_DOMAINES_IDS.includes(d)) return fail('Liste de fournisseurs inconnue.', { champ: 'domaine' });
-  if (!fdFournisseur(db, d, s.fournisseurId)) return fail('Choisissez le fournisseur.', { champ: 'fournisseurId' });
+  const d = s.domaine; if (!fdDomaineDef(d)) return fail('Liste de fournisseurs inconnue.', { champ: 'domaine' });
+  if (!fdFournisseur(db, d, s.fournisseurId)) return fail(d === 'partenaires' ? 'Choisissez le partenaire.' : 'Choisissez le fournisseur.', { champ: 'fournisseurId' });
   if (!s.type || !FD_TYPES.some((x) => x[0] === s.type)) return fail('Choisissez le type de document.', { champ: 'type' });
   for (const k of ['debut', 'fin']) if (s[k] && !isoValide(s[k])) return fail('Date invalide.', { champ: k });
   if (isoOK(s.debut) && isoOK(s.fin) && s.fin < s.debut) return fail('La fin de validité est avant le début.', { champ: 'fin' });
@@ -246,7 +247,9 @@ function fdSynthese(db, d, date) {
     const cases = {}; types.forEach((ty) => { const L = D.filter((x) => x.fournisseurId === f.id && x.type === ty); if (!L.length) return; const x = L.slice().sort((a, b) => String(b.fin || '9999').localeCompare(String(a.fin || '9999')))[0]; cases[ty] = { etat: fdEtat(x, t), fin: x.fin, numero: x.numero, organisme: x.organisme, n: L.length, partiel: L.every((y) => y.portee === 'produits') }; });
     return { f, produits: d === 'intrants' ? (db.produits || []).filter((p) => p && p.fournisseurId === f.id).length : fdProduitsDu(db, d, f.id).length, cases };
   });
-  return { date: t, types, lignes };
+  // 0.199.0-alpha.1 : partenaires — seulement ceux qui ont un document ou qui ont livré sous une revendication bio
+  const L = d === 'partenaires' ? new Set(vendeurBioReceptions(db).map((x) => x.pid).filter((x) => !drEstPropre(db, x))) : null;
+  return { date: t, types, lignes: L ? lignes.filter((x) => Object.keys(x.cases).length || L.has(x.f.id)) : lignes };
 }
 
 // ---------- lecture d'un document (script) ----------

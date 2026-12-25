@@ -107,6 +107,7 @@ function HygieneForm({ id, preset, onClose }) {
       <Field label="Notes"><TA value={f.notes} onChange={(v) => set('notes', v)} /></Field>
       {cree ? <HygProduitForm onClose={() => setCree(false)} onSaved={(pid) => ajouter(pid)} /> : null}
       {voir ? <HygProduitSheet id={voir} onClose={() => setVoir(null)} /> : null}
+      {h ? <EcrSuivi kind="hygiene" id={h.id} date={h.date} /> : null}{/* 0.199.0-alpha.1 : correction gardée, motif */}
     </FormSheet>
   );
 }

@@ -142,7 +142,7 @@ function daCalcul(db, debut, fin, dateInv) {
 /* ---------- déclarations ---------- */
 const daDecls = (db) => (Array.isArray(db && db.declarationsAnnuelles) ? db.declarationsAnnuelles : []).filter(Boolean);
 const daDeclDe = (db, id) => daDecls(db).find((d) => d.id === id) || null;
-const daDeclPour = (db, quoi, fin) => daDecls(db).find((d) => d.quoi === quoi && d.fin === fin) || null;
+const daDeclPour = (db, quoi, fin) => ddRetenue(daDecls(db).filter((d) => d.quoi === quoi && d.fin === fin)); // 0.199.0-alpha.1 : 16ym
 const daModifiable = (d) => (!d ? fail('Déclaration introuvable.') : d.statut === 'deposee' ? fail('Document figé : rouvrez-le avec un motif pour le corriger.') : null);
 const daTouche = (d, uid) => { d.maj = new Date().toISOString(); d.majPar = uid || ''; };
 function daDeclCreer(db, quoi, annee, uid, maintenant) {

@@ -117,7 +117,7 @@ function ctrlStocks(db, R, date, aujourdhui) {
 const ctrlPeriodeDrm = (p) => (p.type === 'A' ? `campagne ${(p.campagne || {}).nom || ''}` : `${String(p.mois).padStart(2, '0')}/${p.annee}`);
 // déclarations et documents enregistrés dont la période ou la date tombe entre les deux dates
 function ctrlDeclarations(db, du, au) {
-  const L = []; const dans = (d) => isoOK(d) && d >= du && d <= au; const etat = (d) => (d.statut === 'deposee' || d.statut === 'depose' ? 'déposée' : 'brouillon');
+  const L = []; const dans = (d) => isoOK(d) && d >= du && d <= au; const etat = (d) => (d.statut === 'deposee' || d.statut === 'depose' ? 'déposée' : 'brouillon') + (d.rangeLe ? ', rangée' : '');
   (db.drmDeclarations || []).forEach((d) => { const p = d && drmPeriode(db, d.periode); if (p && p.d1 <= au && p.d2 >= du) L.push([d.deposeeLe || p.d2, 'DRM', ctrlPeriodeDrm(p), 'déposée', '']); });
   const A = [['titresMouvement', 'Titre de mouvement'], ['declarationsTirage', 'Déclaration de tirage'], ['declarationsRemise', 'Remise en cercle'], ['declarationsTransvasage', 'Transvasement'], ['declarationsRecolte', 'Déclaration de récolte'], ['declarationsProduction', 'Déclaration de production']];
   A.forEach(([k, nom]) => (db[k] || []).forEach((d) => { if (d && dans(d.date)) L.push([d.date, nom, d.numero || (k === 'titresMouvement' ? String(d.type || '').toUpperCase() : ''), etat(d), d.reference || '']); }));

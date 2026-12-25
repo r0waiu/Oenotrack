@@ -186,7 +186,7 @@ function TitreForm({ id, preset, onClose }) {
 
       <div className="space-y-2" data-champ="articles" data-titre-articles={f.articles.length}>
         <div className="flex flex-wrap items-center gap-2"><span className="lbl" style={{ margin: 0 }}>Produits</span>
-          {lect ? null : <><span style={{ minWidth: 240 }} data-titre-lot-ajouter=""><SI value="" onChange={ajouterLot} placeholder="＋ Produit d’un lot de la cave…" options={lots.map((l) => ({ value: `${l.kind}:${l.id}`, label: l.kind === 'flacons' ? `${l.code} · ${fmt(l.nb)} flacons` : `${l.code} · ${fmt(l.volL / 100, 2)} hL` }))} aria-label="Ajouter le produit d’un lot" /></span>
+          {lect ? null : <><span style={{ minWidth: 240 }} data-titre-lot-ajouter=""><SI value="" onChange={ajouterLot} placeholder="＋ Produit d’un lot de la cave…" options={blocOptions(db, lots.map((l) => ({ value: `${l.kind}:${l.id}`, label: l.kind === 'flacons' ? `${l.code} · ${fmt(l.nb)} flacons` : `${l.code} · ${fmt(l.volL / 100, 2)} hL` })), (v) => ['lot', v.slice(v.indexOf(':') + 1)])} aria-label="Ajouter le produit d’un lot" /></span>
             <Btn size="sm" onClick={() => setF((x) => ({ ...x, articles: [...x.articles, tmArticleForm(mvv ? { produit: '', manips: [], zone: S.zoneMvv } : { accise: '', colis: [{ type: 'VL' }], operations: [], zoneVin: S.zoneDae })] }))} data-titre-article-ajouter="">＋ Produit sans lot</Btn></>}</div>
         {f.articles.length ? f.articles.map((a, i) => <TitreArticle key={a.cle} type={f.type} a={a} i={i} lect={lect} maj={(p) => majA(a.cle, p)} retirer={() => setF((x) => ({ ...x, articles: x.articles.filter((y) => y.cle !== a.cle) }))} />) : <Empty>Aucun produit : choisissez un lot de la cave, ou ajoutez un produit sans lot.</Empty>}
       </div>

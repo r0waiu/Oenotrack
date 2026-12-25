@@ -1,4 +1,5 @@
 /* ============ RAPPEL D'UN LOT, LOTS BLOQUÉS (0.190.0-alpha.1) ============
+   0.199.0-alpha.1 : suivi d'un rappel gardé (RappelSuiviSheet : clients prévenus un par un, avancement, impression, conclusion complétée).
    Moteur : 25g-rappel-blocage.js. RappelVue (choix du lot, clients livrés, ce qui reste, liste à prévenir, exercice daté), pastille d'un lot
    bloqué, et confirmation demandée quand une saisie emploie ou expédie un lot bloqué : posée en un seul endroit (act, 90-app) pour tous les
    formulaires ; une fois le motif donné, le bouton de validation est actionné de nouveau et la confirmation est gardée avec la saisie. */
@@ -134,8 +135,48 @@ function RappelVue({ produitId, arrivageId, numLot, lotId, finiId, choix, childr
     {bloquer ? <BloquerSheet items={restes} rappelId={bloquer.rappelId} motif0={bloquer.motif} onClose={() => setBloquer(null)} /> : null}
   </div>);
 }
+/* ---------- 0.199.0-alpha.1 : suivi d'un rappel gardé — clients prévenus un par un, conclusion complétée ---------- */
+const rappelAvance = (S) => `${S.prevenus} sur ${S.n} prévenu(s)`;
+function RappelPrevenirSheet({ r, tiers, onClose }) {
+  const { db, uid, moi } = useApp(); const actF = useActFiche(); const [f, set] = useDraft({ date: todayISO(), moyen: 'telephone', qui: uid ? utilisateurNom(db, uid) : moi ? operateurNom(db, moi) || '' : '', note: '' });
+  const ok = () => { const x = actF((d) => rappelPrevenir(d, r.id, { ...f, tiers }, uid), `${tiers.length} client(s) noté(s) prévenu(s).`); if (x && x.ok) onClose(true); return x; };
+  return (<FormSheet title="Noter un client prévenu" sub={<span translate="no">{tiers.join(', ')}</span>} onClose={() => onClose(false)} onSave={ok}><div className="space-y-3" data-rappel-prevenir="">
+    <G><Field label="Date" champ="date"><DI value={f.date} onChange={(v) => set('date', v)} aria-label="Prévenu le" /></Field><Field label="Comment" champ="moyen"><SI plain value={f.moyen} onChange={(v) => set('moyen', v)} options={RAPPEL_MOYENS.map(([value, label]) => ({ value, label }))} aria-label="Comment" /></Field></G>
+    <Field label="Prévenu par"><TI value={f.qui} onChange={(v) => set('qui', v)} aria-label="Prévenu par" maxLength={80} /></Field>
+    <Field label="Note (facultatif)"><TI value={f.note} onChange={(v) => set('note', v)} aria-label="Note" maxLength={300} placeholder="ex. retour des flacons vendredi" /></Field></div></FormSheet>);
+}
+function RappelSuiviFeuille({ r, S, onClose }) {
+  const { db } = useApp(); const ref = useRef(null); const out = useReportOutput(ref, `rappel-${r.numero}`, { orientation: 'paysage', numeros: true }); const M = regMentions(db, { titre: 'Suivi du rappel' }).filter(([k]) => k !== 'Registre');
+  return (<Sheet wide title="Suivi du rappel" sub={r.numero} onClose={onClose} footer={<><Btn onClick={onClose}>Fermer</Btn><BoutonsSortie out={out} /></>}><div className="fiche-scroll"><div ref={ref} className="report" data-rappel-suivi-impression="">
+    <ReportHead title={`${RAPPEL_TYPES[r.type]} — clients prévenus`} sub={<span translate="no">{`${r.numero} · ${r.titre}`}</span>} /><table className="reg-garde"><tbody>{M.map(([k, v]) => <tr key={k}><th>{k}</th><td translate="no">{v}</td></tr>)}</tbody></table>
+    <p><b>{rappelAvance(S)}</b>{r.motif ? <> · <span>Motif</span>{' : '}<span translate="no">{r.motif}</span></> : null}</p>
+    <RegTableau id="rappel-suivi" titres={[...RAPPEL_ENTETES, 'Note']} lignes={rappelListeSuivi(S)} tout vide="Aucune livraison des lots concernés." />
+    <h3>Conclusion</h3>{[...(r.conclusion ? [{ id: '0', texte: r.conclusion, le: r.le, par: r.par }] : []), ...(r.complements || [])].map((c) => <p key={c.id}><span>{fmtDateHeure(c.le)}</span>{c.par ? <span translate="no">{` · ${utilisateurNom(db, c.par)}`}</span> : null}{' — '}<span translate="no">{c.texte}</span></p>)}
+    <RegSignatures /></div></div></Sheet>);
+}
+function RappelSuiviSheet({ id, onClose }) {
+  const { db, R, uid } = useApp(); const suppr = useSupprimer(); const actF = useActFiche(); const lect = useLectureSeule('trace'); const r = rappelDe(db, id); const S = useMemo(() => (r ? rappelSuivi(db, R, r) : null), [db, R, r]); const [sel, setSel] = useState([]); const [noter, setNoter] = useState(null); const [imp, setImp] = useState(false); const [txt, setTxt] = useState('');
+  if (!r || !S) return null; const reste = S.clients.filter((c) => !c.prevenus.length).map((c) => c.tiers); const completer = () => { const x = actF((d) => rappelCompleter(d, r.id, txt, uid), 'Conclusion complétée.'); if (x && x.ok) setTxt(''); };
+  return (<Sheet wide title={`${RAPPEL_TYPES[r.type]} ${r.numero}`} sub={<span translate="no">{`${fmtDate(r.date)} · ${r.titre}`}</span>} onClose={onClose} footer={<><Btn onClick={() => setImp(true)} data-rappel-suivi-imprimer="">🖨 Imprimer / PDF</Btn><Btn kind="primary" onClick={onClose}>Fermer</Btn></>}>
+    <div className="space-y-4" data-rappel-suivi={r.id}>
+      <div className="flex flex-wrap items-center gap-2"><Chip tone={S.prevenus >= S.n ? 'ok' : 'warn'}><span data-rappel-avance={`${S.prevenus}/${S.n}`}>{rappelAvance(S)}</span></Chip>{r.motif ? <span className="text-sm"><span>Motif</span>{' : '}<span translate="no">{r.motif}</span></span> : null}</div>
+      {!S.E ? <Notice tone="info">Le lot de départ n’existe plus : la liste du jour du rappel est gardée.</Notice> : null}{S.sansNom ? <Notice tone="warn">{`${S.sansNom} livraison(s) sans destinataire : elles ne sont pas comptées.`}</Notice> : null}
+      {!lect && S.n ? <div className="flex flex-wrap gap-2"><Btn kind="primary" disabled={!sel.length} onClick={() => setNoter(sel)} data-rappel-noter={sel.length}>{`✓ Noter prévenu(s) (${sel.length})…`}</Btn>{reste.length ? <Btn onClick={() => setSel(reste)} data-rappel-cocher-reste="">{`Cocher ceux qui restent (${reste.length})`}</Btn> : null}</div> : null}
+      <TblCartes rows={S.clients.map((c) => ({ id: c.tiers, ...c }))} empty="Aucun client livré connu." cols={[...(lect ? [] : [{ h: '', r: (c) => <Check checked={sel.includes(c.tiers)} onChange={(v) => setSel((L) => (v ? [...L, c.tiers] : L.filter((t) => t !== c.tiers)))} aria-label={`Choisir ${c.tiers}`} /> }]), { h: 'Client', r: (c) => <b translate="no">{c.tiers}</b> }, { h: 'Coordonnées', r: (c) => (c.contact ? <span translate="no">{c.contact}</span> : '—') }, { h: 'Livraisons', r: (c) => fmt(c.livraisons.length) },
+        { h: 'Prévenu', r: (c) => (c.prevenus.length ? <span className="text-sm" data-rappel-prevenu={c.tiers}>{c.prevenus.map((p) => <span key={p.id} className="flex flex-wrap items-center gap-1"><span>{`prévenu le ${fmtDate(p.date)}`}</span>{p.qui ? <><span>par</span><span translate="no">{p.qui}</span></> : null}<Chip>{rappelMoyenNom(p.moyen)}</Chip>{p.note ? <span className="text-ink2" translate="no">{p.note}</span> : null}{lect ? null : <button type="button" className="linkish" onClick={() => suppr('Retirer cette ligne ?', (d) => rappelPrevenuRetirer(d, r.id, p.id, uid), 'Ligne retirée.', { corps: 'Elle n’est plus comptée ; sa trace reste avec le rappel.', ok: 'Retirer' })} data-rappel-prevenu-retirer={p.id}>Retirer</button>}</span>)}</span> : <Chip tone="warn">à prévenir</Chip>) }]} />
+      <Sec title="Conclusion"><div className="space-y-2 text-sm" data-rappel-conclusions={(r.complements || []).length}>
+        {r.conclusion ? <div className="card p-3"><div className="text-xs text-ink2">{fmtDateHeure(r.le)}{r.par ? <span translate="no">{` · ${utilisateurNom(db, r.par)}`}</span> : null}</div><div translate="no">{r.conclusion}</div></div> : null}
+        {(r.complements || []).map((c) => <div key={c.id} className="card p-3"><div className="text-xs text-ink2">{fmtDateHeure(c.le)}{c.par ? <span translate="no">{` · ${utilisateurNom(db, c.par)}`}</span> : null}</div><div translate="no">{c.texte}</div></div>)}
+        {!r.conclusion && !(r.complements || []).length ? <p className="text-ink2">Aucune conclusion.</p> : null}
+        {lect ? null : <Field label="Compléter la conclusion" champ="complement" help="Ajouté avec la date et la personne ; ce qui est déjà écrit reste."><TA value={txt} onChange={setTxt} rows={2} aria-label="Compléter la conclusion" data-rappel-complement="" /></Field>}{lect ? null : <Btn size="sm" disabled={!txt.trim()} onClick={completer} data-rappel-completer="">Ajouter à la conclusion</Btn>}</div></Sec>
+    </div>
+    {noter ? <RappelPrevenirSheet r={r} tiers={noter} onClose={(fait) => { setNoter(null); if (fait) setSel([]); }} /> : null}{imp ? <RappelSuiviFeuille r={r} S={S} onClose={() => setImp(false)} /> : null}
+  </Sheet>);
+}
 // rappels et exercices gardés
 function RappelsSec() {
-  const { db } = useApp(); const L = (db.rappels || []).filter(Boolean).slice().sort((a, b) => String(b.le || b.date).localeCompare(String(a.le || a.date)));
-  return (<Sec title={`Rappels et exercices gardés (${L.length})`} data-rappels={L.length}><TblCartes rows={L} empty="Aucun : faites un exercice de traçabilité au moins une fois par an." cols={[{ h: 'N°', r: (r) => <b translate="no">{r.numero}</b> }, { h: 'Date', r: (r) => <span className="num">{fmtDate(r.date)}</span> }, { h: 'Nature', r: (r) => <Chip tone={r.type === 'rappel' ? 'bad' : 'info'}>{RAPPEL_TYPES[r.type]}</Chip> }, { h: 'Lot recherché', r: (r) => <span translate="no">{r.titre}</span> }, { h: 'Temps', r: (r) => rappelDureeTexte(r.secondes) || '—' }, { h: 'Trouvé', r: (r) => `${num((r.resultat || {}).lots)} lot(s) · ${num((r.resultat || {}).clients)} client(s)` }, { h: 'Conclusion', r: (r) => <span translate="no">{r.conclusion || r.motif || '—'}</span> }]} /></Sec>);
+  const { db, R } = useApp(); const L = (db.rappels || []).filter(Boolean).slice().sort((a, b) => String(b.le || b.date).localeCompare(String(a.le || a.date))); const [voir, setVoir] = useState(null); const V = useMemo(() => new Map(L.slice(0, 40).map((r) => [r.id, rappelSuivi(db, R, r)])), [db, R]);
+  return (<Sec title={`Rappels et exercices gardés (${L.length})`} data-rappels={L.length}><TblCartes rows={L} onRow={(r) => setVoir(r.id)} empty="Aucun : faites un exercice de traçabilité au moins une fois par an." cols={[{ h: 'N°', r: (r) => <b translate="no">{r.numero}</b> }, { h: 'Date', r: (r) => <span className="num">{fmtDate(r.date)}</span> }, { h: 'Nature', r: (r) => <Chip tone={r.type === 'rappel' ? 'bad' : 'info'}>{RAPPEL_TYPES[r.type]}</Chip> }, { h: 'Lot recherché', r: (r) => <span translate="no">{r.titre}</span> }, { h: 'Temps', r: (r) => rappelDureeTexte(r.secondes) || '—' }, { h: 'Trouvé', r: (r) => `${num((r.resultat || {}).lots)} lot(s) · ${num((r.resultat || {}).clients)} client(s)` },
+    { h: 'Clients prévenus', r: (r) => { const S = V.get(r.id); return S && S.n && (r.type === 'rappel' || S.prevenus) ? <Chip tone={S.prevenus >= S.n ? 'ok' : 'warn'}>{rappelAvance(S)}</Chip> : '—'; } }, { h: 'Conclusion', r: (r) => <span translate="no">{[r.conclusion || r.motif, ...(r.complements || []).map((c) => c.texte)].filter(Boolean).join(' — ') || '—'}</span> }, { h: '', r: (r) => <Btn size="sm" onClick={(e) => { e.stopPropagation(); setVoir(r.id); }} data-rappel-suivre={r.id}>Suivre…</Btn> }]} />
+    {voir ? <RappelSuiviSheet id={voir} onClose={() => setVoir(null)} /> : null}</Sec>);
 }

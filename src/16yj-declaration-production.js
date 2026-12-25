@@ -112,7 +112,7 @@ function dpCalcul(db, R, a, type, exclus) {
 // ----- déclarations -----
 const dpDecls = (db) => (Array.isArray(db && db.declarationsProduction) ? db.declarationsProduction : []).filter(Boolean);
 const dpDeclDe = (db, id) => dpDecls(db).find((d) => d.id === id) || null;
-const dpDeclCampagne = (db, a) => dpDecls(db).find((d) => num(d.campagne) === num(a)) || null;
+const dpDeclCampagne = (db, a) => ddRetenue(dpDecls(db).filter((d) => num(d.campagne) === num(a))); // 0.199.0-alpha.1 : 16ym
 const dpModifiable = (d) => (!d ? fail('Déclaration introuvable.') : d.statut === 'deposee' ? fail('Déclaration déposée : rouvrez-la pour la modifier.') : null);
 const dpTouche = (d, uid) => { d.maj = new Date().toISOString(); d.majPar = uid || ''; };
 // type proposé : cave coopérative quand l'option coopérative est active, sinon négociant

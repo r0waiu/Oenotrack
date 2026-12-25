@@ -23,7 +23,7 @@ function confDoseTraitementMax(db, R, lotId, produitId) {
   return (R.apps || []).filter((x) => x && x.produitId === produitId && x.lotId && ids.has(x.lotId) && x.dose != null).reduce((m, x) => Math.max(m, x.dose), 0);
 }
 // clé d'une alerte (type et produit ou composé), pour l'écarter
-const confCle = (a) => `${a.type}|${a.produitId || a.espece || ''}`;
+const confCle = (a) => `${a.type}|${a.produitId || a.espece || a.apporteurId || ''}`;
 const confEcartDe = (db, lotId, cle) => (db.conformiteEcarts || []).find((e) => e && e.lotId === lotId && e.cle === cle) || null;
 // alerte écartée : écart du même lot et de la même alerte, valeur pas plus haute qu'au moment de l'écart
 function confEcartee(db, lotId, a) {
@@ -34,8 +34,8 @@ function confEcartee(db, lotId, a) {
 const confCompte = (a) => !!a && !a.justifie && !a.info && !a.ecarte;
 function conformiteEcarter(db, R, lotId, cle, motif, uid, maintenant) {
   const m = String(motif || '').trim(); if (!m) return fail('Indiquez le motif pour écarter cette alerte.', { champ: 'motif' });
-  if (!R.lots || !R.lots[lotId]) return fail('Lot introuvable.');
-  const a = lotConformite(db, R, lotId).find((x) => confCle(x) === cle); if (!a) return fail('Cette alerte n’existe plus pour ce lot.');
+  const bil = vbBilanAlertes(db, lotId); if (!bil && (!R.lots || !R.lots[lotId])) return fail('Lot introuvable.'); // 0.199.0-alpha.1 : aussi une alerte du bilan par revendication
+  const a = (bil ? bil.alertes : lotConformite(db, R, lotId)).find((x) => confCle(x) === cle); if (!a) return fail('Cette alerte n’existe plus pour ce lot.');
   if (!Array.isArray(db.conformiteEcarts)) db.conformiteEcarts = [];
   const le = maintenant || new Date().toISOString(); const ex = confEcartDe(db, lotId, cle);
   const val = { lotId, cle, valeur: a.valeur != null ? a.valeur : null, motif: m.slice(0, CONF_MOTIF_MAX), par: uid || '', le };

@@ -31,7 +31,7 @@ function ConformiteEcartsSec({ ecarts, lect }) {
   const { db, R, act } = useApp();
   return (
     <details className="card p-3" data-conformite-ecarts={ecarts.length}><summary className="cursor-pointer font-semibold">{`Alertes écartées (${ecarts.length})`}</summary>
-      <Tbl rows={ecarts} cols={[{ h: 'Lot', r: (e) => <LotLink id={e.lotId} /> }, { h: 'Alerte', r: (e) => { const a = lotConformite(db, R, e.lotId).find((x) => confCle(x) === e.cle); return a ? refAlerteTexte(db, a) : <span className="text-ink2">Plus d’alerte pour ce lot</span>; } },
+      <Tbl rows={ecarts} cols={[{ h: 'Lot', r: (e) => { const b = vbBilanAlertes(db, e.lotId); return b ? <span translate="no">{b.titre}</span> : <LotLink id={e.lotId} />; } }, { h: 'Alerte', r: (e) => { const bil = vbBilanAlertes(db, e.lotId); const a = (bil ? bil.alertes : lotConformite(db, R, e.lotId)).find((x) => confCle(x) === e.cle); return a ? refAlerteTexte(db, a) : <span className="text-ink2">Plus d’alerte pour ce lot</span>; } },
         { h: 'Motif', r: (e) => e.motif }, { h: 'Par', r: (e) => (e.par ? confParNom(db, e.par) : '—') }, { h: 'Le', r: (e) => <span className="num">{fmtDate(String(e.le || '').slice(0, 10))}</span> },
         { h: '', r: (e) => (lect ? null : <Btn size="sm" onClick={() => act((d) => conformiteRemettre(d, e.id), 'Alerte remise.')} data-conformite-remettre={e.id}>Remettre</Btn>) }]} />
     </details>
@@ -41,7 +41,7 @@ function ConformiteEcartSheet({ lotId, cle, texte, onClose }) {
   const { db, R, uid } = useApp(); const [motif, setMotif] = useState(''); const fiche = useActFiche();
   const ok = () => { const r = fiche((d) => conformiteEcarter(d, getR(d), lotId, cle, motif, uid, null), 'Alerte écartée.'); if (r && r.ok) onClose(); };
   return (
-    <Sheet title="Écarter l’alerte" sub={`${lotCode(db, R, lotId)} · ${texte}`} onClose={onClose} footer={<><Btn onClick={onClose}>Annuler</Btn><Btn kind="primary" onClick={ok} data-conformite-ecart-ok="">Écarter l’alerte</Btn></>}>
+    <Sheet title="Écarter l’alerte" sub={`${(vbBilanAlertes(db, lotId) || {}).titre || lotCode(db, R, lotId)} · ${texte}`} onClose={onClose} footer={<><Btn onClick={onClose}>Annuler</Btn><Btn kind="primary" onClick={ok} data-conformite-ecart-ok="">Écarter l’alerte</Btn></>}>
       <div data-conformite-ecart-sheet="">
         <Field label="Motif" champ="motif" help="Obligatoire, tracé avec votre nom et la date. L’alerte revient si la valeur augmente."><TI value={motif} onChange={setMotif} placeholder="Ex. : charbon éliminé au débourbage, analyse à venir…" aria-label="Motif" data-conformite-motif="" /></Field>
       </div>

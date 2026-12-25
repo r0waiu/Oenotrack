@@ -92,6 +92,7 @@ function rougeSortieSave(db, s, sousType, editId, opts) {
   const spec = { type: 'assemblage', sousType, date: s.date, heure: s.heure || '', sources: [{ portionId: s.portionId, lotId: p.lotId, volL: v }], destId: s.destId, couleur: R0.lots[p.lotId].couleur || 'rouge', pertes: [], lignes: [], prepUses: [],
     lotSpec: { code, designation: String(s.designation || '').trim() || `${(R0.lots[p.lotId] || {}).designation || ''} – ${goutte ? 'vin de goutte' : 'vin de presse'}`, millesime: (R0.lots[p.lotId] || {}).millesime, type: goutte ? 'goutte' : 'presse', fractionId: goutte ? 'goutte' : 'presse', ...(trace ? { codif: trace } : {}) },
     ...(recalageId ? { recalageId } : {}), operateurs: Array.isArray(s.operateurs) ? s.operateurs : [], notes: String(s.notes || '').slice(0, 1000) };
+  if (!goutte) { const e = marcsPoser(spec, s, old); if (e) { db.ops = opsAvant; return e; } } // 0.199.0-alpha.1 : marcs de raisin sortis
   formPropreSpec(db, spec, sousType, 'rouge_sortie', s, old); // 0.115.0-alpha.1 : champs personnalisés
   const r = opSave(db, spec, editId, opts); if (!r.ok) db.ops = opsAvant; return r;
 }

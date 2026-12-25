@@ -75,7 +75,7 @@ function EncuvageForm({ editId, onClose, reprise }) {
 }
 function RougeSortieForm({ sousType, portionId, editId, onClose, reprise }) {
   const { db, R, defaultDate, moi } = useApp(); const act = useActFiche(); const old = editId ? db.ops.find((o) => o.id === editId) : null; const goutte = sousType === 'ecoulage';
-  const [f, setF] = useState(() => (reprise ? reprise.f : formPropreInit(db, sousType, 'rouge_sortie', old ? { date: old.date, heure: old.heure || '', portionId: ((old.sources || [])[0] || {}).portionId || '', volHL: String(r2(num(((old.sources || [])[0] || {}).volL) / 100)).replace('.', ','), destId: old.destId || '', code: (old.lotSpec || {}).code || '', designation: (old.lotSpec || {}).designation || '', notes: old.notes || '', operateurs: old.operateurs || [] }
+  const [f, setF] = useState(() => (reprise ? reprise.f : formPropreInit(db, sousType, 'rouge_sortie', old ? { marcsRaisin: old.marcsRaisin || {}, date: old.date, heure: old.heure || '', portionId: ((old.sources || [])[0] || {}).portionId || '', volHL: String(r2(num(((old.sources || [])[0] || {}).volL) / 100)).replace('.', ','), destId: old.destId || '', code: (old.lotSpec || {}).code || '', designation: (old.lotSpec || {}).designation || '', notes: old.notes || '', operateurs: old.operateurs || [] }
     : { date: defaultDate, heure: '', portionId: portionId || '', volHL: '', destId: '', code: nextCode(db, goutte ? 'G' : 'P', defaultDate), designation: '', notes: '', operateurs: moi ? [moi] : [] }, old)));
   const fermer = useSaisieReprise(RougeSortieForm, { sousType, portionId, editId }, { f }, onClose, { reprise }); // 0.198.0-alpha.1 (audit E-M4)
   const set = (k, v) => setF((x) => ({ ...x, [k]: v })); const FP = useFormPropre(sousType, 'rouge_sortie', f, setF, old); // 0.115.0-alpha.1
@@ -99,6 +99,7 @@ function RougeSortieForm({ sousType, portionId, editId, onClose, reprise }) {
         {recale ? <div data-rouge-recalage=""><Notice tone="info" title="Recalage de l’estimation"><span>{`Volume en cuve estimé ${fmtL(p.vol)}, mesuré ${fmtL(v)} : un jaugeage de recalage est enregistré avec l’opération (écart d’estimation, pas une perte).`}</span></Notice></div> : null}
         <G><CF k="code" label="Code du lot"><TI value={f.code} onChange={(v2) => set('code', v2)} /></CF><CF k="designation" label="Désignation"><TI value={f.designation} onChange={(v2) => set('designation', v2)} /></CF></G>
         <CodifCode db={db} Rd={R0} type="assemblage" f={f} upd={(patch) => setF((x) => ({ ...x, ...patch }))} old={old} stadeFixe={goutte ? 'goutte' : 'presse'} ctxFixe={ctxC} />{/* 0.62.0-alpha.1 */}
+        {goutte ? null : <MarcsRaisinChamps f={f} setF={setF} />}{/* 0.199.0-alpha.1 */}
         {FP.fin}
         <CF k="notes" label="Notes"><TA value={f.notes} onChange={(v2) => set('notes', v2)} /></CF>
       </div></FormCfgCtx.Provider>{FP.editeur}
