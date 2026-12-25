@@ -274,7 +274,7 @@ function App() {
   nouvelleOpRef.current = nouvelleOp;
   const ouvrirOnglet = (o) => { const M = ongletMembres(o, visibles); const m = groupeMemo.current[o]; setTab(M.includes(m) ? m : M[0] || o); };
   const push = useCallback((k, id) => setStack((s) => { const top = s[s.length - 1]; if (top && top.k === k && top.id === id) return s; return [...s.filter((x) => !(x.k === k && x.id === id)), { k, id }]; }), []);
-  const showLot = useCallback((id) => push('lot', id), [push]); const showCont = useCallback((id) => push('cont', id), [push]); const showFini = useCallback((id) => push('fini', id), [push]);
+  const showLot = useCallback((id) => push('lot', id), [push]); const showCont = useCallback((id) => { const m = siteFicheRefus(dbRef.current, sessionRef.current, 'contenant', id); if (m) { toast(m, 'bad'); return; } /* 0.201.0-alpha.1 : contenant d'un site masqué — recherche, lien « #cuve= », lien d'une fiche */ push('cont', id); }, [push]); const showFini = useCallback((id) => push('fini', id), [push]);
   // lien direct vers la fiche d'une cuve (étiquette QR : …#cuve=identifiant, 0.29.0-alpha.1) : ouverte dès que l'application est prête (après connexion)
   const lienAttente = useRef(null);
   useEffect(() => { const lire = () => { const x = lienCuveLire(window.location.hash, window.location.search); if (x) { lienAttente.current = x.cuve; setLienN((n) => n + 1); } }; lire(); window.addEventListener('hashchange', lire); return () => window.removeEventListener('hashchange', lire); }, []);
@@ -300,7 +300,9 @@ function App() {
   // 0.181.0-alpha.1 : fiche d'un emplacement de cave, ouverte par son QR code (…#emplacement=identifiant)
   const showEmplacement = (id) => {
     if (!emplacementDe(dbRef.current, id)) { toast('Cette étiquette ne correspond à aucun emplacement de cette base (autre exploitation, ou emplacement supprimé).', 'bad'); return false; }
-    if (secu && niveauModule(dbRef.current, uid, 'cave') === 'aucun') { toast('Votre profil ne permet pas de consulter la cave.', 'bad'); return false; } push('emp', id); return true;
+    if (secu && niveauModule(dbRef.current, uid, 'cave') === 'aucun') { toast('Votre profil ne permet pas de consulter la cave.', 'bad'); return false; }
+    const mS = siteFicheRefus(dbRef.current, uid, 'emplacement', id); if (mS) { toast(mS, 'bad'); return false; } // 0.201.0-alpha.1 : emplacement d'un site masqué
+    push('emp', id); return true;
   };
   const lienEmp = useRef(''); const [lienEN, setLienEN] = useState(0);
   useEffect(() => { const lire = () => { const x = lienEmplacementLire(window.location.hash); if (x) { lienEmp.current = x.emplacement; setLienEN((n) => n + 1); } }; lire(); window.addEventListener('hashchange', lire); return () => window.removeEventListener('hashchange', lire); }, []);
