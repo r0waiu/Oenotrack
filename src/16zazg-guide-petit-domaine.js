@@ -2,7 +2,7 @@
    De la première cuve au premier flacon, dans l'ordre d'une petite exploitation ; tirage par un prestataire ; vente de raisins. */
 {
   const avec = (m) => (db) => moduleActif(db, m);
-  GUIDES.splice(1, 0, { id: 'petit-domaine', theme: 'prise', modules: ['cuverie'], titre: 'Bien commencer : petit domaine', resume: 'De la première cuve au premier flacon, sans rien saisir de trop.', mots: 'commencer débuter petit domaine vigneron première cuve premier flacon simple essentiel prestataire tirage démarrage',
+  GUIDES.splice(GUIDES.findIndex((g) => g.id === 'bien-commencer') + 1, 0, { id: 'petit-domaine', theme: 'prise', modules: ['cuverie'], titre: 'Bien commencer : petit domaine', resume: 'De la première cuve au premier flacon, sans rien saisir de trop.', mots: 'petit domaine vigneron première cuve premier flacon simple essentiel prestataire tirage démarrage',
     etapes: [
       { titre: 'Créer vos cuves', texte: 'Cuverie › « ＋ Nouveau contenant » pour une cuve, « ＋ Plusieurs contenants » pour une série : un nom et une capacité suffisent. Le barème de jaugeage, la zone et le plan de cave peuvent attendre.', module: 'cuverie', sub: 'plan', cible: '[data-vg="cuverie-nouveau"]' },
       { titre: 'Entrer le vin déjà en cave', texte: 'Opérations › « ＋ Nouvelle opération » › « Réception de vin », origine « Stock de départ » : cuve, volume, cépages et revendication. Une ligne par cuve, à la date du jour où vous commencez.', module: 'ops', cible: '[data-nouvelle-op] || [data-groupe]' },
