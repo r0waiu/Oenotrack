@@ -128,7 +128,10 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
   const t1 = old ? old.type : t0; const cat = opDef(db, old ? (old.sousType || old.type) : ((preset && preset.sousType) || t0)) || opDef(db, t1) || { id: t1, base: t1, label: OP_LABELS[t1] };
   const type = old ? old.type : cat.base; const sousType = old ? (old.sousType || '') : (cat.id !== cat.base ? cat.id : '');
   // formulaire personnalisé (Paramètres › Opérations › Formulaire) : champs réglés et champs personnalisés
-  const fcfg = formulaireDe(db, cat.id); const persoOp = persoDOperation(fcfg.perso); const persoD = persoOp.filter((p) => p.position === 'debut'); const persoF = persoOp.filter((p) => p.position !== 'debut'); const persoL = type === 'entree_mout' ? persoDeLigne(fcfg.perso) : []; // 0.179.0-alpha.1 : champs de chaque moût à part
+  // 0.201.0-alpha.1 : au niveau « Essentiel », les champs peu utilisés d'un formulaire d'origine sont rangés dans « Plus de champs » (14e) ;
+  // jamais dans le détail d'un autre contenant (ligne) ; cuve de mixtion : ses adjuvants restent à leur place
+  const niveauF = ligne ? '' : structureNiveau(db, uid); const mixtionF = !!((preset && preset.mixtion) || (old && old.mixtion));
+  const fcfg = formulaireDe(db, cat.id, { niveau: niveauF, type, sauf: mixtionF ? ['lignes'] : [] }); const plusF = useChampsPlus(); const persoOp = persoDOperation(fcfg.perso); const persoD = persoOp.filter((p) => p.position === 'debut'); const persoF = persoOp.filter((p) => p.position !== 'debut'); const persoL = type === 'entree_mout' ? persoDeLigne(fcfg.perso) : []; // 0.179.0-alpha.1 : champs de chaque moût à part
   const multiOK = !ligne && opMultiPossible(db, type, cat.id) && (!old || gOps.length > 0); // « ＋ Autre contenant » : nouvelle opération, opération à réaliser, saisie groupée corrigée
   const mouvOK = !ligne && mouvPossible(db, type) && (!old || gOps.length > 0) && !lieEst(old); // 0.102.0-alpha.1 : « Autres mouvements » d'un transfert, d'un soutirage, d'un débourbage
   const suivantOK = !ligne && !old && !prevId && type === 'degorgement'; // 0.104.0-alpha.1 : « Valider et lot suivant »
@@ -200,7 +203,7 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
   const [ongletMout, setOngletMout] = useState(''); const [bulBusy, setBulBusy] = useState(''); const [bulGuides, setBulGuides] = useState([]); // entrée de moûts : onglet partenaire affiché, lecture d'un bulletin (0.34.0-alpha.1)
   const [tout, setTout] = useState(false); const [cfgEd, setCfgEd] = useState(false); // afficher les champs masqués ; éditeur du formulaire
   const fcEt = useMemo(() => fcEtat(fcfg, type, f, fcContexte(db, Rd, f)), [fcfg, type, f, Rd, db]); // 0.116.0-alpha.1 : champs conditionnels
-  const cfgv = { cfg: fcfg, type, tout, etat: fcEt };
+  const cfgv = { cfg: fcfg, type, tout, etat: fcEt, plus: plusF, rempli: (k) => formulaireChampRempli(db, type, k, f) };
   const nMasques = champsStd(type).filter((c) => champEffectif(fcfg, type, c.k).vis === 'masque').length;
   const planifOK = !old && moduleActif(db, 'previsions'); // 0.96.0-alpha.1 : case « Planifier … à cette date » d'un champ de date
   const nvLigne = () => ligneDefauts(db, cat.id, moutLine(db, ''));
@@ -755,7 +758,7 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
         {!lecture && (!secu || niveauModule(db, uid, 'params') === 'ecriture') ? <button type="button" className="linkish" onClick={() => setCfgEd(true)} title="Choisir les champs affichés, obligatoires, leurs valeurs par défaut, et ajouter vos propres champs">⚙ Personnaliser ce formulaire</button> : null}
       </div> : null}
       <ChampsPerso defs={persoD} tous={persoOp} f={f} upd={upd} type={type} planifier={planifOK} />
-      {OPS_AVEC_HEURE.includes(type) && !estMulti ? <OpHeureChamp f={f} upd={upd} lecture={lecture} /> : null}{/* 0.196.0-alpha.1 : heure d'une opération saisie seule */}
+      {OPS_AVEC_HEURE.includes(type) && !estMulti ? <CFLibre k="heure" rempli={!!f.heure}><OpHeureChamp f={f} upd={upd} lecture={lecture} /></CFLibre> : null}{/* 0.196.0-alpha.1 : heure d'une opération saisie seule */}
       {body()}
       <PcCompteCase type={type} f={f} upd={upd} old={old} lecture={lecture} />{/* 0.138.0-alpha.1 : compte du client */}
       {ligne ? null : <RpSaisieNotice type={type} f={f} Rd={Rd} />}{/* 0.177.0-alpha.1 : réserve de propriété */}
@@ -763,6 +766,7 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
       {regValide && !lecture ? <Field champ="motif" label={`Motif de la correction (${old.type === 'apport' ? 'registre des pesées' : 'carnet de pressoir'})`} help="Obligatoire si vous changez ce qui est inscrit au registre ; gardé au journal du pressoir."><TI value={f.motifRegistre || ''} onChange={(v) => upd({ motifRegistre: v })} placeholder="ex. erreur de saisie du poids" data-motif-registre="" /></Field> : null}
       <ChampsPerso defs={persoF} tous={persoOp} f={f} upd={upd} type={type} planifier={planifOK} />
       {VIN_CREE.includes(type) || VIN_APRES.includes(type) ? <CF k="vin" label="Stade et couleur du vin" bare><VinFields type={type} f={f} upd={upd} Rd={Rd} /></CF> : null}
+      <ChampsPlusBloc />{/* 0.201.0-alpha.1 : champs repliés et champs ajoutés repliés réunis */}
       {old && !ligne && !lecture && !regValide ? <EcrSuivi kind="op" id={old.id} date={old.date} /> : old && !ligne ? <EcrChip kind="op" id={old.id} /> : null}{/* 0.191.0-alpha.1 : corrections gardées, motif */}
       <CF k="operateurs" label="Opérateur(s)" bare><OperateursPicker value={f.operateurs} onChange={(v) => upd({ operateurs: v })} label={<>{champEffectif(fcfg, type, 'operateurs').libelle || 'Opérateur(s)'}{champEffectif(fcfg, type, 'operateurs').obligatoire ? <CfReq /> : null}</>}
         help={champEffectif(fcfg, type, 'operateurs').aide || `${prevId ? 'Qui réalise l’opération' : 'Qui a fait l’opération (ou, si vous la planifiez, qui doit la faire)'} : une ou plusieurs personnes${(db.settings.operateurObligatoire || champEffectif(fcfg, type, 'operateurs').obligatoire) && !old ? ' — obligatoire pour valider' : ''}. Liste : Paramètres › Société & opérateurs.`} /></CF>

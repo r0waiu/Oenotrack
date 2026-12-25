@@ -54,6 +54,7 @@ function StructureView() {
           <button key={n.id} type="button" role="radio" aria-checked={on} disabled={lect} className={cx('card perso-mode p-4 text-left', on && 'perso-choix-on')} onClick={() => regler({ niveau: n.id }, `Niveau de l’équipe : ${n.label}.`)} data-structure-niveau={n.id}>
             <div className="text-lg font-semibold">{on ? '✓ ' : ''}<span>{n.label}</span></div><p className="mt-1 text-sm">{n.aide}</p><p className="mt-1 text-xs text-ink2">{c ? `${c} page(s) ou réglage(s) caché(s)` : 'rien de caché'}</p></button>); })}</div>
       </Sec>
+      <p className="help" data-structure-formulaires="">{/* 0.201.0-alpha.1 */}<span>Au niveau « Essentiel », les formulaires d’opération sont aussi allégés : les champs peu utilisés (heure, équipements, documents joints, relevés secondaires…) sont rangés dans « Plus de champs », au bas du formulaire, et s’ouvrent d’office dès qu’ils sont remplis.</span> <span>Rien n’est retiré ; un formulaire que vous avez personnalisé n’est pas touché.</span></p>
       <Sec title="Pour moi">
         <div className="card p-3" data-structure-moi={moi || 'equipe'}>{secu && uid ? <StPourMoi />
           : <p className="help">Quand chacun a son identifiant (Utilisateurs & droits), chaque personne peut choisir son propre niveau. Pour l’instant, le niveau de l’équipe vaut pour tous.</p>}</div>
