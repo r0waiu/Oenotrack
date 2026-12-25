@@ -20,7 +20,7 @@ const RECHERCHE_PAGES = [
 ];
 // mots courants des rubriques des Paramètres (leur libellé vient de PARAMS_ITEMS, 68-params)
 const RECHERCHE_RUBRIQUES = {
-  structure: 'vigneron négoce coopérative prestataire activité essentiel complet simplifier afficher masquer cacher page niveau', // 0.200.0-alpha.1
+  structure: 'vigneron négoce coopérative prestataire activité essentiel complet simplifier afficher masquer cacher page niveau formulaire champs alléger', // 0.200.0-alpha.1 ; 0.201.0-alpha.1 : formulaires allégés
   entreprise: 'société adresse identifiant EVV accise', sites: 'bâtiment pièce local zone', apporteurs: 'client fournisseur vendeur partenaire certificat bio', profil: 'cru parcelle appellation région cépage', campagnes: 'année millésime figer', listes: 'cépage stade couleur fraction bio perte', codification: 'numéro de lot code règle', contenants: 'matière couleur forme cuve', calculs: 'coefficient seuil sucre alerte',
   utilisateurs: 'compte identifiant connexion profil', garde: 'virus fichier restauration', ia: 'intelligence artificielle clé', sauvegarde: 'copie synchronisation cloud', modules: 'onglet afficher masquer', experimental: 'douane DRM déclaration', carte: 'IGN parcelle', base: 'version thème',
 };

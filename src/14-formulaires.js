@@ -79,7 +79,9 @@ const memeFormulaire = (a, b) => a === b || (!!CHAMPS_STD[a] && CHAMPS_STD[a] ==
 const formulaireBrut = (db, catId) => ((db && db.formulaires) || []).find((x) => x && x.id === catId) || null;
 // 0.96.0-alpha.1 (audit des opérations, lot 2) : une opération sans formulaire personnalisé reçoit son formulaire d'origine (14b) ;
 // un formulaire déjà personnalisé (entrée dans db.formulaires) n'est jamais touché
-function formulaireDe(db, catId) {
+// 0.201.0-alpha.1 : o = { niveau, type, sauf } — au niveau « essentiel », un formulaire encore d'origine range ses champs peu utilisés dans
+// « Plus de champs » (14e) ; rien n'est écrit dans la base, un formulaire personnalisé n'est jamais touché
+function formulaireDe(db, catId, o) {
   const b = formulaireBrut(db, catId); const x = b || formulaireOrigine(catId) || {};
   let champs = x.champs && typeof x.champs === 'object' ? x.champs : {}; let perso = Array.isArray(x.perso) ? x.perso.filter((p) => p && p.id) : [];
   // 0.116.0-alpha.1 : conditions aussi gardées à part (b.conditions) — une version antérieure qui réenregistre le formulaire les retire des
@@ -88,7 +90,8 @@ function formulaireDe(db, catId) {
   if (K) { champs = { ...champs }; Object.keys(K).forEach((k) => { if (k.startsWith('perso:')) return; if (!(champs[k] || {}).si) champs[k] = { ...(champs[k] || {}), si: K[k] }; });
     perso = perso.map((p) => (!p.si && K[`perso:${p.id}`] ? { ...p, si: K[`perso:${p.id}`] } : p)); }
   if (b && Array.isArray(b.lignes)) perso = perso.map((p) => (b.lignes.includes(p.id) && !p.ligne ? { ...p, ligne: true } : p)); // 0.179.0-alpha.1 : même garde pour « chaque moût »
-  return { id: catId, champs, perso, perso_: !!b, origine: !b && !!formulaireOrigine(catId) };
+  const out = { id: catId, champs, perso, perso_: !!b, origine: !b && !!formulaireOrigine(catId) };
+  return o && formulaireNiveauAllege(o.niveau) ? formulaireAllege(out, o.type || formulaireTypeDe(db, catId), o.sauf) : out;
 }
 const champCfg = (cfg, k) => (cfg && cfg.champs && cfg.champs[k]) || {};
 // pesée (0.25.0-alpha.2) : relevés qui n'ont de sens que si l'état sanitaire n'est pas « Sain » (pourriture acide, pourriture grise…).
@@ -103,7 +106,7 @@ function champEffectif(cfg, type, k) {
   const s = champStd(type, k) || {}; const c = champCfg(cfg, k);
   return { ...s, vis: s.ess || s.fixe ? 'visible' : (['visible', 'replie', 'masque'].includes(c.vis) ? c.vis : s.replie ? 'replie' : 'visible'), // 0.115.0-alpha.1 : s.replie = replié par défaut
      obligatoire: !s.ess && !s.noObl && !!c.obligatoire && (!!s.fixe || c.vis !== 'masque'), libelle: String(c.libelle || '').trim(), aide: String(c.aide || '').trim(), defaut: c.defaut,
-    siAltere: !!s.siAltere && (c.siAltere === undefined ? true : !!c.siAltere), ...(c.si && !s.ess && !s.fixe ? { si: c.si } : {}) }; // 0.116.0-alpha.1 : condition d'affichage
+    siAltere: !!s.siAltere && (c.siAltere === undefined ? true : !!c.siAltere), ...(c.si && !s.ess && !s.fixe ? { si: c.si } : {}), ...(c.allege && !s.ess && !s.fixe ? { allege: true } : {}) }; // 0.116.0-alpha.1 : condition d'affichage
 }
 const formulairePerso = (db, catId) => !!formulaireBrut(db, catId) && (() => { const f = formulaireDe(db, catId); return f.perso.length > 0 || Object.keys(f.champs).some((k) => { const c = f.champs[k] || {}; return (c.vis && c.vis !== 'visible') || c.obligatoire || c.libelle || c.aide || (c.defaut != null && c.defaut !== '') || c.siAltere === false; }); })();
 const codeDe = (label) => norm(label).replace(/[^a-z0-9]+/g, '').replace(/^[0-9]+/, '').slice(0, 20) || 'champ';

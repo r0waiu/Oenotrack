@@ -42,12 +42,13 @@ const DATE = '2026-11-27T10:00:00';
   ok('2 : enregistré — la valeur est gardée dans op.champs avec son libellé', d.ops.length === n0 + 1 && op && (op.champs || []).some((x) => x.label === 'Manomètre contrôlé par' && x.valeur === 'Camille') && op.cuveClose && op.cuveClose.pression === 5.2, op);
   // 3. froid : équipements repliés, ouverts d'office une fois choisis, gardés
   await ouvrirOp(page, 'froid'); f = ov();
-  let eqd = f.locator('details[data-champ="equipementIds"]');
-  ok('3 : froid — « Équipements utilisés (0) » replié', (await eqd.count()) === 1 && (await eqd.getAttribute('open')) === null && /Équipements utilisés \(0\)/.test(await txt(eqd.locator('summary'))));
-  await eqd.locator('summary').click(); await page.waitForTimeout(200);
+  // 0.201.0-alpha.1 : les champs repliés sont réunis dans « Plus de champs » (plus de bloc « Équipements utilisés (0) » sur place)
+  const plus = f.locator('details[data-champs-plus]'); let eqd = plus.locator('[data-cf-replie="equipementIds"]');
+  ok('3 : froid — « Équipements utilisés » rangé dans « Plus de champs », replié, aucun choisi', (await eqd.count()) === 1 && (await eqd.getAttribute('data-cf-compte')) === '0' && (await plus.getAttribute('open')) === null && /Plus de champs \(\d+\)/.test(await txt(plus.locator('> summary'))));
+  await plus.locator('> summary').click(); await page.waitForTimeout(200);
   ok('3 : aucun équipement de froid dans le parc : tous proposés, signalé', (await f.locator('[data-eq-aucun-associe]').count()) === 1 && /Pompe à pistons/.test(await txt(eqd)));
   await eqd.getByText('Pompe à pistons').first().click(); await page.waitForTimeout(200);
-  ok('3 : équipement choisi — « Équipements utilisés (1) »', /Équipements utilisés \(1\)/.test(await txt(eqd.locator('summary'))));
+  ok('3 : équipement choisi — compté dans le bloc (« dont 1 rempli(s) »)', (await eqd.getAttribute('data-cf-compte')) === '1' && /dont 1 rempli/.test(await txt(plus.locator('> summary'))));
   { const cb = f.locator('[data-champ="portionId"] input, [data-champ="portionId"] select').first(); if ((await cb.evaluate((x) => x.tagName)) === 'SELECT') await cb.selectOption({ index: 1 }); else { await cb.click(); await page.waitForTimeout(200); await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter'); } await page.waitForTimeout(300); }
   await page.screenshot({ path: `${SC}/shots/t190-froid.png` });
   await f.locator('.sheet-f .btn-primary').last().click(); await page.waitForTimeout(800);
@@ -70,8 +71,8 @@ const DATE = '2026-11-27T10:00:00';
   ok('5 : anglais au téléphone — « ⚙ Customise this form »', /Customise this form/.test(await txt(f.locator('[data-form-propre]'))));
   await page.keyboard.press('Escape'); await page.waitForTimeout(400);
   await ouvrirOp(page, 'froid'); f = page.locator('.overlay').last();
-  const t = ((await f.locator('details[data-champ="equipementIds"] summary').textContent()) || '').replace(/\s+/g, ' ');
-  ok('5 : « Equipment used (0) »', /Equipment used \(0\)/.test(t), t);
+  const t = ((await f.locator('details[data-champs-plus]').textContent()) || '').replace(/\s+/g, ' ');
+  ok('5 : « More fields (n) » avec « Equipment used »', /More fields \(\d+\)/.test(t) && /Equipment used/.test(t), t.slice(0, 300));
   ok('5 : pas plus large que l’écran', await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
   await page.screenshot({ path: `${SC}/shots/t190-anglais.png` });
   ok('erreurs de la page', errors.length === 0, errors);
