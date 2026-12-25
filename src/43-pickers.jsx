@@ -64,16 +64,20 @@ function CruSelect({ value, onChange, placeholder = 'Cru (village) : commencez �
 // Parcelles : choisies par nom, lieu-dit, cadastre ou cru ; rangées par cru
 const parcelleOptions = (db, value) => (db.parcelles || []).filter((p) => !p.masque || p.id === value).sort((a, b) => cruName(db, a.cruId).localeCompare(cruName(db, b.cruId), 'fr') || a.nom.localeCompare(b.nom, 'fr'))
   .map((p) => ({ value: p.id, label: p.nom, sub: [p.lieuDit, parcelleCepageTexte(db, p), p.surface ? `${fmt(p.surface, 2)} a` : '', p.masque ? 'masquée' : ''].filter(Boolean).join(' · '), group: cruName(db, p.cruId), keys: `${p.lieuDit || ''} ${p.cadastre || ''} ${cruName(db, p.cruId)}` }));
-function ParcelleSelect({ value, onChange, placeholder = 'Parcelle : commencez à écrire…', allowAdd = true, className, preset, filtre }) {
+function ParcelleSelect({ value, onChange, placeholder = 'Parcelle : commencez à écrire…', allowAdd = true, className, preset, filtre, apporteurId }) {
   const { db } = useApp(); const [add, setAdd] = useState(null);
-  const options = useMemo(() => { const L = parcelleOptions(db, value); return filtre ? L.filter((o) => o.value === value || filtre.has(o.value)) : L; }, [db, value, filtre]);
-  return (
+  const options0 = useMemo(() => { const L = parcelleOptions(db, value); return filtre ? L.filter((o) => o.value === value || filtre.has(o.value)) : L; }, [db, value, filtre]);
+  // 0.200.0-alpha.1 : parcelles de l'apporteur choisi seulement (s'il en a), les autres à la demande
+  const [toutes, setToutes] = useState(false); const siennes = useMemo(() => (apporteurId ? new Set((db.parcelles || []).filter((p) => p && p.apporteurId === apporteurId && !p.masque).map((p) => p.id)) : null), [db.parcelles, apporteurId]);
+  const seules = useMemo(() => (siennes && siennes.size ? options0.filter((o) => o.value === value || siennes.has(o.value)) : null), [options0, siennes, value]); const options = seules && seules.length && !toutes ? seules : options0;
+  return (<>
     <div className={cx('flex min-w-0 gap-1', className)}>
       <Combo value={value || ''} onChange={onChange} options={options} placeholder={placeholder} aria-label="Parcelle" onCreate={allowAdd ? (t) => setAdd({ ...(preset || {}), nom: t }) : undefined} createLabel="Créer la parcelle" />
       {allowAdd ? <Btn size="sm" title="Ajouter une parcelle" aria-label="Ajouter une parcelle" onClick={() => setAdd({ ...(preset || {}) })}>+</Btn> : null}
       {add ? <ParcelleForm preset={add} onClose={() => setAdd(null)} onSaved={(id) => onChange(id)} /> : null}
     </div>
-  );
+    {seules && seules.length && seules.length < options0.length ? <button type="button" className="linkish mt-1" style={{ fontSize: 12 }} onClick={() => setToutes(!toutes)} data-parcelles-toutes={toutes ? 'oui' : 'non'}>{toutes ? `Seulement celles de l’apporteur (${seules.length})` : `Voir toutes les parcelles (${options0.length})`}</button> : null}
+  </>);
 }
 function ParcelleForm({ id, preset, onClose, onSaved }) {
   const { db, confirm } = useApp(); const act = useActFiche(); /* 0.48.0-alpha.1 */ const p = id ? (db.parcelles || []).find((x) => x.id === id) : null; const s0 = p || preset || {};
@@ -112,13 +116,16 @@ function ParcelleAppellation({ f, set }) {
   </div>);
 }
 // 0.58.0-alpha.2 : « Apporteur » pour la vendange (pesées, moûts : rôle apporteur) ; « Partenaire » ailleurs (vendeur de vins, recherche…)
+// 0.200.0-alpha.1 : n° d'associé et n° interne affichés ; recherche aussi par n° (avec ou sans signes), commune et n° EVV — n° exact d'abord
+const apporteurOptions = (db, role) => [...db.apporteurs].sort((x, y) => (role === 'vendeur' ? (!!y.vendeur - !!x.vendeur) : role === 'apporteur' ? ((y.apporteur !== false) - (x.apporteur !== false)) : 0) || x.nom.localeCompare(y.nom, 'fr'))
+  .map((a) => { const K = partenaireNumsCles(a); return { value: a.id, label: a.nom, sub: [partenaireNumsTexte(a), apporteurRoles(a).join(' · '), a.commune || ''].filter(Boolean).join(' · '), keys: [...partenaireNums(a), ...K].join(' '), exacts: K }; });
 function ApporteurSelect({ value, onChange, placeholder, allowAdd = true, className, role, ariaLabel }) {
   const { db } = useApp(); const [add, setAdd] = useState(null); const ap = role === 'apporteur';
   const ph = placeholder || (ap ? 'Apporteur : commencez à écrire…' : 'Partenaire : commencez à écrire…'); const al = ariaLabel || (ap ? 'Apporteur' : 'Partenaire');
-  const L = [...db.apporteurs].sort((x, y) => (role === 'vendeur' ? (!!y.vendeur - !!x.vendeur) : role === 'apporteur' ? ((y.apporteur !== false) - (x.apporteur !== false)) : 0) || x.nom.localeCompare(y.nom, 'fr'));
+  const options = useMemo(() => apporteurOptions(db, role), [db.apporteurs, role]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className={cx('flex min-w-0 gap-1', className)}>
-      <Combo value={value || ''} onChange={onChange} placeholder={ph} aria-label={al} options={L.map((a) => ({ value: a.id, label: a.nom, sub: [apporteurRoles(a).join(' · '), a.commune || ''].filter(Boolean).join(' · ') }))} onCreate={allowAdd ? (t) => setAdd({ nom: t, vendeur: role === 'vendeur' }) : undefined} createLabel={ap ? 'Créer l’apporteur' : 'Créer le partenaire'} />
+      <Combo value={value || ''} onChange={onChange} placeholder={ph} aria-label={al} options={options} onCreate={allowAdd ? (t) => setAdd({ nom: t, vendeur: role === 'vendeur' }) : undefined} createLabel={ap ? 'Créer l’apporteur' : 'Créer le partenaire'} />
       {allowAdd ? <Btn size="sm" title={ap ? 'Ajouter un apporteur' : 'Ajouter un partenaire'} aria-label={ap ? 'Ajouter un apporteur' : 'Ajouter un partenaire'} onClick={() => setAdd({ vendeur: role === 'vendeur' })}>+</Btn> : null}
       {add ? <ApporteurForm preset={add} onClose={() => setAdd(null)} onSaved={(id) => onChange(id)} /> : null}
     </div>

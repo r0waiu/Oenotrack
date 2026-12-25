@@ -123,9 +123,10 @@ function PROFILS_DEFAUT() {
   return [
     { id: 'pf_admin', nom: 'Administrateur', description: 'Tous les droits, dont la gestion des utilisateurs et des droits.', modules: tous('ecriture'), speciaux: sp(...DROITS_SPECIAUX.map((d) => d[0])), fixe: true },
     { id: 'pf_chef', nom: 'Chef de cave', description: 'Toutes les saisies, corrections, suppressions et paramètres ; pas la gestion des utilisateurs.', modules: tous('ecriture'), speciaux: sp('modifier', 'supprimer', 'declasser', 'campagnes', 'sauvegarde') },
-    { id: 'pf_operateur', nom: 'Opérateur de chai', description: 'Saisie des opérations, analyses, intrants, hygiène et opérations à réaliser ; consultation du reste ; ni correction ni suppression.', modules: { ...tous('lecture'), ops: 'ecriture', pressoir: 'ecriture', previsions: 'ecriture', tirage: 'ecriture', cave: 'ecriture', degorgement: 'ecriture', analyses: 'ecriture', intrants: 'ecriture', hygiene: 'ecriture', equipements: 'ecriture', params: 'aucun' }, speciaux: {} },
+    { id: 'pf_operateur', nom: 'Opérateur de chai', description: 'Saisie des opérations, analyses, intrants, hygiène et opérations à réaliser ; consultation du reste ; ni correction ni suppression.', modules: { ...tous('lecture'), ops: 'ecriture', pressoir: 'ecriture', previsions: 'ecriture', tirage: 'ecriture', cave: 'ecriture', degorgement: 'ecriture', mise: 'ecriture', analyses: 'ecriture', intrants: 'ecriture', hygiene: 'ecriture', equipements: 'ecriture', params: 'aucun' }, speciaux: {} }, // mise : 0.200.0-alpha.1, nouvelles bases
     { id: 'pf_labo', nom: 'Laboratoire / œnologue', description: 'Saisie des analyses ; consultation de la cuverie, des opérations et de la traçabilité.', modules: { ...tous('lecture'), analyses: 'ecriture', registres: 'aucun', params: 'aucun' }, speciaux: {} },
     { id: 'pf_consult', nom: 'Consultation', description: 'Lecture seule : contrôle, comptabilité, stagiaire…', modules: { ...tous('lecture'), params: 'aucun' }, speciaux: {} },
+    ...profilsQuai(tous), // 0.200.0-alpha.1 : quai, administratif, qualité
   ];
 }
 const securiteActive = (db) => !!(db && db.settings && db.settings.securite && db.settings.securite.actif && (db.utilisateurs || []).some((u) => u && u.actif !== false));
@@ -177,7 +178,7 @@ function securiteActiver(db, s) {
   if (securiteActive(db)) return fail('Les identifiants sont déjà activés.');
   if (!s || !s.mdp || !s.mdp.cle) return fail('Mot de passe manquant.');
   const ident = String(s.identifiant || '').trim(); if (!ident) return fail('Choisissez un identifiant.');
-  if (!Array.isArray(db.profils) || !db.profils.length) db.profils = PROFILS_DEFAUT();
+  if (!Array.isArray(db.profils) || !db.profils.length) { db.profils = PROFILS_DEFAUT(); profils200Trace(db); }
   if (!db.profils.some((p) => p.id === 'pf_admin')) db.profils.unshift(PROFILS_DEFAUT()[0]);
   if (!Array.isArray(db.utilisateurs)) db.utilisateurs = [];
   let u = utilisateurParIdentifiant(db, ident);
@@ -195,7 +196,7 @@ function utilisateurSave(db, s, id) {
   if (!profilDe(db, s.profilId)) return fail('Choisissez un profil de droits.');
   if (s.operateurId && !(db.operateurs || []).some((o) => o.id === s.operateurId)) return fail('Opérateur introuvable.');
   if (!Array.isArray(db.utilisateurs)) db.utilisateurs = [];
-  const item = { identifiant: ident, nom: String(s.nom || '').trim() || ident, operateurId: s.operateurId || '', profilId: s.profilId, actif: s.actif !== false };
+  const item = { identifiant: ident, nom: String(s.nom || '').trim() || ident, operateurId: s.operateurId || '', profilId: s.profilId, actif: s.actif !== false, ...(s.siteId !== undefined ? { siteId: quaiSiteOk(db, s.siteId) } : {}) }; // siteId (0.200.0-alpha.1) : site habituel, proposé seulement
   if (id) {
     const u = utilisateurDe(db, id); if (!u) return fail('Utilisateur introuvable.');
     const avant = { ...u }; Object.assign(u, item); if (s.mdp) { u.mdp = s.mdp; u.doitChanger = !!s.doitChanger; }
@@ -293,6 +294,8 @@ function gardeDroits(avant, apres, uid) {
     if (k === 'tableauxReglages') { // 0.145.0-alpha.1 : colonnes, tri et période des tableaux — chacun les siens, rien au journal des accès
       const m = tabGardeRefus(avant.tableauxReglages, apres.tableauxReglages, uid); if (m) return refus(m); continue;
     }
+    // 0.200.0-alpha.1 : tickets de pesée imprimés — qui pèse les imprime, rien au journal des accès
+    if (k === 'ticketsImprimes') { if (!(ecr('pressoir') || ecr('ops'))) return refus(`le profil ${nomP} ne permet pas de saisir dans « ${nomMod('pressoir')} »`); continue; }
     if (k === 'impressionsPlans') { // 0.101.0-alpha.1 : mise en page de l'impression d'un plan = écriture sur le module de ce plan
       const r = impGardeRefus(avant.impressionsPlans, apres.impressionsPlans, ecr); if (r) return refus(`le profil ${nomP} ne permet pas d’enregistrer la mise en page de l’impression de ce plan`);
       audit.push({ uid, action: 'modification', type: 'parametres', resume: 'Mise en page de l’impression d’un plan' }); continue;

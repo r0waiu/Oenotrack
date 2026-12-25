@@ -60,6 +60,7 @@ function siteDelete(db, id) {
   if (db.sites.length <= 1) return fail('Il faut conserver au moins un site.');
   const n = db.contenants.filter((c) => c.siteId === id).length; if (n) return fail(`Ce site contient encore ${n} contenant(s) : déplacez-les vers un autre site (fiche du contenant › Modifier) avant de le supprimer.`);
   const np = (db.plansLieux || []).filter((p) => p && p.siteId === id).length; if (np) return fail(`Ce site a encore ${np} plan(s) des lieux : supprimez-les d’abord.`); // 0.162.0-alpha.1
+  const nq = db.ops.filter((o) => o && o.pesee && o.pesee.siteId === id).length; if (nq) return fail(`Ce site est celui de ${nq} pesée(s) : il reste sur leurs tickets et ne peut pas être supprimé.`); // 0.200.0-alpha.1
   if (typeof planCuverieDelete === 'function' && planCuverieDe(db, id)) planCuverieDelete(db, id); db.sites = db.sites.filter((x) => x.id !== id); if (db.settings.siteActif === id) db.settings.siteActif = 'all'; return okr();
 }
 /* ---------- ordre d'affichage (0.62.0-alpha.1) : sites, zones, contenants ----------
@@ -242,7 +243,7 @@ function operateurSave(db, s, id) {
   const prenom = String(s.prenom || '').trim(); const nom = String(s.nom || '').trim();
   if (!prenom && !nom) return fail('Indiquez le prénom ou le nom de l’opérateur.');
   if (db.operateurs.some((o) => o && o.id !== id && operateurCle(o.prenom, o.nom) === operateurCle(prenom, nom))) return fail(`L’opérateur « ${[prenom, nom].filter(Boolean).join(' ')} » existe déjà.`);
-  const item = { prenom, nom, initiales: String(s.initiales || '').trim().toUpperCase().replace(/[^A-ZÀ-Ý0-9]/g, '').slice(0, 4), fonction: String(s.fonction || '').trim(), contact: String(s.contact || '').trim(), notes: String(s.notes || ''), actif: s.actif !== false };
+  const item = { prenom, nom, initiales: String(s.initiales || '').trim().toUpperCase().replace(/[^A-ZÀ-Ý0-9]/g, '').slice(0, 4), fonction: String(s.fonction || '').trim(), contact: String(s.contact || '').trim(), notes: String(s.notes || ''), actif: s.actif !== false, ...(s.siteId !== undefined ? { siteId: quaiSiteOk(db, s.siteId) } : {}) }; // siteId (0.200.0-alpha.1) : site habituel
   let rid = id;
   if (id) { const o = operateurDe(db, id); if (!o) return fail('Opérateur introuvable.'); Object.assign(o, item); } // champs inconnus (versions plus récentes) conservés
   else { rid = nid(db, 'opr'); db.operateurs.push({ id: rid, ...item, creeLe: todayISO() }); }
