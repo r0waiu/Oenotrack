@@ -2,6 +2,20 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.200.0-alpha.1 — 24/12/2026
+
+- Dites votre activité (vigneron, négoce, coopérative, prestataire) et choisissez le niveau « Essentiel » ou « Complet » : Œnotrack cache les écrans qui ne vous servent pas. Rien n’est supprimé, une page cachée revient dès qu’elle contient des données ou se réaffiche dans Paramètres › Structure & affichage.
+- Le niveau vaut pour l’équipe, et chacun peut choisir le sien (« Pour moi ») sur tous ses appareils quand les identifiants sont activés.
+- La configuration guidée demande d’abord l’activité et le niveau ; une base déjà utilisée garde tous ses écrans tant que rien n’est réglé.
+- Pesées à la suite : « ✓ Peser et suivante » enregistre la pesée et garde le formulaire ouvert, l’apporteur se trouve par son n° d’associé, son n° interne ou sa commune, et seules ses parcelles sont proposées.
+- Tickets de pesée en lot : cochez les pesées, ou prenez celles du jour ou pas encore imprimées, un ticket par page ; le registre et le journal du pressoir s’affichent par pages.
+- Plusieurs sites : chaque pesée porte le sien, avec son adresse sur le ticket ; « Site habituel » d’une personne et profils de droits prêts « Quai / pesées », « Administratif » et « Qualité ».
+- Import en nombre : adhérents, vendeurs, parcelles et cuves repris d’un tableur, avec une revue à cocher avant d’enregistrer.
+- Cuverie vide : « ＋ Plusieurs contenants » et l’import d’un tableur sont proposés dès le départ.
+- Tirage par un prestataire : choisissez « Par un prestataire » et indiquez seulement la cuve, les flacons, la date et son nom. La liqueur et le levain sont facultatifs ; sans eux, le VRTP est dit « non calculé » et la déclaration de fin de tirage « à compléter ».
+- Vente de raisins : dans Vendanges › Pesées et dans « ＋ Opération », notez les raisins vendus à la récolte (parcelle, cépage, poids, acheteur) et imprimez le bon de livraison. Ils n’entrent pas en cave, mais comptent dans le rendement de la parcelle et la déclaration de récolte.
+- Moins de gestes pour un petit domaine : un seul lot ou une seule cuve pleine est déjà choisi, « ＋ Plusieurs contenants » propose des cuves sur une cuverie vide, et le guide « Bien commencer : petit domaine » mène de la première cuve au premier flacon.
+
 ## 0.199.0-alpha.1 — 24/12/2026
 
 - Ouiller : « Ma journée » › « ⤓ Ouiller ces fûts » réunit les fûts dus par vin, propose une autre cuve du même vin et le volume qui manque à chacun ; un fût déjà plein est laissé de côté.
