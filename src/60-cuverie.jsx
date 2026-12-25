@@ -306,7 +306,7 @@ function TabCuverie() {
   // 0.106.0-alpha.1 : pastille de suivi (thème choisi sur cet appareil), cuves en fermentation à surveiller (pastille du sous-onglet)
   const [suiviTh, setSuiviTh] = useSuiviTheme(); const vueCont = sub === 'plan' || sub === 'cartes' || sub === 'liste';
   const suivi = useMemo(() => (suiviTh && (sub === 'plan' || sub === 'cartes') ? cuverieSuivi(db, R, suiviTh, todayISO()) : null), [db, R, suiviTh, sub]);
-  const fermSurv = useMemo(() => fermTableau(db, R, todayISO()).aSurveiller, [db, R]);
+  const fermSurv = useMemo(() => fermTableauSites(db, fermTableau(db, R, todayISO()), uid).aSurveiller, [db, R, uid]); // 0.201.0-alpha.1 : sans les sites masqués de la personne
   const [selMode, setSelMode] = useState(false); const [sel, setSel] = useState([]); const [grp, setGrp] = useState(null); const [etiq, setEtiq] = useState(null); const [scan, setScan] = useState(false);
   // 0.144.0-alpha.1 : en sélection, toucher un cadre choisit (ou retire) tous ses compartiments
   const ouvrir = (id) => { if (!selMode) { showCont(id); return; } const kids = compDe(db, id).filter((k) => k.statut !== 'archive').map((k) => k.id); const ids = kids.length ? kids : [id]; setSel((s) => (ids.every((x) => s.includes(x)) ? s.filter((x) => !ids.includes(x)) : uniq([...s, ...ids]))); };
@@ -324,13 +324,15 @@ function TabCuverie() {
     if (r.vides.length) toast(`Contenant(s) vide(s) laissé(s) de côté : ${r.vides.map((id) => contName(db, id)).join(', ')}.`);
     setGrp({ op: opMultiActionCat(a) || a, preset: r.preset, k: Date.now() });
   };
-  const siteActif = db.settings.siteActif; const multi = db.sites.length > 1;
+  // 0.201.0-alpha.1 : droits limités à un site — « masqué » : seuls les sites de la personne sont montrés (un site masqué resté choisi = tous ses sites)
+  const sit = useSites(); const sitesVus = sit.masque ? db.sites.filter((s) => sit.siteVu(s.id)) : db.sites;
+  const siteActif = db.settings.siteActif !== 'all' && !sit.siteVu(db.settings.siteActif) ? 'all' : db.settings.siteActif; const multi = db.sites.length > 1;
   const setSite = (id) => { setEdit(false); act((d) => { d.settings.siteActif = id; return okr(); }); };
   // 0.72.0-alpha.1 : filtre par zone d'un site (retenu sur cet appareil) — un seul site affiché ; plan, cartes, liste et indicateurs
   const siteZ = siteActif !== 'all' ? siteActif : (db.sites.length === 1 ? db.sites[0].id : null); const siteZObj = siteZ ? siteDe(db, siteZ) : null;
   const [zSelBrut, setZSelBrut] = useState(() => (siteZ ? cuverieZonesLire(siteZ) : [])); useEffect(() => { setZSelBrut(siteZ ? cuverieZonesLire(siteZ) : []); }, [siteZ]);
   const zSel = siteZ ? zonesFiltreNorm(db, siteZ, zSelBrut) : []; const setZSel = (v) => { setZSelBrut(v); if (siteZ) cuverieZonesGarder(siteZ, v); };
-  const inSite = (c) => (siteActif === 'all' || c.siteId === siteActif) && (!zSel.length || c.siteId !== siteZ || contDansZones(db, c, zSel));
+  const inSite = (c) => (siteActif === 'all' || c.siteId === siteActif) && sit.siteVu(c.siteId) && (!zSel.length || c.siteId !== siteZ || contDansZones(db, c, zSel));
   // 0.144.0-alpha.1 : un compartiment est montré dans son cadre (plan, cartes) et rangé sous lui (liste) ; une recherche qui trouve un compartiment montre son cadre
   const contOkF = (c) => inSite(c) && (filter === 'tous' || (filter === 'actif' ? c.statut !== 'archive' : c.statut === 'archive')) && (!depF || R.capOver[c.id]) && (!q || norm(c.nom).includes(norm(q)));
   const contsF = db.contenants.filter(contOkF); const cadVus = new Set(contsF.filter((c) => c.compDe).map((c) => c.compDe));
@@ -351,13 +353,13 @@ function TabCuverie() {
   const capTot = sum(activeV, (c) => c.volMax); const volTot = sum(scope, (c) => R.contVol[c.id] || 0);
   const occupied = scope.filter((c) => (R.contVol[c.id] || 0) > 0).length; const over = scope.filter((c) => R.capOver[c.id]).length;
   const scopeIds = new Set(scope.map((c) => c.id)); const lotsIn = new Set(Object.values(R.portions).filter((p) => scopeIds.has(p.contenantId)).map((p) => p.lotId)); const zFiltre = zSel.length > 0;
-  const enStock = (l) => (siteActif === 'all' && !zFiltre ? ((R.lotVol[l.id] || 0) > 0 || (R.tir[l.id] && R.tir[l.id].nb > 0)) : lotsIn.has(l.id));
+  const enStock = (l) => (siteActif === 'all' && !zFiltre && !sit.masque ? ((R.lotVol[l.id] || 0) > 0 || (R.tir[l.id] && R.tir[l.id].nb > 0)) : lotsIn.has(l.id));
   // filtre : en stock / tous / par stade (s:), couleur (c:) ou nature (t:) — stade et couleur parmi les lots en stock
   const lotOk = (l) => { if (lotF === 'stock') return enStock(l); if (lotF === 'tous') return true; const [k, v] = lotF.split(':'); return k === 's' ? enStock(l) && l.stade === v : k === 'c' ? enStock(l) && l.couleur === v : k === 't' ? l.type === v : l.type === lotF; };
-  const lots = lotsVinif(R).filter((l) => lotOk(l) && (!lq || norm(`${l.code} ${l.designation}`).includes(norm(lq)))).sort((a, b) => frCompareNum(a.code, b.code));
+  const lots = lotsVinif(R).filter((l) => lotOk(l) && sit.vu('lot', l) && (!lq || norm(`${l.code} ${l.designation}`).includes(norm(lq)))).sort((a, b) => frCompareNum(a.code, b.code));
   const stock = lotsVinif(R).filter(enStock); // 0.141.0-alpha.1 : les lots tirés se suivent en Cave
   const parStade = stadeList(db).map((x) => ({ x, n: stock.filter((l) => l.stade === x.id).length, v: sum(stock.filter((l) => l.stade === x.id), (l) => R.lotVol[l.id] || 0) })).filter((g) => g.n);
-  const sitesShown = siteActif === 'all' ? db.sites : db.sites.filter((s) => s.id === siteActif);
+  const sitesShown = siteActif === 'all' ? sitesVus : db.sites.filter((s) => s.id === siteActif);
   const siteStat = (s) => { const cs = db.contenants.filter((c) => c.siteId === s.id); return { n: cs.filter((c) => c.statut !== 'archive').length, vol: sum(cs, (c) => R.contVol[c.id] || 0) }; };
   const reorg = async () => { const ok = await confirm({ title: 'Réorganiser automatiquement ?', body: `Les contenants ${siteActif === 'all' ? 'de tous les sites' : 'de ce site'} seront replacés en rangées (cuves, citernes, fûts…). Vos positions actuelles seront perdues.`, ok: 'Réorganiser', danger: true }); if (ok) act((d) => { sitesShown.forEach((s) => planAuto(d, s.id, false)); return okr(); }, 'Plan réorganisé.'); };
   const creerLieu = useCreerLieu(); const nouvelleZone = (siteId) => { if (!creerLieu.ouvrir({ quoi: 'zone', siteId, planOuvert: edit })) setZoneForm({ siteId, zone: null }); }; // 0.162.0-alpha.1 : créée dans Paramètres › Lieux
@@ -371,10 +373,10 @@ function TabCuverie() {
         <Kpi label="Capacités dépassées" value={over} tone={over ? 'bad' : 'ok'} sub={over ? 'à vérifier' : 'aucune'} onClick={over ? voirDepasses : undefined} va={over ? 'Voir les contenants' : undefined} />
       </div>
       <div className="sitebar" role="group" aria-label="Sites de cuverie">
-        <button type="button" className="sitebtn" aria-pressed={siteActif === 'all'} onClick={() => setSite('all')}><b>Tous les sites</b><span className="text-xs text-ink2">{db.contenants.filter((c) => c.statut !== 'archive').length} contenants · {fmtL(R.totalVol)}</span></button>
-        {db.sites.map((s) => { const st = siteStat(s); return <button key={s.id} type="button" className="sitebtn" aria-pressed={siteActif === s.id} onClick={() => setSite(s.id)}><b>{s.nom}</b><span className="text-xs text-ink2">{st.n} contenants · {fmtL(st.vol)}</span></button>; })}
-        <button type="button" className="sitebtn" onClick={() => setSiteForm('new')} title="Ajouter un site de cuverie"><b>＋ Site</b><span className="text-xs text-ink2">stock commun</span></button>
-        {siteActif !== 'all' ? <button type="button" className="sitebtn" onClick={() => setSiteForm(siteActif)} title="Renommer ou supprimer ce site"><b>✎ Modifier</b><span className="text-xs text-ink2">ce site</span></button> : null}
+        <button type="button" className="sitebtn" aria-pressed={siteActif === 'all'} onClick={() => setSite('all')}><b>{sit.masque ? 'Tous vos sites' : 'Tous les sites'}</b><span className="text-xs text-ink2">{db.contenants.filter((c) => c.statut !== 'archive' && sit.siteVu(c.siteId)).length} contenants · {fmtL(sit.masque ? sum(db.contenants.filter((c) => sit.siteVu(c.siteId)), (c) => R.contVol[c.id] || 0) : R.totalVol)}</span></button>
+        {sitesVus.map((s) => { const st = siteStat(s); return <button key={s.id} type="button" className="sitebtn" aria-pressed={siteActif === s.id} onClick={() => setSite(s.id)}><b>{s.nom}</b><span className="text-xs text-ink2">{st.n} contenants · {fmtL(st.vol)}</span></button>; })}
+        {sit.limite ? null : <button type="button" className="sitebtn" onClick={() => setSiteForm('new')} title="Ajouter un site de cuverie"><b>＋ Site</b><span className="text-xs text-ink2">stock commun</span></button>}
+        {siteActif !== 'all' && sit.sitePermis(siteActif) ? <button type="button" className="sitebtn" onClick={() => setSiteForm(siteActif)} title="Renommer ou supprimer ce site"><b>✎ Modifier</b><span className="text-xs text-ink2">ce site</span></button> : null}
         {!lectCuverie ? <button type="button" className="sitebtn" onClick={() => setOrdre({ vue: 'sites', siteId: siteActif })} title="Changer l’ordre des sites, des contenants et des zones" data-ordre-ouvrir=""><b>⇅ Ordre</b><span className="text-xs text-ink2">d’affichage</span></button> : null}
       </div>
       {siteZObj && vueCont && !cuverieVide ? <ZonesFiltre site={siteZObj} sel={zSel} onChange={setZSel} onNouvelle={lectCuverie || edit ? null : () => nouvelleZone(siteZObj.id)} /> : null}
@@ -460,7 +462,7 @@ function TabCuverie() {
           { h: 'Code', r: (l) => <><b>{l.code}</b><LotEtapeCote id={l.id} /></> }, { h: 'Désignation', r: (l) => l.designation }, { h: 'Millésime', cls: 'hm', r: (l) => millesimeAffiche(l.millesime) || '—' }, { h: 'Stade', r: (l) => <StadeChip id={l.stade} compact /> }, { h: 'Couleur', cls: 'hm', r: (l) => <CouleurChip id={l.couleur} /> }, { h: 'Nature', cls: 'hm', r: (l) => LOT_TYPES[l.type] },
           { h: 'Revendication', r: (l) => <QChip id={l.qualif} /> }, { h: ECH.nom, r: (l) => <EChip info={lotEchelle(db, R, l.id)} /> },
           { h: 'Volume / stock', cls: 'r', r: (l) => <span className="num">{(R.lotVol[l.id] || 0) > 0 ? fmtL(R.lotVol[l.id]) : ''}{R.tir[l.id] && R.tir[l.id].nb > 0 ? ` ${fmt(R.tir[l.id].nb)} btl` : ''}{!(R.lotVol[l.id] > 0) && !(R.tir[l.id] && R.tir[l.id].nb > 0) ? '—' : ''}</span> },
-          { h: 'Contenants', cls: 'hm', r: (l) => uniq(Object.values(R.portions).filter((p) => p.lotId === l.id).map((p) => contName(db, p.contenantId))).join(', ') || '—' },
+          { h: 'Contenants', cls: 'hm', r: (l) => <>{uniq(Object.values(R.portions).filter((p) => p.lotId === l.id && sit.vu('contenant', p.contenantId)).map((p) => contName(db, p.contenantId))).join(', ') || '—'}{sit.masque ? <> <SitesAussiAilleurs x={l} /></> : null}</> }, // 0.201.0-alpha.1 : seulement les cuves des sites de la personne
           { h: 'Origine', cls: 'hm', r: (l) => ((l.parentIds || []).length ? (l.parentIds || []).map((p) => lotCode(db, R, p)).join(', ') : '—') },
           { h: '', r: (l) => ((R.lotVol[l.id] || 0) > 0 ? <button type="button" className="btn btn-sm" aria-label={`Opérations sur le lot ${l.code}`} title="Opérations (ou clic droit)" data-lot-menu={l.id} onClick={(e) => { e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(); ouvrirMenuLot(openMenu, R, l.id, r.right - 8, r.bottom + 4); }}>⋯</button> : null) },
         ]} />
@@ -498,6 +500,7 @@ function ContSheet({ id, onClose, onBack, backLabel, onCloseAll }) {
   const [perso, setPerso] = useState(false); const [calc, setCalc] = useState(null); const [etiq, setEtiq] = useState(false);
   const { dispo } = useFicheDispo('cont');
   const c = db.contenants.find((x) => x.id === id);
+  const horsSites = useSites().raison('contenant', c); // 0.201.0-alpha.1 : contenant d'un site hors de ceux de la personne — fiche en lecture, raison au survol
   const ps = lotsOfCont(R, id);
   const comp = useMemo(() => contentComp(db, R, id), [db, R, id]);
   const cumul = useMemo(() => intrantsForLots(db, R, ps.map((p) => p.lotId), true), [db, R, id]);
@@ -546,8 +549,9 @@ function ContSheet({ id, onClose, onBack, backLabel, onCloseAll }) {
   };
   return (
     <Sheet title={c.nom} sub={`${lbl(db, 'typesContenant', c.type)} · ${lbl(db, 'matieres', c.matiere)}${c.fabricant || c.annee ? ` · fabriqué${c.fabricant ? ` par ${c.fabricant}` : ''}${c.annee ? ` en ${c.annee}` : ''}` : ''}${db.sites.length > 1 ? ` · ${siteName(db, c.siteId)}` : ''}`} onClose={onClose} onBack={onBack} backLabel={backLabel} onCloseAll={onCloseAll} wide
-      footer={<><Btn kind="danger" onClick={del} className="mr-auto">Supprimer</Btn><Btn onClick={() => setEtiq(true)} title="Étiquette QR de ce contenant (fiche ouverte d’un scan)">🏷 Étiquette QR</Btn><Btn onClick={() => openReport({ kind: 'cont', ids: [id] })}>🖨 Rapport…</Btn><Btn onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); openMenu(id, r.left, r.top - 8, true); }}>Opérations ▾</Btn><Btn onClick={() => act((d) => contSave(d, { ...c, statut: c.statut === 'archive' ? 'actif' : 'archive' }, id), c.statut === 'archive' ? 'Contenant réactivé.' : 'Contenant archivé.')}>{c.statut === 'archive' ? 'Réactiver' : 'Archiver'}</Btn><Btn kind="primary" onClick={() => editCont(id)}>Modifier</Btn></>}>
-      {c.statut !== 'archive' && !contEstCadre(db, c) ? <IaSaisieContenant contId={id} /> : null}
+      footer={<><Btn kind="danger" onClick={del} className="mr-auto" disabled={!!horsSites} title={horsSites || undefined}>Supprimer</Btn><Btn onClick={() => setEtiq(true)} title="Étiquette QR de ce contenant (fiche ouverte d’un scan)">🏷 Étiquette QR</Btn><Btn onClick={() => openReport({ kind: 'cont', ids: [id] })}>🖨 Rapport…</Btn><Btn disabled={!!horsSites} title={horsSites || undefined} data-cont-operations="" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); openMenu(id, r.left, r.top - 8, true); }}>Opérations ▾</Btn><Btn disabled={!!horsSites} title={horsSites || undefined} onClick={() => act((d) => contSave(d, { ...c, statut: c.statut === 'archive' ? 'actif' : 'archive' }, id), c.statut === 'archive' ? 'Contenant réactivé.' : 'Contenant archivé.')}>{c.statut === 'archive' ? 'Réactiver' : 'Archiver'}</Btn><Btn kind="primary" disabled={!!horsSites} title={horsSites || undefined} data-cont-modifier="" onClick={() => editCont(id)}>Modifier</Btn></>}>
+      <SitesHorsNotice kind="contenant" x={c} />
+      {c.statut !== 'archive' && !contEstCadre(db, c) && !horsSites ? <IaSaisieContenant contId={id} /> : null}
       <CadreFicheBloc c={c} />
       <LiesCuveBloc contId={id} />{/* 0.170.0-alpha.1 */}
       <div className="mb-5 flex flex-wrap items-center gap-5">
@@ -568,6 +572,6 @@ function ContSheet({ id, onClose, onBack, backLabel, onCloseAll }) {
     </Sheet>
   );
 }
-function ActBtn({ type, portionId }) { const { camp, openOp } = useApp(); return <Btn size="sm" disabled={camp.figee} onClick={() => openOp(type, { portionId })} title={OP_LABELS[type]}>{actBtnLibelle(type)}</Btn>; }
+function ActBtn({ type, portionId }) { const { camp, openOp, R } = useApp(); const hs = useSites().raison('contenant', ((R.pinfo || {})[portionId] || {}).contenantId || ''); if (hs) return null; /* 0.201.0-alpha.1 : hors de ses sites */ return <Btn size="sm" disabled={camp.figee} onClick={() => openOp(type, { portionId })} title={OP_LABELS[type]}>{actBtnLibelle(type)}</Btn>; }
 // 0.95.0-alpha.2 : bouton compact — un nom du catalogue trop long (« Ajout d’intrants ou d’auxiliaires technologiques ») laisse la place au nom court du comportement
 const actBtnLibelle = (type) => { const l = OP_LABELS[type] || ''; return l.length > 24 ? opBaseLabel(type) : l; };

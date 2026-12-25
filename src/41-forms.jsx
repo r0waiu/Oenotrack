@@ -12,12 +12,14 @@ function useRd(db, date, editingId) {
 }
 function portionOptions(db, Rd, filter) {
   const B = blocagesActifs(db).length ? (l) => (blocageDe(db, 'lot', l) ? { sub: BLOC_OPTION } : {}) : () => ({}); // 0.199.0-alpha.1 : lot bloqué dit dans la liste, jamais retiré
-  return Object.values(Rd.portions).filter((p) => !filter || filter(p)).sort((a, b) => contName(db, a.contenantId).localeCompare(contName(db, b.contenantId), 'fr', { numeric: true }))
-    .map((p) => { const l = Rd.lots[p.lotId] || {}; return { value: p.id, ...B(p.lotId), label: `${contName(db, p.contenantId)} · ${l.code || '?'}${codeEtapeCote(db, l.id) ? ` (${codeEtapeCote(db, l.id)})` : ''} · ${stadeCourt(db, l.stade)}${l.couleur && l.couleur !== couleurDefaut(db) ? ` ${couleurLabel(db, l.couleur).toLowerCase()}` : ''} · ${fmtL(p.vol)} · ${qDef(l.qualif).court}` }; });
+  // 0.201.0-alpha.1 : droits limités à un site — cuves des autres sites retirées (« masqué ») ou marquées « hors de vos sites »
+  return sitesFiltrerOptions(db, Object.values(Rd.portions).filter((p) => !filter || filter(p)).sort((a, b) => contName(db, a.contenantId).localeCompare(contName(db, b.contenantId), 'fr', { numeric: true }))
+    .map((p) => { const l = Rd.lots[p.lotId] || {}; return { value: p.id, ...B(p.lotId), label: `${contName(db, p.contenantId)} · ${l.code || '?'}${codeEtapeCote(db, l.id) ? ` (${codeEtapeCote(db, l.id)})` : ''} · ${stadeCourt(db, l.stade)}${l.couleur && l.couleur !== couleurDefaut(db) ? ` ${couleurLabel(db, l.couleur).toLowerCase()}` : ''} · ${fmtL(p.vol)} · ${qDef(l.qualif).court}` }; }), (o) => (Rd.portions[o.value] || {}).contenantId);
 }
 // 0.144.0-alpha.1 : un contenant à compartiments est remplacé par ses compartiments, à sa place (« Belon 3 › 1 »)
 // 0.198.0-alpha.1 (audit E-C1) : Rd (état rejoué à la date de la saisie) → la liste dit ce que chaque cuve contient déjà
-const contOptions = (db, withArchived, Rd) => compOrdonner(db, contenantsTries(db, db.contenants.filter((c) => withArchived || c.statut !== 'archive'))).map((c) => ({ value: c.id, label: `${c.compDe ? compLibelle(db, c) : c.nom} (${fmtL(c.volMax)})${c.statut === 'archive' ? ' – archivé' : ''}${Rd && !contEstCadre(db, c) ? ` · ${contContenuTexte(db, Rd, c.id)}` : ''}` }));
+const contOptions = (db, withArchived, Rd) => sitesFiltrerOptions(db, contOptionsTous(db, withArchived, Rd)); // 0.201.0-alpha.1 : selon les sites de la personne
+const contOptionsTous = (db, withArchived, Rd) => compOrdonner(db, contenantsTries(db, db.contenants.filter((c) => withArchived || c.statut !== 'archive'))).map((c) => ({ value: c.id, label: `${c.compDe ? compLibelle(db, c) : c.nom} (${fmtL(c.volMax)})${c.statut === 'archive' ? ' – archivé' : ''}${Rd && !contEstCadre(db, c) ? ` · ${contContenuTexte(db, Rd, c.id)}` : ''}` }));
 
 function PortionSelect({ db, Rd, value, onChange, filter, placeholder = 'Choisir la cuve (lot · volume)…' }) {
   const o = portionOptions(db, Rd, filter);

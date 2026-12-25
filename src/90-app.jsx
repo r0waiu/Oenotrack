@@ -124,6 +124,7 @@ function App() {
   const secu = securiteActive(db);
   const uSession = secu && session ? utilisateurDe(db, session.uid) : null;
   const uid = uSession && uSession.actif !== false ? uSession.id : ''; // reste le même pendant le verrouillage : la page dessous garde son état
+  SITES_SESSION.uid = uid; // 0.201.0-alpha.1 : droits limités à un site — les listes de choix de cuves lisent la personne connectée (40g)
   const nQuar = etroit ? syncQuarantaineNb(db, uid, secu) : 0; // 0.168.0-alpha.2 : changements de sécurité à décider, comptés sur « ⋯ »
   const verrouille = !!(uid && session.verrou);
   const ctrlEtat = useControleOuvert(); // 0.190.0-alpha.1 : contrôle ouvert sur place (69e) — seul écran affiché
@@ -450,7 +451,7 @@ function App() {
     }
   };
 
-  const hygTachesBadge = useMemo(() => { if (!moduleActif(db, 'hygiene')) return { n: 0, nc: 0 }; try { const T = tachesNonVues(db, planTachesMemo(db, todayISO())).filter((x) => !(x.origine === 'maintenance' && maintDansEquipements(db, uid))); /* 0.178.0-alpha.1 : sans les « vu » */ return { n: T.length, nc: T.filter((x) => x.etat === 'nonconforme').length }; } catch (e) { console.error(e); return { n: 0, nc: 0 }; } }, [db, uid]);
+  const hygTachesBadge = useMemo(() => { if (!moduleActif(db, 'hygiene')) return { n: 0, nc: 0 }; try { const T = tachesNonVues(db, planTachesMemo(db, todayISO())).filter((x) => !(x.origine === 'maintenance' && maintDansEquipements(db, uid)) && siteElementVisible(db, uid, 'tache', x)); /* 0.178.0-alpha.1 : sans les « vu » */ return { n: T.length, nc: T.filter((x) => x.etat === 'nonconforme').length }; } catch (e) { console.error(e); return { n: 0, nc: 0 }; } }, [db, uid]);
   const equipBadge = useMemo(() => { if (!maintDansEquipements(db, uid)) return null; try { const T = tachesNonVues(db, equipTaches(db, todayISO(), { memo: true })); return T.length ? { n: T.length, tone: T.some((x) => x.etat === 'retard' || x.interventionId) ? 'bad' : 'warn' } : null; } catch (e) { console.error(e); return null; } }, [db, uid]);
   const pendingAlerts = db.alertes.filter((a) => a.statut === 'attente').length;
   // 0.38.0-alpha.3 : un seul parcours des opérations (plus une recherche par avertissement), refait seulement quand la base change
@@ -467,7 +468,7 @@ function App() {
   const badgeTexte = (o, b) => { const M = ongletMembres(o, visibles).filter((m) => badge[m]); return M.map((m) => `${badge[m].n} ${BADGE_SENS[m] || ''}`.trim()).join(' · ') || String((b || {}).n || ''); };
   const aFaire = aFaireListe(badge, visibles);
   // 0.107.0-alpha.1 : « Ma journée » (remplace « À faire ») — tâches du jour ligne par ligne, plus ce que signalent les autres modules
-  const journee = useMemo(() => { try { return maJournee(db, R, { voir: (m) => visibles.includes(m) }); } catch (e) { console.error(e); return null; } }, [db, R, visibles.join(' ')]);
+  const journee = useMemo(() => { try { return journeeSites(db, R, maJournee(db, R, { voir: (m) => visibles.includes(m) }), uid); /* 0.201.0-alpha.1 : sans les sites masqués de la personne */ } catch (e) { console.error(e); return null; } }, [db, R, uid, visibles.join(' ')]);
   const journeeBadge = journeeTotal(journee, aFaire);
   const pastilleModule = (id) => (ONGLETS_GROUPES[id] || !visibles.includes(id) ? badgeDe(id) : badge[id] || null);
   const sheetLabel = (sh) => (sh.k === 'emp' ? emplacementChemin(db, sh.id) || 'emplacement' : sh.k === 'cont' ? contName(db, sh.id) : sh.k === 'lot' ? lotCode(db, R, sh.id) : sh.k === 'lieu' ? (lieuInfos(db, sh.id) || {}).nom || 'lieu' : sh.k === 'opr' ? operateurNom(db, sh.id) || 'opérateur' : ['phyg', 'pmaint', 'pintr'].includes(sh.k) ? (lpProduit(db, sh.k === 'pintr' ? 'intrants' : sh.k === 'pmaint' ? 'maintenance' : 'hygiene', sh.id) || {}).nom || 'produit' : ((db.lotsFinis || []).find((f) => f.id === sh.id) || {}).code || 'lot fini');
@@ -558,6 +559,7 @@ function App() {
         <CloudBandeau />{/* 0.74.0-alpha.2 : connexion au Drive à renouveler, visible sur tous les écrans */}
         <CloudAttenteBandeau />{/* 0.103.0-alpha.2 : dossier remplacé depuis un autre appareil — choix attendu avant toute réunion */}
         <CloudOuverture verrouille={verrouille} accueil={!!accueil} />
+        <SitesBandeau />{/* 0.201.0-alpha.1 : droits limités à un site — les sites de la personne */}
         <StabiliteBandeau incidents={stab.incidents} onVus={stab.vus} />{/* 0.84.0-alpha.1 : enregistreur de stabilité */}
         <RappelSauvegarde />
         {showMig ? <div className="wrap pb-3"><Notice tone="ok" title="Bienvenue dans Œnotrack">Vos données de « Cuverie champenoise » ont été reprises automatiquement (revendications, sites, liste des crus et apporteurs ajoutés). <button type="button" className="linkish" onClick={() => setShowMig(false)}>Masquer</button></Notice></div> : null}

@@ -2,7 +2,7 @@
    0.74.0-alpha.1 : « 🖨 Fiche à remplir » (intervention de maintenance), « 🖨 » sur chaque intervention.
    Moteur : 16c-plans-hygiene.js (plans, règles, tâches, contrôles à la saisie). */
 const ETAT_TACHE = { nonconforme: ['bad', 'Non-conformité'], retard: ['warn', 'En retard'], afaire: ['info', 'À faire'] };
-function usePlanTaches() { const { db } = useApp(); return useMemo(() => tachesNonVues(db, planTachesMemo(db, todayISO())), [db]); /* 0.178.0-alpha.1 : sans les tâches marquées « vu » */ } // 0.58.0-alpha.2 : tâches partagées avec les badges des onglets
+function usePlanTaches() { const { db, uid } = useApp(); return useMemo(() => tachesNonVues(db, planTachesMemo(db, todayISO())).filter((x) => siteElementVisible(db, uid, 'tache', x)) /* 0.201.0-alpha.1 : sans les sites masqués de la personne */, [db, uid]); /* 0.178.0-alpha.1 : sans les tâches marquées « vu » */ } // 0.58.0-alpha.2 : tâches partagées avec les badges des onglets
 
 // tâches et alertes : nettoyages dus, non-conformités à justifier, maintenance
 // quoi (0.28.0-alpha.1) : 'hygiene' (sans la maintenance, dans l'onglet Équipements), 'equipements' (maintenance et vérifications), sinon tout
