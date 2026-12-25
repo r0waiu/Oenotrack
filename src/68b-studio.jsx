@@ -133,7 +133,7 @@ function ParcellesView() {
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <input className="inp" style={{ width: 'auto', flex: '1 1 220px' }} placeholder="Rechercher une parcelle, un lieu-dit, un cadastre…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Rechercher une parcelle" />
         <div style={{ width: 240 }}><CruSelect value={cru} onChange={setCru} allowAdd={false} placeholder="Tous les crus" includeHidden /></div>{cru ? <Btn size="sm" kind="ghost" onClick={() => setCru('')}>Tous les crus</Btn> : null}
-        <Btn kind="primary" onClick={() => setForm({ preset: cru ? { cruId: cru } : {} })}>＋ Nouvelle parcelle</Btn>
+        <ImportNombreBtn sorte="parcelles" /><Btn kind="primary" onClick={() => setForm({ preset: cru ? { cruId: cru } : {} })}>＋ Nouvelle parcelle</Btn>
       </div>
       <Tbl rows={rows} onRow={(p) => { viser(p, false); setForm({ id: p.id }); }} empty={P.length ? 'Aucune parcelle ne correspond.' : 'Aucune parcelle : « ＋ Nouvelle parcelle » (nom, cru, lieu-dit, cadastre, surface, cépage). Vous pourrez ensuite la choisir dans un apport de vendange.'} cols={[
         { h: 'Parcelle', r: (p) => <b>{p.nom}</b> }, { h: 'Cru (village)', r: (p) => <span className="inline-flex flex-wrap items-center gap-1">{cruName(db, p.cruId)} <EChip id={cruEchelle(db, p.cruId)} compact /></span> },
@@ -174,7 +174,7 @@ function ApporteursView() {
   };
   return (
     <div>
-      <div className="mb-3 flex flex-wrap items-center gap-2"><p className="mr-auto text-sm text-ink2">Viticulteurs, coopératives ou négociants : <b>apporteurs</b> de raisins ou de moûts (apports, entrées de moûts, plusieurs par compartiment) et <b>vendeurs de vins</b> (entrées de vin). Des crus par défaut peuvent être proposés à la saisie.</p><Btn kind="primary" onClick={() => setForm({})}>＋ Partenaire</Btn></div>
+      <div className="mb-3 flex flex-wrap items-center gap-2"><p className="mr-auto text-sm text-ink2">Viticulteurs, coopératives ou négociants : <b>apporteurs</b> de raisins ou de moûts (apports, entrées de moûts, plusieurs par compartiment) et <b>vendeurs de vins</b> (entrées de vin). Des crus par défaut peuvent être proposés à la saisie.</p><ImportNombreBtn sorte="partenaires" /><Btn kind="primary" onClick={() => setForm({})}>＋ Partenaire</Btn></div>
       <PcReglageCard />
       <CaReglageCard />
       <PartenairesNumBarre />
