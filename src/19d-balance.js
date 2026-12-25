@@ -96,6 +96,8 @@ function balancePortTrouver(infos, port) {
 
 /* ---------- commande de demande de poids (balances qui ne parlent que sur demande) ---------- */
 const BALANCE_CODES = { NUL: 0, STX: 2, ETX: 3, EOT: 4, ENQ: 5, ACK: 6, LF: 10, CR: 13, DC1: 17, DC2: 18, DC3: 19, DC4: 20, NAK: 21, ESC: 27 };
+// message de refus gardé dans une constante : il contient une barre oblique inverse (lu tel quel par le contrôle des messages traduits)
+const BAL_COMMANDE_REFUS = 'Commande illisible : lettres et chiffres sans accent, <CR>, <LF>, <ENQ>, <ESC> ou \\x05.';
 // « P<CR><LF> », « \x05 », « S\r\n » → octets ; ASCII seulement, 16 octets au plus
 function balanceCommandeOctets(texte) {
   const s = String(texte || ''); const o = []; let i = 0;
@@ -105,7 +107,7 @@ function balanceCommandeOctets(texte) {
     else if (x) { o.push(parseInt(x[1], 16)); i += 4; }
     else if (c === '\\' && 'rnt'.includes(s[i + 1] || '?')) { o.push({ r: 13, n: 10, t: 9 }[s[i + 1]]); i += 2; }
     else if (s.charCodeAt(i) >= 32 && s.charCodeAt(i) < 127) { o.push(s.charCodeAt(i)); i += 1; }
-    else return fail('Commande illisible : lettres et chiffres sans accent, <CR>, <LF>, <ENQ>, <ESC> ou \\x05.', { champ: 'commande' });
+    else return fail(BAL_COMMANDE_REFUS, { champ: 'commande' });
   }
   if (o.length > BALANCE_COMMANDE_MAX) return fail('Commande trop longue : 16 caractères au plus.', { champ: 'commande' });
   return okr({ octets: o });
@@ -254,7 +256,7 @@ const peseeLuTexte = (p) => { const l = peseeLuNorm(p && p.lu); return l.brut &&
 GUIDES.splice(Math.max(0, GUIDES.findIndex((g) => g.id === 'pesees-suite') + 1), 0, { id: 'balance-reliee', theme: 'vendange', modules: ['pressoir'], titre: 'Relier la balance', resume: 'Lire le poids de la balance dans le formulaire de pesée, sans le retaper.', mots: 'balance bascule pont-bascule indicateur pesage port série USB RS232 Bluetooth câble poids direct lecture prendre tare stable trame',
   etapes: [
     { titre: 'Ce qu’il faut', texte: 'Un ordinateur avec Chrome ou Edge, et la balance reliée par un câble série, un adaptateur USB ou une liaison Bluetooth série. Sur Firefox, Safari, un iPhone ou un iPad, la lecture directe n’existe pas : le poids se saisit à la main, comme avant.', module: 'pressoir', sub: 'reglages', cible: '[data-balance-reglages]' },
-    { titre: 'Choisir le port et essayer', texte: 'Pressoir › ⚙ Réglages › « ⚖ Balance reliée » : « Choisir le port… », puis « ▶ Essayer ». L’écran d’essai montre chaque ligne reçue, en texte et en hexadécimal, le poids compris et s’il est stable. Rien ne s’affiche : essayez une autre vitesse ou une autre fin de ligne.', module: 'pressoir', sub: 'reglages', cible: '[data-balance-essayer] || [data-balance-reglages]' },
+    { titre: 'Choisir le port et essayer', texte: 'Vendanges › ⚙ Réglages › « ⚖ Balance reliée » : « Choisir le port… », puis « ▶ Essayer ». L’écran d’essai montre chaque ligne reçue, en texte et en hexadécimal, le poids compris et s’il est stable. Rien ne s’affiche : essayez une autre vitesse ou une autre fin de ligne.', module: 'pressoir', sub: 'reglages', cible: '[data-balance-essayer] || [data-balance-reglages]' },
     { titre: 'Régler le format', texte: 'Le format « Général » lit le nombre de la ligne et son unité. Si le poids compris n’est pas le bon, choisissez un autre format, ou donnez la position du nombre. Une balance qui ne parle que sur demande reçoit la « commande de demande du poids ». « Enregistrer ce réglage » le garde sur cet appareil.', module: 'pressoir', sub: 'reglages', cible: '[data-balance-format] || [data-balance-reglages]' },
     { titre: 'Prendre le poids pendant la pesée', texte: 'Dans « ＋ Nouvelle pesée », le bandeau montre le poids en direct. « ⤓ Prendre » le reporte dans le poids brut, puis dans la tare ; rien n’est jamais reporté d’office, et la valeur reste modifiable. Un poids instable, négatif ou hors de la portée demande une confirmation.', module: 'pressoir', sub: 'pesees', cible: '[data-nouvelle-pesee]' },
     { titre: 'Ce qui est gardé', texte: 'La pesée garde seulement la mention « poids lu sur la balance », visible au registre des pesées ; elle tombe si le poids est retapé. Œnotrack n’étalonne rien : la balance et son indicateur font foi. Rien ne sort de l’appareil.', module: 'pressoir', sub: 'pesees', cible: '[data-pesee-lu] || [data-nouvelle-pesee]' },
