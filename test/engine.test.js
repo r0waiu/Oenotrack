@@ -9455,8 +9455,10 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
     const N = typeof bodyGenere !== 'undefined' ? new Function('React', bodyGenere)({}) : L;
     { const a = N.sampleDb(); const b = V.sampleDb(); const ec = []; const cmp = (x, y, p) => { if (ec.length > 8 || x === y) return; if (typeof x !== typeof y || x === null || y === null || typeof x !== 'object') { ec.push(p); return; } new Set([...Object.keys(x), ...Object.keys(y)]).forEach((k) => cmp(x[k], y[k], `${p}.${k}`)); };
       const s146 = (x) => { const y = JSON.parse(sansVer(x)); if (y.lists && Array.isArray(y.lists.operations)) y.lists.operations = y.lists.operations.filter((o) => !(o && OPS_146.includes(o.id))); return y; }; // 0.146.0-alpha.1 : trois opérations d’origine en plus au catalogue
-      cmp(s146(a), s146(b), '');
-      t('193. le jeu d’exemple d’origine (sampleDb) est le même qu’en 0.131.0-alpha.1 : 104 opérations, deux sites — les tests écrits avant restent réglés dessus',
+      // 0.201.0-alpha.1 : la fonction et la note de l'opératrice extérieure ne citent plus « œnologue » (seul écart admis)
+      const s201 = (x) => { const y = s146(x); (y.operateurs || []).forEach((o) => { if (o && o.prenom === 'Claire' && o.nom === 'Vasseur') { delete o.fonction; delete o.notes; } }); return y; };
+      cmp(s201(a), s201(b), '');
+      t('193. le jeu d’exemple d’origine (sampleDb) est le même qu’en 0.131.0-alpha.1 (hors fonction de l’opératrice extérieure, 0.201) : 104 opérations, deux sites — les tests écrits avant restent réglés dessus',
         V.APP_VERSION === '0.131.0-alpha.1' && N.APP_VERSION === L.APP_VERSION && !ec.length && a.ops.length === 104 && a.sites.length === 2, ec); }
     // ---------- données embarquées = constructeur
     const brut = N.exempleDb(); const emb = N.exempleDonnees();
@@ -17566,7 +17568,7 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
     const R = L.getR(d); const lot = Object.values(R.lots)[0]; const pid = d.analysesParams[0].id;
     const don = L.iaCommentaireDonnees(d, R, { lotId: lot.id, valeurs: { [pid]: 3.2, zz: 4 }, nouveaux: [{ nom: 'Potassium', v: 900, unite: 'mg/L' }], date: '2026-11-01' });
     const P18 = L.iaCommentairePrompt(don); const txt = JSON.stringify(don);
-    t('68b. IA18 : résultats (nom, valeur, unité), stade, couleur, revendication, plafond de SO₂ total et alertes du moteur ; jamais le code du lot, la cuve ni l’identifiant ; « œnologue »', don.resultats.length === 2 && don.resultats[0].valeur === 3.2 && don.stade && don.revendication && Array.isArray(don.alertesMoteur) && !txt.includes(lot.code) && !txt.includes(lot.id) && /œnologue/.test(P18.system) && P18.schema === L.IA_COMMENTAIRE_SCHEMA && L.iaUsageDef('bulletinCommentaire').niveau === 2, don);
+    t('68b. IA18 : résultats (nom, valeur, unité), stade, couleur, revendication, plafond de SO₂ total et alertes du moteur ; jamais le code du lot, la cuve ni l’identifiant ; « à vérifier par le responsable de la cave » (plus d’« œnologue », 0.201)', don.resultats.length === 2 && don.resultats[0].valeur === 3.2 && don.stade && don.revendication && Array.isArray(don.alertesMoteur) && !txt.includes(lot.code) && !txt.includes(lot.id) && /responsable de la cave/.test(P18.system) && !/nologue/.test(P18.system) && P18.schema === L.IA_COMMENTAIRE_SCHEMA && L.iaUsageDef('bulletinCommentaire').niveau === 2, don);
     const r18 = L.iaCommentaireLire({ synthese: 'Acidité volatile élevée.', points: [{ niveau: 'info', message: 'pH normal' }, { niveau: 'alerte', parametre: 'AV', message: 'Recontrôler' }, { niveau: 'zz', message: 'autre' }, { niveau: 'surveiller', message: '' }] });
     t('68b. IA18 : points triés (alerte, à surveiller, info), niveau inconnu → info, message vide retiré ; commentaire vide refusé', r18.ok && r18.points.map((p) => p.niveau).join() === 'alerte,info,info' && !L.iaCommentaireLire({ synthese: '', points: [] }).ok);
     t('68b. aucune de ces lectures n’écrit dans la base', JSON.stringify(d) === avant);

@@ -1,7 +1,7 @@
 /* ============ CONTRÔLES : UN DOSSIER PAR PUBLIC, CONTRÔLE SUR PLACE (0.190.0-alpha.1) ============
    Lot 4 de la refonte Traçabilité et Registres (docs/audit-tracabilite/RAPPORT.md, § 5 ; relevé B, § 2 et 3) :
    - un dossier prêt par public (CTRL_PUBLICS) : administrations et organismes (douane, DGCCRF, organisme de contrôle de l'appellation, bio,
-     Demeter, hygiène) et partenaires (client ou acheteur, courtier, prestataire, expert-comptable, œnologue-conseil) ; ses pièces sont
+     Demeter, hygiène) et partenaires (client ou acheteur, courtier, prestataire, expert-comptable, conseiller) ; ses pièces sont
      celles du mode audit (27-audits.js), les registres, et des pièces propres (CTRL_PIECES, identifiants « c_… ») calculées ici ;
      un partenaire ne reçoit que ce qui concerne sa livraison, son lot ou son chantier ; ce qui manque est dit (ctrlManques) ;
    - un contrôle préparé, ouvert sur place ou partagé est un audit (db.audits) avec ces champs en plus : public, cible { type, id },
@@ -33,7 +33,7 @@ const CTRL_PUBLICS = [
     pieces: ['c_chantier', 'c_chantier_analyses'] },
   { id: 'comptable', groupe: 'partenaires', nom: 'Expert-comptable', icone: '📒', base: 'douanes', periode: 'annee', aide: 'Un exercice : stocks à l’ouverture et à la clôture, mouvements, achats d’intrants, vins de tiers à part.',
     pieces: ['identite', 'c_stock_ouverture', 'c_stock_cloture', 'bilan', 'entrees_sorties', 'sorties', 'arrivages', 'c_stock_intrants', 'c_tiers'] },
-  { id: 'oenologue', groupe: 'partenaires', nom: 'Œnologue-conseil', icone: '🔬', base: 'aoc', aide: 'Suivi des lots, fermentations, analyses, intrants et doses, dégustations.',
+  { id: 'oenologue', groupe: 'partenaires', nom: 'Conseiller', icone: '🔬', base: 'aoc', aide: 'Suivi des lots, fermentations, analyses, intrants et doses, dégustations.',
     pieces: ['c_suivi_lots', 'c_fermentations', 'analyses', 'intrants', 'c_conformite', 'degustations'] },
 ];
 // pièces propres et registres absents des pièces du mode audit : [id, nom]

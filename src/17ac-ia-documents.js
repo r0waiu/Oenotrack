@@ -12,7 +12,7 @@
      planVinifNet, marqué « à vérifier » ;
    - IA13 « composes » (niveau 1) : texte de la FT → composés de REG_COMPOSES (ids et noms envoyés) avec leur part ;
    - IA18 « bulletinCommentaire » (niveau 2) : résultats, stade, revendication (et plafonds déjà calculés) → résultats à surveiller,
-     « à vérifier avec votre œnologue » ; rien n'est enregistré.
+     « à vérifier » ; rien n'est enregistré.
    Une réponse incohérente (poids négatif, date impossible, table sans volumes croissants…) est écartée champ par champ, jamais devinée. */
 
 /* ---------- outils communs ---------- */
@@ -452,7 +452,7 @@ function iaCommentaireDonnees(db, R, o) {
   return d;
 }
 function iaCommentairePrompt(donnees) {
-  const system = 'Tu es un assistant œnologique pour une cave de Champagne. Tu commentes un bulletin d’analyses : tu signales les résultats à surveiller pour le stade et le type de vin indiqués (risques, valeurs inhabituelles, points à recontrôler), en complément des alertes déjà calculées par le logiciel. Tu restes prudent : tes remarques sont à vérifier avec l’œnologue de la cave ; tu ne prescris aucune dose.';
+  const system = 'Tu es un assistant œnologique pour une cave de Champagne. Tu commentes un bulletin d’analyses : tu signales les résultats à surveiller pour le stade et le type de vin indiqués (risques, valeurs inhabituelles, points à recontrôler), en complément des alertes déjà calculées par le logiciel. Tu restes prudent : tes remarques sont à vérifier par le responsable de la cave ; tu ne prescris aucune dose.';
   const t = `Données du bulletin (JSON) :\n${JSON.stringify(donnees)}\n\n`
     + 'Renvoie une synthèse courte (deux phrases au plus) et la liste des points : le paramètre concerné, le niveau (« info », « surveiller » ou « alerte ») et le message. Ne répète pas les alertes du logiciel, sauf pour les expliquer. '
     + 'Un point ne sert qu’à signaler ce qui demande une action ou une vérification : ne fais jamais un point pour dire qu’une valeur est normale ou sous son plafond (dis-le dans la synthèse). Résultat normal : aucun point. '

@@ -1,5 +1,5 @@
 /* ============ DÉGUSTATION : FICHES TYPES PERSONNALISABLES ET DEUX NIVEAUX (0.122.0-alpha.1) ============
-   Demande de l'exploitation : deux fiches au choix du dégustateur — simplifiée (vignerons) et expert (panel d'œnologues) —, et une
+   Demande de l'exploitation : deux fiches au choix du dégustateur — simplifiée (vignerons) et expert (jury de dégustateurs confirmés) —, et une
    personnalisation complète des fiches, en restant simple d'utilisation.
    - Une fiche type = rubriques et critères (échelles à crans avec leurs noms et leurs couleurs, nombre, oui / non, choix dans une liste,
      texte), barème, descripteurs et altérations, aides, critères obligatoires, présentation de la fiche imprimée. Chaque rubrique et
@@ -17,7 +17,7 @@
      0.122 : une version antérieure qui réenregistre la fiche les garde, ils ne sont pas dans « valeurs »), .aromesIntensite
      ({ 'famille:descripteur': 1 | 2 | 3 }, fiche expert). */
 const FT_NIVEAUX = [['simple', 'Fiche simplifiée'], ['expert', 'Fiche expert']];
-const FT_NIVEAUX_AIDE = { simple: 'Quelques critères, une note et un avis, un vin à la fois : pour les vignerons.', expert: 'Tous les critères, les descripteurs et la note par partie : pour un panel d’œnologues.' };
+const FT_NIVEAUX_AIDE = { simple: 'Quelques critères, une note et un avis, un vin à la fois : pour les vignerons.', expert: 'Tous les critères, les descripteurs et la note par partie : pour un jury de dégustateurs confirmés.' };
 const FT_TYPES = [['echelle', 'Échelle à crans'], ['nombre', 'Nombre'], ['ouinon', 'Oui / non'], ['choix', 'Choix dans une liste'], ['texte', 'Texte court'], ['texteLong', 'Texte long']];
 const FT_SPECIAUX = [['aromes', 'Arômes perçus'], ['defauts', 'Altérations perçues'], ['note', 'Note'], ['commentaire', 'Commentaires'], ['decision', 'Avis']];
 const FT_SI = [['', 'Toujours'], ['effervescent', 'Vins effervescents seulement'], ['rouge_rose', 'Rouges et rosés seulement']];

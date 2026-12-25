@@ -14,7 +14,7 @@ function OperateurForm({ id, preset, onClose, onSaved }) {
   const save = () => { const r = act((d) => operateurSave(d, f, id), id ? 'Opérateur modifié.' : `Opérateur ajouté : ${[f.prenom.trim(), f.nom.trim()].filter(Boolean).join(' ')}.`); if (r.ok) { if (onSaved) onSaved(r.id); onClose(); } };
   const auto = operateurInitiales({ prenom: f.prenom, nom: f.nom });
   return (
-    <FormSheet title={o ? `Modifier ${operateurPlein(o)}` : 'Nouvel opérateur'} sub="Personne qui réalise des opérations : salarié, saisonnier, apprenti, prestataire, œnologue…" onClose={onClose} onSave={save}>
+    <FormSheet title={o ? `Modifier ${operateurPlein(o)}` : 'Nouvel opérateur'} sub="Personne qui réalise des opérations : salarié, saisonnier, apprenti, prestataire, conseiller…" onClose={onClose} onSave={save}>
       <div className="grid2"><Field label="Prénom"><TI value={f.prenom} onChange={(v) => set('prenom', v)} autoFocus={!o} autoComplete="off" /></Field><Field label="Nom" help={dup ? '⚠ Cet opérateur existe déjà.' : ''}><TI value={f.nom} onChange={(v) => set('nom', v)} autoComplete="off" /></Field></div>
       <div className="grid2"><Field label="Fonction" help="Choisissez dans la liste ou écrivez librement."><ComboLibre value={f.fonction} onChange={(v) => set('fonction', v)} options={OPERATEUR_FONCTIONS} placeholder="ex. Caviste" aria-label="Fonction" /></Field>
         <Field label="Initiales" help={`Pastilles et fiches (automatique : ${auto || '—'}).`}><TI value={f.initiales} onChange={(v) => set('initiales', v.toUpperCase().slice(0, 4))} placeholder={auto} autoComplete="off" /></Field></div>
@@ -141,7 +141,7 @@ function OperateursSection() {
   return (
     <Sec title={`Opérateurs (${L.length - nArch}${nArch ? ` + ${nArch} archivé${nArch > 1 ? 's' : ''}` : ''})`} right={<Btn kind="primary" onClick={() => setForm({})}>＋ Opérateur</Btn>}>
       <div className="card space-y-4 p-4" data-section="operateurs">
-        <p className="text-sm text-ink2">Les personnes qui réalisent les opérations : salariés, saisonniers, apprentis, prestataires, œnologue… On les choisit dans chaque opération (<b>« Opérateur(s) »</b>), dans le journal d’hygiène et pour les décisions de déclassement. Cliquez sur une personne pour voir tout ce qu’elle a fait.</p>
+        <p className="text-sm text-ink2">Les personnes qui réalisent les opérations : salariés, saisonniers, apprentis, prestataires, conseillers… On les choisit dans chaque opération (<b>« Opérateur(s) »</b>), dans le journal d’hygiène et pour les décisions de déclassement. Cliquez sur une personne pour voir tout ce qu’elle a fait.</p>
         {L.length ? <Tbl rows={vis} onRow={(o) => showOperateur(o.id)} cols={[
           { h: 'Opérateur', r: (o) => <span className="inline-flex items-center gap-2"><span className="opr-av" aria-hidden="true">{operateurInitiales(o)}</span><span><b>{operateurPlein(o)}</b>{o.id === moi ? <span className="opr-sub"> · cet appareil</span> : null}</span></span> },
           { h: 'Fonction', r: (o) => o.fonction || '—' }, { h: 'Contact', cls: 'hm', r: (o) => <span className="text-sm">{o.contact || ''}</span> },

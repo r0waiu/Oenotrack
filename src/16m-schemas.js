@@ -6,7 +6,7 @@
    db.schemas (absent : exemples ci-dessous, « à vérifier », copiés dans la base à la 1re modification ; champs inconnus gardés) :
      { id, nom, criteres: { cepages: [ids], fractions: [ids], etats: ['sain' | 'altere'] }, etapes: [étape], note, exemple, aVerifier, verifiePar, verifieLe }
      étape : { id, jour, opId (catalogue des opérations), famille (catalogues de produits), dose, unite: 'g/hL' | 'mL/hL' | 'so2' (g de SO₂ par hL), note }
-   Les doses d'exemple sont des valeurs courantes, non officielles : à adapter avec votre œnologue et à vérifier sur la fiche technique. */
+   Les doses d'exemple sont des valeurs courantes, non officielles : à vérifier sur la fiche technique. */
 const SCHEMA_ETATS = [{ id: 'sain', label: 'Sain' }, { id: 'altere', label: 'Altéré (même faiblement)' }];
 const SCHEMA_UNITES = [{ id: 'g/hL', label: 'g/hL de produit' }, { id: 'mL/hL', label: 'mL/hL de produit' }, { id: 'so2', label: 'g/hL de SO₂ apporté' }];
 const SE = (id, jour, opId, o) => ({ id, jour, opId, famille: '', dose: null, unite: '', note: '', ...(o || {}) });
@@ -27,7 +27,7 @@ const SCHEMAS_EXEMPLES = () => [
   { id: 'ex-cuvee-noirs', nom: 'Cuvée de Pinot noir ou de Meunier, raisins sains (avec FML)', criteres: { cepages: ['pn', 'pm'], fractions: ['cuvee'], etats: ['sain'] }, etapes: schemaBlanc(5, 2, 20, 20, { fml: true }) },
   { id: 'ex-tailles', nom: 'Tailles, raisins sains', criteres: { cepages: [], fractions: ['taille1', 'taille2', 'taille'], etats: ['sain'] }, etapes: schemaBlanc(7, 3, 20, 25) },
   { id: 'ex-altere', nom: 'Raisins altérés (toutes fractions)', criteres: { cepages: [], fractions: [], etats: ['altere'] }, etapes: schemaBlanc(8, 3, 25, 30, { debourbage: 'débourbage soigné (bourbes à écarter rapidement), au frais' }) },
-].map((s) => ({ ...s, note: 'Exemple non officiel : doses courantes à adapter avec votre œnologue et à vérifier sur la fiche technique des produits.', exemple: true, aVerifier: true }));
+].map((s) => ({ ...s, note: 'Exemple non officiel : doses courantes à vérifier sur la fiche technique des produits.', exemple: true, aVerifier: true }));
 const schemasDe = (db) => (Array.isArray(db && db.schemas) ? db.schemas.filter((s) => s && s.id && Array.isArray(s.etapes)) : SCHEMAS_EXEMPLES());
 function schemasMaterialiser(db) { if (!Array.isArray(db.schemas)) db.schemas = SCHEMAS_EXEMPLES(); return db.schemas; }
 const SCHEMA_CHAMPS = ['nom', 'criteres', 'etapes', 'note', 'aVerifier', 'verifiePar', 'verifieLe']; // les autres (version suivante) sont gardés
