@@ -97,8 +97,8 @@ function RechercheGlobale() {
     const ech = moduleActif(db, 'analyses') && moduleAutorise(db, uid, 'analyses') ? echChercher(db, R, q).filter((e) => [e.code, e.commande, e.numeroLabo].some((x) => x && norm(x).includes(t))).slice(0, 6).map((e) => ({ type: 'ech', id: e.id, titre: e.code, sous: [echCibleTexte(db, R, e), e.commande ? `cde ${e.commande}` : ''].filter(Boolean).join(' · ') })) : [];
     // 0.187.0-alpha.1 (T09) : un n° tapé en entier (lot, carton, bon…) passe devant : Entrée ouvre ce qu'on a tapé
     const exact = (x) => norm(String(x.titre || '')) === t; const devant = (X) => [...X.filter(exact), ...X.filter((x) => !exact(x))];
-    // 0.200.0-alpha.1 : partenaire par son nom, son n° interne ou son n° d'associé — un n° tapé en entier passe devant tout
-    const part = niveau('pressoir') !== 'aucun' || niveau('params') !== 'aucun' ? partenairesChercher(db, q, 5).map((x) => ({ type: 'part', id: x.a.id, titre: x.a.nom, sous: [partenaireNumsTexte(x.a), x.a.commune].filter(Boolean).join(' · '), exact: x.exact })) : [];
+    // 0.200.0-alpha.1 : partenaire par son nom, son n° interne ou son n° d'associé — un n° tapé en entier passe devant tout (jamais un nombre de un ou deux chiffres : « 12 » reste la cuve 12)
+    const part = niveau('pressoir') !== 'aucun' || niveau('params') !== 'aucun' ? partenairesChercher(db, q, 5).map((x) => ({ type: 'part', id: x.a.id, titre: x.a.nom, sous: [partenaireNumsTexte(x.a), x.a.commune].filter(Boolean).join(' · '), exact: x.exact && (/[a-z]/i.test(q) || q.trim().length > 2) })) : [];
     const L = [...part.filter((x) => x.exact), ...conts, ...ech, ...devant(tr).slice(0, 12).map((x) => (x.type === 'lot' && codeEtapeCote(db, x.id) ? { ...x, sous: [codeEtapeCote(db, x.id), x.sous].filter(Boolean).join(' · ') } : x)), ...part.filter((x) => !x.exact), ...lp, ...docs]; return part.some((x) => x.exact) ? L : devant(L);
   }, [q, db, R, uid]);
   const parTexte = useDocsTexteRecherche(ouvert ? q : '', res0.filter((x) => x.type === 'doc').map((x) => x.id), 5); // 0.183.0-alpha.1 : documents trouvés par leur texte (déjà lu sur cet appareil)
