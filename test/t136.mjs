@@ -108,7 +108,7 @@ const enregistrer = async (f) => { await f.locator('.sheet-f .btn-primary').last
   const { browser, page, errors } = await open({ viewport: { width: 390, height: 844 }, mobile: true, locale: 'en-US', init: "try { localStorage.setItem('oenotrack-langue', 'en'); } catch (e) {}" });
   await page.click('#tab-cuverie'); await page.waitForTimeout(500);
   await page.locator('.sitebtn').nth(1).click(); await page.waitForTimeout(400);
-  await page.locator('button', { hasText: '☑ Multiple selection' }).click(); await page.waitForTimeout(300);
+  await page.locator('[data-vg="selection-multiple"]').click(); await page.waitForTimeout(300);
   await page.locator('.tankgrid > *, .pitem').first().click(); await page.waitForTimeout(200);
   const a = page.locator('[data-selbar] [data-selbar-autres]');
   ok('5 : « ⋯ Other operations » traduit', /Other operations/.test(`${await a.innerText()} ${await a.getAttribute('aria-label')}`), await a.innerText());
