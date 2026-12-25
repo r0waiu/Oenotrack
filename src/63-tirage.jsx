@@ -115,7 +115,7 @@ function TabTirageTirer({ onPreparer }) {
       <Sec title="Saisir" right={camp.figee ? <Chip tone="bad">Campagne figée : saisie impossible</Chip> : null}>
         <RepliTel titre="＋ Saisir une opération" className="repli-saisir" data-saisir-tel="">
         <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,260px),1fr))' }}>
-          <div className="card p-3" data-vg="tirage-nouveau"><div className="lbl">Lot de tirage</div><Btn kind="primary" disabled={camp.figee} onClick={() => setForm({ type: 'tirage' })}>＋ Nouveau tirage</Btn><p className="help">Mixtion en cuve, pompe doseuse ou méthode ancestrale (une seule à la fois) → lot de tirage, en flacons sur lattes ; à rattacher de préférence à un chantier.</p></div>
+          <div className="card p-3" data-vg="tirage-nouveau"><div className="lbl">Lot de tirage</div><Btn kind="primary" disabled={camp.figee} onClick={() => setForm({ type: 'tirage' })}>＋ Nouveau tirage</Btn><p className="help">Mixtion en cuve, pompe doseuse, méthode ancestrale ou prestataire (une seule façon à la fois) → lot de tirage, en flacons sur lattes ; à rattacher de préférence à un chantier.</p></div>
           <div className="card p-3" data-preparations-lien=""><div className="lbl">Préparations</div><button type="button" className="linkish text-left" onClick={onPreparer}>{`Préparations disponibles (${nDispo}) → Préparer`}</button><p className="help">Levains, pieds de cuve et liqueurs de tirage se créent et se suivent dans « Préparer ».</p></div>
           <AutresOpsModule mod="tirage" sauf={['tirage', 'preparation']} onForm={setForm} />
         </div>
