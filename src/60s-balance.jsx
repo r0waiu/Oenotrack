@@ -9,7 +9,7 @@ const balanceReglageEcrire = (r) => { try { if (r) window.localStorage.setItem(B
 const balanceSerie = () => { try { return typeof navigator !== 'undefined' && navigator.serial && typeof navigator.serial.getPorts === 'function' ? navigator.serial : null; } catch (e) { return null; } };
 const balancePortInfo = (p) => { try { return (p && p.getInfo && p.getInfo()) || {}; } catch (e) { return {}; } };
 const balancePoidsTxt = (p) => `${fmt(p, Number.isInteger(p) ? 0 : Math.abs(p * 10 - Math.round(p * 10)) < 1e-6 ? 1 : 2)} kg`;
-const BALANCE_ERREURS_MAX = 5;
+const BALANCE_ERREURS_MAX = 5; const BALANCE_ECRAN_MS = 100;
 // message d'une erreur du navigateur ; `ouverture` : le port n'a pas pu être ouvert
 function balanceErreurTexte(e, ouverture) {
   const n = (e && e.name) || '';
@@ -21,8 +21,11 @@ function balanceErreurTexte(e, ouverture) {
 
 /* ---------- liaison : port ouvert, lu jusqu'à la fermeture ; `sur({ phase, etat, erreur, msg })` à chaque changement ---------- */
 function balanceOuvrir(port, reglage, sur) {
-  const S = { fini: false, lecteur: null, minuterie: null, etat: balanceEtatNeuf(), erreurs: 0 };
+  const S = { fini: false, lecteur: null, minuterie: null, etat: balanceEtatNeuf(), erreurs: 0, dit: 0, attente: null };
   const dire = (x) => { if (S.fini) return; try { sur(x); } catch (e) { /* l'écran a disparu */ } };
+  // une balance qui envoie en continu : l'écran est redessiné dix fois par seconde au plus (aucune ligne n'est perdue, l'état les garde toutes)
+  const direEtat = () => { const t = Date.now(); const f = () => { S.attente = null; S.dit = Date.now(); dire({ phase: 'lecture', etat: S.etat, erreur: '' }); };
+    if (t - S.dit >= BALANCE_ECRAN_MS) f(); else if (!S.attente) S.attente = setTimeout(f, BALANCE_ECRAN_MS - (t - S.dit)); };
   const octets = (balanceCommandeOctets(reglage.commande).octets || []);
   const demander = async () => {
     if (S.fini || !octets.length || !port.writable) return; let w = null;
@@ -41,17 +44,17 @@ function balanceOuvrir(port, reglage, sur) {
         S.lecteur = lecteur;
         try {
           for (;;) { const r = await lecteur.read(); if (r.done) { ferme = true; break; }
-            if (r.value && r.value.length) { S.etat = balanceRecevoir(S.etat, balanceTexte(r.value), Date.now(), reglage); dire({ phase: 'lecture', etat: S.etat, erreur: '' }); } }
-        } catch (e) { S.erreurs += 1; msg = balanceErreurTexte(e); dire({ phase: 'lecture', etat: S.etat, erreur: msg }); }
+            if (r.value && r.value.length) { S.etat = balanceRecevoir(S.etat, balanceTexte(r.value), Date.now(), reglage); direEtat(); } }
+        } catch (e) { S.erreurs += 1; msg = balanceErreurTexte(e); clearTimeout(S.attente); S.attente = null; dire({ phase: 'lecture', etat: S.etat, erreur: msg }); }
         finally { try { lecteur.releaseLock(); } catch (e) { /* déjà libéré */ } S.lecteur = null; }
         if (ferme) break;
       }
     }
-    clearInterval(S.minuterie);
+    clearInterval(S.minuterie); clearTimeout(S.attente);
     try { await port.close(); } catch (e) { /* déjà fermé ou débranché */ }
     dire({ phase: 'erreur', msg: msg || 'La liaison avec la balance est coupée.' });
   })();
-  return { fermer: async () => { S.fini = true; clearInterval(S.minuterie); try { if (S.lecteur) await S.lecteur.cancel(); } catch (e) { /* lecture déjà finie */ } try { await fin; } catch (e) { /* rien à attendre */ } } };
+  return { fermer: async () => { S.fini = true; clearInterval(S.minuterie); clearTimeout(S.attente); try { if (S.lecteur) await S.lecteur.cancel(); } catch (e) { /* lecture déjà finie */ } try { await fin; } catch (e) { /* rien à attendre */ } } };
 }
 
 /* ---------- une seule liaison pour tous les formulaires de pesée ouverts ; ouverte au premier, libérée au dernier ---------- */
