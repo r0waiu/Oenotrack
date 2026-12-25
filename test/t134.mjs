@@ -129,7 +129,7 @@ const fichier = (nom) => ({ name: nom, mimeType: 'image/png', buffer: PNG });
   const { browser, page, errors } = await open({ viewport: { width: 390, height: 844 }, mobile: true, locale: 'en-US', init: "try { localStorage.setItem('oenotrack-langue', 'en'); } catch (e) {}" });
   await page.click('#tab-cuverie'); await page.waitForTimeout(500);
   await page.locator('.sitebtn').nth(1).click(); await page.waitForTimeout(400);
-  await page.locator('[data-cont-lot-ouvrir]').click(); await page.waitForTimeout(500);
+  { const o = page.locator('[data-cuverie-outils] > summary'); if (await o.count()) { await o.click(); await page.waitForTimeout(300); } } await page.locator('[data-cont-lot-ouvrir]').click(); await page.waitForTimeout(500);
   const f = ov(page); const tx = await f.innerText();
   ok('7 : anglais — formulaire traduit, aucun reste de français', /identical containers/i.test(tx) && /Cooper/i.test(tx) && /Barrel \(wood\)|barrel/i.test(tx) && !/Plusieurs contenants|Tonnelier|Préfixe|Millésime du premier vin/.test(tx), tx.slice(0, 500));
   ok('7 : téléphone — fiche sans débordement horizontal', (await page.evaluate(() => document.documentElement.scrollWidth)) <= 391);
