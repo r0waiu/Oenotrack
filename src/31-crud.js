@@ -526,6 +526,7 @@ function fournisseurSave(db, s, id) {
   return okr();
 }
 function fournisseurDelete(db, id) {
+  if ((db.ops || []).some((o) => o && o.prestation && o.prestation.fournisseurId === id)) return fail('Ce fournisseur est le prestataire d’un tirage enregistré : gardez-le.'); // 0.200.0-alpha.1
   if (db.produits.some((p) => p.fournisseurId === id) || db.arrivages.some((a) => a.fournisseurId === id)) return fail('Fournisseur utilisé par des produits ou des arrivages.');
   if ((db.fournisseursDocs || []).some((x) => x && x.domaine === 'intrants' && x.fournisseurId === id)) return fail('Des documents sont rangés sur ce fournisseur : retirez-les d’abord.'); // 0.147.0-alpha.1
   if (typeof fdFabricantOublier === 'function') fdFabricantOublier(db, 'intrants', id); // 0.154.0-alpha.1 : lien retiré, nom gardé

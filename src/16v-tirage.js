@@ -186,9 +186,12 @@ function tirageBilan(db, R, op) {
   let vinMix = 0; let vinLev = 0; let liq = 0; let eau = 0; let autre = 0;
   (op.sources || []).forEach((s) => { const c = (R.lotCompo || {})[s.lotId]; const v = num(s.volL); if (!c) { vinMix += v; return; } vinMix += v * c.vin; liq += v * c.liqueur; eau += v * c.eau; autre += v * c.autre; }); // cuve de mixtion (0.42.0-alpha.2)
   (op.prepUses || []).forEach((u) => { const c = prepCompo(R, u.prepId); const v = num(u.volL); liq += v * c.liqueur; vinLev += v * c.vin; eau += v * c.eau; autre += v * c.autre; });
+  // 0.200.0-alpha.1 : tirage par un prestataire — volume de liqueur et de levain s'il est connu ; sinon le VRTP n'est pas calculé
+  const presta = tirageParPrestataire(op); if (presta) liq += num(op.prestation.liqueurL); const inconnu = presta && !(num(op.prestation.liqueurL) > 0);
   const formats = Array.isArray(op.formats) && op.formats.length ? op.formats : [{ format: 'bouteille', nb: num(op.nbBouteilles), L: num(op.volBouteilleL) || 0.75 }];
   const tireL = tirageVolFormats(formats); const vin = vinMix + vinLev; const vrtpL = tireL - liq - vin;
   const levL = sum(op.prepUses || [], (u) => (((R.preps || {})[u.prepId] || {}).ptype === 'levain' ? num(u.volL) : 0)); // levain sans composition saisie : son volume inconnu compte dans le VRTP
+  if (inconnu) return { tireL, vinMixL: vinMix, vinLevainL: 0, vinL: vin, liqueurL: 0, eauL: eau, autreL: autre, vrtpL: null, volMisEnOeuvreL: null, vrtpPct: null, vrtpInconnu: true, depasse: false, negatif: false, formats, compoIncomplete: false };
   return { tireL, vinMixL: vinMix, vinLevainL: vinLev, vinL: vin, liqueurL: liq, eauL: eau, autreL: autre, vrtpL, volMisEnOeuvreL: vin + liq, vrtpPct: vin + liq > 0 ? vrtpL / (vin + liq) * 100 : 0, depasse: vin + liq > 0 && vrtpL / (vin + liq) * 100 > TIRAGE_VRTP_MAX_PCT + 1e-9, negatif: vin + liq > 0 && vrtpL < -TIRAGE_VRTP_TOLERANCE_L, formats, /* 0.88.0-alpha.1 : VRTP négatif = plus de vin et de liqueur saisis que de volume tiré (saisie à vérifier) */ compoIncomplete: levL > 0 && autre > 0.5 * levL };
 }
 const tirageVrtp = (cols75, liqueurL, vinL) => num(cols75) * 0.75 - num(liqueurL) - num(vinL); // formule de l'exploitation (L) : bouteilles × 0,0075 hL − liqueur − vin

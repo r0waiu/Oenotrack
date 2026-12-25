@@ -8,7 +8,7 @@
    - cuve de mixtion : opération « assemblage » marquée mixtion (lot.mixtion = true) avec préparations versées (levain, liqueur) et
      densités ; une version antérieure y voit un assemblage */
 
-const TIRAGE_MODES = [{ id: 'mixtion', label: 'Mixtion en cuve' }, { id: 'pompe', label: 'Pompe doseuse / injecteuse en ligne' }, { id: 'ancestrale', label: 'Méthode ancestrale (en fermentation, sans liqueur de tirage)' }]; // 0.46.0-alpha.1 : méthode ancestrale
+const TIRAGE_MODES = [{ id: 'mixtion', label: 'Mixtion en cuve' }, { id: 'pompe', label: 'Pompe doseuse / injecteuse en ligne' }, { id: 'ancestrale', label: 'Méthode ancestrale (en fermentation, sans liqueur de tirage)' }, { id: 'prestataire', label: 'Par un prestataire (liqueur et levain non détaillés)' /* 0.200.0-alpha.1 : 16wh */ }]; // 0.46.0-alpha.1 : méthode ancestrale
 const TIRAGE_LIGNE = [['depalettiseur', 'Dépalettiseur'], ['tireuse', 'Tireuse'], ['injecteuse', 'Injecteuse (pompe doseuse)'], ['biduleuse', 'Biduleuse'], ['capsuleuse', 'Capsuleuse'], ['marquage', 'Marquage (laser, jet d’encre)'], ['emboxeur', 'Emboxeur'], ['robot', 'Robot de palettisation'], ['vision', 'Contrôle par vision']];
 const POMPE_CONTROLES = [{ id: 'eprouvette', label: 'Éprouvette (volume injecté)' }, { id: 'pesee', label: 'Pesée de cols' }, { id: 'densite', label: 'Densité du vin mixtionné' }, { id: 'debit', label: 'Débit de la ligne' }];
 const FOURNISSEUR_ROLES = [{ id: 'prestataire_tirage', label: 'Prestataire de tirage' }, { id: 'prestataire_mise', label: 'Prestataire de mise en flacons' }]; // 0.50.0-alpha.2
@@ -92,7 +92,7 @@ function chantierTirageDelete(db, id) {
 // bilan d'un chantier : cols par format et par lot, casse, volumes, VRTP par lot
 function chantierBilan(db, R, id) {
   const T = chantierTirages(db, id); const parFormat = {}; let casse = 0;
-  const lots = T.map((o) => { const F = tirageFormatsDe(o); F.forEach((f) => { parFormat[f.format] = (parFormat[f.format] || 0) + num(f.nb); }); casse += num(o.casse); const b = tirageBilan(db, R, { ...o, formats: F }); return { opId: o.id, lotId: o.lotId, code: ((R.lots || {})[o.lotId] || lotById(db, o.lotId) || {}).code || (o.lotSpec || {}).code, date: o.date, mode: o.mode || '', formats: F, casse: num(o.casse), bilan: b }; });
+  const lots = T.map((o) => { const F = tirageFormatsDe(o); F.forEach((f) => { parFormat[f.format] = (parFormat[f.format] || 0) + num(f.nb); }); casse += num(o.casse); const b = tirageBilan(db, R, { ...o, formats: F }); return { opId: o.id, lotId: o.lotId, code: ((R.lots || {})[o.lotId] || lotById(db, o.lotId) || {}).code || (o.lotSpec || {}).code, date: o.date, mode: tirageModeDe(o), formats: F, casse: num(o.casse), bilan: b }; });
   return { lots, parFormat, casse, cols: sum(Object.values(parFormat)), eqBouteilles: sum(lots, (l) => tirageEqBouteilles(l.formats)), volL: sum(lots, (l) => l.bilan.tireL) };
 }
 // pompe doseuse enregistrée avec le tirage : consignes, débit, tolérance, contrôles (nombres normalisés, lignes vides retirées)

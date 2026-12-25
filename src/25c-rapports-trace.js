@@ -270,14 +270,14 @@ function rtBlocLots(db, R, P, C) {
     const liens = (L.amont[l.id] || []).map((x) => `${C.code(x.id)} (${via[x.via] || x.via || 'lien'})`);
     const enf = uniq([...childrenOf(db, l.id).map((c) => c.code), ...(L.aval[l.id] || []).map((x) => C.code(x.id))].filter(Boolean));
     const E = ETAPES_TRACE.find((x) => x[0] === etapeLot(l));
-    return [E ? E[1] : '', l.code || '', l.designation || '', rtNature(db, l), l.date || '', o ? opNom(o) : '', [...src, ...liens].filter(Boolean).join(', '), enf.join(', '), finisOf(db, l.id).map((f) => f.code).join(', '), (l.codesPrecedents || []).map((x) => x && x.code).filter(Boolean).join(', '), l.codeFournisseur || '', RT_ROLES[P.role[l.id]] || ''];
+    return [E ? E[1] : '', l.code || '', l.designation || '', rtNature(db, l), l.date || '', o ? [opNom(o), tiragePrestaTexte(db, o)].filter(Boolean).join(' — ') : '', [...src, ...liens].filter(Boolean).join(', '), enf.join(', '), finisOf(db, l.id).map((f) => f.code).join(', '), (l.codesPrecedents || []).map((x) => x && x.code).filter(Boolean).join(', '), l.codeFournisseur || '', RT_ROLES[P.role[l.id]] || ''];
   });
   return [{ cols: [['Étape'], ['N° de lot'], ['Désignation'], ['Nature'], ['Créé le', 'd'], ['Créé par'], ['Lots d’origine'], ['Lots dérivés'], ['Lots finis'], ['Anciens n° de lot'], ['N° de lot fournisseur'], ['Rôle']], rows, vide: 'Aucun lot.' }];
 }
 // résumé de secours d'une opération (hors de l'interface) : produits, volumes, pertes
 function rtOpResume(db, R, o) {
   const L = (o.lignes || []).map((l) => { const p = prodOf(db, l.produitId); const a = rtArr(db, l.arrivageId); return `${p.nom || '?'} ${fmt(l.qty, 2)} ${p.unite || ''}${a.numLot ? ` (lot ${a.numLot})` : ''}`; }).join(' · ');
-  return [num(o.volL) > 0 ? fmtL(o.volL) : '', num(o.kg) > 0 ? `${fmt(o.kg)} kg` : '', num(o.nb) > 0 ? `${fmt(o.nb)} flacons` : '', o.motif || '', L, (o.pertes || []).length ? `pertes : ${fmtL(sum(o.pertes, (p) => p.volL))}` : ''].filter(Boolean).join(' · ');
+  return [num(o.volL) > 0 ? fmtL(o.volL) : '', num(o.kg) > 0 ? `${fmt(o.kg)} kg` : '', num(o.nb) > 0 ? `${fmt(o.nb)} flacons` : '', tiragePrestaTexte(db, o), o.motif || '', L, (o.pertes || []).length ? `pertes : ${fmtL(sum(o.pertes, (p) => p.volL))}` : ''].filter(Boolean).join(' · ');
 }
 function rtBlocOperations(db, R, P, C) {
   const resume = typeof C.opts.resume === 'function' ? C.opts.resume : (o) => rtOpResume(db, R, o);
