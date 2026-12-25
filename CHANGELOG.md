@@ -2,6 +2,17 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.199.0-alpha.1 — 24/12/2026
+
+- Ouiller : « Ma journée » › « ⤓ Ouiller ces fûts » réunit les fûts dus par vin, propose une autre cuve du même vin et le volume qui manque à chacun ; un fût déjà plein est laissé de côté.
+- Intrants : le produit se choisit en premier, parmi ce qui est en stock et avec ceux de l’opération en tête ; la quantité se saisit aussi par la dose, en g/hL ou en mL/hL.
+- Traçabilité plus complète : journal des corrections étendu aux analyses, à l’hygiène, à la maintenance, aux stocks et aux codes de lots ; lots bloqués signalés dans les listes ; clients d’un rappel notés prévenus un par un.
+- Certificats bio des vendeurs de raisins, de moûts et de vins rangés avec leurs dates et rappelés à la réception ; marcs de raisin et prêts de fûts suivis.
+- Deux déclarations de la même année : gardez l’une, l’autre est rangée ; une suite d’écritures reçue ne remplace plus un mois validé sans votre accord.
+- Téléphone : indicateurs plus courts, « Filtres et outils » repliés dans la Cuverie et les Analyses, saisies repliées en Cave, aux Tirages et au Dégorgement ; la première cuve et le stock se voient sans défiler.
+- Impressions : mots entiers dans les grands registres, pièces vides d’un dossier de contrôle réunies à la fin, plan de maintenance en paysage, résumés d’opérations traduits en entier.
+- Un tableur importé est lu à part et arrêté s’il bloque la lecture.
+
 ## 0.198.0-alpha.1 — 24/12/2026
 
 - Mouvements de vin : le choix d’une cuve de destination dit ce qu’elle contient ; versé sur un autre vin, les différences de couleur, de millésime et de revendication sont écrites avant de valider, et le volume proposé ne dépasse jamais la place libre (un ouillage propose seulement ce qui manque).
