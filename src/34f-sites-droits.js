@@ -162,3 +162,26 @@ function utilisateurSitesRegler(db, item, s, u) {
   if (lim && hab && quaiSiteOk(db, hab) && !lim.ids.includes(hab)) return fail('Le site habituel doit faire partie des sites de cette personne.', { champ: s.sites !== undefined ? 'sites' : 'siteId' });
   return null;
 }
+
+/* ---------- « Ma journée » et recherche : sans les éléments des sites masqués ---------- */
+function journeeSites(db, R, J, uid) {
+  const L = sitesLimiteDe(db, uid); if (!J || !L || !L.masque) return J;
+  const vu = (l) => {
+    const S = new Set(); const add = (k, x) => siteElementListe(db, k, x, R).forEach((s) => S.add(s));
+    if (l.contId) add('contenant', l.contId); if (l.tache) add('tache', l.tache);
+    [l.prevId, ...(Array.isArray(l.prevIds) ? l.prevIds : [])].filter(Boolean).forEach((id) => { const p = (db.previsions || []).find((x) => x && x.id === id); if (p) add('prevision', p); });
+    return !S.size || [...S].some((s) => sitePermisL(L, s));
+  };
+  const sections = J.sections.map((s) => { const lignes = s.lignes.filter(vu); return { ...s, lignes, n: lignes.length }; });
+  const tons = { bad: 0, warn: 0, info: 0 }; sections.forEach((s) => s.lignes.forEach((l) => { if (l.tone in tons) tons[l.tone] += 1; }));
+  const n = sections.reduce((a, s) => a + s.n, 0);
+  return { ...J, sections, n, tons, tone: tons.bad ? 'bad' : tons.warn ? 'warn' : n ? 'info' : '' };
+}
+// résultat de la recherche globale ({ type: cont | lot | op | …, id }) : montré ou non
+function siteRechercheVisible(db, uid, x, R) {
+  const L = sitesLimiteDe(db, uid); if (!L || !L.masque || !x) return true;
+  if (x.type === 'cont') return siteElementVisible(db, L, 'contenant', x.id, R);
+  if (x.type === 'lot') return siteElementVisible(db, L, 'lot', x.id, R);
+  if (x.type === 'op') { const o = (db.ops || []).find((y) => y && y.id === x.id); return !o || siteElementVisible(db, L, 'op', o, R); }
+  return true;
+}

@@ -6,11 +6,11 @@
 const PREV_STATUT = { prevue: { label: 'À réaliser', tone: 'info' }, realisee: { label: 'Validée', tone: 'ok' }, annulee: { label: 'Annulée', tone: '' } };
 
 function PrevisionsView() {
-  const { db, act, confirm, openOp, openFiche, openGroupe, setTab, moi } = useApp(); const today = todayISO();
+  const { db, act, confirm, openOp, openFiche, openGroupe, setTab, moi } = useApp(); const today = todayISO(); const sit = useSites(); // 0.201.0-alpha.1
   const [statut, setStatut] = useState('prevue'); const [sel, setSel] = useState([]); const [q, setQ] = useState(''); const [oprF, setOprF] = useState(''); const [jour, setJour] = useState(false); const [relire, setRelire] = useState(null);
   const all = db.previsions || []; const quiDe = (p) => operateursValides(db, (p.f || {}).operateurs);
   const quiOK = (p) => !oprF || (oprF === '-' ? !quiDe(p).length : quiDe(p).includes(oprF));
-  const list = all.filter((p) => (statut === 'toutes' || p.statut === statut) && quiOK(p) && (!q || norm(`${opNom(p)} ${p.resume} ${p.notes || ''} ${p.ficheOrdre || ''} ${operateursNoms(db, quiDe(p), ' ')}`).includes(norm(q))))
+  const list = all.filter((p) => (statut === 'toutes' || p.statut === statut) && quiOK(p) && sit.vu('prevision', p) && (!q || norm(`${opNom(p)} ${p.resume} ${p.notes || ''} ${p.ficheOrdre || ''} ${operateursNoms(db, quiDe(p), ' ')}`).includes(norm(q))))
     .sort((a, b) => (statut === 'prevue' ? (a.date < b.date ? -1 : a.date > b.date ? 1 : (num(a.ordre) - num(b.ordre))) : (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))); // 0.43.0-alpha.2 : étapes d'un plan dans l'ordre
   // 0.74.0-alpha.5 : une ligne repliable par saisie groupée planifiée (« n sur m » si le statut ou la recherche en écartent)
   const [vue, setVue] = useJournalVue(); const [ouverts, setOuverts] = useState({});

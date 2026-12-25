@@ -361,7 +361,8 @@ function PeseesView({ annee }) {
   const [form, setForm] = useState(null); const [ticket, setTicket] = useState(null); const [annul, setAnnul] = useState(null); const [q, setQ] = useState(''); const [jour, setJour] = useState(''); const [marc, setMarc] = useState(null);
   // 0.200.0-alpha.1 : filtres par apporteur et par site, choix de tickets à imprimer ensemble, reste à presser lu en une fois
   const [ap, setAp] = useState(''); const [site, setSite] = useState(''); const [choix, setChoix] = useState(null); const [lot, setLot] = useState(null);
-  const L0 = useMemo(() => peseesDe(db, annee).slice().reverse(), [db, annee]); const L = useMemo(() => peseesFiltrer(db, L0, { siteId: site }), [L0, site]); // eslint-disable-line react-hooks/exhaustive-deps
+  const sit = useSites(); // 0.201.0-alpha.1 : droits limités à un site — pesées des sites masqués non montrées
+  const L0 = useMemo(() => peseesDe(db, annee).filter((o) => sit.vu('pesee', o)).reverse(), [db, annee, sit]); const L = useMemo(() => peseesFiltrer(db, L0, { siteId: site }), [L0, site]); // eslint-disable-line react-hooks/exhaustive-deps
   const S = quaiSites(db); const aps = useMemo(() => uniq(L0.map((o) => o.apporteurId || '_expl')), [L0]); const imprimes = useMemo(() => ticketsImprimesDe(db), [db.ticketsImprimes]); const auj = todayISO();
   const texte = (o) => `${apporteurName(db, o.apporteurId)} ${o.apporteurId ? partenaireNumsTexte(apporteurDe(db, o.apporteurId)) : ''} ${peseeOrigine(db, o)} ${cruEchUn(db, o.cruId)} ${apportCepageTexte(db, o)} ${(o.pesee || {}).num || ''}`;
   const rows = useMemo(() => peseesFiltrer(db, L, { q, jour, apporteurId: ap, texte }), [L, q, jour, ap]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -516,7 +517,8 @@ function MarcForm({ id, onClose, preset, reprise }) {
 function MarcsView({ annee }) {
   const { db, act, camp, uid, showLot, openSchema, confirm } = useApp(); const droits = usePressoirDroits();
   const [form, setForm] = useState(null); const [annul, setAnnul] = useState(null); const [imp, setImp] = useState(false); const [bon, setBon] = useState(null);
-  const L = useMemo(() => marcsDe(db, annee).slice().reverse(), [db, annee]); const P = pressoirParams(db);
+  const sit = useSites(); // 0.201.0-alpha.1 : marcs des sites masqués non montrés
+  const L = useMemo(() => marcsDe(db, annee).filter((o) => sit.vu('op', o)).reverse(), [db, annee, sit]); const P = pressoirParams(db);
   // 0.58.0-alpha.2 : marcs sans dépendant (bouton « Annuler ») calculés une fois, sur un seul état rejoué (avant : un rejeu complet par marc)
   const sansDep = useMemo(() => { const Rf = getR(db); return new Set(L.filter((o) => !dependentsOf(db, o, Rf).length).map((o) => o.id)); }, [db, L]);
   // marc validé depuis le carnet : schéma de vinification proposé aux lots créés (0.31.0-alpha.1)

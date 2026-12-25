@@ -451,7 +451,7 @@ function App() {
     }
   };
 
-  const hygTachesBadge = useMemo(() => { if (!moduleActif(db, 'hygiene')) return { n: 0, nc: 0 }; try { const T = tachesNonVues(db, planTachesMemo(db, todayISO())).filter((x) => !(x.origine === 'maintenance' && maintDansEquipements(db, uid))); /* 0.178.0-alpha.1 : sans les « vu » */ return { n: T.length, nc: T.filter((x) => x.etat === 'nonconforme').length }; } catch (e) { console.error(e); return { n: 0, nc: 0 }; } }, [db, uid]);
+  const hygTachesBadge = useMemo(() => { if (!moduleActif(db, 'hygiene')) return { n: 0, nc: 0 }; try { const T = tachesNonVues(db, planTachesMemo(db, todayISO())).filter((x) => !(x.origine === 'maintenance' && maintDansEquipements(db, uid)) && siteElementVisible(db, uid, 'tache', x)); /* 0.178.0-alpha.1 : sans les « vu » */ return { n: T.length, nc: T.filter((x) => x.etat === 'nonconforme').length }; } catch (e) { console.error(e); return { n: 0, nc: 0 }; } }, [db, uid]);
   const equipBadge = useMemo(() => { if (!maintDansEquipements(db, uid)) return null; try { const T = tachesNonVues(db, equipTaches(db, todayISO(), { memo: true })); return T.length ? { n: T.length, tone: T.some((x) => x.etat === 'retard' || x.interventionId) ? 'bad' : 'warn' } : null; } catch (e) { console.error(e); return null; } }, [db, uid]);
   const pendingAlerts = db.alertes.filter((a) => a.statut === 'attente').length;
   // 0.38.0-alpha.3 : un seul parcours des opérations (plus une recherche par avertissement), refait seulement quand la base change
@@ -468,7 +468,7 @@ function App() {
   const badgeTexte = (o, b) => { const M = ongletMembres(o, visibles).filter((m) => badge[m]); return M.map((m) => `${badge[m].n} ${BADGE_SENS[m] || ''}`.trim()).join(' · ') || String((b || {}).n || ''); };
   const aFaire = aFaireListe(badge, visibles);
   // 0.107.0-alpha.1 : « Ma journée » (remplace « À faire ») — tâches du jour ligne par ligne, plus ce que signalent les autres modules
-  const journee = useMemo(() => { try { return maJournee(db, R, { voir: (m) => visibles.includes(m) }); } catch (e) { console.error(e); return null; } }, [db, R, visibles.join(' ')]);
+  const journee = useMemo(() => { try { return journeeSites(db, R, maJournee(db, R, { voir: (m) => visibles.includes(m) }), uid); /* 0.201.0-alpha.1 : sans les sites masqués de la personne */ } catch (e) { console.error(e); return null; } }, [db, R, uid, visibles.join(' ')]);
   const journeeBadge = journeeTotal(journee, aFaire);
   const pastilleModule = (id) => (ONGLETS_GROUPES[id] || !visibles.includes(id) ? badgeDe(id) : badge[id] || null);
   const sheetLabel = (sh) => (sh.k === 'emp' ? emplacementChemin(db, sh.id) || 'emplacement' : sh.k === 'cont' ? contName(db, sh.id) : sh.k === 'lot' ? lotCode(db, R, sh.id) : sh.k === 'lieu' ? (lieuInfos(db, sh.id) || {}).nom || 'lieu' : sh.k === 'opr' ? operateurNom(db, sh.id) || 'opérateur' : ['phyg', 'pmaint', 'pintr'].includes(sh.k) ? (lpProduit(db, sh.k === 'pintr' ? 'intrants' : sh.k === 'pmaint' ? 'maintenance' : 'hygiene', sh.id) || {}).nom || 'produit' : ((db.lotsFinis || []).find((f) => f.id === sh.id) || {}).code || 'lot fini');

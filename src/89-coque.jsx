@@ -92,8 +92,8 @@ function RechercheGlobale() {
   useEffect(() => { if (!ouvert) return undefined; const hors = (e) => { if (ref.current && !ref.current.contains(e.target)) setOuvert(false); }; document.addEventListener('pointerdown', hors); return () => document.removeEventListener('pointerdown', hors); }, [ouvert]);
   const res0 = useMemo(() => {
     const t = norm(q).trim(); if (t.length < 2) return [];
-    const conts = (db.contenants || []).filter((c) => c && !c.archive && norm(c.nom || '').includes(t)).slice(0, 5).map((c) => ({ type: 'cont', id: c.id, titre: c.nom, sous: (contParts(R, c.id) || []).map((p) => lotCode(db, R, p.lotId)).filter(Boolean).join(', ') }));
-    let tr = []; try { tr = traceChercher(db, R, q); } catch (e) { console.error(e); }
+    const conts = (db.contenants || []).filter((c) => c && !c.archive && norm(c.nom || '').includes(t) && siteRechercheVisible(db, uid, { type: 'cont', id: c.id }, R)).slice(0, 5).map((c) => ({ type: 'cont', id: c.id, titre: c.nom, sous: (contParts(R, c.id) || []).map((p) => lotCode(db, R, p.lotId)).filter(Boolean).join(', ') }));
+    let tr = []; try { tr = traceChercher(db, R, q).filter((x) => siteRechercheVisible(db, uid, x, R)); /* 0.201.0-alpha.1 : sans les sites masqués de la personne */ } catch (e) { console.error(e); }
     let lp = []; try { lp = lotsProduitsChercher(db, q).slice(0, 5).map((x) => ({ type: 'lotp', id: x.cle, titre: x.numLot, sous: x.nom, x })); } catch (e) { console.error(e); }
     const docs = docsChercher(db, q, { voir: (m) => moduleActif(db, m) && moduleAutorise(db, uid, m) });
     // 0.178.0-alpha.1 : échantillons (code, n° de commande du laboratoire, n° au laboratoire)

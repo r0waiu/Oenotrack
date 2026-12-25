@@ -106,6 +106,6 @@ function TabRegistres() {
       : <RegistresView ouvert={vue} onOuvrir={(id) => aller('registres', id)} />
     : !vue ? <DeclarationsVue onVue={(v) => aller('declarations', v)} />
       : <><RegRetour onRetour={() => aller('declarations')} texte="‹ Toutes les déclarations" />{vue === 'drm' ? <DrmView /> : vue === 'titres' ? <TitresVue /> : vue === 'recolte' ? <RecolteVue /> : vue === 'production' ? <ProductionVue /> : typeof DeclarationsAnnuellesVue === 'function' ? <DeclarationsAnnuellesVue quoi={vue === 'annuelles' ? '' : vue.replace(/^decl:/, '')} /> : null}</>;
-  return (<div><SubNav module="registres" value={page} onChange={(p) => aller(p, '')} items={[{ id: 'registres', label: '📒 Registres' }, { id: 'declarations', label: '📮 Déclarations', badge: nRetard || null, tone: 'warn', badgeTitre: 'déclarations dont la date est passée, à vérifier' }]} />{reste}</div>);
+  return (<div><SitesCompletNote /><SubNav module="registres" value={page} onChange={(p) => aller(p, '')} items={[{ id: 'registres', label: '📒 Registres' }, { id: 'declarations', label: '📮 Déclarations', badge: nRetard || null, tone: 'warn', badgeTitre: 'déclarations dont la date est passée, à vérifier' }]} />{reste}</div>);
 }
 TABS_REG.registres = TabRegistres;
