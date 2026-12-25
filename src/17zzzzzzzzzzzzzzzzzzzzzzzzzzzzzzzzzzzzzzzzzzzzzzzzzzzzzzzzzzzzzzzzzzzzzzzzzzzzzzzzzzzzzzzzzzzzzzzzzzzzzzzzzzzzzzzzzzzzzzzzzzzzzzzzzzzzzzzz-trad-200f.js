@@ -81,7 +81,6 @@ TRAD_TABLE.push(...[
   ["Fiche :", "Record:", "Ficha:", "Scheda:", "Datensatz:", "Ficha:"],
   ["N° d’associé", "Member no.", "N.º de socio", "N. di socio", "Mitgliedsnr.", "N.º de sócio"],
   ["SIRET", "SIRET", "SIRET", "SIRET", "SIRET", "SIRET"],
-  ["Courriel", "E-mail", "Correo electrónico", "E-mail", "E-Mail", "E-mail"],
   ["N° de l’exploitant", "Grower no.", "N.º del titular", "N. del titolare", "Nr. des Betriebsleiters", "N.º do explorador"],
   ["Section cadastrale", "Cadastral section", "Sección catastral", "Sezione catastale", "Katastersektion", "Secção cadastral"],
   ["N° de plan cadastral", "Cadastral plan no.", "N.º de plano catastral", "N. di mappa catastale", "Katasterplan-Nr.", "N.º de planta cadastral"],
