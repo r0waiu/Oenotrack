@@ -216,6 +216,8 @@ function replay(db, upTo, opts) {
     try {
     switch (op.type) {
       case 'apport':
+        // 0.200.0-alpha.1 : raisins vendus, jamais reçus en cave
+        if (estVenteRaisins(op)) break;
         R.raisins[op.id] = { id: op.id, date: op.date, cepageId: op.cepageId, ...(apportComplante(op) ? { complantation: apportCepages(op) } : {}), kg: peseeRefusee(op) ? 0 : num(op.kg), ...(peseeRefusee(op) ? { refusee: true, kgRefuses: num(op.kg) } : {}), qualifId: op.qualifId, apporteurId: op.apporteurId || '', cruId: op.cruId || '', parcelleId: op.parcelleId || '', ref: op.ref || '', used: 0 };
         break;
       case 'pressurage': {

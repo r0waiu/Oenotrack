@@ -244,7 +244,7 @@ function TabOps() {
   const entrees = useMemo(() => (vue === 'groupe' ? journalRegrouper(rows, (r) => journalGid(r.op), comptes) : rows.map((r) => ({ kind: 'op', id: r.id, r }))), [rows, vue, comptes]);
   const vus = entrees.slice(0, nMax); const nGroupes = entrees.filter((e) => e.kind === 'groupe').length;
   const deplier = (gid) => setOuverts((o) => ({ ...o, [gid]: !o[gid] }));
-  const groupes = useMemo(() => opGroupes(db, (x) => x.base !== 'apport' && !opViaPressoir(db, { type: x.id }) && !ailleurs(x)), [db, uid]);
+  const groupes = useMemo(() => opGroupes(db, (x) => (x.base !== 'apport' || x.id === VENTE_RAISINS) && !opViaPressoir(db, { type: x.id }) && !ailleurs(x)), [db, uid]);
   const oprs = operateursTries(db, true);
   const nCamp = db.ops.filter(inCamp).length; const nPlan = (db.previsions || []).filter((p) => p.statut === 'prevue').length; const toCheck = db.ops.filter((o) => inCamp(o) && (R.warn[o.id] || []).length && !o.verifie).length;
   const pending = db.alertes.filter((a) => a.statut === 'attente').length;

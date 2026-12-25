@@ -23,7 +23,8 @@ function traceChercher(db, R, q) {
   const nomCru = (id) => { const c = (db.crus || []).find((x) => x.id === id); return c ? c.nom : ''; };
   (db.ops || []).forEach((o) => {
     if (!o) return;
-    if (o.type === 'apport' && o.pesee) { const parc = (db.parcelles || []).find((x) => x.id === o.parcelleId); if ((mP && Number(mP[1]) === o.pesee.num) || (nb !== null && !mM && nb === o.pesee.num) || has(o.ref) || has(nomAp(o.apporteurId)) || has(nomCru(o.cruId)) || has(o.pesee.mention) || has(parc && parc.nom) || dq === o.date) add({ etape: 'raisin', type: 'op', id: o.id, titre: `Pesée n° ${o.pesee.num}`, sous: [nomAp(o.apporteurId), nomCru(o.cruId), `${fmt(o.kg)} kg`].filter(Boolean).join(' · '), date: o.date }); }
+    if (estVenteRaisins(o)) { const parc = (db.parcelles || []).find((x) => x.id === o.parcelleId); const a = venteAcheteurNom(db, o); if (has(o.ref) || has(a) || has(nomCru(o.cruId)) || has(parc && parc.nom) || dq === o.date) add({ etape: 'sortie', type: 'op', id: o.id, titre: o.ref || opNom(o), sous: [a, parc && parc.nom, `${fmt(venteRaisinsKg(o))} kg`].filter(Boolean).join(' · '), date: o.date }); } // 0.200.0-alpha.1
+    else if (o.type === 'apport' && o.pesee) { const parc = (db.parcelles || []).find((x) => x.id === o.parcelleId); if ((mP && Number(mP[1]) === o.pesee.num) || (nb !== null && !mM && nb === o.pesee.num) || has(o.ref) || has(nomAp(o.apporteurId)) || has(nomCru(o.cruId)) || has(o.pesee.mention) || has(parc && parc.nom) || dq === o.date) add({ etape: 'raisin', type: 'op', id: o.id, titre: `Pesée n° ${o.pesee.num}`, sous: [nomAp(o.apporteurId), nomCru(o.cruId), `${fmt(o.kg)} kg`].filter(Boolean).join(' · '), date: o.date }); }
     else if (o.type === 'pressurage') { const codes = [(o.parentSpec || {}).code, ...(o.fractions || []).map((f) => f.code)]; if ((o.marc && ((mM && Number(mM[1]) === o.marc.num) || (nb !== null && !mP && nb === o.marc.num))) || codes.some(has) || dq === o.date) add({ etape: 'pressurage', type: 'op', id: o.id, titre: o.marc ? `Marc n° ${o.marc.num}` : 'Pressurage', sous: [(o.parentSpec || {}).code, (o.parentSpec || {}).designation].filter(Boolean).join(' · '), date: o.date }); }
     else if (o.type === 'sortie') { if (has(o.ref) || has(o.destinataire) || dq === o.date) add({ etape: 'sortie', type: 'op', id: o.id, titre: o.ref || opNom(o), sous: [o.destinataire, `${fmtHL(o.volL)}`].filter(Boolean).join(' · '), date: o.date }); }
     { const ed = liesEnvoisDirects(o).find((d) => has(d.envoiDist.destinataire) || has(d.envoiDist.ref)); if (ed) add({ etape: 'sortie', type: 'op', id: o.id, titre: ed.envoiDist.ref || opNom(o), sous: [ed.envoiDist.destinataire, `${fmtHL(ed.volL)}`].filter(Boolean).join(' · '), date: o.date }); } // 0.170.0-alpha.1 : envoi direct en distillerie
@@ -98,6 +99,7 @@ function traceChaine(db, R, cible) {
   // 0.170.0-alpha.1 : bourbes, lies ou dépôts envoyés directement en distillerie depuis un marc, un mouvement ou un dégorgement
   distDirects(db, R).forEach((x) => { if (x.lots.some((s) => enAval.includes(s.lotId)) && !sorties.includes(x.op)) sorties.push(x.op); });
   const cibleOp = cible.type === 'op' ? opById(cible.id) : null;
+  if (estVenteRaisins(cibleOp)) { pesees.push(cibleOp); sorties.push(cibleOp); } // 0.200.0-alpha.1 : raisins vendus, de la parcelle à l'acheteur
   return {
     cible, base, lots, amont: [...amont], aval: [...aval], pesees, press, entrees, finis, sorties, habillages: habs,
     etapes: {

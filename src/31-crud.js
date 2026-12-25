@@ -191,7 +191,8 @@ function apporteurUsage(db, id) {
   return db.ops.filter((o) => ((o.type === 'apport' || o.type === 'reprise') && o.apporteurId === id) || (o.type === 'entree_mout' && (o.apporteurId === id || (o.entrees || []).some((e) => ligneApporteurs(e, o).some((a) => a.id === id))))).length
     + (db.parcelles || []).filter((p) => p.apporteurId === id).length
     + (db.comptesMouvements || []).filter((m) => m && m.partenaireId === id).length + (db.comptesAttributions || []).filter((a) => a && a.partenaireId === id).length // 0.134.0-alpha.1
-    + (db.contratsAchat || []).filter((c) => c && (c.partenaireId === id || c.courtierId === id)).length; // 0.135.0-alpha.1 : contrats d'achat
+    + (db.contratsAchat || []).filter((c) => c && (c.partenaireId === id || c.courtierId === id)).length // 0.135.0-alpha.1 : contrats d'achat
+    + db.ops.filter((o) => estVenteRaisins(o) && o.venteRaisins.acheteurId === id).length; // 0.200.0-alpha.1 : acheteur de raisins
 }
 const apporteurDe = (db, id) => (id ? (db.apporteurs || []).find((a) => a.id === id) || null : null);
 const apporteurRoles = (a) => [a && a.apporteur !== false ? 'apporteur' : null, a && a.vendeur ? 'vendeur de vins' : null, a && a.compte && a.compte.client ? 'client (vins confiés)' : null, a && a.associe && a.associe.numero ? 'associé coopérateur' : null].filter(Boolean); // 0.134.0-alpha.1 ; 0.135.0-alpha.1 : associé

@@ -142,7 +142,7 @@ function OperationsView() {
                     <span data-op-phases-texte={opPhasesDe(db, x).join(' ')}>{opPhasesTexte(db, x)}</span>
                     <span>{sa && sa.actif && stadeDef(db, sa.stade) ? <>stade auto → <StadeChip id={sa.stade} compact /></> : 'pas de changement de stade'}</span>
                     <span>fiche : {fi ? fi.titre : '—'}</span>{n ? <span>{n} enregistrement{n > 1 ? 's' : ''}</span> : null}
-                    {x.base === 'apport' ? <span data-via-pressoir="">{`saisie dans l’onglet Pressoir seulement (registre des pesées)${moduleActif(db, 'pressoir') ? '' : ' — onglet masqué'}`}</span> : opViaPressoir(db, { type: id }) === 'marc' ? <span data-via-pressoir="">saisie dans l’onglet Pressoir seulement (pressurages : champs personnalisés repris)</span> : null}
+                    {x.base === 'apport' && x.id !== VENTE_RAISINS ? <span data-via-pressoir="">{`saisie dans l’onglet Pressoir seulement (registre des pesées)${moduleActif(db, 'pressoir') ? '' : ' — onglet masqué'}`}</span> : opViaPressoir(db, { type: id }) === 'marc' ? <span data-via-pressoir="">saisie dans l’onglet Pressoir seulement (pressurages : champs personnalisés repris)</span> : null}
                   </div>
                 </div>
                 <div className="flex flex-wrap gap-1">

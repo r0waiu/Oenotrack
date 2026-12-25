@@ -90,6 +90,7 @@ function DegFormatChamp({ Rd, f, upd }) {
 }
 function OpForm(props) {
   const { db, R, niveau, secu, uid } = useApp(); const via = opViaPressoir(db, props);
+  { const v0 = props.editId ? db.ops.find((o) => o.id === props.editId) : null; if (v0 ? estVenteRaisins(v0) : props.type === VENTE_RAISINS) return <VenteRaisinsForm editId={v0 ? v0.id : null} preset={props.preset} onClose={props.onClose} />; } // 0.200.0-alpha.1
   if (via === 'pesee') return <PeseeOpForm id={props.editId || null} onClose={props.onClose} />;
   if (via === 'marc') return <MarcForm id={props.editId || null} preset={props.preset} onClose={props.onClose} />;
   { const pv = props.prevId ? (db.previsions || []).find((x) => x.id === props.prevId) : null; if (pv && pv.statut === 'prevue' && ensuiteCiblePlus((pv.f || {}).planifiePour) && ensuiteCibleActive(db, ensuiteCiblePlus(pv.f.planifiePour))) return <EnsuitePrevue prevId={pv.id} onClose={props.onClose} />; } // 0.179.0-alpha.1

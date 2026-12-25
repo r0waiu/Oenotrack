@@ -306,7 +306,7 @@ function listUsage(db, key, id) {
     case 'couleursVin': return db.lots.filter((l) => l.couleur === id).length + db.ops.filter((o) => o.couleur === id || (o.entrees || []).some((e) => e.couleur === id)).length + (db.lotsFinis || []).filter((l) => l.couleur === id).length;
     case 'echelles': return db.crus.filter((c) => c.echelle === id).length + db.lots.filter((l) => l.origine && l.origine.echelle === id).length + db.ops.filter((o) => o.lotSpec && o.lotSpec.echelle === id).length;
     case 'qualifs': return qualifUsage(db, id);
-    case 'appellations': return (db.parcelles || []).filter((p) => p && p.appellationId === id).length + (db.ops || []).filter((o) => o && ((o.type === 'apport' && o.pesee && o.pesee.appellationId === id) || (o.repli && o.repli.appellationId === id))).length; /* 0.176.0-alpha.1 : appellation de repli */ // 0.50.0-alpha.1 : parcelles rattachées ; 0.57.0-alpha.1 : pesées
+    case 'appellations': return (db.parcelles || []).filter((p) => p && p.appellationId === id).length + (db.ops || []).filter((o) => o && ((o.type === 'apport' && o.pesee && o.pesee.appellationId === id) || (estVenteRaisins(o) && o.venteRaisins.appellationId === id) || (o.repli && o.repli.appellationId === id))).length; /* 0.176.0-alpha.1 : appellation de repli */ // 0.50.0-alpha.1 : parcelles rattachées ; 0.57.0-alpha.1 : pesées
     default: return 0;
   }
 }

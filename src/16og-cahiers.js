@@ -127,7 +127,7 @@ function cdcAlertesParcelle(db, R, parcelleId, camp) {
   const cdc = cdcDeListe(db, p.appellationId); if (!cdc) return out; const app = ((db.lists.appellations || []).find((x) => x.id === p.appellationId) || {}).label || '';
   parcelleCepages(p).forEach((c) => { if (cdcCepageAutorise(db, cdc, c, {}) === false) out.push({ type: 'cepage', cepageId: c, msg: `${lbl(db, 'cepages', c)} n’est pas un cépage du cahier des charges « ${app} ».` }); }); // 0.71.0-alpha.1 : chaque cépage d'une complantation
   const rk = cdcRendementKg(cdc, {}); const ha = num(p.surface) / 100;
-  if (rk && ha > 0 && R) { const kg = sum(Object.values(R.raisins || {}).filter((r) => r.parcelleId === p.id && (!camp || (r.date >= camp.debut && r.date <= camp.fin))), (r) => num(r.kg)); if (kg / ha > rk + 1e-6) out.push({ type: 'rendement', msg: `Rendement de ${fmt(kg / ha, 0)} kg/ha au-delà du plafond (${fmt(rk, 0)} kg/ha) du cahier des charges « ${app} ».` }); }
+  if (rk && ha > 0 && R) { const kg = sum(Object.values(R.raisins || {}).filter((r) => r.parcelleId === p.id && (!camp || (r.date >= camp.debut && r.date <= camp.fin))), (r) => num(r.kg)) + ventesKgParcelle(db, p.id, camp && camp.debut, camp && camp.fin); /* 0.200.0-alpha.1 : raisins vendus compris */ if (kg / ha > rk + 1e-6) out.push({ type: 'rendement', msg: `Rendement de ${fmt(kg / ha, 0)} kg/ha au-delà du plafond (${fmt(rk, 0)} kg/ha) du cahier des charges « ${app} ».` }); }
   return out;
 }
 
