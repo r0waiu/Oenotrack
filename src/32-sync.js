@@ -35,6 +35,7 @@ const SYNC_NOMS = {
   echantillons: ['échantillon de laboratoire', 'échantillons de laboratoire'], // 0.108.0-alpha.1
   journeeEcartes: ['ligne écartée de « Ma journée »', 'lignes écartées de « Ma journée »'], // 0.128.0-alpha.1
   tableauxReglages: ['réglage d’un tableau', 'réglages des tableaux'], // 0.145.0-alpha.1
+  ticketsImprimes: ['tickets de pesée imprimés', 'tickets de pesée imprimés'], // 0.200.0-alpha.1
   listesProduits: ['modèle de liste de produits', 'modèles de liste de produits'], // 0.167.0-alpha.1
   registresQuestions: ['question aux registres', 'questions aux registres'], // 0.197.0-alpha.1
   rapportsTrace: ['modèle de rapport de traçabilité', 'modèles de rapport de traçabilité'], // 0.129.0-alpha.1
@@ -252,7 +253,7 @@ function syncObjet(cle, B, L, R, ctx) {
 }
 // 0.87.0-alpha.1 (audit, migrations datées) : traces d'une migration faite une fois par chaque appareil (même conversion, autre date) —
 // la plus ancienne est gardée, sans conflit au journal
-const SYNC_TRACES = ['settings.ops131', 'settings.ops117', 'settings.ops113', 'settings.termes047', 'settings.termes095', 'settings.termes105', 'settings.nomsCasse076', 'settings.frequences077', 'settings.eauHygiene083', 'settings.typeBelon097', 'settings.moduleMise050', 'settings.stadeMise050', 'settings.bioLibelle', 'settings.schemasConvertis'];
+const SYNC_TRACES = ['settings.profils200' /* 0.200.0-alpha.1 */, 'settings.ops131', 'settings.ops117', 'settings.ops113', 'settings.termes047', 'settings.termes095', 'settings.termes105', 'settings.nomsCasse076', 'settings.frequences077', 'settings.eauHygiene083', 'settings.typeBelon097', 'settings.moduleMise050', 'settings.stadeMise050', 'settings.bioLibelle', 'settings.schemasConvertis'];
 const syncTraceDate = (x) => (x && typeof x === 'object' && typeof x.le === 'string' ? x.le : '');
 function syncTraceGarder(l, r) { if (l === undefined) return r; if (r === undefined) return l; const a = syncTraceDate(l); const b = syncTraceDate(r); return a && b ? (b < a ? r : l) : a ? l : b ? r : l; }
 const SYNC_OBJETS = ['settings', 'entreprise', 'apparence', 'lists'];

@@ -9,7 +9,7 @@ const oprTitre = (o) => (o ? `${operateurPlein(o)}${o.fonction ? ` · ${o.foncti
 
 function OperateurForm({ id, preset, onClose, onSaved }) {
   const { db, act } = useApp(); const o = id ? operateurDe(db, id) : null; const p = preset || {};
-  const [f, set] = useDraft({ prenom: o ? o.prenom || '' : p.prenom || '', nom: o ? o.nom || '' : p.nom || '', fonction: o ? o.fonction || '' : p.fonction || '', initiales: o ? o.initiales || '' : '', contact: o ? o.contact || '' : '', notes: o ? o.notes || '' : '', actif: o ? o.actif !== false : true });
+  const [f, set] = useDraft({ prenom: o ? o.prenom || '' : p.prenom || '', nom: o ? o.nom || '' : p.nom || '', fonction: o ? o.fonction || '' : p.fonction || '', initiales: o ? o.initiales || '' : '', contact: o ? o.contact || '' : '', notes: o ? o.notes || '' : '', siteId: o ? o.siteId || '' : '', actif: o ? o.actif !== false : true });
   const dup = !!(f.prenom.trim() || f.nom.trim()) && (db.operateurs || []).some((x) => x && x.id !== id && operateurCle(x.prenom, x.nom) === operateurCle(f.prenom, f.nom));
   const save = () => { const r = act((d) => operateurSave(d, f, id), id ? 'Opérateur modifié.' : `Opérateur ajouté : ${[f.prenom.trim(), f.nom.trim()].filter(Boolean).join(' ')}.`); if (r.ok) { if (onSaved) onSaved(r.id); onClose(); } };
   const auto = operateurInitiales({ prenom: f.prenom, nom: f.nom });
@@ -18,11 +18,18 @@ function OperateurForm({ id, preset, onClose, onSaved }) {
       <div className="grid2"><Field label="Prénom"><TI value={f.prenom} onChange={(v) => set('prenom', v)} autoFocus={!o} autoComplete="off" /></Field><Field label="Nom" help={dup ? '⚠ Cet opérateur existe déjà.' : ''}><TI value={f.nom} onChange={(v) => set('nom', v)} autoComplete="off" /></Field></div>
       <div className="grid2"><Field label="Fonction" help="Choisissez dans la liste ou écrivez librement."><ComboLibre value={f.fonction} onChange={(v) => set('fonction', v)} options={OPERATEUR_FONCTIONS} placeholder="ex. Caviste" aria-label="Fonction" /></Field>
         <Field label="Initiales" help={`Pastilles et fiches (automatique : ${auto || '—'}).`}><TI value={f.initiales} onChange={(v) => set('initiales', v.toUpperCase().slice(0, 4))} placeholder={auto} autoComplete="off" /></Field></div>
+      <SiteHabituelChamp value={f.siteId} onChange={(v) => set('siteId', v)} />
       <Field label="Contact (facultatif)"><TI value={f.contact} onChange={(v) => set('contact', v)} placeholder="Téléphone, e-mail…" /></Field>
       <Field label="Notes"><TA value={f.notes} onChange={(v) => set('notes', v)} placeholder="ex. saisonnier des vendanges, habilitations, société du prestataire…" /></Field>
       {o ? <Check checked={!f.actif} onChange={(v) => set('actif', !v)} label="Archivé : n’est plus proposé dans les opérations (son historique reste visible)" /> : null}
     </FormSheet>
   );
+}
+
+// 0.200.0-alpha.1 : site habituel d'une personne (son compte ou sa fiche d'opérateur) — proposé seulement, ce n'est pas un droit
+function SiteHabituelChamp({ value, onChange }) {
+  const { db } = useApp(); const S = quaiSites(db); if (S.length < 2) return null;
+  return <Field label="Site habituel" help="Proposé d’office dans ses pesées et ses autres saisies qui demandent un site ; toujours modifiable, ne limite aucun droit."><SI value={value || ''} onChange={onChange} placeholder="Aucun" options={S.map((s) => ({ value: s.id, label: s.nom, donnee: true }))} aria-label="Site habituel" data-site-habituel="" /></Field>;
 }
 
 // Choix des opérateurs d'une opération : un bouton par personne (un appui = choisi / retiré), plusieurs possibles

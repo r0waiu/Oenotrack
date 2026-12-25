@@ -56,7 +56,7 @@ const actif = (page) => page.evaluate(() => { const a = document.activeElement; 
   await page.keyboard.press('Escape'); await page.waitForTimeout(400);
   a = await actif(page);
   ok('… fermée : la pesée redevient active, focus rendu au bouton « + »', (await page.locator('.overlay').count()) === 1 && a.dans && a.label === 'Ajouter un apporteur' && await page.evaluate(() => !document.querySelector('.overlay').closest('[inert]')), a);
-  await top(page).locator('.sheet-f .btn-primary').click(); await page.waitForTimeout(400);
+  await top(page).locator('.sheet-f .btn-primary').last().click(); await page.waitForTimeout(400);
   a = await actif(page);
   ok('pesée sans poids : erreur du moteur sous « Poids net », focus et aria-invalid', /Indiquez le poids net/.test(await top(page).locator('[data-champ="kg"] .champ-erreur').innerText().catch(() => '')) && a.champ === 'kg' && a.invalide === 'true', a);
   ok('… message habituel gardé (texte du message en bas de page)', /Indiquez le poids net/.test(await page.locator('.toast').last().innerText().catch(() => '')));
@@ -64,7 +64,7 @@ const actif = (page) => page.evaluate(() => { const a = document.activeElement; 
   // 5. analyse : rattachement au lot
   await page.click('#tab-analyses'); await page.waitForTimeout(400);
   await page.locator('main [data-vg="analyse-nouvelle"]').click(); await page.waitForTimeout(500);
-  await top(page).locator('.sheet-f .btn-primary').click(); await page.waitForTimeout(400);
+  await top(page).locator('.sheet-f .btn-primary').last().click(); await page.waitForTimeout(400);
   a = await actif(page);
   ok('analyse sans lot : message sous « Lot analysé », focus', /Rattachez l’analyse à un lot/.test(await top(page).locator('[data-champ="lotId"] .champ-erreur').innerText().catch(() => '')) && a.champ === 'lotId', a);
   await page.keyboard.press('Escape'); await page.waitForTimeout(300);
