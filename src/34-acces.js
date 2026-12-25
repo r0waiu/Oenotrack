@@ -197,9 +197,12 @@ function utilisateurSave(db, s, id) {
   if (s.operateurId && !(db.operateurs || []).some((o) => o.id === s.operateurId)) return fail('Opérateur introuvable.');
   if (!Array.isArray(db.utilisateurs)) db.utilisateurs = [];
   const item = { identifiant: ident, nom: String(s.nom || '').trim() || ident, operateurId: s.operateurId || '', profilId: s.profilId, actif: s.actif !== false, ...(s.siteId !== undefined ? { siteId: quaiSiteOk(db, s.siteId) } : {}) }; // siteId (0.200.0-alpha.1) : site habituel, proposé seulement
+  // 0.201.0-alpha.1 : sites de la personne (34f) — s.sites absent = inchangé, null = tous les sites
+  const rSites = utilisateurSitesRegler(db, item, s, id ? utilisateurDe(db, id) : null); if (rSites) return rSites;
+  const sitesTous = item.sites === null; if (sitesTous) delete item.sites;
   if (id) {
     const u = utilisateurDe(db, id); if (!u) return fail('Utilisateur introuvable.');
-    const avant = { ...u }; Object.assign(u, item); if (s.mdp) { u.mdp = s.mdp; u.doitChanger = !!s.doitChanger; }
+    const avant = { ...u }; Object.assign(u, item); if (sitesTous) delete u.sites; if (s.mdp) { u.mdp = s.mdp; u.doitChanger = !!s.doitChanger; }
     if (!adminsActifs(db).length) { Object.assign(u, avant); return fail('Il faut garder au moins un administrateur actif.'); }
     return okr({ id });
   }
@@ -270,6 +273,8 @@ function gardeDroits(avant, apres, uid) {
   const cles = uniq([...Object.keys(avant || {}), ...Object.keys(apres || {})]).filter((k) => !['meta', 'audit', 'auditArchives', 'fiches', 'app', 'schema'].includes(k));
   const change = (k) => JSON.stringify(avant[k]) !== JSON.stringify(apres[k]);
   const ch = cles.filter(change); if (!ch.length) return { ok: true, audit, marques };
+  // 0.201.0-alpha.1 : droits limités à un site (34f) — toute écriture qui touche un site hors de ceux de la personne est refusée, avec sa raison
+  if (!admin) { const mS = sitesGardeRefus(avant, apres, uid); if (mS) return { ok: false, msg: mS }; }
   const nomMod = (m) => (typeof moduleNom === 'function' ? moduleNom(m) : m);
   // opérations (et ce qu'elles entraînent : lots, lots finis, alertes, opérations à réaliser, documents)
   let opsCh = false;
@@ -333,7 +338,7 @@ function gardeDroits(avant, apres, uid) {
       d.modif.forEach((x) => {
         const kc = k === 'utilisateurs' ? [...clesDiff(x), ...clesDroit(x)] : []; kc.forEach((r) => audit.push({ uid, action: 'cle', type: 'utilisateur', cibleId: x.apres.id, resume: r }));
         if (kc.length && JSON.stringify(sansCles(x.avant, ['cles', 'clesEnregistrer'])) === JSON.stringify(sansCles(x.apres, ['cles', 'clesEnregistrer']))) return;
-        audit.push({ uid, action: 'modification', type: k === 'utilisateurs' ? 'utilisateur' : 'profil', cibleId: x.apres.id, resume: `${nm(x.apres)}${k === 'utilisateurs' && JSON.stringify(x.avant.mdp) !== JSON.stringify(x.apres.mdp) ? ' — mot de passe réinitialisé' : ''}${k === 'utilisateurs' && x.avant.actif !== x.apres.actif ? (x.apres.actif === false ? ' — désactivé' : ' — réactivé') : ''}${k === 'utilisateurs' && x.avant.profilId !== x.apres.profilId ? ` — profil « ${(profilDe(apres, x.apres.profilId) || {}).nom || '?'} »` : ''}` });
+        audit.push({ uid, action: 'modification', type: k === 'utilisateurs' ? 'utilisateur' : 'profil', cibleId: x.apres.id, resume: `${nm(x.apres)}${k === 'utilisateurs' && JSON.stringify(x.avant.mdp) !== JSON.stringify(x.apres.mdp) ? ' — mot de passe réinitialisé' : ''}${k === 'utilisateurs' && x.avant.actif !== x.apres.actif ? (x.apres.actif === false ? ' — désactivé' : ' — réactivé') : ''}${k === 'utilisateurs' && x.avant.profilId !== x.apres.profilId ? ` — profil « ${(profilDe(apres, x.apres.profilId) || {}).nom || '?'} »` : ''}${k === 'utilisateurs' ? sitesAuditTexte(apres, x.avant, x.apres) : ''}` });
       });
       d.suppr.forEach((x) => audit.push({ uid, action: 'suppression', type: k === 'utilisateurs' ? 'utilisateur' : 'profil', cibleId: x.id, resume: nm(x) }));
       continue;

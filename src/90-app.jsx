@@ -124,6 +124,7 @@ function App() {
   const secu = securiteActive(db);
   const uSession = secu && session ? utilisateurDe(db, session.uid) : null;
   const uid = uSession && uSession.actif !== false ? uSession.id : ''; // reste le même pendant le verrouillage : la page dessous garde son état
+  SITES_SESSION.uid = uid; // 0.201.0-alpha.1 : droits limités à un site — les listes de choix de cuves lisent la personne connectée (40g)
   const nQuar = etroit ? syncQuarantaineNb(db, uid, secu) : 0; // 0.168.0-alpha.2 : changements de sécurité à décider, comptés sur « ⋯ »
   const verrouille = !!(uid && session.verrou);
   const ctrlEtat = useControleOuvert(); // 0.190.0-alpha.1 : contrôle ouvert sur place (69e) — seul écran affiché
@@ -558,6 +559,7 @@ function App() {
         <CloudBandeau />{/* 0.74.0-alpha.2 : connexion au Drive à renouveler, visible sur tous les écrans */}
         <CloudAttenteBandeau />{/* 0.103.0-alpha.2 : dossier remplacé depuis un autre appareil — choix attendu avant toute réunion */}
         <CloudOuverture verrouille={verrouille} accueil={!!accueil} />
+        <SitesBandeau />{/* 0.201.0-alpha.1 : droits limités à un site — les sites de la personne */}
         <StabiliteBandeau incidents={stab.incidents} onVus={stab.vus} />{/* 0.84.0-alpha.1 : enregistreur de stabilité */}
         <RappelSauvegarde />
         {showMig ? <div className="wrap pb-3"><Notice tone="ok" title="Bienvenue dans Œnotrack">Vos données de « Cuverie champenoise » ont été reprises automatiquement (revendications, sites, liste des crus et apporteurs ajoutés). <button type="button" className="linkish" onClick={() => setShowMig(false)}>Masquer</button></Notice></div> : null}

@@ -312,6 +312,7 @@ function UtilisateursListe() {
         { h: 'Identifiant', r: (u) => <span className="whitespace-nowrap"><b>{u.identifiant}</b>{u.id === uid ? <Chip tone="info" className="ml-1">vous</Chip> : null}</span> },
         { h: 'Nom', r: (u) => u.nom || '' }, { h: 'Profil', r: (u) => <Chip tone={estAdmin(db, u.id) ? 'warn' : undefined}>{profilNom(db, u)}</Chip> },
         { h: 'Opérateur', cls: 'hm', r: (u) => (u.operateurId ? operateurNom(db, u.operateurId) : '—') },
+        ...(quaiSites(db).length > 1 ? [{ h: 'Sites', r: (u) => <SitesResumeCompte u={u} /> }] : []), // 0.201.0-alpha.1 : droits limités à un site
         { h: 'Dernière connexion', cls: 'hm', r: (u) => <span className="num whitespace-nowrap text-sm">{fmtDateHeure(derniereConnexion(db, u.id)) || '—'}</span> },
         { h: 'État', r: (u) => <span className="flex flex-wrap gap-1">{u.actif === false ? <Chip>désactivé</Chip> : <Chip tone="ok">actif</Chip>}{u.doitChanger && u.actif !== false ? <Chip tone="warn">mot de passe provisoire</Chip> : null}</span> },
         { h: '', r: (u) => <span className="flex flex-wrap gap-1"><Btn size="sm" onClick={() => setForm({ id: u.id })} aria-label={`Modifier ${u.identifiant}`}>Modifier</Btn><Btn size="sm" onClick={() => setReset(u.id)} aria-label={`Réinitialiser le mot de passe de ${u.identifiant}`} title="Réinitialiser le mot de passe">🔑</Btn>
@@ -324,13 +325,13 @@ function UtilisateursListe() {
 }
 function UtilisateurForm({ id, onClose }) {
   const { db, act, toast } = useApp(); const u = utilisateurDe(db, id);
-  const [f, setF] = useState(() => ({ identifiant: u ? u.identifiant : '', nom: u ? u.nom || '' : '', profilId: u ? u.profilId : 'pf_operateur', operateurId: u ? u.operateurId || '' : '', siteId: u ? u.siteId || '' : '', mdp: u ? '' : mdpProvisoire(), doitChanger: true }));
+  const [f, setF] = useState(() => ({ identifiant: u ? u.identifiant : '', nom: u ? u.nom || '' : '', profilId: u ? u.profilId : 'pf_operateur', operateurId: u ? u.operateurId || '' : '', siteId: u ? u.siteId || '' : '', sites: u ? sitesLimiteNorm(u.sites) : null, mdp: u ? '' : mdpProvisoire(), doitChanger: true }));
   const set = (k, v) => setF((x) => ({ ...x, [k]: v })); const [busy, setBusy] = useState(false);
   const p = profilDe(db, f.profilId);
   const save = async () => {
     if (busy) return; let h = null;
     if (!u) { const q = mdpQualite(f.mdp, securiteReglages(db).longueurMin); if (!q.note) { toast(`Mot de passe provisoire : ${q.msg}`, 'bad'); return; } setBusy(true); h = await mdpEmpreinte(f.mdp); setBusy(false); }
-    const r = act((d) => utilisateurSave(d, { ...f, mdp: h }, id), u ? 'Utilisateur modifié.' : `Utilisateur « ${f.identifiant.trim()} » créé : transmettez-lui son mot de passe provisoire.`); if (r && r.ok) onClose();
+    const r = act((d) => utilisateurSave(d, { ...f, sites: quaiSites(d).length > 1 ? f.sites : undefined, mdp: h }, id), u ? 'Utilisateur modifié.' : `Utilisateur « ${f.identifiant.trim()} » créé : transmettez-lui son mot de passe provisoire.`); if (r && r.ok) onClose();
   };
   return (
     <FormSheet title={u ? `Modifier ${u.identifiant}` : 'Nouvel utilisateur'} sub="Identifiant de connexion, profil de droits et opérateur correspondant." onClose={onClose} onSave={save} disabled={busy}>
@@ -339,6 +340,7 @@ function UtilisateurForm({ id, onClose }) {
       <G><Field label="Profil de droits" help={p ? p.description : ''}><ListeSelect className="inp" value={f.profilId} onChange={(e) => set('profilId', e.target.value)} aria-label="Profil de droits">{(db.profils || []).map((x) => <option key={x.id} value={x.id}>{x.nom}</option>)}</ListeSelect></Field>
         <Field label="Opérateur correspondant" help="Proposé d’office comme opérateur des opérations qu’il saisit."><ListeSelect className="inp" value={f.operateurId} onChange={(e) => { const v = e.target.value; set('operateurId', v); if (v && !f.nom) set('nom', operateurNom(db, v)); }} aria-label="Opérateur correspondant"><option value="">—</option>{operateursTries(db, false).map((o) => <option key={o.id} value={o.id}>{operateurPlein(o)}</option>)}</ListeSelect></Field></G>
       <SiteHabituelChamp value={f.siteId} onChange={(v) => set('siteId', v)} />
+      <SitesPersonneChamps value={f.sites} onChange={(v) => set('sites', v)} profilId={f.profilId} />{/* 0.201.0-alpha.1 : droits limités à un site */}
       {!u ? <Group label="Mot de passe provisoire" help="À transmettre à la personne : elle choisira son propre mot de passe à la première connexion.">
         <div className="flex flex-wrap items-center gap-2"><div style={{ flex: '1 1 200px' }}><input className="inp num" value={f.mdp} onChange={(e) => set('mdp', e.target.value)} aria-label="Mot de passe provisoire" spellCheck={false} /></div><Btn size="sm" onClick={() => set('mdp', mdpProvisoire())}>↻ Autre</Btn></div>
         <div className="mt-2"><Check checked={f.doitChanger} onChange={(v) => set('doitChanger', v)} label="À changer à la première connexion" /></div></Group> : null}
