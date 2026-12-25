@@ -19,6 +19,8 @@ const SYNC_LOCAL = { settings: ['siteActif', 'campagneActive'] };
 // clé d'identité des éléments sans identifiant
 const SYNC_CLES = { regles: (x) => `${x.produitId}|${x.qualifId}`, 'lists.stadesMelanges': (x) => [x.a, x.b].sort().join('+') };
 const SYNC_NOMS = {
+  ecritures: ['correction gardée', 'corrections gardées'], ecrituresChaine: ['écriture numérotée', 'écritures numérotées'], // 0.191.0-alpha.1
+  blocages: ['lot bloqué', 'lots bloqués'], rappels: ['rappel ou exercice de traçabilité', 'rappels et exercices de traçabilité'], // 0.190.0-alpha.1
   impressionsPlans: ['mise en page de l’impression d’un plan', 'mises en page des impressions des plans'], // 0.101.0-alpha.1
   planNettoyageImpression: ['réglage d’impression du plan de nettoyage', 'réglages d’impression du plan de nettoyage'], // 0.69.0-alpha.1
   reglesMaintenance: ['règle de maintenance', 'règles de maintenance'], // 0.182.0-alpha.1
@@ -26,12 +28,14 @@ const SYNC_NOMS = {
   degustations: ['dégustation', 'dégustations'], // 0.97.0-alpha.1
   fichesDegustation: ['fiche de dégustation', 'fiches de dégustation'], // 0.122.0-alpha.1
   assemblagesFictifs: ['projet d’assemblage', 'projets d’assemblage'], // 0.98.0-alpha.1
-  titresMouvement: ['titre de mouvement', 'titres de mouvement'] /* 0.130.0-alpha.1 */, declarationsRecolte: ['déclaration de récolte', 'déclarations de récolte'] /* 0.136.0-alpha.1 */, declarationsProduction: ['déclaration de production', 'déclarations de production'], conformiteEcarts: ['alerte de conformité écartée', 'alertes de conformité écartées'] /* 0.142.0-alpha.1 */ /* 0.139.0-alpha.1 */, contratsAchat: ['contrat d’achat', 'contrats d’achat'] /* 0.135.0-alpha.1 */, comptesMouvements: ['mouvement d’un compte de partenaire', 'mouvements des comptes de partenaires'], comptesAttributions: ['lot attribué à un partenaire', 'lots attribués aux partenaires'] /* 0.134.0-alpha.1 */, emplacements: ['emplacement de cave', 'emplacements de cave'], caissesRefs: ['référence de caisse', 'références de caisses'], caissesMouvements: ['mouvement de caisses', 'mouvements de caisses'] /* 0.146.0-alpha.1 */, fournisseursHygiene: ['fournisseur de produits d’hygiène', 'fournisseurs de produits d’hygiène'], fournisseursMaintenance: ['fournisseur de produits de maintenance', 'fournisseurs de produits de maintenance'], fournisseursDocs: ['document de fournisseur', 'documents de fournisseurs'] /* 0.147.0-alpha.1 */, declarationsRemise: ['déclaration de remise en cercle', 'déclarations de remise en cercle'], declarationsTransvasage: ['déclaration de transvasement', 'déclarations de transvasement'] /* 0.104.0-alpha.1 */, // 0.103.0-alpha.1
+  titresMouvement: ['titre de mouvement', 'titres de mouvement'] /* 0.130.0-alpha.1 */, declarationsRecolte: ['déclaration de récolte', 'déclarations de récolte'] /* 0.136.0-alpha.1 */, declarationsProduction: ['déclaration de production', 'déclarations de production'], declarationsAnnuelles: ['déclaration annuelle', 'déclarations annuelles'], bilansBio: ['explication de bilan', 'explications de bilan'], conformiteEcarts: ['alerte de conformité écartée', 'alertes de conformité écartées'] /* 0.142.0-alpha.1 */ /* 0.139.0-alpha.1 */, contratsAchat: ['contrat d’achat', 'contrats d’achat'] /* 0.135.0-alpha.1 */, comptesMouvements: ['mouvement d’un compte de partenaire', 'mouvements des comptes de partenaires'], comptesAttributions: ['lot attribué à un partenaire', 'lots attribués aux partenaires'] /* 0.134.0-alpha.1 */, emplacements: ['emplacement de cave', 'emplacements de cave'], caissesRefs: ['référence de caisse', 'références de caisses'], caissesMouvements: ['mouvement de caisses', 'mouvements de caisses'] /* 0.146.0-alpha.1 */, fournisseursHygiene: ['fournisseur de produits d’hygiène', 'fournisseurs de produits d’hygiène'], fournisseursMaintenance: ['fournisseur de produits de maintenance', 'fournisseurs de produits de maintenance'], fournisseursDocs: ['document de fournisseur', 'documents de fournisseurs'] /* 0.147.0-alpha.1 */, declarationsRemise: ['déclaration de remise en cercle', 'déclarations de remise en cercle'], declarationsTransvasage: ['déclaration de transvasement', 'déclarations de transvasement'] /* 0.104.0-alpha.1 */, // 0.103.0-alpha.1
+  dossiersFacon: ['dossier de travail à façon', 'dossiers de travail à façon'], // 0.193.0-alpha.1
   soleras: ['réserve perpétuelle', 'réserves perpétuelles'], // 0.176.0-alpha.1
   echantillons: ['échantillon de laboratoire', 'échantillons de laboratoire'], // 0.108.0-alpha.1
   journeeEcartes: ['ligne écartée de « Ma journée »', 'lignes écartées de « Ma journée »'], // 0.128.0-alpha.1
   tableauxReglages: ['réglage d’un tableau', 'réglages des tableaux'], // 0.145.0-alpha.1
   listesProduits: ['modèle de liste de produits', 'modèles de liste de produits'], // 0.167.0-alpha.1
+  registresQuestions: ['question aux registres', 'questions aux registres'], // 0.197.0-alpha.1
   rapportsTrace: ['modèle de rapport de traçabilité', 'modèles de rapport de traçabilité'], // 0.129.0-alpha.1
   auditArchives: ['archive du journal des accès', 'archives du journal des accès'], // 0.86.0-alpha.1
   ops: ['opération', 'opérations'], lots: ['lot', 'lots'], lotsFinis: ['lot fini', 'lots finis'], contenants: ['contenant', 'contenants'], analyses: ['analyse', 'analyses'],
@@ -220,8 +224,8 @@ const estCollection = (cle, ...arrs) => {
 };
 // sous-objets fusionnés eux aussi clé par clé : couleurs par revendication, par cépage, par niveau (chaque appareil peut en ajouter)
 // 0.58.0-alpha.2 (audit A20) : aussi le Vignoble (et ses exceptions), la carte, les documents expérimentaux, le référentiel et ses corrections
-const SYNC_SOUS_OBJETS = ['apparence.qualifColors', 'apparence.cepageColors', 'apparence.echelleColors', 'settings.profilViticole', 'settings.profilViticole.forces', 'settings.carto', 'settings.carto.communes',
-  'settings.experimental', 'settings.nsf' /* 0.163.0-alpha.1 */, 'settings.referentiel', 'settings.referentiel.exceptions', 'settings.referentiel.veille', 'settings.suiviSeuils' /* 0.107.0-alpha.1 */, 'settings.titres' /* 0.130.0-alpha.1 */, 'settings.suiviSeuils.rappels' /* 0.128.0-alpha.1 */, 'settings.labos', 'settings.labos.correspondances' /* 0.108.0-alpha.1 */, 'settings.liqueurs', 'settings.liqueurs.dosages' /* 0.111.0-alpha.1 */, 'settings.degustation', 'settings.degustation.seuilsEcart' /* 0.121.0-alpha.1 */, 'settings.degustation.aromesPlus' /* 0.180.0-alpha.1 */, 'settings.degustation.fichesEtapes' /* 0.123.0-alpha.1 */, 'settings.docsRechiffrement', 'settings.docsRechiffrement.faits' /* 0.124.0-alpha.1 */, 'settings.partenairesComptes', 'settings.partenairesComptes.ecartes' /* 0.177.0-alpha.1 */, 'settings.hygieneLieux', 'settings.hygieneLieux.places' /* 0.162.0-alpha.1 */, 'settings.couleursProduits', ...['nature', 'natureMaint', 'lieux', 'mention', 'rev', 'contact', 'classe'].map((k) => `settings.couleursProduits.${k}`) /* 0.168.0-alpha.1 */];
+const SYNC_SOUS_OBJETS = ['settings.ensuitePlus', 'apparence.qualifColors', 'apparence.cepageColors', 'apparence.echelleColors', 'settings.profilViticole', 'settings.profilViticole.forces', 'settings.carto', 'settings.carto.communes',
+  'settings.exercice' /* 0.192.0-alpha.1 */, 'settings.experimental', 'settings.nsf' /* 0.163.0-alpha.1 */, 'settings.referentiel', 'settings.referentiel.exceptions', 'settings.referentiel.veille', 'settings.suiviSeuils' /* 0.107.0-alpha.1 */, 'settings.titres' /* 0.130.0-alpha.1 */, 'settings.travailFacon' /* 0.193.0-alpha.1 */, 'settings.travailFacon.postes', 'settings.suiviSeuils.rappels' /* 0.128.0-alpha.1 */, 'settings.labos', 'settings.labos.correspondances' /* 0.108.0-alpha.1 */, 'settings.liqueurs', 'settings.liqueurs.dosages' /* 0.111.0-alpha.1 */, 'settings.degustation', 'settings.degustation.seuilsEcart' /* 0.121.0-alpha.1 */, 'settings.degustation.aromesPlus' /* 0.180.0-alpha.1 */, 'settings.degustation.fichesEtapes' /* 0.123.0-alpha.1 */, 'settings.docsRechiffrement', 'settings.docsRechiffrement.faits' /* 0.124.0-alpha.1 */, 'settings.partenairesComptes', 'settings.partenairesComptes.ecartes' /* 0.177.0-alpha.1 */, 'settings.hygieneLieux', 'settings.hygieneLieux.places' /* 0.162.0-alpha.1 */, 'settings.couleursProduits', ...['nature', 'natureMaint', 'lieux', 'mention', 'rev', 'contact', 'classe'].map((k) => `settings.couleursProduits.${k}`) /* 0.168.0-alpha.1 */];
 // horodatages et auteurs d'un sous-objet : la plus récente des dates, sans conflit au journal
 const SYNC_SILENCIEUX = ['le', 'maj', 'modifLe', 'par'];
 const syncEstObj = (x) => x !== undefined && x !== null && typeof x === 'object' && !Array.isArray(x);
@@ -278,14 +282,24 @@ function syncConflitsGarder(liste) { return syncConflitsBorner(liste).garde; }
 // journaux des deux appareils réunis (sans doublon : clé, élément, date), les plus récents d'abord ; une entrée retirée sur un appareil
 // (présente dans la version commune, absente d'un côté) n'est pas rétablie
 const syncConflitCle = (c) => `${c.cle}|${c.id}|${c.date || ''}|${c.nature || ''}`;
+// 0.198.0-alpha.1 (audit S-02) : comptes, profils, sécurité, chiffrement, assistant IA commun, journaux — jamais repris depuis le journal des
+// conflits (ils passent par la mise en attente) ; un conflit de ce genre écrit dans le fichier du dossier est écarté à la réception
+const SYNC_CONFLIT_RESERVES = ['utilisateurs', 'profils', 'audit', 'auditArchives', 'ecritures', 'ecrituresChaine', 'meta', 'gardeJournal'];
+function syncConflitReserve(c) {
+  const cle = String((c && c.cle) || ''); if (SYNC_CONFLIT_RESERVES.includes(cle.split('.')[0])) return true; const ch = `${cle}.${(c && c.id) || ''}`;
+  return SYNC_SENSIBLES.some((s) => cle === s || ch === s || cle.startsWith(`${s}.`) || ch.startsWith(`${s}.`));
+}
 function syncConflitsReunir(b, l, r) {
   const ok = (a) => (Array.isArray(a) ? a.filter((c) => c && typeof c === 'object') : []);
   const B = new Set(ok(b).map(syncConflitCle)); const Lk = new Set(ok(l).map(syncConflitCle)); const Rk = new Set(ok(r).map(syncConflitCle)); const vus = new Set(); const out = [];
-  [...ok(l), ...ok(r)].forEach((c) => { const k = syncConflitCle(c); if (vus.has(k)) return; vus.add(k); if (B.has(k) && (!Lk.has(k) || !Rk.has(k))) return; out.push(c); });
+  [...ok(l), ...ok(r).filter((c) => !syncConflitReserve(c))].forEach((c) => { const k = syncConflitCle(c); if (vus.has(k)) return; vus.add(k); if (B.has(k) && (!Lk.has(k) || !Rk.has(k))) return; out.push(c); });
   return out.sort((x, y) => (String(y.date || '') > String(x.date || '') ? 1 : String(y.date || '') < String(x.date || '') ? -1 : 0));
 }
 // 0.58.0-alpha.2 (audit A24) : n° et codes en double après une fusion (lots, lots finis, habillages, chantiers, n° des moûts reçus) — signalés
-const SYNC_CODES = [['lots', 'code', 'lot'], ['lotsFinis', 'code', 'lot fini'], ['habillages', 'code', 'habillage'], ['chantiersTirage', 'numero', 'chantier de tirage'], ['chantiersMise', 'numero', 'chantier de mise en flacons']];
+const SYNC_CODES = [['lots', 'code', 'lot'], ['lotsFinis', 'code', 'lot fini'], ['habillages', 'code', 'habillage'], ['chantiersTirage', 'numero', 'chantier de tirage'], ['chantiersMise', 'numero', 'chantier de mise en flacons'],
+  // 0.198.0-alpha.1 (audit T-02, T-03) : numéros tirés sur deux appareils hors ligne
+  ['echantillons', 'code', 'échantillon'], ['titresMouvement', 'numero', 'titre de mouvement'], ['contratsAchat', 'numero', 'contrat d’achat'], ['degustations', 'numero', 'dégustation'], ['assemblagesFictifs', 'numero', 'projet d’assemblage'], ['rappels', 'numero', 'rappel de lot'], ['dossiersFacon', 'numero', 'dossier à façon'],
+  ['declarationsTirage', 'numero', 'déclaration de tirage'], ['declarationsRemise', 'numero', 'déclaration de remise en cercle'], ['declarationsTransvasage', 'numero', 'déclaration de transvasement'], ['declarationsRecolte', 'numero', 'déclaration de récolte'], ['declarationsProduction', 'numero', 'déclaration de production'], ['declarationsAnnuelles', 'numero', 'déclaration annuelle']];
 function syncCodesDoubles(db) {
   const out = []; const voir = (cle, nom, code) => { const c = String(code || '').trim(); if (!c) return; const k = `${cle}|${c}`; out.push({ k, cle, nom, code: c }); };
   SYNC_CODES.forEach(([cle, champ, nom]) => { if (cle !== 'lots') (Array.isArray(db[cle]) ? db[cle] : []).forEach((x) => { if (x && typeof x === 'object') voir(cle, nom, x[champ]); }); });
@@ -360,7 +374,7 @@ function syncBaseProtegee(B, L, R) {
 // version commune (appareil resté longtemps sans synchroniser, chaîne des versions perdue) retire l'élément marqué s'il est resté tel
 // qu'il était au moment de la suppression (même empreinte) ou s'il n'a pas changé depuis (date propre ≤ marque) ; modifié depuis : gardé,
 // et noté au journal des conflits (rien n'est perdu). Une fusion avec une version commune n'est pas changée.
-const SYNC_MARQUES_MOIS = 12; const SYNC_MARQUES_MAX = 10000; const SYNC_MARQUES_HORS = ['meta', 'audit', 'auditArchives'];
+const SYNC_MARQUES_MOIS = 12; const SYNC_MARQUES_MAX = 10000; const SYNC_MARQUES_HORS = ['meta', 'audit', 'auditArchives', 'ecritures', 'ecrituresChaine'];
 const syncMarqueEmpreinte = (x) => hash36(canon(x));
 function syncElementsPar(db) {
   const m = new Map(); if (!db || typeof db !== 'object') return m;
@@ -453,6 +467,7 @@ function syncFusion(B, L, R, opts) {
   if (!B) [[L, (L.meta || {}).restaureLe], [R, (R.meta || {}).restaureLe]].forEach(([X, rl]) => { const d = syncDateOk(rl || '', now); if (!d) return; const ids = syncElementsPar(X); Object.keys(marques).forEach((k) => { if (ids.has(k) && marques[k].le < d) delete marques[k]; }); });
   const parMarques = B || opts.marques === false ? { retires: 0, gardes: 0 } : syncMarquesAppliquer(out, marques, ctx); st.supprRecues += parMarques.retires;
   { const presents = syncElementsPar(out); Object.keys(marques).forEach((k) => { if (presents.has(k)) delete marques[k]; }); } // une marque ne décrit qu'un élément absent : élément gardé ou remis → marque oubliée
+  if (typeof ecrSyncReunir === 'function') ecrSyncReunir(out, L, R); // 0.191.0-alpha.1 : corrections et écritures numérotées, en ajout seul
   syncListesRemettre(out, B, L, R, ctx); const dedoublonnes = syncDedoublonner(out);
   const ml = L.meta || {}; const mr = R.meta || {};
   const versions = [...new Set([...(mr.versions || []), ...(ml.versions || [])])].slice(-30);
@@ -477,8 +492,11 @@ function syncFusion(B, L, R, opts) {
   return { db: out, recus: st.recus, envoyes: st.envoyes, nRecus: nb(st.recus), nEnvoyes: nb(st.envoyes), supprEnvoyees: st.supprEnvoyees, supprRecues: st.supprRecues, conflits, gagnant, marquesRetirees: parMarques.retires, marquesGardees: parMarques.gardes, doublons, doublonsCodes: doubles.map((x) => ({ cle: x.cle, nom: x.nom, code: x.code })), dedoublonnes, identique: syncEmpreinte(out) === syncEmpreinte(R) && syncEmpreinte(out) === syncEmpreinte(L) };
 }
 // journal des conflits : reprendre la version écartée d'un élément
+const k0Interdit = (c) => [c.cle, c.id].some((x) => /(^|\.)(__proto__|constructor|prototype)(\.|$)/.test(String(x)));
 function conflitReprendre(d, c) {
   if (!c || c.autre === null || c.autre === undefined) return fail('Aucune autre version à reprendre.');
+  if (syncConflitReserve(c)) return fail('Les comptes, la sécurité et les journaux ne se reprennent pas depuis le journal des conflits.'); // 0.198.0-alpha.1 (audit S-02)
+  if (k0Interdit(c)) return fail('Élément introuvable.');
   const [k, sk] = String(c.cle).split('.');
   if (!sk && d[k] && typeof d[k] === 'object' && !Array.isArray(d[k])) { d[k] = { ...d[k], [c.id]: clone(c.autre) }; return okr(); }
   const arr = sk ? (d[k] || {})[sk] : d[k]; if (!Array.isArray(arr)) return fail('Élément introuvable.');

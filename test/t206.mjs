@@ -2,7 +2,7 @@
 // DAE préparé depuis une sortie de cave du journal (points à corriger, fichier JSON refusé puis téléchargé, dépôt, réouverture),
 // sortie de cave saisie depuis un titre, MVV d'enlèvement depuis une entrée de moûts, DSA sans lot, mise en carton. B. document non
 // activé : rien d'affiché. C. anglais au téléphone. Données fictives (jeu d'exemple, horloge figée par le harnais).
-import { open } from './ui.mjs'; import fs from 'fs';
+import { open, declaration } from './ui.mjs'; import fs from 'fs';
 const SC = (process.env.OENOTRACK_TESTS || '/tmp/oenotrack-tests'); fs.mkdirSync(SC + '/shots', { recursive: true });
 let ko = 0; const ok = (name, c, x) => { if (!c) ko++; console.log(c ? '✓' : '✗', name, x !== undefined && !c ? `→ ${String(typeof x === 'string' ? x : JSON.stringify(x)).replace(/\s+/g, ' ').slice(0, 700)}` : ''); };
 const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
@@ -11,12 +11,12 @@ const lab = (f, n) => f.getByLabel(n, { exact: true });
   const { browser, page, errors } = await open({ viewport: { width: 1440, height: 1100 } });
   const ov = () => page.locator('.overlay').last(); const db = () => page.evaluate(() => JSON.parse(localStorage.getItem('oenotrack-db-v2')));
   const toasts = async () => (await page.locator('.toast').allInnerTexts()).join(' | ');
-  const titres = async () => { await page.click('#tab-registres'); await page.waitForTimeout(400); await page.locator('main [role=tab]', { hasText: 'Titres de mouvement' }).first().click(); await page.waitForTimeout(400); };
+  const titres = async () => { await declaration(page, 'titres'); await page.waitForTimeout(400); };
   const I = await page.evaluate(() => { const d = JSON.parse(localStorage.getItem('oenotrack-db-v2')); const S = d.ops.filter((o) => o.type === 'sortie'); const em = d.ops.find((o) => o.type === 'entree_mout'); return { sorties: S.map((o) => ({ id: o.id, date: o.date, volL: o.volL })), em: em.id, emDate: em.date }; });
   // ---------- A1 : la page, l'expéditeur
   await titres(); const main = page.locator('main');
-  ok('A1 : Registres › « Titres de mouvement » — bandeau expérimental, aide, expéditeur à compléter, trois boutons de création, rappel des sorties sans titre',
-    (await main.locator('[data-doc-experimental]').count()) >= 1 && (await main.locator('[data-titres-expediteur="incomplet"]').count()) === 1 && (await main.locator('[data-titre-nouveau]').count()) === 3 && /Aucun titre de mouvement/.test(await txt(main)), await txt(main));
+  ok('A1 : Registres › « Titres de mouvement » — bandeau expérimental, aide, expéditeur à compléter, quatre boutons de création, rappel des sorties sans titre',
+    (await main.locator('[data-doc-experimental]').count()) >= 1 && (await main.locator('[data-titres-expediteur="incomplet"]').count()) === 1 && (await main.locator('[data-titre-nouveau]').count()) === 4 && /Aucun titre de mouvement/.test(await txt(main)), await txt(main));
   await main.locator('[data-titres-reglages]').click(); await page.waitForTimeout(300); let f = ov();
   await lab(f, 'Nom de l’expéditeur').fill('Domaine Fictif'); await lab(f, 'Rue de l’expéditeur').fill('rue des Essais'); await lab(f, 'Code postal de l’expéditeur').fill('51200'); await lab(f, 'Commune de l’expéditeur').fill('Épernay');
   await lab(f, 'N° d’accise de l’expéditeur').fill('FR123'); await f.locator('button.btn-primary').click(); await page.waitForTimeout(300);
@@ -101,8 +101,8 @@ function num(v) { return parseFloat(String(v).replace(/\s/g, '').replace(',', '.
 // ---------- B : document expérimental non activé
 {
   const { browser, page, errors } = await open({ viewport: { width: 1280, height: 900 }, experimental: false });
-  await page.click('#tab-registres'); await page.waitForTimeout(400);
-  const sans = (await page.locator('main [role=tab]', { hasText: 'Titres de mouvement' }).count()) === 0;
+  await declaration(page);
+  const sans = (await page.locator('[data-decl-ouvrir="titres"]').count()) === 0;
   await page.click('#tab-ops'); await page.waitForTimeout(500); if (await page.locator('[data-nouvelle-op-panneau]').count()) await page.keyboard.press('Escape'); await page.locator('main [role=tab]', { hasText: 'Journal' }).first().click(); await page.waitForTimeout(400);
   const so = await page.evaluate(() => JSON.parse(localStorage.getItem('oenotrack-db-v2')).ops.filter((o) => o.type === 'sortie').pop().id); await page.locator(`[data-op-menu="${so}"]`).first().click(); await page.waitForTimeout(250);
   ok('B1 : document non activé — ni sous-onglet, ni entrée de menu', sans && (await page.locator('[data-titre-op-menu]').count()) === 0);
@@ -113,7 +113,7 @@ function num(v) { return parseFloat(String(v).replace(/\s/g, '').replace(',', '.
 // ---------- C : anglais au téléphone
 {
   const { browser, page, errors } = await open({ viewport: { width: 390, height: 844 }, init: () => { localStorage.setItem('oenotrack-langue', 'en'); } });
-  await page.click('#tab-registres'); await page.waitForTimeout(500); await page.locator('main [role=tab]', { hasText: /Movement documents/i }).first().click(); await page.waitForTimeout(500);
+  await declaration(page, 'titres'); await page.waitForTimeout(500);
   const t = await txt(page.locator('main')); const large = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   ok('C1 : anglais — page traduite, aucun mot français, page pas plus large que l’écran', /Movement documents/.test(t) && /Consignor/.test(t) && !/Expéditeur|Titres de mouvement|déposez|Préparez|Aucun titre/.test(t) && large <= 1, [large, t.slice(0, 600)]);
   await page.locator('[data-titre-nouveau="mvv"]').click(); await page.waitForTimeout(500); const ft = await txt(page.locator('.overlay').last());

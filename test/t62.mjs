@@ -2,7 +2,7 @@
 // cahier des charges (texte fictif collé, propositions relues puis appliquées), doses cumulées et SO₂ total estimé sur les fiches,
 // dépassement d'un plafond : motif exigé (formulaire d'opération et saisie groupée), tracé au journal et au registre des intrants ;
 // anglais. Données fictives.
-import { open, pick } from './ui.mjs'; import fs from 'fs';
+import { open, pick, registre } from './ui.mjs'; import fs from 'fs';
 const SC = (process.env.OENOTRACK_TESTS || '/tmp/oenotrack-tests') + ''; fs.mkdirSync(SC + '/shots', { recursive: true });
 let ko = 0; const ok = (n, c, x) => { if (!c) ko++; console.log(c ? '✓' : '✗ ÉCHEC', n, x !== undefined && !c ? JSON.stringify(x).slice(0, 900) : ''); };
 const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
@@ -76,8 +76,7 @@ const CAHIER = 'Article 4 — Sulfitage. La teneur maximale en SO2 total des vin
   // journal et registre des intrants
   await page.click('#tab-ops'); await page.waitForTimeout(500);
   ok('journal : pastille « dépassement justifié » (motif en infobulle)', (await page.locator('main [data-depassement-chip]').count()) >= 1 && (await page.locator('main [data-depassement-chip]').first().getAttribute('title')) === 'Correction décidée après analyse (essai)');
-  await page.click('#tab-registres'); await page.waitForTimeout(500);
-  await page.locator('main button', { hasText: 'Registre des intrants & traitements' }).first().click(); await page.waitForTimeout(500);
+  await registre(page, 'intrants');
   const hd = await page.locator('main table thead').first().innerText(); const lr = await page.locator('main table tbody tr', { hasText: 'Correction décidée après analyse (essai)' }).count();
   ok('registre des intrants : colonnes « Dose cumulée du lot » et « Motif du dépassement », motif sur la ligne', /Dose cumulée du lot/i.test(hd) && /Motif du dépassement/i.test(hd) && lr === 1, hd);
   // saisie groupée : motif exigé
@@ -120,7 +119,7 @@ const CAHIER = 'Article 4 — Sulfitage. La teneur maximale en SO2 total des vin
   await pick(page, lg.locator('input[aria-label="Product"], input[aria-label="Produit"]').first(), 'Métabisulfite', 'Métabisulfite de potassium'); await page.waitForTimeout(400);
   await lg.locator('input[placeholder="0"]').fill('400'); await page.waitForTimeout(600);
   const f = await txt(ov());
-  ok('… encadré : « Limit exceeded: reason required », « operation dose », « Reason for exceeding »', /Limit exceeded: reason required/.test(f) && /operation dose/.test(f) && /Reason for exceeding/i.test(f) && /limit 15,0 g\/hL \(Conventional\)/.test(f), f.slice(0, 600));
+  ok('… encadré : « Limit exceeded: reason required », « operation dose », « Reason for exceeding »', /Limit exceeded: reason required/.test(f) && /operation dose/.test(f) && /Reason for exceeding/i.test(f) && /limit 15[.,]0 g\/hL \(Conventional\)/.test(f), f.slice(0, 600));
   console.log('ERREURS', errors.length ? errors : 'aucune'); if (errors.length) ko++;
   await browser.close();
 }

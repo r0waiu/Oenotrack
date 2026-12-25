@@ -19,7 +19,7 @@ const fdMarques = (f) => (f && Array.isArray(f.marques) ? f.marques.filter((m) =
 function fdMarqueFournisseur(db, d, m, sauf) {
   if (!m) return null; const L = fdListeTous(db, d);
   const lie = m.fournisseurId ? L.find((x) => x.id === m.fournisseurId) : null; if (lie && lie.id !== sauf) return lie;
-  const c = fdCleNom(m.nom); return c ? L.find((x) => x.id !== sauf && fdCleNom(x.nom) === c) || null : null;
+  const c = fdCleNom(m.nom); return c ? L.find((x) => x.id !== sauf && fdCleNom(x.nom) === c) || L.find((x) => x.id !== sauf && fdPorteNom(x, c)) || null : null; // 0.197.0-alpha.1 : ancien nom d'une fiche réunie
 }
 function fdMarquesNorm(db, d, fid, liste) {
   const L = Array.isArray(liste) ? liste : []; if (L.length > FD_MARQUES_MAX) return fail(`Au plus ${FD_MARQUES_MAX} marques par fournisseur.`, { champ: 'marques' });
@@ -214,8 +214,8 @@ const fdListeCle = (d) => (d === 'intrants' ? 'fournisseurs' : (fdDomaineDef(d) 
 // fiche du fabricant d'un produit : celle de son lien tant qu'elle porte encore le nom tapé, sinon celle du même nom (sans casse ni accents)
 function fdFabricantFiche(db, d, p) {
   if (!p) return null; const nom = String(p.fabricant || '').trim(); if (!nom) return null; const c = fdCleNom(nom); if (!c) return null; const L = fdListeTous(db, d);
-  const lie = p.fabricantId ? L.find((x) => x.id === p.fabricantId) : null; if (lie && fdCleNom(lie.nom) === c) return lie;
-  return L.find((x) => fdCleNom(x.nom) === c) || null;
+  const lie = p.fabricantId ? L.find((x) => x.id === p.fabricantId) : null; if (lie && fdPorteNom(lie, c)) return lie;
+  return L.find((x) => fdCleNom(x.nom) === c) || L.find((x) => fdPorteNom(x, c)) || null;
 }
 // enregistrement d'un produit : fabricant relié à sa fiche (créée comme fiche de marque si aucune ne porte ce nom) ; la marque est ajoutée
 // d'office aux marques revendues par le fournisseur du produit

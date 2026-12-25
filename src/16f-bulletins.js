@@ -436,7 +436,7 @@ function bulletinFusion(db, R, script, ia, cands0) {
 function bulletinRattacher(db, getRd, e, dateDefaut) {
   // 0.108.0-alpha.1 : échantillon codé (par son code, ou par le n° du laboratoire déjà noté) → sa cuve, son lot ou sa préparation et sa date
   const ech = (e.trouve && e.trouve.kind === 'ech' ? echDe(db, e.trouve.id) : null) || echParNumeroLabo(db, e.numero);
-  if (ech) return { date: e.date || ech.date, lotId: ech.lotId || '', contenantId: ech.contenantId || '', prepId: ech.prepId || '', echantillonId: ech.id, doute: '', ...(essaiCible(ech) || {}) }; // 0.121.0-alpha.1 : échantillon d'un essai
+  if (ech) return { date: e.date || ech.date, lotId: ech.lotId || '', contenantId: ech.contenantId || '', prepId: ech.prepId || '', echantillonId: ech.id, doute: (db.echantillons || []).filter((x) => x && x.statut !== 'annule' && ech.code && String(x.code || '').trim().toLowerCase() === String(ech.code).trim().toLowerCase()).length > 1 ? 'deux échantillons portent ce code : vérifiez le lot' /* 0.198.0-alpha.1 (audit T-02) */ : '', ...(essaiCible(ech) || {}) }; // 0.121.0-alpha.1 : échantillon d'un essai
   const date = e.date || dateDefaut || todayISO(); const Rd = getRd(date); const t = e.trouve;
   let lotId = ''; let contenantId = ''; let doute = '';
   if (t && t.kind === 'prep') return { date, lotId: '', contenantId: '', prepId: t.id, echantillonId: '', doute: '' };
@@ -514,6 +514,11 @@ function bulletinPourMouts(res, mouts, opts) {
     if (LM.length === 1 && J.length === 1 && LE.length > 1) { const e = J[0]; const m = LM[0]; prisE.add(e.k); prisM.add(m.i); out.push({ i: m.i, k: e.k, valeurs: e.valeurs, ref: e.ref, numero: e.numero, sur: 'date' }); } }
   E.forEach((e) => { if (prisE.has(e.k) || loin(e)) return; const m = M.find((x) => !prisM.has(x.i)); if (m) { prisE.add(e.k); prisM.add(m.i); out.push({ i: m.i, k: e.k, valeurs: e.valeurs, ref: e.ref, numero: e.numero, sur: 'ordre' }); } });
   return out.sort((a, b) => a.i - b.i);
+}
+// échantillon codé cité par la référence d'un échantillon du bulletin (0.196.0-alpha.1) : l'entrée de moûts le garde, il passe « résultats reçus »
+function bulletinEchCite(db, x, contIds) {
+  const k = ` ${bulNorm(`${(x && x.ref) || ''} ${(x && x.numero) || ''}`)} `; const e = echantillons(db).find((y) => y && y.code && y.statut !== 'annule' && k.includes(` ${bulNorm(y.code)} `)); if (!e) return null;
+  return !e.contenantId || !(contIds || []).length || contIds.includes(e.contenantId) ? e : null;
 }
 // échantillons d'un bulletin lu, avec leurs valeurs en nombres : [{ k, ref, numero, valeurs: { paramId: nombre } }] (0.37.0-alpha.1)
 function bulletinEchantillonsValeurs(res) {

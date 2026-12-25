@@ -9,7 +9,8 @@
 const PLAN_ELEMENT_MODES = { repere: 'Repère numéroté', contour: 'Contour en tirets' };
 const PLAN_REPERE_COTE = 0.04; const PLAN_CONTOUR_COTE = 0.14;
 const lieuDeZone = (cle) => String(cle || '').startsWith('nett:');
-function lieuEstElement(db, cle) { if (!String(cle || '').startsWith('local:')) return false; const l = locauxDe(db).find((x) => x && `local:${x.id}` === cle); return !!l && lieuGenre(l) === 'element'; }
+// 0.197.0-alpha.1 : le matériel et les contenants posés sur un plan se dessinent comme les éléments (16cz)
+function lieuEstElement(db, cle) { if (planPoseCle(cle)) return !!planPoseDe(db, cle); if (!String(cle || '').startsWith('local:')) return false; const l = locauxDe(db).find((x) => x && `local:${x.id}` === cle); return !!l && lieuGenre(l) === 'element'; }
 const planElementMode = (f) => (f && f.mode === 'repere' ? 'repere' : 'contour');
 // dessins d'un plan par couche : { lieux (dessins de lieux supprimés compris), elements, zones (zones de nettoyage dessinées avant 0.166) }
 function planCouches(db, p) {
@@ -17,9 +18,10 @@ function planCouches(db, p) {
 }
 // lieux et éléments qu'on peut poser sur les plans d'un site
 const planLieuxChoix = (db, siteId, o) => lieuxDessinables(db, siteId, o).filter((x) => !lieuEstElement(db, x.cle));
-const planElementsChoix = (db, siteId) => lieuxDessinables(db, siteId).filter((x) => lieuEstElement(db, x.cle));
+const planElementsANettoyer = (db, siteId) => lieuxDessinables(db, siteId).filter((x) => lieuEstElement(db, x.cle));
+const planElementsChoix = (db, siteId) => [...planElementsANettoyer(db, siteId), ...planPosesChoix(db, siteId)];
 // numéros des éléments d'un plan : le même pour toutes les parties d'un élément
-function planNumeros(db, p) { const N = {}; let n = 0; planCouches(db, p).elements.forEach((f) => { if (!N[f.cle]) { n += 1; N[f.cle] = n; } }); return N; }
+const planNumeros = (db, p) => planNumerosCalc(planCouches(db, p).elements); // 0.197.0-alpha.1 : numéros fixes d'abord (16cz)
 // cadre d'un élément posé au point q : petit pour un repère, plus grand pour un contour (carré sur le plan)
 function planElementCadre(p, q, mode) { const w = mode === 'contour' ? PLAN_CONTOUR_COTE : PLAN_REPERE_COTE; const h = Math.min(0.5, w * planRatio(p)); return planCadre({ x: q[0] - w / 2, y: q[1] - h / 2, w, h }); }
 function planDedans(L, q) { let d = false; for (let i = 0, j = L.length - 1; i < L.length; j = i, i += 1) { const [a, b] = L[i]; const [c, e] = L[j]; if ((b > q[1]) !== (e > q[1]) && q[0] < ((c - a) * (q[1] - b)) / (e - b) + a) d = !d; } return d; }
@@ -31,7 +33,7 @@ const planFormeCentre = (f) => planCentre(planFormePts(f));
 /* lien d'un élément avec le lieu où il est posé : { lieu, relie, ancien (seul endroit actuel, dessiné sur ce plan, où l'élément n'est plus) } ;
    null hors d'un lieu ou pour un lieu */
 function planElementLien(db, p, f) {
-  if (!f || !lieuEstElement(db, f.cle)) return null; const lieu = planLieuSous(db, p, planFormeCentre(f)); if (!lieu) return null;
+  if (!f || planPoseCle(f.cle) || !lieuEstElement(db, f.cle)) return null; const lieu = planLieuSous(db, p, planFormeCentre(f)); if (!lieu) return null;
   const l = locauxDe(db).find((x) => `local:${x && x.id}` === f.cle); if (l.elementDe) return null; const K = elemCles(db, l); if (K.includes(lieu.cle)) return { lieu, relie: true, ancien: null };
   const c = planCouches(db, p); const A = K.length === 1 && !K[0].startsWith('site:') ? K[0] : ''; const la = A && c.lieux.some((x) => x.cle === A) && !c.elements.some((x) => x.cle === f.cle && (planLieuSous(db, p, planFormeCentre(x)) || {}).cle === A) ? lieuDeCle(db, A) : null;
   return { lieu, relie: false, ancien: la };
@@ -54,8 +56,8 @@ function planLieuTypeRegle(db, cle) { if (!String(cle).startsWith('local:')) ret
 // légende : { types [{ zone, nom, couleur, n lieux }], sans (lieux sans type), elements [{ n, cle, nom, parties, contour }] }
 function planLegende(db, p) {
   const c = planCouches(db, p); const T = {}; const S = new Set(); c.lieux.forEach((f) => { const l = lieuDeCle(db, f.cle); if (!l) return; if (!l.zone) { S.add(f.cle); return; } (T[l.zone] = T[l.zone] || new Set()).add(f.cle); });
-  const Z = hygListeItems(db, 'hygZones').filter((z) => T[z.id]).map((z) => ({ zone: z.id, nom: z.label, couleur: planFormeCouleur(db, { cle: `nett:${z.id}` }), n: T[z.id].size })); const N = planNumeros(db, p);
-  return { types: Z, sans: S.size, elements: Object.keys(N).map((cle) => ({ n: N[cle], cle, nom: (lieuDeCle(db, cle) || {}).nom || '', parties: c.elements.filter((f) => f.cle === cle).length, contour: c.elements.some((f) => f.cle === cle && planElementMode(f) === 'contour') })) };
+  const Z = hygListeItems(db, 'hygZones').filter((z) => T[z.id]).map((z) => ({ zone: z.id, nom: z.label, couleur: planFormeCouleur(db, { cle: `nett:${z.id}` }), n: T[z.id].size })); const N = planNumeros(db, p); const I = planIcones(db, p);
+  return { types: Z, sans: S.size, elements: Object.keys(N).sort((a, b) => N[a] - N[b]).map((cle) => ({ n: N[cle], cle, type: planPoseType(cle), icone: I[cle] || 0, nom: (lieuDeCle(db, cle) || {}).nom || '', parties: c.elements.filter((f) => f.cle === cle).length, contour: c.elements.some((f) => f.cle === cle && planElementMode(f) === 'contour') })) };
 }
 // ---------- zones de nettoyage dessinées avant 0.166 → lieux ----------
 const planLieuDuNom = (db, siteId, nom) => { const k = norm(nom).trim(); return k ? planLieuxChoix(db, siteId).find((x) => norm(x.nom).trim() === k) || null : null; };

@@ -9,7 +9,7 @@ function LotsProduitsResultats({ L }) {
 }
 // dossier d'un lot : réceptions, utilisations par cuve / matériel / lieu, vins passés ensuite, lots finis ; impression, PDF
 function ProduitLotSheet({ domaine, produitId, numLot, onClose }) {
-  const { db, R, showLot, showFini } = useApp(); const ref = useRef(null); const D = useMemo(() => lotProduitDossier(db, domaine, produitId, numLot), [db, domaine, produitId, numLot]); const out = useReportOutput(ref, `lot-produit-${nomFichierPropre(numLot)}`, { orientation: 'paysage' });
+  const { db, R, showLot, showFini } = useApp(); const ref = useRef(null); const D = useMemo(() => lotProduitDossier(db, domaine, produitId, numLot), [db, domaine, produitId, numLot]); const out = useReportOutput(ref, `lot-produit-${nomFichierPropre(numLot)}`, { orientation: 'paysage', numeros: true });
   if (!D.ok) return <Sheet title="Lot introuvable" onClose={onClose}><p>{D.msg}</p></Sheet>;
   const p = D.produit; const maint = D.domaine === 'maintenance'; const u = maint ? p.unite || 'u' : hygLib(HYG_UNITES, p.unite); const finiDeId = (id) => (db.lotsFinis || []).find((x) => x && x.id === id) || {};
   const lignes = D.utilisations.flatMap((x) => (x.cibles.length ? x.cibles : [{ nom: '—', ensuite: null }]).map((c, i) => ({ x, c, cle: `${x.id}:${i}` })));

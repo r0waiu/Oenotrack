@@ -48,6 +48,8 @@ const CODIF_STADES = [
   // 0.165.0-alpha.1 : lots remis en cercle et lots de lies (avant : la remise suivait « Réception de vin », les lies n'avaient pas de règle)
   { id: 'remise', groupe: 'lattes', label: 'Lots remis en cercle (flacons remis en cuve)', coll: 'lots', ops: ['reprise'], sousType: 'remise_cercle', parent: 'tirage', defaut: 'RC + année + « - » + rang (RC26-01)' },
   { id: 'lies', groupe: 'vinification', label: 'Lots de lies et de bourbes récupérées', coll: 'lots', ops: ['reprise'], sousType: 'lies_recup', parent: 'source', defaut: 'LI + année + « - » + rang (LI26-01)' },
+  // 0.196.0-alpha.1 : jus clairs d'une filtration des bourbes (avant : règle « Assemblages »)
+  { id: 'jus', groupe: 'vinification', label: 'Jus clairs (filtration des bourbes)', coll: 'lots', ops: ['assemblage'], sousType: 'filtration_bourbes', parent: 'source', defaut: 'JB + année + « - » + rang (JB26-01)' },
   { id: 'degorgement', groupe: 'degorgement', label: 'Lots finis (dégorgés)', coll: 'finis', ops: ['degorgement'], parent: 'tirage', defaut: 'LF-26-001' },
   { id: 'habillage', groupe: 'habillage', label: 'Lots habillés', coll: 'habillages', parent: 'degorgement', defaut: 'H + année + « - » + rang (H26-001)' },
   { id: 'expedition', groupe: 'expedition', label: 'Mises en carton / expéditions', coll: 'habillages', parent: 'habillage', defaut: 'C + année + « - » + rang (C26-001)' },
@@ -64,6 +66,7 @@ function codifStadePourOp(db, type, o) {
   // 0.62.0-alpha.1 : sous-types qui ont leur propre stade (une version antérieure les codait comme leur type de base, ou pas du tout)
   if (type === 'pressurage' && o.sousType === 'encuvage') s = 'vendange_cuve'; if (type === 'assemblage' && o.sousType === 'ecoulage') s = 'goutte';
   if (type === 'reprise' && o.sousType === 'remise_cercle') s = 'remise'; if (type === 'reprise' && o.sousType === 'lies_recup') s = 'lies'; // 0.165.0-alpha.1
+  if (type === 'assemblage' && o.sousType === 'filtration_bourbes') s = 'jus';
   if (type === 'assemblage' && o.sousType === 'pressurage_marcs') s = 'presse'; if (type === 'tirage' && o.sousType === 'mise_bouteille') s = 'mise';
   const perso = o.sousType && o.sousType !== type ? `op:${o.sousType}` : '';
   return perso && (db.codifRegles || []).some((r) => r && r.id === perso && (r.versions || []).length) ? perso : s;
@@ -527,23 +530,23 @@ function habillageCodeDefaut(db, type, date) {
   const p = `${type === 'carton' ? 'C' : 'H'}${pad(yearOf(isoOK(date) ? date : todayISO()) % 100)}-`; const st = type === 'carton' ? 'expedition' : 'habillage';
   let n = codifEnregistrements(db, st).filter((r) => String(r.code).startsWith(p)).length + 1; let c = `${p}${pad(n, 3)}`; while (codifCodePris(db, st, c)) { n += 1; c = `${p}${pad(n, 3)}`; } return c;
 }
-function habillageSave(db, h, id, ctx) {
+function habillageSave(db, h, id, ctx) { // 0.198.0-alpha.1 (audit E-m4) : chaque refus désigne son champ
   ctx = ctx || {}; const old = id ? habillages(db).find((x) => x.id === id) : null;
   const type = h.type === 'carton' ? 'carton' : 'habillage'; const stade = type === 'carton' ? 'expedition' : 'habillage';
-  if (!isoOK(h.date)) return fail('Choisissez une date.'); const c = campOf(db, h.date);
-  if (!c) return fail('Aucune campagne ne couvre cette date. Créez-la dans Paramètres › Campagnes.'); if (c.figee) return fail(`La campagne ${c.nom} est figée.`);
+  if (!isoOK(h.date)) return fail('Choisissez une date.', { champ: 'date' }); const c = campOf(db, h.date);
+  if (!c) return fail('Aucune campagne ne couvre cette date. Créez-la dans Paramètres › Campagnes.', { champ: 'date' }); if (c.figee) return fail(`La campagne ${c.nom} est figée.`, { champ: 'date' });
   if (old && isLocked(db, old.date)) return fail('Cette opération appartient à une campagne figée.');
   const s = h.source && (h.source.type === 'fini' || h.source.type === 'habillage') ? { type: h.source.type, id: h.source.id } : null; const src = habillageSource(db, s);
-  if (!src) return fail(type === 'carton' ? 'Choisissez le lot habillé (ou le lot fini) mis en carton.' : 'Choisissez le lot fini (ou le lot habillé à réétiqueter).');
-  if (s.type === 'habillage' && src.type === 'carton') return fail('Une mise en carton ne peut pas être habillée de nouveau.');
-  if (old && s.type === 'habillage' && s.id === old.id) return fail('Un lot ne peut pas être sa propre source.');
-  if (!(num(h.nb) > 0)) return fail('Indiquez le nombre de flacons.');
+  if (!src) return fail(type === 'carton' ? 'Choisissez le lot habillé (ou le lot fini) mis en carton.' : 'Choisissez le lot fini (ou le lot habillé à réétiqueter).', { champ: 'srcLot' });
+  if (s.type === 'habillage' && src.type === 'carton') return fail('Une mise en carton ne peut pas être habillée de nouveau.', { champ: 'srcLot' });
+  if (old && s.type === 'habillage' && s.id === old.id) return fail('Un lot ne peut pas être sa propre source.', { champ: 'srcLot' });
+  if (!(num(h.nb) > 0)) return fail('Indiquez le nombre de flacons.', { champ: 'nb' });
   { const c0 = habSaisieControle(db, { nb: h.nb, date: h.date, source: s }, old, src); if (c0) return fail(c0.msg, { champ: c0.champ }); } // 0.165.0-alpha.1 : stock physique à la date
-  if (h.heure && !heureOK(h.heure)) return fail('Heure invalide (hh:mm).');
-  const code = String(h.code || '').trim(); if (!code) return fail('Indiquez le code du lot.');
-  if (codifUnicite(db, stade, h.date) === 'refus' && codifCodePris(db, stade, code, old ? [old.id] : [])) return fail(`Le code « ${code} » existe déjà.`);
-  if (type === 'carton' && hasNum(h.nbCartons) && num(h.nbCartons) < 0) return fail('Nombre de cartons invalide.');
-  const qui = operateursValides(db, h.operateurs); if (!qui.length && !old && (db.settings || {}).operateurObligatoire) return fail('Indiquez qui a réalisé l’opération (opérateur).');
+  if (h.heure && !heureOK(h.heure)) return fail('Heure invalide (hh:mm).', { champ: 'heure' });
+  const code = String(h.code || '').trim(); if (!code) return fail('Indiquez le code du lot.', { champ: 'code' });
+  if (codifUnicite(db, stade, h.date) === 'refus' && codifCodePris(db, stade, code, old ? [old.id] : [])) return fail(`Le code « ${code} » existe déjà.`, { champ: 'code' });
+  if (type === 'carton' && hasNum(h.nbCartons) && num(h.nbCartons) < 0) return fail('Nombre de cartons invalide.', { champ: 'nbCartons' });
+  const qui = operateursValides(db, h.operateurs); if (!qui.length && !old && (db.settings || {}).operateurObligatoire) return fail('Indiquez qui a réalisé l’opération (opérateur).', { champ: 'operateurs' });
   if (!Array.isArray(db.habillages)) db.habillages = [];
   const x = { ...(old || {}), ...h, id: old ? old.id : nid(db, 'hab'), type, source: s, date: h.date, heure: h.heure || '', nb: num(h.nb), code, designation: String(h.designation || '').trim(),
     ...(type === 'carton' ? { nbCartons: hasNum(h.nbCartons) ? num(h.nbCartons) : null, parCarton: hasNum(h.parCarton) ? num(h.parCarton) : null, destinataire: String(h.destinataire || '').trim(), ref: String(h.ref || '').trim() } : {}),

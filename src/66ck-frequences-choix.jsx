@@ -74,12 +74,32 @@ function SimulationSheet({ ligne, regle, onClose }) {
 
 /* ---------- état d'une ligne du plan (audit F15, F22) ---------- */
 const HYG_ETAT_LIGNE = { nonconforme: ['bad', '⚠ non conforme'], retard: ['warn', '⏰ en retard'], afaire: ['info', '🔔 à faire'], ajour: ['ok', '✓ à jour'], consigne: ['', '📝 consigne'], pause: ['', 'plans en pause'], inactive: ['', 'désactivée'] };
+// 0.198.0-alpha.1 (audit T-07) : l'état des lignes s'affiche aussitôt ; la prochaine échéance (simulation de 8 semaines, 1 à 2 s sur une base
+// lourde) est cherchée ensuite par tranches de 25 ms au plus, dans les temps morts de la page
+function usePlanEtats(db) {
+  const jour = todayISO(); const base = useMemo(() => { const c = hygPlanEtatsCache(db, jour); return c.complet || (c.base = c.base || hygPlanEtatsBase(db, jour)); }, [db, jour]);
+  const [suite, setSuite] = useState(null); // { base, ET } : résultat de cette base seulement
+  useEffect(() => {
+    const c = hygPlanEtatsCache(db, jour); if (c.complet) return undefined; let S = null; let h = null; let fini = false; let prete = false;
+    const ric = typeof window !== 'undefined' && window.requestIdleCallback; const planifier = () => { h = ric ? ric(suivant, { timeout: 400 }) : setTimeout(suivant, 30); };
+    function suivant(dl) {
+      if (fini) return; const t0 = Date.now(); const libre = dl && typeof dl.timeRemaining === 'function' && !dl.didTimeout ? Math.min(25, dl.timeRemaining()) : 25;
+      try {
+        if (!prete) { S = hygPlanProchaines(db, jour, base); prete = true; if (!S) { c.complet = base; return; } } else do { S.pas(); } while (!S.fini && Date.now() - t0 < libre);
+        if (!S.fini) { planifier(); return; }
+        c.complet = hygPlanEtatsCompleter(base, S.out, true); setSuite({ base, ET: c.complet });
+      } catch (e) { console.error(e); }
+    }
+    planifier(); return () => { fini = true; if (ric && window.cancelIdleCallback) window.cancelIdleCallback(h); else clearTimeout(h); };
+  }, [db, jour, base]);
+  return suite && suite.base === base ? suite.ET : base;
+}
 function PlanEtatLigne({ e, s, onTaches }) {
   if (!s || s.etat === 'inactive') return null; const [tone, lib] = HYG_ETAT_LIGNE[s.etat] || ['', s.etat];
   return <span className="flex flex-wrap items-center gap-1.5 text-sm" data-plan-etat={s.etat}>
     <Chip tone={tone}>{lib}</Chip>
     {s.n ? <Btn size="sm" onClick={onTaches} data-plan-voir-taches={e.id}>{`Voir les tâches (${s.n})`}</Btn> : null}
-    {s.prochaine ? <span className="text-ink2" data-plan-prochaine={s.prochaine}>prochaine échéance <span className="num">{fmtDate(s.prochaine)}</span></span> : s.etat === 'ajour' ? <span className="text-ink2" data-plan-prochaine="">prochaine échéance selon les opérations</span> : null}
+    {s.prochaine ? <span className="text-ink2" data-plan-prochaine={s.prochaine}>prochaine échéance <span className="num">{fmtDate(s.prochaine)}</span></span> : s.etat === 'ajour' && !s.aVenir ? <span className="text-ink2" data-plan-prochaine="">prochaine échéance selon les opérations</span> : null}
   </span>;
 }
 

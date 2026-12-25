@@ -85,7 +85,7 @@ function EquipFiche({ id, onClose }) {
       <EquipProduitsPrevus e={e} onProduit={setPm} />
       {pm ? <MaintProduitFiche id={pm} onClose={() => setPm(null)} onModifier={() => setPmEd(pm)} onMouv={(o) => setPmMv(o)} /> : null}{pmEd ? <MaintProduitForm id={pmEd} onClose={() => setPmEd(null)} /> : null}{pmMv ? <MaintMouvForm produitId={pmMv.produitId} id={pmMv.id} onClose={() => setPmMv(null)} /> : null}
       {/* 0.72.0-alpha.1 : documents de l'équipement consultés, téléchargés et classés depuis la fiche */}
-      <Sec title="📎 Documents de l’équipement" className="no-print mt-5" data-equip-docs={e.id}><DocsMateriel cible={{ type: 'equipement', id: e.id }} kind="equipement" titre={e.label} /></Sec>
+      <Sec title="📎 Documents de l’équipement" className="no-print mt-5" data-equip-docs={e.id}><DocsMateriel cible={{ type: 'equipement', id: e.id }} kind="equipement" titre={e.label} /><NoticesRechercheBtn e={e} />{/* 0.197.0-alpha.1 */}</Sec>
       {ed ? <EquipForm id={e.id} onClose={() => setEd(false)} /> : null}
       <MaintDialogue mt={mt} onClose={() => setMt(null)} />
     </Sheet>

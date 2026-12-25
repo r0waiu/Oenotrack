@@ -45,12 +45,12 @@ function useNombre(value, onChange, opts) {
   useEffect(() => { if (nombreValeur(value) !== emis.current || lg !== lgRef.current) { emis.current = nombreValeur(value); lgRef.current = lg; NOMBRES_REFUS.delete(fiche.current); setE({ txt: versTexte(value), refus: null, montre: false }); } }, [value, lg]);
   useEffect(() => () => { NOMBRES_REFUS.delete(fiche.current); }, []);
   const changer = (t) => {
-    const r = (opts && opts.entier ? entierLire : nombreLire)(t, lg);
+    const r = nombreUnite((opts && opts.entier ? entierLire : nombreLire)(t, lg), opts && opts.unite); // 0.197.0-alpha.1 : « 2 t » dans un champ en kg
     if (!r.ok) { NOMBRES_REFUS.add(fiche.current); setE((x) => ({ txt: t, refus: r, montre: !!(x.refus && x.montre) })); emis.current = ''; onChange(''); return; }
-    NOMBRES_REFUS.delete(fiche.current); setE({ txt: t, refus: null, montre: false });
+    NOMBRES_REFUS.delete(fiche.current); setE({ txt: t, refus: null, montre: false, conv: !!r.unite });
     const v = lire ? lire(r.canon) : r.canon; emis.current = v; onChange(v);
   };
-  const quitter = () => setE((x) => (x.refus && !x.montre ? { ...x, montre: true } : x));
+  const quitter = () => setE((x) => (x.conv ? { txt: versTexte(emis.current), refus: null, montre: false } : x.refus && !x.montre ? { ...x, montre: true } : x));
   return { ref, lg, txt: e.txt, enRefus: !!e.refus, refus: e.refus && e.montre ? e.refus : null, changer, quitter };
 }
 const NombreRefus = ({ n }) => (n.refus ? <span className="champ-erreur" role="alert" translate="no" data-nombre-erreur={n.refus.raison}>{nombreRefusTexte(n.refus, n.lg, (t) => traduire(t, n.lg))}</span> : null);
@@ -62,15 +62,16 @@ function NombreChamp({ n, className, onBlur, ...p }) {
 }
 // entier (0.184.0-alpha.1) : nombre de flacons, de caisses… « 1,300 » et « 1.300 » y sont toujours 1300
 const NI_ENTIER = { entier: true };
-function NI({ value, onChange, entier, ...p }) { return <NombreChamp n={useNombre(value, onChange, entier ? NI_ENTIER : undefined)} inputMode={entier ? 'numeric' : 'decimal'} {...p} />; }
+// unite (0.197.0-alpha.1) : unité du champ — une autre unité de la même grandeur tapée avec le nombre est convertie
+function NI({ value, onChange, entier, unite, ...p }) { return <NombreChamp n={useNombre(value, onChange, entier ? NI_ENTIER : unite ? { unite } : undefined)} inputMode={entier ? 'numeric' : 'decimal'} {...p} />; }
 // champ de nombre enregistré en le quittant (réglages en ligne) : onValide(texte canonique) ; rien pendant un refus
-function NIB({ valeur, onValide, ...p }) {
-  const [v, setV] = useState(nombreValeur(valeur)); const n = useNombre(v, setV);
+function NIB({ valeur, onValide, unite, ...p }) {
+  const [v, setV] = useState(nombreValeur(valeur)); const n = useNombre(v, setV, unite ? { unite } : undefined);
   useEffect(() => { setV(nombreValeur(valeur)); }, [valeur]);
   return <NombreChamp n={n} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} {...p} onBlur={() => { if (!n.enRefus) onValide(v); }} />;
 }
 // Volume saisi en hectolitres ; la valeur transmise reste en litres (texte), comme dans le reste du moteur
-const VI_OPTS = { ecrire: (v) => hlTxt(v), lire: (c) => (hasNum(c) ? String(Math.round(num(c) * 10000) / 100) : '') };
+const VI_OPTS = { unite: 'hL', ecrire: (v) => hlTxt(v), lire: (c) => (hasNum(c) ? String(Math.round(num(c) * 10000) / 100) : '') };
 function VI({ value, onChange, ...p }) { return <NombreChamp n={useNombre(value, onChange, VI_OPTS)} {...p} />; }
 const DI = ({ value, onChange, ...p }) => <input className="inp" type="date" value={value || ''} onChange={(e) => onChange(e.target.value)} {...p} />;
 const TA = ({ value, onChange, ...p }) => <textarea className="inp" value={value ?? ''} onChange={(e) => onChange(e.target.value)} {...p} />;
@@ -93,7 +94,7 @@ const SI = ({ value, onChange, options, placeholder, search, plain, ...p }) => (
     {options.map((o) => <option key={o.value} value={o.value} disabled={o.disabled} translate={o.donnee ? 'no' : undefined} data-sub={o.sub || undefined} data-group={o.group || undefined}>{o.label}</option>)}
   </ListeSelect>
 ));
-const Check = ({ checked, onChange, label, disabled }) => (<label className="check-l inline-flex items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4" style={{ accentColor: 'var(--accent)' }} checked={!!checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />{label}</label>);
+const Check = ({ checked, onChange, label, disabled, 'aria-label': nom }) => (<label className="check-l inline-flex items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4" style={{ accentColor: 'var(--accent)' }} checked={!!checked} disabled={disabled} aria-label={nom} onChange={(e) => onChange(e.target.checked)} />{label}</label>); // 0.198.0-alpha.1 (audit E-m13) : nom d'une case sans libellé visible (aria-label, seul attribut transmis)
 const Empty = ({ children }) => <div className="rounded-md border border-dashed border-line p-6 text-center text-sm text-ink2">{children}</div>;
 // 0.76.0-alpha.1 (audit d'ergonomie, E15) : liste encore vide — ce qu'elle contiendra et l'action qui la remplit (bouton absent sans droit)
 const VideAction = ({ titre, texte, action, onAction, data }) => (
@@ -199,7 +200,7 @@ function SheetPiedTel({ footer, onClose }) {
     {prim}
   </>);
 }
-function Sheet({ title, sub, onClose, onBack, backLabel, onCloseAll, children, footer, wide }) {
+function Sheet({ title, sub, onClose, onBack, backLabel, onCloseAll, children, footer, wide, avis }) { // 0.198.0-alpha.1 (audit E-C2) : avis = avertissements montrés au-dessus des boutons
   const me = useRef({}); const cb = useRef(onClose); cb.current = onClose; const ov = useRef(null); const titre = useRef(null); const marque = useRef(null);
   const [err, setErr] = useState(null); const [subVu, setSubVu] = useState(false); const tel = useTel(); const errId = `fe${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   me.current.erreur = (r) => setErr(r ? { msg: r.msg, champ: r.champ || '', n: Date.now() } : null);
@@ -262,7 +263,7 @@ function Sheet({ title, sub, onClose, onBack, backLabel, onCloseAll, children, f
           {sub && tel ? <button type="button" className="sheet-sub-btn" aria-expanded={subVu} aria-label="Détails" title="Détails" onClick={() => setSubVu(!subVu)} data-sheet-sub="">ⓘ</button> : null}
           <Btn size="sm" kind="ghost" className="shrink-0" onClick={onCloseAll || onClose} aria-label="Fermer">✕ Fermer</Btn></div>
         <div className="sheet-b">{children}</div>
-        {pied || alerte ? <div className={cx('sheet-f', tel && 'sheet-f-tel')}>{alerte}{pied}</div> : null}
+        {pied || alerte ? <div className={cx('sheet-f', tel && 'sheet-f-tel')}>{alerte}{avis && avis.length ? <div className="sheet-avis" role="status" data-sheet-avis={avis.length}>⚠ <span>{avis[0]}</span>{avis.length > 1 ? <span>{` (+ ${avis.length - 1})`}</span> : null}</div> : null}{pied}</div> : null}
       </div>
     </div>
   );

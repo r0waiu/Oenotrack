@@ -518,7 +518,9 @@ function fournisseurSave(db, s, id) {
   if (nameTaken(db.fournisseurs, nom, id)) return fail('Ce fournisseur existe déjà.');
   const roles = Array.isArray(s.roles) ? uniq(s.roles.filter((r) => typeof r === 'string' && r)) : undefined; // rôles (0.42.0-alpha.2 : prestataire de tirage)
   if (id && typeof fdFabricantRenommer === 'function') fdFabricantRenommer(db, 'intrants', id, nom); // 0.154.0-alpha.1 : fabricant des produits reliés
-  if (id) Object.assign(db.fournisseurs.find((x) => x.id === id), { nom, contact: s.contact || '', ...(roles ? { roles } : {}) }); else db.fournisseurs.push({ id: nid(db, 'fo'), nom, contact: s.contact || '', ...(roles && roles.length ? { roles } : {}) });
+  // 0.189.0-alpha.1 : adresse (facultative), reprise dans les registres des produits détenus et du conditionnement ; absente du formulaire = gardée
+  const adr = s.adresse !== undefined ? rxTexte(s.adresse, RX_ADRESSE_MAX) : undefined;
+  if (id) Object.assign(db.fournisseurs.find((x) => x.id === id), { nom, contact: s.contact || '', ...(roles ? { roles } : {}), ...(adr !== undefined ? { adresse: adr } : {}) }); else db.fournisseurs.push({ id: nid(db, 'fo'), nom, contact: s.contact || '', ...(roles && roles.length ? { roles } : {}), ...(adr ? { adresse: adr } : {}) });
   return okr();
 }
 function fournisseurDelete(db, id) {
@@ -584,6 +586,8 @@ function arrivageSave(db, s, id) {
   if (isLocked(db, s.date)) return fail('Cette date appartient à une campagne figée.', { champ: 'date' });
   const pr = db.produits.find((p) => p.id === s.produitId);
   const item = { produitId: s.produitId, fournisseurId: s.fournisseurId || (pr && pr.fournisseurId) || '', numLot: String(s.numLot).trim(), dluo: s.dluo || '', date: s.date, qty: num(s.qty), notes: s.notes || '' };
+  // 0.189.0-alpha.1 : n° du bon de livraison (facultatif), repris dans le registre des produits détenus ; absent du formulaire = gardé
+  if (s.bon !== undefined && (id || rxTexte(s.bon, RX_REF_MAX))) item.bon = rxTexte(s.bon, RX_REF_MAX);
   if (s.ia) { const t = typeof iaTraceNorm === 'function' ? iaTraceNorm(s.ia) : null; if (t) item.ia = t; } // 0.49.0-alpha.1 : arrivage proposé par l'IA (photo de l'étiquette)
   if (id) { const a = db.arrivages.find((x) => x.id === id); if (!a) return fail('Arrivage introuvable.'); if (isLocked(db, a.date)) return fail('Arrivage verrouillé (campagne figée).'); Object.assign(a, item); }
   else { const aid = nid(db, 'ar'); db.arrivages.push({ id: aid, ...item }); return okr({ id: aid }); }
@@ -816,6 +820,7 @@ function analyseSave(db, s, id) {
   if (isLocked(db, s.date)) return fail('Cette date appartient à une campagne figée.', { champ: 'date' });
   const valeurs = {}; Object.keys(s.valeurs || {}).forEach((k) => { if (hasNum(s.valeurs[k])) valeurs[k] = num(s.valeurs[k]); });
   if (!Object.keys(valeurs).length) return fail('Saisissez au moins une valeur.', { champ: 'valeurs' });
+  { const m = analyseBornesControle(db, valeurs, old0 && old0.valeurs); if (m) return fail(m, { champ: 'valeurs' }); } // 0.198.0-alpha.1 (audit E-M1)
   const item = { date: s.date, lotId: s.lotId || '', contenantId: s.prepId ? '' : (s.contenantId || ''), modeleId: s.modeleId || '', valeurs, notes: s.notes || '' };
   if (s.prepId) { if (!(getR(db).preps || {})[s.prepId]) return fail('Préparation introuvable.', { champ: 'lotId' }); item.prepId = s.prepId; item.lotId = ''; } else if (id) item.prepId = undefined;
   if (essai && !s.prepId && !s.lotId) { item.lotId = ''; item.contenantId = ''; item.fictifId = essai.fictifId || undefined; item.degId = essai.degId || undefined; item.degEchId = essai.degEchId || undefined; }

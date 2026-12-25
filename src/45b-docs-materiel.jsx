@@ -4,9 +4,9 @@
    Les fichiers restent dans ce navigateur (IndexedDB, chiffrés par le coffre) ; leurs fiches (db.docs) suivent la synchronisation. */
 function DocsMateriel({ cible, kind, locked, titre }) {
   const { db, act } = useApp(); const { add, download, remove } = useDocActions();
-  const cats = DOC_CATS[kind] || MATERIEL_DOC_CATS; const [cat, setCat] = useState(cats[0][0]); const [view, setView] = useState(null); const [busy, setBusy] = useState(false);
+  const cats = DOC_CATS[kind] || MATERIEL_DOC_CATS; const [cat, setCat] = useState(cats[0][0]); const [catVue, setCatVue] = useState(false); const [view, setView] = useState(null); const [busy, setBusy] = useState(false);
   const docs = docsOf(db, cible.type, cible.id); const groupes = docsParCategorie(docs, cats); const n = groupes.reduce((a, g) => a + g.docs.length, 0);
-  const N = useDocsNommer(async (fs, noms) => { setBusy(true); await add(fs, cible, cat, null, noms); setBusy(false); }); const deposer = N.deposer; // 0.183.0-alpha.1 : nom choisi avant de joindre
+  const N = useDocsNommer(async (fs, noms) => { setBusy(true); await add(fs, cible, catVue ? cat : (x) => docCatDevine(cats, x.name, cat) /* 0.198.0-alpha.1 (audit E-m5) */, null, noms); setBusy(false); }); const deposer = N.deposer; // 0.183.0-alpha.1 : nom choisi avant de joindre
   const dep = useDepot(deposer, { disabled: locked || busy });
   const catOpts = (cur) => [...cats.map(([v, l]) => ({ value: v, label: l })), ...(cats.some((c) => c[0] === cur) ? [] : [{ value: cur, label: docCatLabel(kind, cur) }])];
   return (
@@ -30,7 +30,7 @@ function DocsMateriel({ cible, kind, locked, titre }) {
             </li>))}</ul>
         </div>))}
       {!locked ? <div className="flex flex-wrap items-center gap-2">
-        <div style={{ minWidth: 240 }}><SI plain value={cat} onChange={setCat} options={cats.map(([v, l]) => ({ value: v, label: l }))} aria-label="Type de document" data-docs-materiel-cat="" /></div>
+        <div style={{ minWidth: 240 }}><SI plain value={cat} onChange={(v) => { setCat(v); setCatVue(true); }} options={cats.map(([v, l]) => ({ value: v, label: l }))} aria-label="Type de document" data-docs-materiel-cat="" /></div>
         <ZoneDepot onFiles={deposer} depot={dep} busy={busy} kind="primary" accept={DOC_ACCEPT} label="Joindre des fichiers" inputLabel="Documents à joindre" />
         {N.bloc}
         <span className="help w-full">PDF, photos, scans… conservés dans ce navigateur et classés par catégorie (sauvegarde complète : Paramètres › 💾 Sauvegarde &amp; Drive).</span>

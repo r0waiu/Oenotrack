@@ -29,6 +29,17 @@ function pdfIcone(page, ic, X, Y, s, C) {
 // Polices standard du PDF (WinAnsi) : on remplace les caractères qu'elles ne savent pas écrire
 const PDF_WINANSI_X = '€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ';
 const PDF_SUBST = { ' ': ' ', ' ': ' ', ' ': ' ', ' ': ' ', ' ': ' ', '​': '', '→': '->', '⇢': '->', '←': '<-', '≤': '<=', '≥': '>=', '−': '-', '‑': '-', '✓': 'v', '✔': 'v', '✕': 'x', '₂': '2', '⚠': '!', '★': '*', '◌': 'o', '●': '*', '🔒': '', '🖨': '', '📎': '' };
+// 0.198.0-alpha.1 (audit I-03) : aucun caractère ne disparaît sans le dire — indices et exposants en chiffres, lettre accentuée ramenée à sa
+// lettre de base (« Dvořák » → « Dvorák »), à défaut « ? » ; seuls les emoji et les signes invisibles sont omis
+const PDF_LETTRES = { 'Ł': 'L', 'ł': 'l', 'Đ': 'D', 'đ': 'd', 'Ħ': 'H', 'ħ': 'h', 'ı': 'i', 'ſ': 's', '≈': 'env.', '≠': 'différent de', '\u21D2': '->', '\u21D0': '<-', '\u2194': '<->', '\u21C4': '<->', '▸': '>', '▾': 'v', '▪': '-', '◦': '-', '\u2282': 'dans', '″': '"', '′': "'", '⅓': '1/3', '⅔': '2/3', '\u2460': '1', '\u25A1': '[ ]', '\u2611': '[x]', '\u2612': '[x]', '\u2717': 'x', '\u2718': 'x', '＋': '+', '−': '-', '―': '-', '‐': '-', '⁄': '/' };
+function pdfLettre(ch, c) {
+  if (PDF_LETTRES[ch] != null) return PDF_LETTRES[ch];
+  if ((c >= 0x2080 && c <= 0x2089) || (c >= 0x2070 && c <= 0x2079)) return String(c & 0xF);
+  if (c < 0x20 || (c >= 0x300 && c <= 0x36F) || (c >= 0x200B && c <= 0x200F) || (c >= 0x2028 && c <= 0x202E) || c === 0x2060 || (c >= 0xFE00 && c <= 0xFE0F) || c === 0xFEFF) return '';
+  if (c >= 0x1F000 || (c >= 0x2190 && c <= 0x2BFF) || (c >= 0xE000 && c <= 0xF8FF)) return '';
+  let b = ''; for (const x of ch.normalize('NFKD')) { const k = x.codePointAt(0); if ((k >= 0x20 && k <= 0x7E) || (k >= 0xA0 && k <= 0xFF) || PDF_WINANSI_X.includes(x)) b += x; }
+  return b || '?';
+}
 function pdfSafe(s) {
   let o = '';
   for (const ch of String(s == null ? '' : s)) {
@@ -36,12 +47,25 @@ function pdfSafe(s) {
     if ((c >= 0x20 && c <= 0x7E) || (c >= 0xA0 && c <= 0xFF) || PDF_WINANSI_X.includes(ch)) o += ch;
     else if (PDF_SUBST[ch] != null) o += PDF_SUBST[ch];
     else if (c === 9 || c === 10 || c === 13) o += ' ';
+    else o += pdfLettre(ch, c);
   }
   return o;
 }
-function pdfColor(str) { // « rgb(…) » / « rgba(…) » → couleur posée sur papier blanc, ou null si transparente
-  const m = /rgba?\(([^)]+)\)/.exec(str || ''); if (!m) return null;
-  const p = m[1].split(/[\s,/]+/).filter(Boolean).map(parseFloat); const a = p.length > 3 ? p[3] : 1;
+// 0.198.0-alpha.1 (audit I-10) : couleur calculée (color-mix, oklch, color(srgb …)) lue par un canevas — avant, elle valait « transparent »
+// et le texte des pastilles disparaissait du PDF
+const PDF_COULEURS = new Map(); let pdfToile = null;
+function pdfCouleurLue(str) {
+  if (PDF_COULEURS.has(str)) return PDF_COULEURS.get(str); let r = null;
+  try {
+    if (!pdfToile) { const c = document.createElement('canvas'); c.width = 1; c.height = 1; pdfToile = c.getContext('2d', { willReadFrequently: true }); }
+    pdfToile.clearRect(0, 0, 1, 1); pdfToile.fillStyle = '#010203'; pdfToile.fillStyle = str;
+    if (pdfToile.fillStyle !== '#010203') { pdfToile.fillRect(0, 0, 1, 1); const d = pdfToile.getImageData(0, 0, 1, 1).data; r = [d[0], d[1], d[2], d[3] / 255]; }
+  } catch (e) { r = null; }
+  if (PDF_COULEURS.size > 500) PDF_COULEURS.clear(); PDF_COULEURS.set(str, r); return r;
+}
+function pdfColor(str) { // couleur CSS → couleur posée sur papier blanc, ou null si transparente
+  const m = /^\s*rgba?\(([^)]+)\)/.exec(str || ''); if (!m && !/\(/.test(str || '')) return null;
+  const p = m ? m[1].split(/[\s,/]+/).filter(Boolean).map(parseFloat) : pdfCouleurLue(str); if (!p) return { r: 0, g: 0, b: 0 }; const a = p.length > 3 ? p[3] : 1;
   if (!(a > 0.03)) return null;
   const k = (v) => clamp((v / 255) * a + (1 - a), 0, 1);
   return { r: k(p[0]), g: k(p[1]), b: k(p[2]) };
@@ -92,14 +116,22 @@ function pdfEntetes(doc, L, F, T) {
   });
 }
 
+// 0.187.0-alpha.1 : filigrane d'un document expérimental de plusieurs pages (.doc-exp-filigrane.multi), repris sur chaque feuille
+function pdfFiligrane(doc, L, F, texte) {
+  const t = pdfSafe(texte).toUpperCase(); const a = Math.PI / 7.5;
+  doc.getPages().forEach((page) => { const { width: w, height: h } = page.getSize(); const z = Math.min(44, (w * 0.72) / Math.max(1, F.b.widthOfTextAtSize(t, 1))); const l = F.b.widthOfTextAtSize(t, z);
+    page.drawText(t, { x: w / 2 - (l / 2) * Math.cos(a), y: h / 2 - (l / 2) * Math.sin(a), size: z, font: F.b, color: L.rgb(0.7, 0.15, 0.12), opacity: 0.13, rotate: L.radians(a) }); });
+}
+
 /* Points de coupure entre pages : bas de lignes de tableaux, de titres, de paragraphes ; sauts forcés avant .pdf-break */
-function pdfCuts(root, R0, pageH, H) {
+// 0.187.0-alpha.1 : tete = hauteur des titres de colonnes repris en haut de la page qui commence en y (0 sinon)
+function pdfCuts(root, R0, pageH, H, tete) {
   const rel = (el) => { const r = el.getBoundingClientRect(); return { top: r.top - R0.top, bottom: r.bottom - R0.top }; };
   const cand = uniq(Array.from(root.querySelectorAll('tr, h1, h2, h3, p, li, table, dl, .ft-wrap, .fh-champs, .rcols > div, .rpt-blk, .pdf-blk')).filter((e) => !e.classList.contains('pdf-lie') /* 0.167.0-alpha.1 : titre gardé avec ce qui le suit */).map((e) => Math.round(rel(e).bottom))).filter((y) => y > 0 && y < H).sort((a, b) => a - b);
   const forced = Array.from(root.querySelectorAll('.pdf-break')).map((e) => Math.round(rel(e).top)).filter((y) => y > 2).sort((a, b) => a - b);
   const cuts = [0]; let start = 0;
   while (start < H - 1) {
-    const limit = start + pageH;
+    const limit = start + pageH - (tete ? tete(start) : 0);
     const f = forced.find((y) => y > start + 2 && y <= limit + 1);
     let cut = f;
     if (cut == null) { if (limit >= H) cut = H; else { const ok = cand.filter((y) => y > start + 40 && y <= limit); cut = ok.length ? ok[ok.length - 1] : limit; } }
@@ -116,7 +148,10 @@ async function drawUnit(doc, L, F, unit) {
   // 0.101.0-alpha.1 : page de taille libre (unit.pagePt = [largeur, hauteur] en points) — l'affiche entière, découpée ensuite en feuilles (pdfAffiche)
   const [pw, ph] = unit.pagePt ? unit.pagePt : unit.orientation === 'portrait' ? A : [A[1], A[0]]; const m = unit.marge != null ? unit.marge : 28.35;
   let s = (pw - 2 * m) / W; if (unit.fit === 'page') s = Math.min(s, (ph - 2 * m) / H);
-  const cuts = unit.fit === 'page' ? [0, H] : pdfCuts(root, R0, (ph - 2 * m) / s, H);
+  // 0.187.0-alpha.1 : tableau « data-tete-repetee » coupé entre deux pages → ses titres de colonnes repris en haut de la suite
+  const tetes = unit.fit === 'page' ? [] : Array.from(root.querySelectorAll('table[data-tete-repetee]')).map((t) => { const h = t.querySelector('thead'); const a = t.getBoundingClientRect(); const b = h && h.getBoundingClientRect(); return b && b.height > 0 ? { haut: a.top - R0.top, bas: a.bottom - R0.top, y0: b.top - R0.top, y1: b.bottom - R0.top } : null; }).filter((t) => t && t.y1 - t.y0 < ((ph - 2 * m) / s) / 3);
+  const teteDe = (y) => tetes.find((t) => y >= t.y1 - 1 && y < t.bas - 2) || null;
+  const cuts = unit.fit === 'page' ? [0, H] : pdfCuts(root, R0, (ph - 2 * m) / s, H, (y) => { const t = teteDe(y); return t ? t.y1 - t.y0 : 0; });
   const all = [root, ...root.querySelectorAll('*')].filter((el) => !el.closest('.no-print'));
   const boxes = []; const imgs = []; const svgs = []; const icones = [];
   for (const el of all) {
@@ -151,9 +186,15 @@ async function drawUnit(doc, L, F, unit) {
     const re = /\S+/g; let mt;
     while ((mt = re.exec(n.data))) {
       rg.setStart(n, mt.index); rg.setEnd(n, mt.index + mt[0].length);
-      const rs = rg.getClientRects(); if (!rs.length) continue; const rr = rs[0];
-      let t = mt[0]; if (tt === 'uppercase') t = t.toUpperCase(); else if (tt === 'lowercase') t = t.toLowerCase();
-      words.push({ t, x: rr.left - R0.left, y: rr.top - R0.top, w: rr.width, h: rr.height, fs, col, mono, bold, ital, und });
+      const rs = rg.getClientRects(); if (!rs.length) continue;
+      const poser = (t0, rr) => { let t = t0; if (tt === 'uppercase') t = t.toUpperCase(); else if (tt === 'lowercase') t = t.toLowerCase(); words.push({ t, x: rr.left - R0.left, y: rr.top - R0.top, w: rr.width, h: rr.height, fs, col, mono, bold, ital, und }); };
+      if (rs.length === 1 || Math.abs(rs[rs.length - 1].top - rs[0].top) < 2) { poser(mt[0], rs[0]); continue; }
+      // 0.187.0-alpha.1 : mot coupé sur plusieurs lignes (n° long, trait d'union) → un morceau par ligne, à sa place (avant : tout le mot réduit sur la première)
+      let d = 0; let haut = null; const N = mt[0].length;
+      for (let i = 0; i <= N; i += 1) {
+        let y = null; if (i < N) { rg.setStart(n, mt.index + i); rg.setEnd(n, mt.index + i + 1); const c = rg.getClientRects()[0]; y = c ? c.top : haut; if (haut === null) { haut = y; continue; } if (Math.abs(y - haut) < 2) continue; }
+        rg.setStart(n, mt.index + d); rg.setEnd(n, mt.index + i); const r1 = rg.getClientRects()[0]; if (r1) poser(mt[0].slice(d, i), r1); d = i; haut = y;
+      }
     }
   }
   const font = (w) => (w.mono ? (w.bold ? F.mb : F.m) : w.bold ? (w.ital ? F.bi : F.b) : (w.ital ? F.i : F.r));
@@ -165,8 +206,9 @@ async function drawUnit(doc, L, F, unit) {
   };
   const svgPng = new Map(); for (const sv of svgs) { try { svgPng.set(sv, await svgToPng(sv.el, unit.svgScale || 2.5)); } catch (e) { svgPng.set(sv, null); } }
   for (let k = 0; k < cuts.length - 1; k += 1) {
-    const y0 = cuts[k], y1 = cuts[k + 1]; const page = doc.addPage([pw, ph]);
-    const X = (x) => m + x * s; const Y = (y) => ph - m - (y - y0) * s; const inside = (b) => b.y < y1 - 0.5 && b.y + b.h > y0 + 0.5;
+    const page = doc.addPage([pw, ph]); const tt = teteDe(cuts[k]); const ht = tt ? tt.y1 - tt.y0 : 0;
+    for (const [y0, y1, dec] of tt ? [[tt.y0, tt.y1, 0], [cuts[k], cuts[k + 1], ht]] : [[cuts[k], cuts[k + 1], 0]]) {
+    const X = (x) => m + x * s; const Y = (y) => ph - m - (y - y0 + dec) * s; const inside = (b) => b.y < y1 - 0.5 && b.y + b.h > y0 + 0.5;
     const C = (c) => L.rgb(c.r, c.g, c.b);
     for (const b of boxes) {
       if (!inside(b.box) || !b.bg) continue;
@@ -204,6 +246,7 @@ async function drawUnit(doc, L, F, unit) {
       page.drawText(t, { x: X(w.x), y: base, size, font: f, color: C(w.col) });
       if (w.und) page.drawLine({ start: { x: X(w.x), y: base - 1 }, end: { x: X(w.x) + Math.min(fw, target || fw), y: base - 1 }, thickness: 0.5, color: C(w.col) });
     }
+    }
   }
 }
 // 0.65.0-alpha.1 : génération d'un rapport = opération longue (logo visible en chargement au-delà de 400 ms)
@@ -214,6 +257,7 @@ async function htmlToPdfFabriquer(units, meta = {}) {
   const F = { r: await doc.embedFont(S.Helvetica), b: await doc.embedFont(S.HelveticaBold), i: await doc.embedFont(S.HelveticaOblique), bi: await doc.embedFont(S.HelveticaBoldOblique), m: await doc.embedFont(S.Courier), mb: await doc.embedFont(S.CourierBold) };
   for (const u of units) await drawUnit(doc, L, F, u);
   if (meta.entete) pdfEntetes(doc, L, F, meta.entete);
+  const fil = units.map((u) => u.el && u.el.querySelector && u.el.querySelector('.doc-exp-filigrane.multi')).find(Boolean); if (fil) pdfFiligrane(doc, L, F, fil.textContent);
   const fin = (d) => { d.setTitle(pdfSafe(meta.title || 'Œnotrack')); d.setCreator('Œnotrack'); d.setProducer('Œnotrack'); d.setAuthor(pdfSafe(meta.author || 'Œnotrack')); return d.save(); };
   if (meta.affiche) return fin(await pdfAffiche(L, await doc.save(), meta.affiche));
   return fin(doc);
@@ -243,10 +287,13 @@ async function pdfAffiche(L, octets, A) {
 // Fabrique le PDF (en police proche d'Arial pour un placement exact) : octets du fichier, ou null (message déjà affiché)
 async function pdfOctets({ units, title, author, toast, root, affiche, entete }) {
   const host = root || (units[0] && units[0].el); if (host) host.classList.add('pdf-mode');
+  // 0.187.0-alpha.1 : rapport gardé hors de l'écran (dossier d'audit, chaîne de traçabilité, dossier d'un lot) → mesuré à côté de la page ; avant, son PDF était vide
+  const cache = host && !host.offsetWidth ? host.closest('.hidden') : null; const large = units[0] && units[0].orientation !== 'portrait'; if (cache) { cache.classList.add('pdf-hors-ecran'); cache.style.width = large ? '1080px' : '760px'; }
+  const fin = () => { if (host) host.classList.remove('pdf-mode'); if (cache) { cache.classList.remove('pdf-hors-ecran'); cache.style.width = ''; } };
   await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
   let bytes;
-  try { bytes = await htmlToPdf(units, { title, author, affiche, entete }); } catch (e) { if (host) host.classList.remove('pdf-mode'); toast(`Création du PDF impossible : ${e.message}`, 'bad'); return null; }
-  if (host) host.classList.remove('pdf-mode');
+  try { bytes = await htmlToPdf(units, { title, author, affiche, entete }); } catch (e) { fin(); toast(`Création du PDF impossible : ${e.message}`, 'bad'); return null; }
+  fin();
   return bytes;
 }
 // « ⬇ PDF » : le PDF est proposé à l'enregistrement (à envoyer, archiver ou imprimer plus tard)
@@ -263,29 +310,34 @@ async function printPdf({ units, filename, title, author, toast, root, affiche, 
    ouvre la boîte du système. Si rien ne s'ouvre (aperçu dans claude.ai, navigateur qui refuse), le PDF prend le relais : partagé sur
    téléphone (menu Partager › Imprimer) quand c'est possible, sinon enregistré. */
 let _impressionEnCours = null;
+// zone d'impression posée en fin de page (copie des éléments), et son retrait ; aussi employée par Ctrl+P (0.197.0-alpha.1)
+function impressionPoser(L, o) {
+  const zone = document.createElement('div'); zone.id = 'zone-impression'; zone.className = 'zone-impression'; zone.setAttribute('aria-hidden', 'true');
+  if (o.orientation) zone.dataset.orientation = o.orientation; if (o.format) zone.dataset.format = o.format;
+  if (o.zoom) zone.style.setProperty('--imp-zoom', String(o.zoom)); // 0.101.0-alpha.1 : taille du texte de la mise en page d'un plan
+  L.forEach((el) => {
+    const c = el.cloneNode(true); const src = el.querySelectorAll('canvas');
+    c.querySelectorAll('canvas').forEach((cv, i) => { try { const img = document.createElement('img'); img.src = src[i].toDataURL('image/png'); img.style.cssText = cv.style.cssText; img.style.width = `${src[i].clientWidth || src[i].width}px`; cv.replaceWith(img); } catch (e) { /* dessin non copiable */ } });
+    zone.appendChild(c);
+  });
+  // 0.183.0-alpha.1 : marges réglées, en-tête et pied répétés, affiche en A3 → page fabriquée pour cette impression, en fin de page
+  // (Chromium ne retient une règle @page nommée que placée après les feuilles de style de l'application)
+  let feuille = null; if (o.feuilleCss) { feuille = document.createElement('style'); feuille.textContent = `${o.feuilleCss}@media print{html.impression-zone #zone-impression.zone-libre{page:implibre!important}}`; zone.classList.add('zone-libre'); document.body.appendChild(feuille); }
+  document.body.appendChild(zone); document.documentElement.classList.add('impression-zone');
+  return { retirer: () => { if (feuille) feuille.remove(); zone.remove(); document.documentElement.classList.remove('impression-zone'); } };
+}
 function imprimerZone(els, o = {}) {
   const L = (Array.isArray(els) ? els : [els]).filter(Boolean); if (!L.length) return Promise.resolve('rien');
   if (_impressionEnCours) return _impressionEnCours;
   _impressionEnCours = new Promise((res) => {
-    const zone = document.createElement('div'); zone.id = 'zone-impression'; zone.className = 'zone-impression'; zone.setAttribute('aria-hidden', 'true');
-    if (o.orientation) zone.dataset.orientation = o.orientation; if (o.format) zone.dataset.format = o.format;
-    if (o.zoom) zone.style.setProperty('--imp-zoom', String(o.zoom)); // 0.101.0-alpha.1 : taille du texte de la mise en page d'un plan
-    L.forEach((el) => {
-      const c = el.cloneNode(true); const src = el.querySelectorAll('canvas');
-      c.querySelectorAll('canvas').forEach((cv, i) => { try { const img = document.createElement('img'); img.src = src[i].toDataURL('image/png'); img.style.cssText = cv.style.cssText; img.style.width = `${src[i].clientWidth || src[i].width}px`; cv.replaceWith(img); } catch (e) { /* dessin non copiable */ } });
-      zone.appendChild(c);
-    });
-    // 0.183.0-alpha.1 : marges réglées, en-tête et pied répétés, affiche en A3 → page fabriquée pour cette impression, en fin de page
-    // (Chromium ne retient une règle @page nommée que placée après les feuilles de style de l'application)
-    let feuille = null; if (o.feuilleCss) { feuille = document.createElement('style'); feuille.textContent = `${o.feuilleCss}@media print{html.impression-zone #zone-impression.zone-libre{page:implibre!important}}`; zone.classList.add('zone-libre'); document.body.appendChild(feuille); }
-    document.body.appendChild(zone); const html = document.documentElement; html.classList.add('impression-zone');
+    const Z = impressionPoser(L, o);
     const titre0 = document.title; if (o.titre) document.title = o.titre; // nom proposé par « Enregistrer au format PDF »
     let lance = false; let fini = false;
     const avant = () => { lance = true; };
     const fin = () => {
       if (fini) return; fini = true;
       window.removeEventListener('beforeprint', avant); window.removeEventListener('afterprint', apres); window.removeEventListener('focus', retour);
-      if (feuille) feuille.remove(); zone.remove(); html.classList.remove('impression-zone'); document.title = titre0; _impressionEnCours = null; res(lance ? 'imprime' : 'bloque');
+      Z.retirer(); document.title = titre0; _impressionEnCours = null; res(lance ? 'imprime' : 'bloque');
     };
     const apres = () => setTimeout(fin, 400);
     const retour = () => setTimeout(fin, 800);
@@ -298,6 +350,19 @@ function imprimerZone(els, o = {}) {
   });
   return _impressionEnCours;
 }
+/* ---------- 0.197.0-alpha.1 : Ctrl+P (ou menu du navigateur) avec un rapport ouvert ----------
+   Avant, le rapport était seulement « rendu visible » à l'endroit où il se trouvait (position:absolute dans sa fenêtre) : décalé, coupé, ou
+   suivi de pages blanches, sans son en-tête. Le rapport ouvert au premier plan s'inscrit ici (useReportOutput) et s'imprime comme avec
+   « 🖨 Imprimer » : même orientation, mêmes marges, en-tête et n° de page répétés. */
+const RAPPORTS_OUVERTS = []; // fonctions () → { racine, els, o } | null, le dernier ouvert en fin de liste
+function rapportOuvrir(fn) { RAPPORTS_OUVERTS.push(fn); return () => { const i = RAPPORTS_OUVERTS.indexOf(fn); if (i >= 0) RAPPORTS_OUVERTS.splice(i, 1); }; }
+let _ctrlP = null;
+function rapportAvantImpression() {
+  if (_impressionEnCours || _ctrlP || document.getElementById('zone-impression')) return;
+  for (let i = RAPPORTS_OUVERTS.length - 1; i >= 0; i -= 1) { let r = null; try { r = RAPPORTS_OUVERTS[i](); } catch (e) { r = null; } const L = r && r.racine.isConnected && r.racine.offsetParent !== null ? (Array.isArray(r.els) ? r.els : [r.els]).filter(Boolean) : []; if (L.length) { const titre0 = document.title; if (r.o.titre) document.title = r.o.titre; const Z = impressionPoser(L, r.o); _ctrlP = () => { Z.retirer(); document.title = titre0; }; return; } }
+}
+function rapportApresImpression() { if (_ctrlP) { const f = _ctrlP; _ctrlP = null; f(); } }
+if (typeof window !== 'undefined' && window.addEventListener) { window.addEventListener('beforeprint', rapportAvantImpression); window.addEventListener('afterprint', rapportApresImpression); }
 // impression impossible dans cette vue : le PDF à la place (partagé sur téléphone si possible : Partager › Imprimer)
 async function pdfRepli({ units, filename, title, author, toast, root, affiche, entete }) {
   const bytes = await pdfOctets({ units, title, author, toast, root, affiche, entete }); if (!bytes) return false;

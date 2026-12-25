@@ -21,6 +21,8 @@ function moutLots(op) {
 const volsParContenant = (P) => { const m = {}; for (const k in P) { const p = P[k]; if (p.vol) m[p.contenantId] = (m[p.contenantId] || 0) + p.vol; } return m; };
 const lotsEnContenant = (R, cid) => uniq(Object.values(R.portions).filter((p) => p.contenantId === cid && p.vol > 0.005).map((p) => p.lotId).filter(Boolean));
 const qualifsDe = (R, cid) => uniq(Object.values(R.portions).filter((p) => p.contenantId === cid && p.vol > 0.005).map((p) => (R.lots[p.lotId] || {}).qualif).filter(Boolean));
+// 0.198.0-alpha.1 (audit T-06) : un relevé ou un ajout d'intrant ne déplace aucun volume — les cuves ne sont pas relues pour lui
+const opSansVolume = (op) => op.type === 'suivi' || (op.type === 'intrant' && !(Array.isArray(op.prepUses) && op.prepUses.length));
 function evenementsOp(R, op, avant) {
   const apres = volsParContenant(R.portions); R._vols = apres; R.evts = R.evts || []; R._contenu = R._contenu || {}; R._vidange = R._vidange || {}; R._contenuLots = R._contenuLots || {};
   const tous = op.type === 'declassement'; // revendication changée sans mouvement : contenu de chaque cuve relu
@@ -208,7 +210,7 @@ function replay(db, upTo, opts) {
     // opts.repriseOn : jour d'ouverture d'une campagne dont les « reprises de stock » font partie du stock d'ouverture
     if (upTo && op.date > (opts && opts.repriseOn ? opts.repriseOn : upTo)) break;
     if (upTo && op.date > upTo && !(opts && op.type === 'reprise' && op.date === opts.repriseOn)) continue;
-    const evAvant = opts && opts.evenements ? (R._vols || volsParContenant(R.portions)) : null; // plans d'hygiène (0.26.0-alpha.1) : vidanges et remplissages
+    const evAvant = opts && opts.evenements && !opSansVolume(op) ? (R._vols || volsParContenant(R.portions)) : null; // plans d'hygiène (0.26.0-alpha.1) : vidanges et remplissages
     // 0.86.0-alpha.3 (audit F-C1, m3) : une opération de forme inattendue (champ qui n'est pas une liste, reçue d'une base abîmée ou d'une
     // version plus récente) est signalée sur l'opération au lieu d'arrêter tout le rejeu — l'écran ne plante plus, les autres opérations restent rejouées
     try {
@@ -455,6 +457,8 @@ function replay(db, upTo, opts) {
     }
     } catch (e) { warn(op, `Opération illisible, ignorée en partie au rejeu (${String((e && e.message) || e).slice(0, 120)}) : à corriger ou supprimer.`); (R.illisibles = R.illisibles || []).push(op.id); }
     if (evAvant) evenementsOp(R, op, evAvant);
+    // 0.189.0-alpha.1 : état relevé après chaque opération (comptes par produit et par site, 25f-registres-exiges.js) ; jamais avec un état gardé par getR
+    if (opts && opts.apresOp) opts.apresOp(op, R);
   }
   const pa = Object.values(R.portions);
   R.lotVol = {}; pa.forEach((p) => { R.lotVol[p.lotId] = (R.lotVol[p.lotId] || 0) + p.vol; });

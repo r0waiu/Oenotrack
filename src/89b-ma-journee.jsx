@@ -31,7 +31,8 @@ function MaJourneeSheet({ journee, autres, texte, visibles, onTab, onClose }) {
   const [sel, setSel] = useState([]); const [ecarter, setEcarter] = useState(false);
   const lectOps = useLectureSeule('ops'); const lectPrev = useLectureSeule('previsions'); const lectHyg = useLectureSeule('hygiene'); const lectEq = useLectureSeule('equipements');
   // 0.178.0-alpha.1 : « Vu », écartés et vus, filtre par lieu, impression, rubriques nouvelles (échantillons, résultats, stock d'hygiène, NSF)
-  const droit = useJourneeDroit(); const lectAna = useLectureSeule('analyses'); const vu = useJourneeVu({ visibles }); const [ecarts, setEcarts] = useState(false); const [imp, setImp] = useState(false); const [lieu, setLieu] = useState(''); const [autre, setAutre] = useState(null);
+  const droit = useJourneeDroit(); const lectAna = useLectureSeule('analyses'); const vu = useJourneeVu({ visibles }); const [ecarts, setEcarts] = useState(false); const [imp, setImp] = useState(false); const [lieu, setLieu0] = useState(() => journeePrefLire().lieu); const setLieu = (v) => { setLieu0(v); journeePrefEcrire({ lieu: v }); }; // 0.196.0-alpha.1 : lieu retenu sur l'appareil
+  const [autre, setAutre] = useState(null);
   const J0 = journee || { sections: [], n: 0, tons: {} }; const lieuxDe = useMemo(() => new Map(J0.sections.flatMap((s) => s.lignes).map((l) => [l.cle, journeeLieux(db, R, l)])), [journee, db, R]);
   const lieuOpts = useMemo(() => journeeLieuxOptions(db, [...lieuxDe.values()].flat()), [lieuxDe, db]); const lieuOk = lieuOpts.some((o) => o.value === lieu) ? lieu : '';
   const J = useMemo(() => { if (!lieuOk) return J0; const sections = J0.sections.map((s) => { const L = s.lignes.filter((l) => (lieuxDe.get(l.cle) || []).includes(lieuOk)); return { ...s, lignes: L, n: L.length }; }); const tons = { bad: 0, warn: 0, info: 0 }; sections.forEach((s) => s.lignes.forEach((l) => { if (l.tone in tons) tons[l.tone] += 1; })); return { ...J0, sections, tons, n: sections.reduce((a, s) => a + s.n, 0) }; }, [journee, lieuxDe, lieuOk]);
@@ -50,7 +51,7 @@ function MaJourneeSheet({ journee, autres, texte, visibles, onTab, onClose }) {
       const p = prev(l.sorte === 'groupe' ? l.prevIds[0] : l.prevId); if (!p) return null;
       const titre = l.sorte === 'groupe' ? <span><span>{groupeLibelle(db, p) || opNom(p)}</span>{` · ${l.prevIds.length} opérations`}</span> : <span>{opNom(p)}</span>;
       const chips = <>{l.retard ? <Chip tone="warn">{`prévue le ${fmtDate(l.date)}`}</Chip> : <Chip tone="info">aujourd’hui</Chip>}<OperateursChips ids={operateursValides(db, (p.f || {}).operateurs)} vide="non attribuée" /></>;
-      return (<JourneeLigne key={l.cle} l={l} coche={cocheDe(l)} onVu={vuDe(l)} titre={titre} detail={l.sorte === 'groupe' ? 'Saisie groupée planifiée' : p.resume || ''} chips={chips}>
+      return (<JourneeLigne key={l.cle} l={l} coche={cocheDe(l)} onVu={vuDe(l)} titre={titre} detail={l.sorte === 'groupe' ? 'Saisie groupée planifiée' : p.resume ? <PrevResume p={p} /> : ''} chips={chips}>
         {!lectOps && !lectPrev && !figee ? <Btn size="sm" kind="primary" onClick={() => (l.sorte === 'groupe' ? openGroupe({ form: { prevGid: l.prevGid } }) : openOp(p.type, clone(p.f), null, { prevId: p.id }))} data-journee-action={l.cle}>{l.sorte === 'groupe' ? '✓ Valider le groupe…' : '✓ Valider…'}</Btn> : null}
       </JourneeLigne>);
     }

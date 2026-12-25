@@ -70,7 +70,7 @@ function clesEnregistrerRegler(db, uid, v) {
 }
 function cleAjouter(db, uid, s, par) {
   const u = utilisateurDe(db, uid); if (!u) return fail('Utilisateur introuvable.');
-  if (!clesReglages(db).actif) return fail('La connexion par clé d’accès est désactivée (Paramètres › Appareils & clés d’accès).');
+  if (!clesReglages(db).actif) return fail('La connexion par clé d’accès est désactivée (Paramètres › Utilisateurs & droits).');
   const pour = par && par !== uid; // un administrateur enregistre cet appareil pour un autre compte
   if (pour && securiteActive(db) && !estAdmin(db, par)) return fail('Seul un administrateur peut enregistrer un appareil pour un autre compte.');
   if (!pour && !clesPeutEnregistrer(db, uid)) return fail('Votre compte n’est pas autorisé à enregistrer ses appareils : demandez-le à un administrateur.');

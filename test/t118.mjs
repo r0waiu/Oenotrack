@@ -3,7 +3,7 @@
 // marc d'une pesée de Crémant de Bourgogne bloquant ; mutage sans alcool en stock (rien de présélectionné) ; Champagne : case « millésimé »
 // et mise en marché au dégorgement ; mise en bouteille en traçabilité (étape « Mise en bouteille »), impression de la liste des mises,
 // sommaire des documents imprimables ; anglais. Données fictives (fixture 0.44.0-alpha.1 et jeu d'exemple).
-import { open, reglerVignoble } from './ui.mjs'; import fs from 'fs';
+import { open, reglerVignoble, tracabilite } from './ui.mjs'; import fs from 'fs';
 const SC = (process.env.OENOTRACK_TESTS || '/tmp/oenotrack-tests') + ''; fs.mkdirSync(SC + '/shots', { recursive: true });
 let ko = 0; const ok = (n, c, x) => { if (!c) ko++; console.log(c ? '✓' : '✗ ÉCHEC', n, x !== undefined && !c ? JSON.stringify(x).slice(0, 700) : ''); };
 const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
@@ -104,8 +104,8 @@ const tousErr = [];
   await q.fill(info.chantier); await page.waitForTimeout(600); t = await txt(page.locator('[data-trace-resultats]'));
   ok('3 : recherche par n° de chantier de mise (MB-…) → la mise', /MB-118/.test(t) && /Mises? en flacons/i.test(t), t.slice(0, 400));
   // sommaire des documents imprimables
-  await page.locator('main [role=tab]', { hasText: 'Rapports imprimables' }).first().click(); await page.waitForTimeout(400);
-  ok('3 : sommaire — mises en bouteille et registre des mises en bouteille', (await page.locator('[data-document="mises"]').count()) === 1 && (await page.locator('[data-document="registre-mises"]').count()) === 1);
+  await tracabilite(page, 'documents'); await page.locator('[data-documents-recherche]').fill('mise'); await page.waitForTimeout(400);
+  ok('3 : recherche de documents — mises en flacons et leur registre', (await page.locator('[data-document="mises"]').count()) === 1 && (await page.locator('[data-document="registre-mises"]').count()) === 1);
   // impression de la liste des mises
   await page.click('#tab-mise'); await page.waitForTimeout(400); await page.locator('main [role=tab]', { hasText: 'Mettre' }).first().click().catch(() => {}); await page.waitForTimeout(300);
   await page.locator('[data-imprimer-liste="mises-bouteille"]').click(); await page.waitForTimeout(500);

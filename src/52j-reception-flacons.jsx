@@ -17,7 +17,7 @@ function FlaconsEditor({ db, f, upd, lecture, prefixe = '' }) { // prefixe : lig
           <div data-champ={`${prefixe}flacons.${i}.format`}><SI plain value={x.format || 'bouteille'} onChange={(v) => set(i, { format: v })} options={receptionFormatsPour(db, x.etat || 'lattes', x.format).map((t) => ({ value: t.id, label: t.label, ...(t.perso ? { donnee: true } : {}) }))} aria-label={`Format ${i + 1}`} data-flacon-format={i} disabled={lecture} /></div>
           <div className="w-28" data-champ={`${prefixe}flacons.${i}.nb`}><NI entier value={x.nb} onChange={(v) => set(i, { nb: v })} placeholder="nombre" aria-label={`Nombre de flacons ${i + 1}`} data-flacon-nb={i} /></div>
           {L.length > 1 && !lecture ? <Btn size="sm" kind="ghost" onClick={() => upd({ flacons: L.filter((y, k) => k !== i) })} aria-label="Retirer la ligne" data-flacon-retirer={i}>✕</Btn> : null}
-          {receptionEtatFini(x.etat) ? null : <FlaconLigneRang db={db} f={f} x={x} i={i} set={set} lecture={lecture} prefixe={prefixe} />}
+          {receptionEtatFini(x.etat) ? <FlaconLigneFini db={db} x={x} i={i} set={set} lecture={lecture} prefixe={prefixe} /> : <FlaconLigneRang db={db} f={f} x={x} i={i} set={set} lecture={lecture} prefixe={prefixe} />}
         </div>)}
         <div className="flex flex-wrap items-center gap-2">{lecture ? null : <Btn size="sm" onClick={() => upd({ flacons: [...L, { format: 'magnum', nb: '', etat: (L[L.length - 1] || {}).etat || 'lattes' }] })} data-flacon-ajouter="">＋ Ligne</Btn>}
           <span className="text-sm text-ink2" data-flacons-total="">{`${fmt(receptionNb(lignes))} flacons · ${fmtL(receptionVolL(lignes))}`}</span></div>
@@ -27,6 +27,13 @@ function FlaconsEditor({ db, f, upd, lecture, prefixe = '' }) { // prefixe : lig
     {e === 'degorges' ? <G><Field label="Dosage des flacons dégorgés (g/L, facultatif)" champ={`${prefixe}finiDosage`}><NI value={f.finiDosage || ''} onChange={(v) => upd({ finiDosage: v })} aria-label="Dosage des flacons dégorgés" data-flacons-dosage="" /></Field><div /></G> : null}
     {e === 'mis' ? <G><Field label="Date de durabilité minimale (DDM, facultatif)" champ={`${prefixe}finiDdm`}><DI value={f.finiDdm || ''} onChange={(v) => upd({ finiDdm: v })} /></Field><div /></G> : null}
   </div>);
+}
+
+// 0.196.0-alpha.1 : emplacement d'une ligne de flacons dégorgés ou mis
+function FlaconLigneFini({ db, x, i, set, lecture, prefixe = '' }) {
+  const [ouvert, setOuvert] = useState(!!x.placeFini); if (!x.placeFini && !emplacements(db).some((e) => !e.masque)) return null;
+  if (!ouvert) return lecture ? null : <Btn size="sm" kind="ghost" onClick={() => setOuvert(true)} data-flacon-rang-ouvrir={i}>Emplacement…</Btn>;
+  return (<div className="basis-full pl-3" style={{ borderLeft: '2px solid var(--line)' }} data-flacon-rang={i}><Field label="Emplacement de cette ligne" help="Facultatif : où ces flacons sont rangés à l’arrivée." champ={`${prefixe}flacons.${i}.placeFini`}><PlaceSelect value={x.placeFini || ''} onChange={(v) => set(i, { placeFini: v })} vide="Sans emplacement" disabled={lecture} placeholder="Emplacement…" aria-label={`Emplacement ${i + 1}`} data-flacon-place={i} /></Field></div>);
 }
 
 // 0.148.0-alpha.1 : emplacement et rangement d'une ligne sur lattes ou sur pointes (repliés tant qu'ils ne sont pas réglés)

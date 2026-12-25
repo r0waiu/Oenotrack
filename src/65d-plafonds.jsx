@@ -71,14 +71,15 @@ function CahierImportSheet({ onClose }) {
   const { db, act, uid } = useApp(); const garde = useGarde(); useIaRegle(); const ia = iaPour('cahier'); const avecBtn = ia.pret && iaChoixActuel('cahier') !== IA_SANS; const qs = qualifList(db);
   const [q, setQ] = useState((qs.find((x) => x.id === 'bio') || qs[0] || {}).id || 'conv'); const [src, setSrc] = useState('');
   const [props, setProps] = useState(null); const [coche, setCoche] = useState([]); const [busy, setBusy] = useState(''); const [err, setErr] = useState(''); const [texte, setTexte] = useState('');
-  const analyser = async (t, avecIa, nom) => {
+  const [iaFait, setIaFait] = useState(''); // 0.197.0-alpha.1 : assistant qui a relevé les limites
+  const analyser = async (t, avecIa, nom, A) => { const ia1 = A || ia;
     setErr(''); let P = [];
     try {
-      if (avecIa && ia.pret) { const M = texteMorceaux(t, 12000).slice(0, 8); for (let i = 0; i < M.length; i += 1) { setBusy(`${ia.nom} relève les limites (partie ${i + 1} / ${M.length})…`); const pr = cahierIaPrompt(M[i], qLabel(q)); const r = await iaUsage('cahier', { system: pr.system, texte: pr.texte, max: 4000 }, { db, actif: ia }); P = [...P, ...cahierIaLire(iaJson(r.texte))]; } } // 0.67.0-alpha.2 : socle des usages
+      if (avecIa && ia1.pret) { const M = texteMorceaux(t, 12000).slice(0, 8); for (let i = 0; i < M.length; i += 1) { setBusy(`${ia1.nom} relève les limites (partie ${i + 1} / ${M.length})…`); const pr = cahierIaPrompt(M[i], qLabel(q)); const r = await iaUsage('cahier', { system: pr.system, texte: pr.texte, max: 4000 }, { db, actif: ia1 }); P = [...P, ...cahierIaLire(iaJson(r.texte))]; } } // 0.67.0-alpha.2 : socle des usages
       else P = cahierPropositions(t);
       P = P.map((x, i) => ({ ...x, id: `p${i + 1}` }));
       if (!P.length) throw new Error('aucune limite reconnue (SO₂ total, substance interdite ou dose maximale) : saisissez les plafonds à la main');
-      setProps(P); setCoche([]); if (!src && nom) setSrc(nom);
+      setProps(P); setCoche([]); setIaFait(avecIa && ia1.pret ? ia1.nom : ''); if (!src && nom) setSrc(nom);
     } catch (e) { setErr((e && e.message) || String(e)); } finally { setBusy(''); }
   };
   const lireFichier = async (file0, avecIa) => {
@@ -106,7 +107,7 @@ function CahierImportSheet({ onClose }) {
       </Group>
       {props ? (
         <Group label="Propositions (à vérifier puis cocher)">
-          <div className="mb-1 flex flex-wrap items-center gap-2"><Check checked={props.length > 0 && coche.length === props.length} onChange={(v) => setCoche(v ? props.map((x) => x.id) : [])} label="Tout cocher" /><span className="text-xs text-ink2">Relisez l’extrait de chaque proposition avant de la cocher.</span></div>
+          <div className="mb-1 flex flex-wrap items-center gap-2"><Check checked={props.length > 0 && coche.length === props.length} onChange={(v) => setCoche(v ? props.map((x) => x.id) : [])} label="Tout cocher" /><span className="text-xs text-ink2">Relisez l’extrait de chaque proposition avant de la cocher.</span>{iaFait && texte.trim() ? <IaRelire usage="cahier" fait={iaFait} disabled={!!busy} onRelire={(A) => analyser(texte, true, src, A)} /> : null}</div>
           <div data-cahier-props><Tbl rows={props} cols={[
             { h: '', r: (x) => <input type="checkbox" checked={coche.includes(x.id)} onChange={(e) => setCoche(e.target.checked ? [...coche, x.id] : coche.filter((y) => y !== x.id))} aria-label={`Retenir la proposition ${x.id}`} /> },
             { h: 'Proposition', r: (x) => (x.objet === 'so2t' ? <span><span>SO₂ total max</span> · <span>{vinTypeLabel(x.vin)}</span> : <b className="num" translate="no">{fmt(x.valeur, 0)} mg/L</b></span>

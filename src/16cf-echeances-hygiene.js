@@ -82,17 +82,22 @@ const HYG_SIM_MAX_JOURS = 400;
 // o : { debut, fin, lignes (lignes du plan, défaut = tout le plan actif), journal: 'reel' | 'vide', depuis (mise en place), aujourdhui }
 // chaque tâche est supposée faite le jour où elle est due (une entrée fictive au journal) : on voit le rythme qu'elle impose ;
 // seules les opérations déjà saisies comptent (les événements à venir ne sont pas connus)
-function hygSimuler(db, o) {
+// 0.198.0-alpha.1 (audit T-07) : la même simulation avancée jour par jour (`pas()`), pour la partager entre les temps morts de la page
+// → { out, fini, pas() } ; `out` se remplit au fil des jours, `pas()` rend false quand tout est simulé
+function hygSimulateur(db, o) {
+  const S = { out: [], fini: true, pas: () => false };
   const debut = o && isoOK(o.debut) ? o.debut : todayISO(); const fin0 = o && isoOK(o.fin) ? o.fin : addDays(debut, HYG_SIM_JOURS);
-  const fin = daysBetween(debut, fin0) > HYG_SIM_MAX_JOURS ? addDays(debut, HYG_SIM_MAX_JOURS) : fin0; if (fin < debut) return [];
+  const fin = daysBetween(debut, fin0) > HYG_SIM_MAX_JOURS ? addDays(debut, HYG_SIM_MAX_JOURS) : fin0; if (fin < debut) return S;
   const auj = (o && o.aujourdhui) || todayISO(); const vide = o && o.journal === 'vide';
   // journal ignoré (campagne passée) : le dernier passage connu de la ligne aussi
   const lignes = (o && Array.isArray(o.lignes) ? o.lignes : planNettoyage(db)).filter((e) => e && e.actif !== false && e.enregistrer !== false).map((e) => (vide && e.derniere ? (({ derniere, ...x }) => x)(e) : e));
-  if (!lignes.length) return [];
+  if (!lignes.length) return S;
   const depuis = o && isoOK(o.depuis) ? o.depuis : planDepuis(db, auj);
   const dbS = { ...db, settings: { ...(db.settings || {}), planHygieneActif: true, planHygieneDepuis: depuis }, planNettoyage: lignes, hygiene: vide ? [] : [...(db.hygiene || [])], hygieneAcquits: vide ? [] : (db.hygieneAcquits || []) };
-  const E = hygEvenements(db); const acq = new Set((dbS.hygieneAcquits || []).map((a) => a && a.id)); const vus = new Set(); const out = []; let n = 0;
-  for (let d = debut; d <= fin; d = addDays(d, 1)) {
+  const E = hygEvenements(db); const acq = new Set((dbS.hygieneAcquits || []).map((a) => a && a.id)); const vus = new Set(); const out = S.out; let n = 0; let d = debut;
+  S.fini = false;
+  S.pas = () => {
+    if (S.fini) return false;
     for (const x of hygTaches(dbS, d, E)) {
       if (vus.has(x.cle) || acq.has(x.cle)) continue;
       const due = x.etat === 'nonconforme' ? (x.date || d) : (x.echeance || x.date || d); if (due > d) continue;
@@ -100,9 +105,11 @@ function hygSimuler(db, o) {
       out.push({ jour: d, echeance: x.echeance || '', date: x.date || '', entreeId: x.entreeId, actionId: x.actionId, cible: x.cible, typo: x.typo || '', etat: d > auj || (d === auj && !(due < auj)) ? (d === auj && x.etat !== 'afaire' ? x.etat : d === auj ? 'afaire' : 'prevu') : x.etat, msg: x.msg, cle: x.cle, ...(x.regleId ? { regleId: x.regleId } : {}) });
       if (x.cible) dbS.hygiene.push({ id: `sim${++n}`, date: d, cibleType: x.cible.type, cibleId: x.cible.id, actionId: x.actionId, simule: true });
     }
-  }
-  return out;
+    d = addDays(d, 1); S.fini = d > fin; return !S.fini;
+  };
+  return S;
 }
+function hygSimuler(db, o) { const S = hygSimulateur(db, o); while (!S.fini) S.pas(); return S.out; }
 // campagne passée : la dernière campagne finie avant aujourd'hui, sinon les 365 jours précédents → { debut, fin, nom }
 function hygPeriodePassee(db, auj) {
   const t = auj || todayISO(); const C = (db.campagnes || []).filter((c) => c && isoOK(c.debut) && isoOK(c.fin) && c.fin < t).sort((a, b) => (a.fin < b.fin ? 1 : -1));
@@ -125,24 +132,37 @@ function hygSimParMois(L) { const M = {}; (L || []).forEach((x) => { const m = S
 /* ---------- état et prochaine échéance de chaque ligne ---------- */
 const HYG_ETAT_ORDRE = { nonconforme: 0, retard: 1, afaire: 2 };
 // → { [entreeId]: { etat: 'nonconforme' | 'retard' | 'afaire' | 'ajour' | 'consigne' | 'pause' | 'inactive', n, prochaine, prochaineCible } }
-function hygPlanEtats(db, auj, taches) {
+// 0.198.0-alpha.1 (audit T-07) : en deux temps. `hygPlanEtatsBase` : l'état seul, immédiat ; `aVenir: true` = prochaine échéance pas encore
+// cherchée. `hygPlanProchaines` : simulateur des 8 semaines (null s'il n'y a rien à chercher) ; `hygPlanEtatsCompleter` reporte ce qu'il trouve.
+function hygPlanEtatsBase(db, auj, taches) {
   const t = auj || todayISO(); const T = (taches || planTachesMemo(db, t)).filter((x) => x.origine === 'nettoyage'); const out = {};
-  const actif = planHygieneActif(db); let sim = null;
+  const actif = planHygieneActif(db); const parLigne = {}; T.forEach((x) => { (parLigne[x.entreeId] = parLigne[x.entreeId] || []).push(x); });
   for (const e of planNettoyage(db)) {
     if (!e) continue;
     if (e.actif === false) { out[e.id] = { etat: 'inactive', n: 0 }; continue; }
     if (!actif) { out[e.id] = { etat: 'pause', n: 0 }; continue; }
     const alerte = e.enregistrer !== false && hygFrequences(e).some((f) => hygFreqAlerteDe(f, db));
     if (!alerte) { out[e.id] = { etat: 'consigne', n: 0 }; continue; }
-    const L = T.filter((x) => x.entreeId === e.id); const pire = L.reduce((a, x) => (a == null || HYG_ETAT_ORDRE[x.etat] < HYG_ETAT_ORDRE[a] ? x.etat : a), null);
+    const L = parLigne[e.id] || []; const pire = L.reduce((a, x) => (a == null || HYG_ETAT_ORDRE[x.etat] < HYG_ETAT_ORDRE[a] ? x.etat : a), null);
     const ech = L.map((x) => x.echeance).filter((d) => isoOK(d) && d >= t).sort()[0] || '';
-    out[e.id] = { etat: pire || 'ajour', n: L.length, prochaine: ech };
-    if (!ech) { if (!sim) sim = hygSimuler(db, { debut: addDays(t, 1), fin: addDays(t, HYG_SIM_JOURS), aujourdhui: t }); const s = sim.find((x) => x.entreeId === e.id); if (s) { out[e.id].prochaine = s.jour; out[e.id].prochaineCible = s.cible; } }
+    out[e.id] = { etat: pire || 'ajour', n: L.length, prochaine: ech, ...(ech ? {} : { aVenir: true }) };
   }
   return out;
 }
+const hygPlanProchaines = (db, auj, ET) => { const t = auj || todayISO(); return Object.keys(ET).some((id) => ET[id].aVenir) ? hygSimulateur(db, { debut: addDays(t, 1), fin: addDays(t, HYG_SIM_JOURS), aujourdhui: t }) : null; };
+// fini : tout est simulé (ce qui n'a rien donné n'est plus « à venir ») ; sinon seules les échéances déjà trouvées sont reportées
+function hygPlanEtatsCompleter(ET, sim, fini) {
+  const vu = {}; (sim || []).forEach((x) => { if (!vu[x.entreeId]) vu[x.entreeId] = x; }); const out = {};
+  Object.keys(ET).forEach((id) => { const s = ET[id]; if (!s.aVenir || (!vu[id] && !fini)) { out[id] = s; return; } const { aVenir, ...x } = s; out[id] = vu[id] ? { ...x, prochaine: vu[id].jour, prochaineCible: vu[id].cible } : x; });
+  return out;
+}
+function hygPlanEtats(db, auj, taches) {
+  const ET = hygPlanEtatsBase(db, auj, taches); const S = hygPlanProchaines(db, auj, ET); if (!S) return ET;
+  while (!S.fini) S.pas(); return hygPlanEtatsCompleter(ET, S.out, true);
+}
+// gardé par base et par jour : résultat complet (`complet`) ou l'état seul en attendant
 const _hygEtatsC = new WeakMap();
-function hygPlanEtatsMemo(db, auj) { const t = auj || todayISO(); let M = _hygEtatsC.get(db); if (!M) { M = new Map(); _hygEtatsC.set(db, M); } if (!M.has(t)) M.set(t, hygPlanEtats(db, t)); return M.get(t); }
+function hygPlanEtatsCache(db, auj) { const t = auj || todayISO(); let M = _hygEtatsC.get(db); if (!M) { M = new Map(); _hygEtatsC.set(db, M); } if (!M.has(t)) M.set(t, {}); return M.get(t); }
 
 /* ---------- calendrier prévisionnel ---------- */
 const HYG_CAL_FORMES = [['frise', 'Frise (une ligne par ligne du plan)'], ['grille', 'Grille du mois'], ['agenda', 'Agenda (liste par jour)']];

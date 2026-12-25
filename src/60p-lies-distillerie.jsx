@@ -21,12 +21,14 @@ function DistEnvoiChamps({ db, value, onChange, champ, lecture, n }) {
 function DepotDevenir({ db, value, onChange, champ, recup, lecture, label, vide, n, ...p }) {
   const v = value || {}; const sel = v.recupId ? v.recupId : v.envoiDist ? DEPOT_ENVOI : '';
   const choisir = (x) => onChange(x === DEPOT_ENVOI ? { envoiDist: v.envoiDist || distEnvoiVide(db) } : x ? { recupId: x } : {});
-  const O = pertesRecupOptions(db, recup, v.recupId); const cuves = O.slice(1);
+  const O = pertesRecupOptions(db, recup, v.recupId); const cuves = O.slice(1); const Rl = (recup || {}).Rd; const ch = v.recupId && Rl ? liesChoixDemandes(db, Rl, Rl.upTo || todayISO(), v.recupId, v.recupChoix) : null; // 0.196.0-alpha.1
   return (
     <div className="grid gap-2" data-depot-devenir={sel === DEPOT_ENVOI ? 'envoi' : sel ? 'cuve' : 'perte'}>
       <div className="min-w-0" data-champ={`${champ}.recupId`}><ListeSelect className="inp" value={sel} onChange={(e) => choisir(e.target.value)} disabled={lecture} aria-label={label} {...p}>
         <option value="">{vide || O[0].label}</option><option value={DEPOT_ENVOI}>Envoyer directement en distillerie</option>
         {cuves.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</ListeSelect></div>
+      {ch && !lecture ? <div className="grid gap-1" data-lies-choix={ch.manques.length}><CodifChoixSelects db={db} stade="lies" date={Rl.upTo || todayISO()} choix={v.recupChoix} onChange={(c) => onChange({ recupId: v.recupId, recupChoix: c })} />
+        <p className="help">{ch.manques.length ? 'Choix demandés par la règle « Lots de lies » : sans eux, le lot reçoit le code d’Œnotrack.' : 'Le nouveau lot de lies suit la règle de codification.'}</p></div> : null}
       {sel === DEPOT_ENVOI ? <DistEnvoiChamps db={db} value={v.envoiDist} onChange={(e) => onChange({ envoiDist: e })} champ={champ} lecture={lecture} n={n} /> : null}
     </div>
   );
@@ -70,11 +72,19 @@ function FiltrBourbesCorps({ db, Rd, f, upd, old, type, lignesProps, lecture, vo
     {q ? <p className="help" data-filtr-qualif="">Revendication du jus : <b>{qLabel(q)}</b> (la plus basse des lots d’origine).</p> : null}
     <G n={3}><CF k="code" label="Code du lot de jus"><TI value={f.code} onChange={(v) => upd({ code: v })} /></CF><CF k="designation" label="Désignation"><TI value={f.designation} onChange={(v) => upd({ designation: v })} /></CF><CF k="millesime" label="Millésime"><TI value={f.millesime} onChange={(v) => upd({ millesime: v })} placeholder="2026 ou non millésimé" /></CF></G>
     <CodifCode db={db} Rd={Rd} type={type} f={f} upd={upd} old={old} />
+    <CF k="equipementIds" label="Équipements utilisés" bare compte={(f.equipementIds || []).length}><Eq db={db} catId={FILTR_BOURBES} date={f.date} value={f.equipementIds} onChange={(v) => upd({ equipementIds: v })} /></CF>
     <CF k="lignes" group label="Adjuvants de filtration (facultatif)" replieTel={(f.lignes || []).filter((l) => l.produitId).length}><LignesEditor {...lignesProps} qualif={q} vol={jus} cats={['oeno', 'aux']} /></CF>
   </div>);
 }
 
 /* ---------- envoi en distillerie ---------- */
+// 0.196.0-alpha.1 : TAV demandé à un échantillon codé (le bon reprend le résultat dès qu'il est saisi)
+function DistTavEch({ lotId, contId, date, tav }) {
+  const { db, uid, secu } = useApp(); const [ouvert, setOuvert] = useState(false); if (!lotId || hasNum(tav) || !moduleActif(db, 'analyses') || (secu && niveauModule(db, uid, 'analyses') !== 'ecriture')) return null; const e = distEchAttente(db, lotId);
+  return <div className="mt-1 text-sm" data-dist-ech={e ? 'attente' : 'demander'}>{e ? <span><span>Échantillon en attente :</span> <b translate="no">{e.code}</b></span> : <Btn size="sm" kind="ghost" onClick={() => setOuvert(true)} data-dist-ech-demander="">🏷 Demander à un échantillon</Btn>}
+    {ouvert ? <EchantillonForm preset={{ date, lignes: [{ contenantId: contId, lotId }] }} onClose={() => setOuvert(false)} /> : null}
+    {e ? <p className="help">Le bon reprendra le TAV dès que le résultat sera saisi.</p> : null}</div>;
+}
 function EnvoiDistillerieSheet({ preset, onClose }) {
   const { db, defaultDate, moi, openBon } = useApp(); const act = useActFiche(); const P = preset || {}; const [initial] = useState(() => distEnvoiForm(db, getR(db, defaultDate), P.contIds, defaultDate));
   const [f, set, setF] = useDraft({ ...initial, operateurs: moi ? [moi] : [] }); const Rd = useMemo(() => getR(db, isoOK(f.date) ? f.date : undefined), [db, f.date]);
@@ -97,7 +107,7 @@ function EnvoiDistillerieSheet({ preset, onClose }) {
             <label className="flex min-w-0 items-center gap-2 font-semibold"><input type="checkbox" checked={!!l} onChange={() => cocher(c)} data-envoi-cuve-choix={c.contenantId} /><span className="min-w-0" translate="no">{c.nom}{c.code ? ` · ${c.code}` : ''}</span></label>
             <div className="text-sm text-ink2">{c.absent ? 'Pas de lies dans cette cuve à cette date.' : <><span className="num">{fmtL(c.volL)}</span>{c.origines.length ? <> · <span>Origine :</span> <span translate="no">{c.origines.slice(0, 4).map((o) => o.code).join(', ')}{c.origines.length > 4 ? '…' : ''}</span></> : null}</>}</div>
             {l ? <G n={3}><Field label="Volume envoyé (hL)" champ={`lignes.${i}.volL`}><VI value={l.volL} onChange={(v) => maj(i, { volL: v })} aria-label={`Volume envoyé — ${c.nom}`} data-envoi-vol-cuve={c.contenantId} /></Field>
-              <Field label="TAV (% vol.)" champ={`lignes.${i}.tav`}><NI value={l.tav} onChange={(v) => maj(i, { tav: v })} placeholder="facultatif" aria-label={`TAV — ${c.nom}`} /></Field>
+              <Field label="TAV (% vol.)" champ={`lignes.${i}.tav`}><NI value={l.tav} onChange={(v) => maj(i, { tav: v })} placeholder="facultatif" aria-label={`TAV — ${c.nom}`} /><DistTavEch lotId={(C.find((x) => x.contenantId === c.contenantId) || {}).lotId} contId={c.contenantId} date={f.date} tav={l.tav} /></Field>
               <Field label="Nature du produit"><SI plain value={l.nature} onChange={(v) => maj(i, { nature: v })} options={['Lies', 'Bourbes'].map((x) => ({ value: x, label: x }))} aria-label={`Nature du produit — ${c.nom}`} /></Field></G> : null}
           </div>); }) : <Empty>Aucune cuve ne contient de lies ou de bourbes à cette date.</Empty>}</div></Group>
         <p className="text-sm" data-envoi-total="">{`Total envoyé : ${fmtL(tot)}`}</p>
@@ -118,11 +128,15 @@ function BonDistillerieRapport({ B, refEl }) {
     </dl>
     <h3>Produits envoyés</h3>
     <table className="tbl" data-bon-lignes={B.lignes.length}><thead><tr><th>N° de lot</th><th>Cuve</th><th>Nature</th><th>Revendication</th><th className="r">Volume (hL)</th><th className="r">TAV (% vol.)</th><th className="r">Alcool pur (hL)</th></tr></thead>
-      <tbody>{B.lignes.map((x, i) => <tr key={i}><td translate="no"><b>{x.lot || '—'}</b></td><td translate="no">{x.cuve || '—'}</td><td>{x.nature}</td><td>{x.qualif ? qLabel(x.qualif) : '—'}</td><td className="r num">{fmt(x.volL / 100, 2)}</td><td className="r num">{x.tav === null ? '—' : fmt(x.tav, 1)}</td><td className="r num">{x.apHL === null ? '—' : fmt(x.apHL, 3)}</td></tr>)}
+      <tbody>{B.lignes.map((x, i) => <tr key={i}><td translate="no"><b>{x.lot || '—'}</b></td><td translate="no">{x.cuve || '—'}</td><td>{x.nature}</td><td>{x.qualif ? qLabel(x.qualif) : '—'}</td><td className="r num">{fmt(x.volL / 100, 2)}</td><td className="r num">{x.tav === null ? '—' : fmt(x.tav, 1)}{x.tavAnalyse ? ' *' : ''}</td><td className="r num">{x.apHL === null ? '—' : fmt(x.apHL, 3)}</td></tr>)}
         <tr><td colSpan={4}><b>Total</b></td><td className="r num"><b data-bon-total="">{fmt(B.totalL / 100, 2)}</b></td><td /><td className="r num"><b>{B.apTotalHL === null ? '—' : fmt(B.apTotalHL, 3)}</b></td></tr></tbody></table>
     {B.lignes.some((x) => x.origines.length || x.cepages || x.crus) ? <><h3>Origine de chaque lot</h3>
       <table className="tbl" data-bon-origines=""><thead><tr><th>N° de lot</th><th>Lots d’origine</th><th>Cépages</th><th>Crus</th></tr></thead>
         <tbody>{B.lignes.map((x, i) => <tr key={i}><td translate="no"><b>{x.lot || '—'}</b></td><td translate="no">{x.origines.length ? x.origines.map((o) => `${o.code} (${fmt(o.volL / 100, 2)} hL)`).join(', ') : '—'}</td><td translate="no">{x.cepages || '—'}</td><td translate="no">{x.crus || '—'}</td></tr>)}</tbody></table></> : null}
+    {B.lignes.some((x) => x.tavAnalyse) ? <p className="muted" style={{ marginTop: 8 }}>* TAV repris de l’analyse du lot.</p> : null}
+    {B.lignes.some((x) => (x.analyses || []).length) ? <><h3>Analyses des lots envoyés</h3>
+      <table className="tbl" data-bon-analyses=""><thead><tr><th>N° de lot</th><th>Analyse</th><th className="r">Valeur</th><th>Date</th></tr></thead>
+        <tbody>{B.lignes.flatMap((x, i) => (x.analyses || []).map((a) => <tr key={`${i}-${a.id}`}><td translate="no"><b>{x.lot || '—'}</b></td><td>{a.nom}</td><td className="r num">{fmt(a.valeur, a.dec)} <span translate="no">{a.unite}</span></td><td>{fmtDate(a.date)}</td></tr>))}</tbody></table></> : null}
     {B.notes ? <p style={{ marginTop: 8 }} translate="no">{B.notes}</p> : null}
     {B.direct ? <p className="muted" style={{ marginTop: 8 }}>Envoi direct, sans passage par une cuve à lies : compté en sortie définitive dans la DRM, classement à vérifier auprès du service des douanes.</p> : null}
     <h3>Signatures</h3>
@@ -130,8 +144,10 @@ function BonDistillerieRapport({ B, refEl }) {
   </div>);
 }
 function BonDistillerieSheet({ cle, onClose }) {
-  const { db } = useApp(); const ref = useRef(null); const B = useMemo(() => distBon(db, getR(db), cle), [db, cle]); const out = useReportOutput(ref, `bon-distillerie-${slug((B && (B.ref || B.date)) || 'envoi')}`, { orientation: 'paysage' });
-  return <Sheet wide title="Bon d’envoi en distillerie" sub="A4 paysage" onClose={onClose} footer={<><Btn onClick={onClose}>Fermer</Btn>{B ? <BoutonsSortie out={out} /> : null}</>}><div className="overflow-x-auto">{B ? <BonDistillerieRapport B={B} refEl={ref} /> : <p className="text-sm text-ink2">Envoi introuvable.</p>}</div></Sheet>;
+  const { db, openTitre, toast } = useApp(); const ref = useRef(null); const B = useMemo(() => distBon(db, getR(db), cle), [db, cle]); const T = B && docExpActif(db, 'titresMouvement') ? distBonTitre(db, B) : null; const mvv = B && distBonType(B) === 'mvv';
+  const titre = () => { if (T) { onClose(); openTitre({ id: T.id }); return; } const r = distBonTitrePreset(db, getR(db), cle); if (!r.ok) { toast(r.msg, 'bad'); return; } onClose(); openTitre({ preset: r.titre }); }; // 0.196.0-alpha.1
+  const out = useReportOutput(ref, `bon-distillerie-${slug((B && (B.ref || B.date)) || 'envoi')}`, { orientation: 'paysage' });
+  return <Sheet wide title="Bon d’envoi en distillerie" sub="A4 paysage" onClose={onClose} footer={<><Btn onClick={onClose}>Fermer</Btn>{B && docExpActif(db, 'titresMouvement') ? <Btn onClick={titre} data-bon-titre={T ? T.id : 'nouveau'}>{T ? `🚚 Titre de mouvement ${T.numero}` : mvv ? '🚚 Préparer le MVV 🧪' : '🚚 Préparer le DAE 🧪'}</Btn> : null}{B ? <BoutonsSortie out={out} /> : null}</>}><div className="overflow-x-auto">{B ? <BonDistillerieRapport B={B} refEl={ref} /> : <p className="text-sm text-ink2">Envoi introuvable.</p>}</div></Sheet>;
 }
 // journal des opérations, menu « ⋯ »
 function DistBonMenuItem({ op, fermer }) {

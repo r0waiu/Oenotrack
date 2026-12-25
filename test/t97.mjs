@@ -105,7 +105,7 @@ const apercu = async (page, quoi) => { await page.waitForTimeout(300); const a =
   ok('recherche : niveau 0, aucun aperçu ; la question et les filtres seulement (aucun nom de la base)', envois.length === nT + 1 && (await page.locator('[data-ia-apercu]').count()) === 0 && !dernier().includes('Cuve 08') && !dernier().includes(lotCode) && !dernier().includes('Métabisulfite de potassium'));
   ok('… filtre « Intrant » appliqué, produit retrouvé sur l’appareil, recherche lancée', (await page.locator('[data-trace-filtre="intrant"]').getAttribute('aria-pressed')) === 'true' && /Ajouts trouvés/i.test(await txt(page.locator('main'))) && (await page.locator('[data-ia-recherche-compris]').count()) === 1, await txt(page.locator('main')).then((x) => x.slice(0, 600)));
   await page.locator('[data-ia-recherche-question]').fill('tout sur la pesée 1'); await page.locator('[data-ia-recherche-ok]').click(); await page.waitForTimeout(800);
-  ok('… « tout » : texte repris dans la recherche unique', (await page.locator('[data-trace-filtre="tout"]').getAttribute('aria-pressed')) === 'true' && (await page.locator('[data-trace-etapes] input').inputValue()) === 'pesée 1');
+  ok('… « tout » : texte repris dans la recherche unique', (await page.locator('[data-trace-filtre="tout"]').getAttribute('aria-pressed')) === 'true' && (await page.locator('[data-chercher-champ]').inputValue()) === 'pesée 1');
   ok('aucune erreur dans la page', errors.length === 0, errors);
   await browser.close();
 }

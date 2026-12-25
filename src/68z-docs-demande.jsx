@@ -2,6 +2,30 @@
    Paramètres › Sauvegarde & Drive › Documents joints. Moteur : 30d-docs-demande.js ; branchements : 45-docs.jsx (DOC_DISTANT),
    68g-stockage.jsx (useCloud : docsLiberer, docsRapatrier). Choix validés : « libération automatique + bouton », « FDS en vigueur +
    épingle ». Rien dans la base : les copies libérées sont notées dans l'état de la synchronisation de cet appareil. */
+// 0.197.0-alpha.1 : taille réelle des autres réserves de l'appareil, mesurée à la demande (moteur : cachesLignes, octetsDe)
+async function idbMesurer(nom, magasins, n) {
+  if (typeof indexedDB === 'undefined') return null; if (indexedDB.databases) { try { if (!(await indexedDB.databases()).some((x) => x.name === nom)) return { n: 0, octets: 0 }; } catch (e) { /* liste refusée : ouverture directe */ } }
+  return new Promise((res) => { const r = indexedDB.open(nom); let neuf = false; r.onupgradeneeded = () => { neuf = true; r.transaction.abort(); }; r.onerror = () => res(neuf ? { n: 0, octets: 0 } : null);
+    r.onsuccess = () => { const b = r.result; const M = magasins.filter((x) => b.objectStoreNames.contains(x)); if (!M.length) { b.close(); res({ n: 0, octets: 0 }); return; } const tx = b.transaction(M, 'readonly'); const T = { n: 0, octets: 0 };
+      M.forEach((x) => { const q = tx.objectStore(x).openCursor(); q.onsuccess = () => { const c = q.result; if (!c) return; T.octets += octetsDe(c.value); if (!n || n(c.key)) T.n += 1; c.continue(); }; });
+      tx.oncomplete = () => { b.close(); res(T); }; tx.onerror = () => { b.close(); res(null); }; tx.onabort = () => { b.close(); res(null); }; }; });
+}
+async function cachesMesurer() {
+  const m = {};
+  try { if (typeof caches !== 'undefined') { const T = { n: 0, octets: 0 }; for (const k of (await caches.keys()).filter((x) => x.startsWith('oenotrack-'))) { const c = await caches.open(k); for (const q of await c.keys()) { const r = await c.match(q); if (r) { T.n += 1; T.octets += (await r.blob()).size; } } } m.application = T; } } catch (e) { /* page ouverte depuis un fichier */ }
+  const cad = await idbMesurer(CARTO_IDB, ['donnees'], (k) => String(k).startsWith('commune:')); if (cad) m.cadastre = cad;
+  const tx = await idbMesurer('oenotrack-docs-texte', ['textes']); if (tx) m.textes = tx;
+  const P = [await idbMesurer(GARDE_DB, [GARDE_RETOURS]), await idbMesurer(SYNC_DB, ['instantanes'])].filter(Boolean); if (P.length) m.restauration = { n: P.reduce((s, x) => s + x.n, 0), octets: P.reduce((s, x) => s + x.octets, 0) };
+  return m;
+}
+function CachesMesure() {
+  const { toast } = useApp(); const [m, setM] = useState(null); const [busy, setBusy] = useState(false);
+  const mesurer = async () => { setBusy(true); try { setM(await cachesMesurer()); } catch (e) { toast('Mesure impossible dans ce navigateur.', 'bad'); } setBusy(false); };
+  return (<div className="mt-2" data-caches-mesure={m ? 'oui' : 'non'}>
+    {m ? <ul className="list-disc pl-5 text-sm">{cachesLignes(m).map((x) => <li key={x.id} data-cache={x.id} data-cache-octets={x.octets}><span>{x.label}</span>{' : '}<span>{x.texte}</span></li>)}</ul> : null}
+    <Btn size="sm" kind="ghost" disabled={busy} onClick={mesurer} data-caches-mesurer="">{busy ? 'Mesure en cours…' : m ? '↻ Mesurer de nouveau' : 'Mesurer le reste (application, cadastre, copies)'}</Btn>
+  </div>);
+}
 function DocsEspaceBloc() {
   const { db, cloud, toast, confirm, stockage, setTab } = useApp(); const DD = useDocsDemande();
   const [locaux, setLocaux] = useState(null); const [busy, setBusy] = useState('');
@@ -31,6 +55,7 @@ function DocsEspaceBloc() {
       <div className="mb-1 text-sm font-semibold">Place prise par les documents sur cet appareil</div>
       <ul className="list-disc pl-5 text-sm" data-docs-espace-resume="">{resume.map((x, i) => <li key={i}>{x}</li>)}</ul>
       {stockage && stockage.pct !== null ? <p className="help mt-1" data-docs-espace-navigateur="">{`Espace du navigateur utilisé : ${fmt(stockage.pct, 1)} % (${docTaille(stockage.usage)} sur ${docTaille(stockage.quota)}).`}</p> : null}
+      <CachesMesure />
       {lie ? <>
         <p className="help mt-2">Quand la place manque, Œnotrack libère de lui-même la copie locale des documents déjà envoyés dans le dossier relié : les versions archivées d’abord, puis les documents les moins ouverts. Les FDS en vigueur et les documents épinglés « Garder ici » restent toujours sur cet appareil.</p>
         <div className="mt-2 flex min-w-0 flex-wrap gap-2">

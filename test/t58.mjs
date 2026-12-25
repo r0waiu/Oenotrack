@@ -131,7 +131,7 @@ const init = () => { window.__imp = []; window.print = () => { window.dispatchEv
   await page.locator('main button', { hasText: '☑ Sélection multiple' }).click(); await page.waitForTimeout(200);
   for (const n of ['Cuve D1', 'Cuve 10']) await page.locator('.tankcard', { hasText: n }).first().click();
   const sw = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
-  await page.locator('[data-selbar] button', { hasText: 'Changement de stade' }).click(); await page.waitForTimeout(500);
+  await page.locator('[data-selbar] [data-selbar-autres]').first().click(); await page.waitForTimeout(250); await page.locator('[data-selbar-act="etape"]').click(); await page.waitForTimeout(500); // 0.198.0-alpha.1 : au téléphone, rangé dans « ⋯ »
   ok('téléphone : barre de sélection et formulaire groupé (changement de stade), page sans défilement horizontal', sw && /Changement de stade/.test(await txt(ov())) && (await ov().locator('[data-groupe-lignes] tbody tr').count()) === 2 && await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
   await page.screenshot({ path: SC + '/shots/t58-mobile.png' });
   console.log('ERREURS', errors.length ? errors : 'aucune'); if (errors.length) ko++;

@@ -96,7 +96,7 @@ function BulletinMoutsGuide({ g, reste, onAnnuler, onValider }) {
   const resume = (e) => Object.keys(e.valeurs).slice(0, 6).map((k) => valeurAnalyse(db, k, e.valeurs[k])).join(' · ');
   const nomE = (e) => `${e.numero && e.numero !== e.ref ? `${e.numero} · ` : ''}${e.ref || `Échantillon ${e.k + 1}`}`;
   const nb = (e) => g.mouts.filter((m) => choix[m.i] === String(e.k)).length;
-  const valider = () => onValider(g.mouts.filter((m) => choix[m.i]).map((m) => { const e = E.find((x) => String(x.k) === choix[m.i]); return { i: m.i, k: e.k, valeurs: e.valeurs, ref: e.ref }; }));
+  const valider = () => onValider(g.mouts.filter((m) => choix[m.i]).map((m) => { const e = E.find((x) => String(x.k) === choix[m.i]); return { i: m.i, k: e.k, valeurs: e.valeurs, ref: e.ref, numero: e.numero }; }));
   const opts = [{ value: '', label: '— aucun échantillon —' }, ...E.map((e) => ({ value: String(e.k), label: nomE(e) }))];
   return (
     <Sheet wide title="🧪 Bulletin d’analyses : échantillon de chaque moût" sub={`« ${g.nom} » · ${E.length} échantillon(s)`} onClose={onAnnuler}

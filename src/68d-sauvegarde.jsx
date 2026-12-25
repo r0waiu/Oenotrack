@@ -184,7 +184,7 @@ function SauvegardeView() {
 
       <div className="sauv-grid">
         <section className="card sauv-card p-4" aria-labelledby="sv1">
-          <div className="sauv-ic" aria-hidden="true">💾</div><h3 id="sv1" className="text-lg font-semibold">Fichier complet</h3>
+          <div className="sauv-ic" aria-hidden="true">💾</div><h3 id="sv1" className="text-lg font-semibold" data-fichier-complet="">Fichier complet</h3>
           <p className="text-sm">Un seul fichier contient <b>tout</b> : la base, les documents joints (certificats, FDS, fiches remplies, photos) et le logo.</p>
           <div className="flex flex-wrap gap-2"><Btn kind="primary" disabled={!!busy} onClick={exporter}>{busy === 'export' ? 'Préparation…' : chiffre ? '⬇ Exporter la base complète (chiffrée)' : '⬇ Exporter la base complète'}</Btn><Btn onClick={() => fileRef.current && fileRef.current.click()}>⬆ Importer une sauvegarde</Btn>{chiffre ? <Btn kind="ghost" size="sm" disabled={!!busy} onClick={exporterClair}>Exporter sans chiffrement…</Btn> : null}</div>
           <input ref={fileRef} type="file" accept=".json,application/json" hidden onChange={onFile} aria-label="Fichier de sauvegarde à importer" />

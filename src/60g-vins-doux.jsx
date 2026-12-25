@@ -3,12 +3,13 @@
    MutageForm (ouvert par « Mutage » du sélecteur d'opérations ou depuis l'opération) : alcool tracé (produit, lot fournisseur, titre),
    calcul dans les deux sens, alertes des cahiers des charges. TriesView : Pressoir › « 🍯 Tries » (profil avec des vins doux), bilan
    par parcelle et par trie. Moteur : 16wd-vins-doux.js. */
-function MutageForm({ editId, preset, onClose }) {
+function MutageForm({ editId, preset, onClose, reprise }) {
   const { db, R, defaultDate, moi } = useApp(); const act = useActFiche(); const old = editId ? db.ops.find((o) => o.id === editId) : null; const m0 = (old && old.mutage) || {};
   const prods = useMemo(() => mutageProduits(db), [db]); const alcools = prods.filter(mutageEstAlcool); const autres = prods.filter((x) => !mutageEstAlcool(x)); // 0.58.0-alpha.2
-  const [f, setF] = useState(() => formPropreInit(db, 'mutage', 'mutage', old ? { date: old.date, heure: old.heure || '', portionId: old.portionId || '', produitId: ((old.lignes || [])[0] || {}).produitId || '', arrivageId: ((old.lignes || [])[0] || {}).arrivageId || '', titre: String(m0.titre || MUTAGE_TITRE_DEFAUT).replace('.', ','),
+  const [f, setF] = useState(() => (reprise ? reprise.f : formPropreInit(db, 'mutage', 'mutage', old ? { date: old.date, heure: old.heure || '', portionId: old.portionId || '', produitId: ((old.lignes || [])[0] || {}).produitId || '', arrivageId: ((old.lignes || [])[0] || {}).arrivageId || '', titre: String(m0.titre || MUTAGE_TITRE_DEFAUT).replace('.', ','),
     mode: m0.tavVise ? 'tav' : 'alcool', alcoolL: m0.tavVise ? '' : String(m0.alcoolL || '').replace('.', ','), tavVise: m0.tavVise ? String(m0.tavVise).replace('.', ',') : '', tav: hasNum(m0.tav) ? String(m0.tav).replace('.', ',') : '', sucres: hasNum(m0.sucres) ? String(m0.sucres).replace('.', ',') : '', notes: old.notes || '', operateurs: old.operateurs || [] }
-    : { date: defaultDate, heure: '', portionId: (preset || {}).portionId || '', produitId: mutageProduitDefaut(db), arrivageId: '', titre: String(MUTAGE_TITRE_DEFAUT), mode: 'tav', alcoolL: '', tavVise: '', tav: '', sucres: '', notes: '', operateurs: moi ? [moi] : [] }, old));
+    : { date: defaultDate, heure: '', portionId: (preset || {}).portionId || '', produitId: mutageProduitDefaut(db), arrivageId: '', titre: String(MUTAGE_TITRE_DEFAUT), mode: 'tav', alcoolL: '', tavVise: '', tav: '', sucres: '', notes: '', operateurs: moi ? [moi] : [] }, old)));
+  const fermer = useSaisieReprise(MutageForm, { editId, preset }, { f }, onClose, { reprise }); // 0.198.0-alpha.1 (audit E-M4)
   const set = (k, v) => setF((x) => ({ ...x, [k]: v })); const FP = useFormPropre('mutage', 'mutage', f, setF, old); // 0.115.0-alpha.1
   const R0 = useMemo(() => replay(old ? { ...db, ops: db.ops.filter((o) => o.id !== editId && o.id !== old.recalageId) } : db, f.date), [db, f.date, editId]);
   const p = R0.portions[f.portionId]; const lotId = p ? p.lotId : '';
@@ -22,8 +23,8 @@ function MutageForm({ editId, preset, onClose }) {
   const pr = prods.find((x) => x.id === f.produitId);
   const enregistrer = () => act((d) => mutageSave(d, s, editId), 'Mutage enregistré : alcool tracé, volume et TAV de la cuve mis à jour.');
   return (
-    <Sheet title="Mutage" sub="Alcool ajouté pour arrêter la fermentation : l’alcool sort du stock et son volume entre dans la cuve." onClose={onClose}
-      footer={<><FicheBrouillonBtn save={(d) => mutageSave(d, s, editId)} editId={editId} partiel={{ type: 'intrant', sousType: 'mutage', date: f.date, portionId: f.portionId, operateurs: f.operateurs }} /><Btn onClick={onClose}>Annuler</Btn><Btn kind="primary" onClick={() => { if (!FP.verifier()) return; const r = enregistrer(); if (r && r.ok) { onClose(); FP.ensuite(r); } }} data-mutage-ok="">Valider</Btn></>}>
+    <Sheet title="Mutage" sub="Alcool ajouté pour arrêter la fermentation : l’alcool sort du stock et son volume entre dans la cuve." onClose={fermer}
+      footer={<><FicheBrouillonBtn save={(d) => mutageSave(d, s, editId)} editId={editId} partiel={{ type: 'intrant', sousType: 'mutage', date: f.date, portionId: f.portionId, operateurs: f.operateurs }} /><Btn onClick={fermer}>Annuler</Btn><Btn kind="primary" onClick={() => { if (!FP.verifier()) return; const r = enregistrer(); if (r && r.ok) { onClose(); FP.ensuite(r); } }} data-mutage-ok="">Valider</Btn></>}>
       <FormCfgCtx.Provider value={FP.cfgv}><div className="space-y-3" data-mutage-form="">{FP.barre}{FP.debut}
         <G><CF k="date" label="Date"><DI value={f.date} onChange={(v) => set('date', v)} /></CF><CF k="heure" label="Heure"><TI value={f.heure} onChange={(v) => set('heure', v)} placeholder="hh:mm" /></CF></G>
         <CF k="portionId" label="Cuve à muter"><SI value={f.portionId} onChange={(v) => set('portionId', v)} options={portionOptions(db, R0)} placeholder="Choisir la cuve…" aria-label="Cuve à muter" /></CF>
@@ -37,6 +38,7 @@ function MutageForm({ editId, preset, onClose }) {
         </div>
         {f.mode === 'tav' ? <Field label="TAV visé après mutage (% vol)" champ="alcoolL"><NI value={f.tavVise} onChange={(v) => set('tavVise', v)} aria-label="TAV visé" /></Field>
           : <Field label="Volume d’alcool ajouté (L)" champ="alcoolL"><NI value={f.alcoolL} onChange={(v) => set('alcoolL', v)} aria-label="Volume d’alcool (L)" /></Field>}
+        {p ? <VinAttenduNotices Rd={R0} f={{ date: f.date, portionId: f.portionId, volL: p.vol }} /> : null}{/* 0.196.0-alpha.1 : tout le vin de la cuve change de nature */}
         {c && c.ok ? <div className="card p-3" data-mutage-calcul="">
           <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))' }}>
             <Kpi label="Alcool à ajouter" value={`${fmt(c.alcoolL, 1)} L`} /><Kpi label="Volume après mutage" value={fmtL(c.volApresL)} /><Kpi label="TAV obtenu" value={`${fmt(c.tavObtenu, 2)} % vol`} />

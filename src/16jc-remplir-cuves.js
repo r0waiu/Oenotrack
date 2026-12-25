@@ -82,3 +82,22 @@ function remplirResumeParts(r) {
 const remplirResumeTexte = (r) => remplirResumeParts(r).join(' · ');
 // lignes d'une entrée de vin / reprise de stock : premier contenant puis « ＋ Autre contenant » (f.autres)
 const repriseRemplirLignes = (f) => [{ cid: (f && f.contenantId) || '', volL: (f && f.volL) || '' }, ...((f && Array.isArray(f.autres)) ? f.autres : []).map((a) => ({ cid: (a && a.contenantId) || '', volL: (a && a.volL) || '' }))];
+
+/* ---------- 0.198.0-alpha.1 (audit n° 2, E-C1, E-C2) ---------- */
+// ce qu'une cuve contient déjà, pour les listes de destination : « vide », « 4,80 hL de P25-02-T blanc », « 0,60 hL de liqueur LT26-01 »
+function contContenuTexte(db, R, cid) {
+  const q = typeof liqEnContenant === 'function' ? liqEnContenant(R, cid) : null; if (q) return `${fmtL(q.vol)} de liqueur ${q.code || ''}`.trim();
+  const P = Object.values((R && R.portions) || {}).filter((p) => p && p.contenantId === cid && num(p.vol) > REMPLIR_TOLERANCE_L).sort((a, b) => num(b.vol) - num(a.vol));
+  if (!P.length) return 'vide'; const l = (R.lots || {})[P[0].lotId] || {}; const coul = l.couleur && typeof couleurLabel === 'function' ? couleurLabel(db, l.couleur).toLowerCase() : '';
+  return `${fmtL(sum(P, (p) => p.vol))} de ${[l.code || '?', coul].filter(Boolean).join(' ')}${P.length > 1 ? ` + ${P.length - 1}` : ''}`;
+}
+// volume proposé d'office pour un mouvement : jamais plus que la place libre de la destination ; pour un ouillage, jamais le stock de la source
+// → { volL (texte, '' = rien à proposer), raison : '' | 'pleine' | 'sans_capacite' | 'attente' }
+function mouvementPropose(db, R, { portionId, destId, pertesL, ouillage }) {
+  const p = portionId ? ((R && R.portions) || {})[portionId] : null; if (!p) return { volL: '', raison: '' }; const stock = String(r2(num(p.vol)));
+  if (!destId) return ouillage ? { volL: '', raison: 'attente' } : { volL: stock, raison: '' };
+  if (destId === p.contenantId) return { volL: ouillage ? '' : stock, raison: '' };
+  const pl = remplirPlace(db, R, destId); if (pl.raison === 'pleine') return { volL: '', raison: 'pleine' };
+  if (pl.raison !== 'ok') return { volL: ouillage ? '' : stock, raison: 'sans_capacite' };
+  return { volL: String(Math.min(r2(num(p.vol)), r2(pl.place + Math.max(0, num(pertesL) || 0)))), raison: '' };
+}

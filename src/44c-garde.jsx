@@ -8,14 +8,8 @@ const GARDE_COMPTE_KEY = 'oenotrack-garde-compte';
 const gardeCompte = () => { try { return Math.max(0, parseInt(window.localStorage.getItem(GARDE_COMPTE_KEY) || '0', 10) || 0); } catch (e) { return 0; } };
 const gardeCompter = (n) => { try { window.localStorage.setItem(GARDE_COMPTE_KEY, String(gardeCompte() + n)); } catch (e) { /* ignoré */ } };
 // décompression avec un budget (un flux de quelques Ko ne doit pas devenir des Go)
-async function gardeInflate(octets, brut, max) {
-  if (typeof DecompressionStream !== 'function') throw new Error('décompression indisponible');
-  const ds = new DecompressionStream(brut ? 'deflate-raw' : 'deflate'); const w = ds.writable.getWriter();
-  w.write(octets).catch(() => { /* données corrompues : la lecture échoue aussi */ }); w.close().catch(() => { /* idem */ });
-  const r = ds.readable.getReader(); const parts = []; let n = 0; const lim = max || 64 * GARDE_MO;
-  for (;;) { const x = await r.read(); if (x.done) break; n += x.value.length; if (n > lim) { r.cancel().catch(() => null); throw new Error('trop gros une fois décompressé'); } parts.push(x.value); }
-  const out = new Uint8Array(n); let o = 0; parts.forEach((p) => { out.set(p, o); o += p.length; }); return out;
-}
+async function gardeInflate(octets, brut, max) { return inflateBorne(octets, brut, max || 64 * GARDE_MO); }
+// 0.198.0-alpha.1 : inflateBorne est dans le moteur (16e-garde.js), aussi utilisé pour les .docx et .odt
 const GARDE_OUTILS = { inflate: gardeInflate, chargerPdfLib: () => loadPdfLib() };
 // un fichier → { file (éventuellement désarmé ou retypé), v (verdict) } ; file absent si refusé
 async function gardeFichier(file, usage) {
@@ -192,7 +186,7 @@ function GardeView() {
           {J.length > 30 ? <button type="button" className="linkish mt-2 text-sm" onClick={() => setTout(!tout)}>{tout ? 'Afficher les 30 dernières entrées' : `Afficher les ${J.length} entrées`}</button> : null}
         </>)}
       </Sec>
-      <Sec title="Points de restauration (sur cet appareil)">
+      <Sec title="Points de restauration (sur cet appareil)" data-points-restauration="">
         <p className="help mb-2">Avant qu’une sauvegarde, le fichier du Drive, le jeu d’exemple ou une remise à zéro remplace la base, la base de cet appareil est gardée ici (5 derniers points).</p>
         {points === null ? <div className="text-sm text-ink2">Chargement…</div> : !points.length ? <Empty>Aucun point de restauration pour l’instant.</Empty>
           : <Tbl rows={points} cols={[

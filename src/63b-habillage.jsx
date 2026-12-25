@@ -14,8 +14,8 @@ function RenommerLot({ kind, id, code, onFin }) {
   </FormSheet>);
 }
 const habSourceNom = (db, s) => { const x = habillageSource(db, s); return x ? x.code : '—'; };
-function HabillageForm({ type, editId, preset, onClose, source }) {
-  const { db, R, act, defaultDate, moi, uid } = useApp(); const old = editId ? habillages(db).find((h) => h.id === editId) : null; const T = old ? old.type : type;
+function HabillageForm({ type, editId, preset, onClose, source, onFait }) {
+  const { db, R, defaultDate, moi, uid, openEnsuite } = useApp(); const act = useActFiche(); const old = editId ? habillages(db).find((h) => h.id === editId) : null; const T = old ? old.type : type;
   const stade = T === 'carton' ? 'expedition' : 'habillage';
   const [f, setF] = useState(() => (old ? { ...old, champs: champsEtat(old), consommables: consoVersForm(old.consommables), codifChoix: { ...((old.codif || {}).choix || {}) }, codifAuto: null } : formulaireDefauts(db, T, T, { champs: {}, type: T, date: defaultDate, heure: '', source: null, nb: '', code: '', designation: '', notes: '', operateurs: moi ? [moi] : [], nbCartons: '', parCarton: T === 'carton' ? '6' : '', destinataire: '', ref: '', codifChoix: {}, ...(preset || {}) })));
   const FP = useFormPropre(T, T, f, setF, old); // 0.179.0-alpha.1 : formulaire personnalisable (« Habillage », « Mise en carton »)
@@ -40,7 +40,7 @@ function HabillageForm({ type, editId, preset, onClose, source }) {
   const enregistrer = () => {
     if (!FP.verifier()) return;
     const r = act((d) => habillageSave(d, habDonnees(), old && old.id, { par: uid }), old ? 'Opération modifiée.' : T === 'carton' ? 'Mise en carton enregistrée.' : 'Habillage enregistré.');
-    if (r && r.ok) onClose();
+    if (r && r.ok) { onClose(); if (onFait) onFait(); if (!old) ensuiteApres(db, T, f, { id: r.id }, openEnsuite); } // 0.196.0-alpha.1 : « Ensuite ? »
   };
   return (<FormSheet title={`${old ? 'Modifier — ' : ''}${T === 'carton' ? 'Mise en carton / expédition' : 'Habillage'}`} sub={T === 'carton' ? 'Flacons habillés (ou dégorgés) mis en carton : cartons, destinataire, référence.' : 'Flacons d’un lot fini habillés (ou réétiquetés) : un lot habillé, avec son code.'} onClose={onClose} onSave={enregistrer} wide extraFooter={<FicheBrouillonBtn coll="habillages" kind="habillage" save={(d) => habillageSave(d, habDonnees(), old && old.id, { par: uid })} editId={old && old.id} partiel={{ ...f, type: T }} />}>
     <FormCfgCtx.Provider value={FP.cfgv}>{FP.barre}

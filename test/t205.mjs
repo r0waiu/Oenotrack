@@ -2,7 +2,7 @@
 // refus sans lot, aperçu, modèle modifié puis enregistré pour l'équipe, tableur Excel (une feuille par bloc), PDF, lot fini, période,
 // intrant (rappel de lot), modèle retenu sur l'appareil, pièce d'un audit, modèle supprimé, rapport de contenants. B. anglais au téléphone.
 // Données fictives (jeu d'exemple, horloge figée par le harnais).
-import { open } from './ui.mjs'; import fs from 'fs'; import { createRequire } from 'module';
+import { open, tracabilite } from './ui.mjs'; import fs from 'fs'; import { createRequire } from 'module';
 const require = createRequire(import.meta.url); const XLSX = require('/opt/npm-tools/node_modules/xlsx');
 const SC = (process.env.OENOTRACK_TESTS || '/tmp/oenotrack-tests'); fs.mkdirSync(SC + '/shots', { recursive: true });
 let ko = 0; const ok = (name, c, x) => { if (!c) ko++; console.log(c ? '✓' : '✗', name, x !== undefined && !c ? `→ ${String(typeof x === 'string' ? x : JSON.stringify(x)).replace(/\s+/g, ' ').slice(0, 600)}` : ''); };
@@ -13,7 +13,7 @@ const routes = async (route, u) => { if (u.includes('xlsx')) { await route.fulfi
   const { browser, page, errors } = await open({ viewport: { width: 1440, height: 1100 }, routes });
   const ov = () => page.locator('.overlay').last(); const db = () => page.evaluate(() => JSON.parse(localStorage.getItem('oenotrack-db-v2')));
   const toasts = async () => (await page.locator('.toast').allInnerTexts()).join(' | ');
-  const rapports = async () => { await page.click('#tab-trace'); await page.waitForTimeout(400); await page.locator('main [role=tab]', { hasText: 'Rapports imprimables' }).first().click(); await page.waitForTimeout(400); };
+  const rapports = async () => { await tracabilite(page, 'documents'); await page.waitForTimeout(400); };
   const composer = async () => { await rapports(); await page.locator('[data-rapport-trace-ouvrir]').click(); await page.waitForTimeout(500); return ov(); };
   const I = await page.evaluate(() => { const d = JSON.parse(localStorage.getItem('oenotrack-db-v2')); const R = getR(d); const L = Object.values(R.lots); const as = L.find((l) => l.type === 'assemblage'); const M = (id) => RT_MODELES.find((m) => m.id === id);
     const r = rtConstruire(d, R, { type: 'lots', ids: [as.id] }, M('essentiel')); const ar = d.arrivages.find((a) => R.apps.filter((x) => x.arrivageId === a.id).length > 3);
@@ -87,7 +87,7 @@ const routes = async (route, u) => { if (u.includes('xlsx')) { await route.fulfi
   ok('A10 : le dernier modèle choisi est proposé à l’ouverture (retenu sur l’appareil)', (await f.locator(`[data-rt-modele="${mod.id}"]`).getAttribute('aria-pressed')) === 'true' && (await blocsCoches()).join() === ordre.join());
   await page.keyboard.press('Escape'); await page.waitForTimeout(300);
   // ---------- A11 : pièce d'un audit
-  await page.locator('main [role=tab]', { hasText: 'Mode audit' }).first().click(); await page.waitForTimeout(400);
+  await tracabilite(page, 'audit');
   await page.locator('[data-audit-type="bio"] button', { hasText: 'Préparer un audit' }).click(); await page.waitForTimeout(400);
   await ov().locator('.btn-primary', { hasText: 'Ouvrir le mode audit' }).click(); await page.waitForTimeout(1000);
   await page.locator('[data-chapitre="partage"]').click(); await page.waitForTimeout(400);
@@ -121,7 +121,7 @@ const routes = async (route, u) => { if (u.includes('xlsx')) { await route.fulfi
   const { browser, page, errors } = await open({ viewport: { width: 390, height: 844 }, init: `localStorage.setItem('oenotrack-langue', 'en');` });
   const ov = () => page.locator('.overlay').last();
   const I = await page.evaluate(() => { const d = JSON.parse(localStorage.getItem('oenotrack-db-v2')); const as = Object.values(getR(d).lots).find((l) => l.type === 'assemblage'); return { id: as.id, code: as.code }; });
-  await page.click('#tab-trace'); await page.waitForTimeout(500); await page.locator('main [role=tab]', { hasText: 'Printable reports' }).first().click(); await page.waitForTimeout(400);
+  await tracabilite(page, 'documents'); await page.waitForTimeout(400);
   await page.locator('[data-rapport-trace-ouvrir]').click(); await page.waitForTimeout(500); const f = ov(); const T = await txt(f);
   ok('B1 : téléphone, anglais — fenêtre traduite (points de départ, modèles, blocs)', ['Traceability report', '1. Starting point', 'One or more lots', 'A finished or dressed lot', '2. Template', 'The essentials', 'Hygiene and food safety', 'Organic / Demeter audit', '3. Blocks of the report', 'Include the source lots (upstream)', 'Report preview'].every((x) => T.includes(x)), T.slice(0, 500));
   ok('B1 : aucun mot français resté dans la fenêtre', !/Point de départ|Modèle|Blocs du rapport|lots d’origine|Aperçu|L’essentiel/.test(T), (T.match(/Point de départ|Modèle|Blocs du rapport|lots d’origine|Aperçu|L’essentiel/g) || []).join());

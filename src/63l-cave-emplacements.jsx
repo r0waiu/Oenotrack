@@ -77,7 +77,7 @@ function EmplacementsVue({ onForm }) {
       Décrivez votre cave niveau par niveau — cave, galerie, travée, pile ou caisse-palette — puis indiquez l’emplacement à la saisie d’un tirage, d’un remuage ou d’un déplacement. L’emplacement n’est jamais obligatoire : les flacons sans emplacement restent comptés à part.
     </Aide>
     <div className="mb-3 grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))' }}>
-      <Kpi label="Flacons en cave" value={fmt(tot)} sub="lots de tirage" /><Kpi label="Rangées dans un emplacement" value={fmt(tot - occ.sans)} /><Kpi label="Sans emplacement" value={fmt(occ.sans)} />
+      <Kpi label="Flacons en cave" value={fmt(tot)} sub="lots de tirage" /><Kpi label="Rangés dans un emplacement" value={fmt(tot - occ.sans)} /><Kpi label="Sans emplacement" value={fmt(occ.sans)} />
     </div>
     {pleins.length ? <div className="mb-3" data-emplacements-pleins={pleins.length}><Notice tone="warn" title="Capacité dépassée">{pleins.map((p) => <div key={p.id}><span translate="no">{p.chemin}</span>{' : '}<span>{`${fmt(p.nb)} flacons pour ${fmt(p.capacite)} places.`}</span></div>)}</Notice></div> : null}
     {tropC.length ? <div className="mb-3" data-emplacements-pleins-caisses={tropC.length}><Notice tone="warn" title="Trop de caisses">{tropC.map((p) => <div key={p.id}><span translate="no">{p.chemin}</span>{' : '}<span>{`${fmt(p.n)} caisse(s) pour ${fmt(p.capacite)} places.`}</span></div>)}</Notice></div> : null}

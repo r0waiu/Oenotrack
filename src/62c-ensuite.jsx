@@ -2,12 +2,13 @@
    Après l'enregistrement d'une opération : les opérations proposées ensuite — saisir maintenant, planifier dans « À réaliser » à J+n, ou
    ignorer. Réglage dans le catalogue (OpCatForm) : opérations proposées, délai, condition. Moteur : 16jo-enchainements.js. */
 function EnsuiteSheet({ opId, props, onClose }) {
-  const { db, act, openOp, openAnalyse, openEch, camp } = useApp(); const op = (db.ops || []).find((o) => o.id === opId) || null;
+  const { db, act, openOp, openAnalyse, openEch, camp } = useApp(); const src0 = ensuiteSource(db, opId); const op = src0 ? src0.op || { id: src0.id, type: src0.hab.type, date: src0.date } : null; const [hab, setHab] = useState(null); // 0.196.0-alpha.1 : aussi un habillage ou une mise en carton
   const [faits, setFaits] = useState({}); const marquer = (i, v) => setFaits((x) => ({ ...x, [i]: v }));
   // 0.179.0-alpha.1 : toutes les cuves de la saisie (autres contenants, mouvements) ; analyse ou échantillon codé en plus d'une opération
   const cuves = useMemo(() => Object.fromEntries(props.map((p) => [p.i, ensuiteCuves(db, p.opIds || [opId])])), [db, props, opId]);
-  if (!op) return null; const src = opDef(db, op.sousType || op.type) || {}; const restants = props.filter((p) => !faits[p.i]);
-  const planifier = (p) => { const r = act((d) => ensuitePlanifier(d, p, d.ops.find((o) => o.id === ((p.opIds || [])[0] || opId))), `« ${p.label} » planifié le ${fmtDate(p.date)} : il attend dans « À réaliser ».`); if (r && r.ok) marquer(p.i, 'planifie'); };
+  if (!op) return null; const src = { label: src0.label }; const restants = props.filter((p) => !faits[p.i]);
+  const planifier = (p) => { const r = act((d) => ensuitePlanifier(d, p.opIds ? p : { ...p, opIds: [opId] }, d.ops.find((o) => o.id === ((p.opIds || [])[0] || opId))), `« ${p.label} » planifié le ${fmtDate(p.date)} : il attend dans « À réaliser ».`); if (r && r.ok) marquer(p.i, 'planifie'); };
+  const habDe0 = (p) => { const x = ensuiteCiblePlus(p.catId); return x && x.hab ? ensuiteHabSources(db, p.opIds || [opId], x.hab) : null; };
   const nomCuve = (pid) => { const q = getR(db).portions[pid]; return q ? contName(db, q.contenantId) : ''; };
   const saisir = (p, P) => {
     const C = P || cuves[p.i] || [];
@@ -22,13 +23,14 @@ function EnsuiteSheet({ opId, props, onClose }) {
     <div className="space-y-2" data-ensuite={props.length}>
       {props.map((p) => (<div key={p.i} className="card flex flex-wrap items-center gap-2 p-3" data-ensuite-prop={p.catId}>
         <div className="min-w-0 flex-1"><b>{p.label}</b><div className="text-sm text-ink2">{p.jours ? `Dans ${p.jours} jour(s) : ${fmtDate(p.date)}` : 'Le jour même'}</div>{(cuves[p.i] || []).length > 1 ? <div className="text-sm text-ink2" data-ensuite-cuves={cuves[p.i].length} translate="no">{cuves[p.i].map(nomCuve).join(', ')}</div> : null}</div>
-        {faits[p.i] === 'planifie' ? <Chip tone="ok"><span data-ensuite-fait="planifie">planifié</span></Chip> : faits[p.i] === 'ignore' ? <Chip><span data-ensuite-fait="ignore">ignoré</span></Chip> : camp.figee ? null : <span className="flex flex-wrap gap-1">
-          {parCuve(p) ? parCuve(p).map((c) => <Btn key={c} size="sm" kind="primary" onClick={() => saisir(p, [c])} data-ensuite-saisir-cuve={`${p.i}:${c}`}><span>Saisir :</span> <span translate="no">{nomCuve(c)}</span></Btn>) : <Btn size="sm" kind="primary" onClick={() => saisir(p)} data-ensuite-saisir={p.i}>Saisir maintenant</Btn>}
+        {faits[p.i] === 'saisi' ? <Chip tone="ok"><span data-ensuite-fait="saisi">enregistré</span></Chip> : faits[p.i] === 'planifie' ? <Chip tone="ok"><span data-ensuite-fait="planifie">planifié</span></Chip> : faits[p.i] === 'ignore' ? <Chip><span data-ensuite-fait="ignore">ignoré</span></Chip> : camp.figee ? null : <span className="flex flex-wrap gap-1">
+          {habDe0(p) ? (habDe0(p).length ? habDe0(p).map((s) => <Btn key={s.id} size="sm" kind="primary" onClick={() => setHab({ i: p.i, type: ensuiteCiblePlus(p.catId).hab, s })} data-ensuite-hab={s.id}><span>Saisir :</span> <span translate="no">{s.code}</span></Btn>) : <span className="text-sm text-ink2">Aucun flacon libre</span>) : parCuve(p) ? parCuve(p).map((c) => <Btn key={c} size="sm" kind="primary" onClick={() => saisir(p, [c])} data-ensuite-saisir-cuve={`${p.i}:${c}`}><span>Saisir :</span> <span translate="no">{nomCuve(c)}</span></Btn>) : <Btn size="sm" kind="primary" onClick={() => saisir(p)} data-ensuite-saisir={p.i}>Saisir maintenant</Btn>}
           {moduleActif(db, 'previsions') ? <Btn size="sm" onClick={() => planifier(p)} data-ensuite-planifier={p.i}>{`📋 Planifier le ${fmtDate(p.date)}`}</Btn> : null}
           <Btn size="sm" kind="ghost" onClick={() => marquer(p.i, 'ignore')} data-ensuite-ignorer={p.i}>Ignorer</Btn></span>}
       </div>))}
-      <p className="help">Les opérations proposées se règlent dans Paramètres › Opérations › Catalogue (« Ensuite, proposer »).</p>
+      <p className="help">Les opérations proposées se règlent dans Opérations & Assemblages › ⚙ Catalogue des opérations (« Ensuite, proposer »).</p>
     </div>
+    {hab ? <HabillageForm type={hab.type} preset={{ source: hab.s.source, nb: String(habillageRestant(db, hab.s.source, hab.type)) }} onFait={() => marquer(hab.i, 'saisi')} onClose={() => setHab(null)} /> : null}
   </Sheet>);
 }
 // réglage du catalogue : liste des opérations proposées ensuite (catalogue, délai, condition)
@@ -40,7 +42,7 @@ function EnsuiteReglage({ db, catId, base, liste, origine, onSet, onOrigine }) {
     <div className="space-y-2" data-ensuite-reglage={liste.length}>
       {liste.map((x, i) => (<div key={i} className="rounded border border-line p-2" data-ensuite-ligne={i}>
         <div className="flex flex-wrap items-center gap-2">
-          <ListeSelect className="inp" style={{ width: 'auto', maxWidth: 260 }} value={x.catId || ''} onChange={(e) => setI(i, { catId: e.target.value })} aria-label={`Opération proposée ${i + 1}`} data-champ={`ensuite.${i}.catId`}><option value="">—</option>{ENSUITE_CIBLES_PLUS.filter((o) => moduleActif(db, o.module) || o.id === x.catId).map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}{ops.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}</ListeSelect>
+          <ListeSelect className="inp" style={{ width: 'auto', maxWidth: 260 }} value={x.catId || ''} onChange={(e) => setI(i, { catId: e.target.value })} aria-label={`Opération proposée ${i + 1}`} data-champ={`ensuite.${i}.catId`}><option value="">—</option>{ENSUITE_CIBLES_PLUS.filter((o) => ensuiteCibleActive(db, o) || o.id === x.catId).map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}{ops.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}</ListeSelect>
           <span className="flex items-center gap-1 text-sm"><span>J +</span><span style={{ width: 80 }} data-champ={`ensuite.${i}.jours`}><NI value={x.jours == null ? '' : String(x.jours)} onChange={(v) => setI(i, { jours: v })} aria-label={`Délai en jours ${i + 1}`} /></span></span>
           <Btn size="sm" onClick={() => setCond(cond === i ? null : i)} aria-expanded={cond === i} data-ensuite-condition={i}>{fcNorm(x.si) ? 'Condition ✓' : 'Condition…'}</Btn>
           <Btn size="sm" kind="ghost" onClick={() => onSet(liste.filter((_, k) => k !== i))} aria-label={`Retirer l’opération proposée ${i + 1}`}>✕</Btn>
@@ -65,7 +67,8 @@ function ensuiteApres(db, catId, f, op, openEnsuite) {
 // opération à réaliser qui attend une analyse ou un échantillon codé : le bon formulaire s'ouvre, la ligne est réalisée à l'enregistrement
 function EnsuitePrevue({ prevId, onClose }) {
   const { db, act } = useApp(); const p = (db.previsions || []).find((x) => x.id === prevId); if (!p) return null;
-  const op = (db.ops || []).find((o) => o.id === (p.f || {}).planifieDe) || null; const C = ensuiteAnalyseCibles(db, p.f.portionId ? [p.f.portionId] : [], op);
+  const op = (db.ops || []).find((o) => o.id === (p.f || {}).planifieDe) || null; const C = ensuiteAnalyseCibles(db, p.f.portionId ? [p.f.portionId] : [], op || (p.f.lotId ? { lotId: p.f.lotId } : null));
   const fait = () => act((d) => previsionStatut(d, prevId, 'realisee'));
+  { const x = ensuiteCiblePlus(p.f.planifiePour); if (x && x.hab) { const s = p.f.habSource || null; return <HabillageForm type={x.hab} preset={{ date: todayISO(), ...(s ? { source: s, nb: String(habillageRestant(db, s, x.hab)) } : {}) }} onFait={fait} onClose={onClose} />; } } // 0.196.0-alpha.1
   return p.f.planifiePour === '@analyse' ? <AnalyseForm preset={C[0] || {}} onFait={fait} onClose={onClose} /> : <EchantillonForm preset={{ lignes: C.length ? C : [{}] }} onClose={(r) => { onClose(); if (r && r.ok) fait(); }} />;
 }

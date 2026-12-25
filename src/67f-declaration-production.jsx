@@ -31,9 +31,10 @@ function ProductionVue() {
         <Chip tone={depose ? 'ok' : 'info'} data-dp-statut={d.statut}>{depose ? `Déposée le ${fmtDate(d.deposeLe)}${d.reference ? ` · ${d.reference}` : ''}` : 'Brouillon'}</Chip>
         <Btn onClick={() => setImp(true)} data-dp-imprimer="">🖨 Imprimer</Btn>
         <Btn onClick={() => drExporterExcel(dpFeuilles(db, R, d), `declaration-production-${a}`, toast, 'declarationProduction')} data-dp-tableur="">⬇ Exporter (Excel)</Btn>
+        <VdFichierBtn quoi="production" d={d} lect={lect} />
         {lect ? null : depose ? <Btn onClick={() => setMotif('')} data-dp-rouvrir="">Rouvrir…</Btn> : <>
           <Btn onClick={() => setAjout({ appellationId: '', couleur: 'blanc', partenaireId: '' })} data-dp-ajouter="">＋ Ligne</Btn>
-          <Btn kind="primary" onClick={() => setDep({ deposeLe: todayISO(), reference: '', motifModif: '', motifLibelle: '' })} data-dp-deposer="">Marquer déposée…</Btn>
+          <Btn kind="primary" onClick={() => setDep({ deposeLe: todayISO(), reference: '', motifModif: (d.motifModification || {}).code || '', motifLibelle: (d.motifModification || {}).libelle || '' })} data-dp-deposer="">Marquer déposée…</Btn>
           <LigneActions titre={d.numero} onSupprimer={() => supprimer('Supprimer ce brouillon de déclaration ?', (x) => dpDeclDelete(x, d.id), 'Brouillon supprimé.')} /></>}
       </> : null}>
       {d ? <>
@@ -86,7 +87,7 @@ function DpTableau({ d, L, lect }) {
         <td>{lect ? l.zone || '—' : <SI plain value={l.zone} onChange={(v) => set(l.k, 'zone', v)} options={[{ value: '', label: '—' }, ...DR_ZONES.map((z) => ({ value: z, label: z }))]} aria-label={`Zone de récolte — ${l.nom}`} data-dp-zone={l.k} />}</td>
         <td>{lect ? <span className="num">{fmt(l.ares / 100, 4)}</span> : <span className="inline-flex items-center"><NIB valeur={String(Math.round(l.ares * 100) / 10000).replace('.', ',')} onValide={(v) => set(l.k, 'ares', hasNum(v) ? num(v) * 100 : '')} aria-label={`Superficie — ${l.nom} (ha)`} className="inp num w-24" data-dp-cellule={`${l.k}:ares`} />{retour(l, 'ares')}</span>}</td>
         {ch.map((c) => <td key={c[0]}>{nombre(l, c)}</td>)}
-        <td>{ass.some((x) => num(l.v[x[1]]) > 0) ? <div className="space-y-1">{ass.filter((x) => num(l.v[x[1]]) > 0).map((x) => <div key={x[0]} className="flex items-center gap-1"><span className="help" title={x[3]}>{x[0]}</span>{texte(l, x[2], 'w-24', `Code du produit associé (${x[0]})`)}</div>)}</div> : '—'}</td>
+        <td>{ass.some((x) => num(l.v[x[1]]) > 0) ? <div className="space-y-1">{ass.filter((x) => num(l.v[x[1]]) > 0).map((x) => <div key={x[0]} className="flex items-center gap-1"><span className="help" title={x[3]}>{x[0]}</span>{texte(l, x[2], 'w-24', `Code du produit associé (${x[0]})`)}{x[1] === 'cdr' ? texte(l, 'cdrMention', 'w-28', 'Mention du complément de rendement') : null}</div>)}</div> : '—'}</td>
         {etr ? <><td>{l.etranger ? texte(l, 'adresse', 'w-44', 'Adresse du fournisseur') : '—'}</td><td>{l.etranger ? texte(l, 'pays', 'w-28', 'Pays du fournisseur') : '—'}</td></> : null}
         <td>{l.ajout && !lect ? <button type="button" className="linkish" aria-label="Retirer cette ligne" onClick={() => supprimer('Retirer cette ligne de la déclaration ?', (x) => dpDeclRetirer(x, d.id, l.k, uid), 'Ligne retirée.')} data-dp-retirer={l.k}>✕</button> : null}</td>
       </tr>)}</tbody></table></div>
@@ -117,14 +118,16 @@ function DpSitesSec({ d, L, lect }) {
 // impression : déclaration, récapitulatif par produit et par fournisseur ou apporteur, sites
 function DpDeclRapport({ d, L, refEl }) {
   const { db, R } = useApp(); const dec = (d.instantane && d.instantane.declarant) || d.declarant || drDeclarant(db); const ch = dpColonnes(d.type, L); const S = dpSites(db, L, d);
-  const sites = (db.sites || []).filter((s) => s && S.some((x) => x.sites[s.id] > 0)); const qui = d.type === 'cooperative' ? 'Apporteur' : 'Fournisseur';
+  const sites = (db.sites || []).filter((s) => s && S.some((x) => x.sites[s.id] > 0)); const qui = d.type === 'cooperative' ? 'Apporteur' : 'Fournisseur'; const chU = ch.filter((c) => L.some((l) => l.v[c[0]])); const paquets = []; for (let i = 0; i < chU.length; i += 7) paquets.push(chU.slice(i, i + 7));
   return (<div ref={refEl} className="report" data-dp-rapport={d.id}><DocExpFiligrane id="declarationProduction" />
     <ReportHead title={`Déclaration de production ${d.campagne} — ${dpTypeLabel(d.type)}`} sub={d.statut === 'deposee' ? `Déposée le ${fmtDate(d.deposeLe)}${d.reference ? ` · ${d.reference}` : ''}` : 'Brouillon'} />
     <p className="text-sm"><span translate="no">{dec.nom}</span>{dec.adresse ? <span translate="no">{` · ${dec.adresse}`}</span> : null}{dec.evv ? <span>{' · EVV '}<span translate="no">{dec.evv}</span></span> : null}</p>
     <p className="help">{DP_MENTION}</p>
-    <table className="tbl mt-2"><thead><tr><th>{qui}</th><th>N° EVV / TVA</th><th>Code produit</th><th>Produit</th><th>Mention</th><th>Zone</th><th>Superficie (ha)</th>{ch.map((c) => <th key={c[0]}>{`${c[1]} (${dpUnite(c)})`}</th>)}<th>Produit associé</th></tr></thead>
-      <tbody>{L.map((l) => <tr key={l.k}><td translate="no">{l.nom}{l.etranger && (l.adresse || l.pays) ? <div className="text-xs">{[l.adresse, l.pays].filter(Boolean).join(', ')}</div> : null}</td><td translate="no">{l.ident}</td><td translate="no">{l.code}</td><td translate="no">{l.libelle}</td><td translate="no">{l.mention}</td><td>{l.zone}</td><td className="num">{fmt(l.ares / 100, 4)}</td>
-        {ch.map((c) => <td key={c[0]} className="num">{l.v[c[0]] ? dpValTexte(c, l.v[c[0]]) : ''}</td>)}<td translate="no">{dpAssociesTexte(l)}</td></tr>)}</tbody></table>
+    {/* 0.198.0-alpha.1 (audit I-01) : un tableau lisible sur une feuille — identité de chaque ligne, puis ses quantités par groupes de colonnes, sans les colonnes vides */}
+    <table className="tbl mt-2" data-dp-rapport-lignes={L.length}><thead><tr><th>N°</th><th>{qui}</th><th>N° EVV / TVA</th><th>Code produit</th><th>Produit</th><th>Mention</th><th>Zone</th><th>Superficie (ha)</th><th>Produit associé</th></tr></thead>
+      <tbody>{L.map((l, i) => <tr key={l.k}><td className="num">{i + 1}</td><td translate="no">{l.nom}{l.etranger && (l.adresse || l.pays) ? <div className="text-xs">{[l.adresse, l.pays].filter(Boolean).join(', ')}</div> : null}</td><td translate="no">{l.ident}</td><td translate="no">{l.code}</td><td translate="no">{l.libelle}</td><td translate="no">{l.mention}</td><td>{l.zone}</td><td className="num">{fmt(l.ares / 100, 4)}</td><td translate="no">{dpAssociesTexte(l)}</td></tr>)}</tbody></table>
+    {paquets.map((g, n) => <table key={n} className="tbl mt-2" data-dp-rapport-quantites={g.length}><thead><tr><th>N°</th><th>{qui}</th><th>Code produit</th>{g.map((c) => <th key={c[0]}>{`${c[1]} (${dpUnite(c)})`}</th>)}</tr></thead>
+      <tbody>{L.map((l, i) => <tr key={l.k}><td className="num">{i + 1}</td><td translate="no">{l.nom}</td><td translate="no">{l.code}</td>{g.map((c) => <td key={c[0]} className="num">{l.v[c[0]] ? dpValTexte(c, l.v[c[0]]) : ''}</td>)}</tr>)}</tbody></table>)}
     {d.type === 'negociant' ? <p className="text-sm mt-1"><span>Lies :</span> <span className="num">{`${drHLTexte(dpLies(db, R, d).volL)} hL`}</span></p> : null}
     <h4 className="mt-3 font-semibold">Récapitulatif par produit</h4>
     <table className="tbl"><thead><tr><th>Code produit</th><th>Produit</th><th>Lignes</th><th>Raisins (kg)</th><th>Moûts (hL)</th><th>Volume issu des raisins (hL)</th><th>Volume issu des moûts (hL)</th><th>Rebêches (hL)</th>{ch.some((c) => c[0] === 'rape') ? <th>Râpé (hL)</th> : null}{ch.some((c) => c[0] === 'cdr') ? <th>Complément de rendement (hL)</th> : null}</tr></thead>
@@ -139,7 +142,7 @@ function DpDeclRapport({ d, L, refEl }) {
 }
 function DpDeclSheet({ d, onClose }) {
   const { db, R } = useApp(); const ref = useRef(null); const L = useMemo(() => dpLignes(db, R, d), [db, R, d]);
-  const out = useReportOutput(ref, docExpNomFichier('declarationProduction', `declaration-production-${d.campagne}`), { orientation: 'paysage' });
+  const out = useReportOutput(ref, docExpNomFichier('declarationProduction', `declaration-production-${d.campagne}`), { orientation: 'paysage', numeros: true });
   return (<Sheet wide title={`Déclaration de production ${d.campagne}`} onClose={onClose} footer={<><BoutonsSortie out={out} /><Btn onClick={onClose}>Fermer</Btn></>}>
     <DocExpBandeau id="declarationProduction" /><div className="overflow-x-auto"><DpDeclRapport d={d} L={L} refEl={ref} /></div>
   </Sheet>);

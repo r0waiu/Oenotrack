@@ -78,6 +78,7 @@ function useAuditRegistres(a) {
 }
 function AuditPiece({ piece, a, m, regs, imprime }) {
   const { db, R } = useApp(); const [q, setQ] = useState('');
+  if (ctrlPropre(piece)) return <CtrlPiece piece={piece} a={a} />; // 0.190.0-alpha.1 : pièce propre à un dossier de contrôle
   const reg = regs.find((x) => x.id === piece);
   if (reg) {
     const rows = q.trim() ? reg.rows.filter((r) => norm(r.join(' ')).includes(norm(q))) : reg.rows;
@@ -85,16 +86,19 @@ function AuditPiece({ piece, a, m, regs, imprime }) {
     return (<div>
       {S ? <><p className="mb-2 text-sm font-semibold">{`Stock au ${fmtDate(a.fin)} : ${fmtL(S.totalL)} en cuve, ${fmt(S.totalBouteilles)} flacon(s) sur lattes.`}</p>
         <div className="mb-3"><RTable head={['Revendication', 'Volume']} rows={Object.keys(par).map((k) => [qLabel(k), fmtL(par[k])])} /></div></> : null}
+      {regExperimental(piece) ? <p className="mb-2 flex flex-wrap items-center gap-2 text-sm" data-audit-piece-exp={piece}><DocExpChip id={REG_EXP_ID} /> <span>{REG_MENTION_EXP}</span></p> : null}
       <p className="help mb-2"><span>{reg.desc || ''}</span> <span>{`${rows.length} ligne(s) sur la période.`}</span>{situationPassee(a.fin) ? <span data-audit-situation={a.fin}>{` Volumes, stades et restants au ${fmtDate(a.fin)}.`}</span> : null}</p>
+      {!imprime && FDS_DATE_PIECES[piece] ? <div className="no-print mb-2"><FdsDateBtn types={FDS_DATE_TYPES[FDS_DATE_PIECES[piece]]} date={a.fin} label={`📅 FDS au ${fmtDate(a.fin)}…`} /></div> : null /* 0.197.0-alpha.1 */}
       {!imprime ? <input className="inp no-print mb-2" style={{ maxWidth: 280 }} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filtrer…" aria-label="Filtrer la pièce" /> : null}
-      <div className={imprime ? '' : 'overflow-x-auto'}><RTable head={reg.headers} rows={imprime ? rows : rows.slice(0, 300)} empty="Rien sur la période." /></div>
+      {/* 0.187.0-alpha.1 (T08, T17) : dates françaises jamais coupées, virgule décimale, titres repris à chaque page, totaux */}
+      <div className={imprime ? '' : 'reg-ecran overflow-x-auto'} data-audit-registre={piece}><RegTableau id={piece} titres={reg.headers} lignes={imprime ? rows : rows.slice(0, 300)} totaux={!q.trim() ? regTotaux(piece, reg.headers, rows) : []} vide="Rien sur la période." /></div>
       {!imprime && rows.length > 300 ? <p className="help mt-1">{`300 premières lignes affichées sur ${rows.length} : le dossier imprimé les contient toutes.`}</p> : null}
     </div>);
   }
   if (piece === 'identite') { const e = db.entreprise || {}; const certifs = (db.docs || []).filter((d) => d && /certif|attest|habilit/i.test(`${d.cat || ''} ${d.nom || ''} ${d.titre || ''}`)); return (<div>
     <table className="tbl"><tbody>{[['Société', e.nom], ['Adresse', e.adresse], ['Identifiants officiels', entrepriseIdentTexte(db)], ['Sites', (db.sites || []).map((s) => s.nom).join(', ')]].filter((x) => x[1]).map(([k, v]) => <tr key={k}><th style={{ width: '30%' }}>{k}</th><td>{v}</td></tr>)}</tbody></table>
     <div className="lbl mt-3 mb-1">{`Certificats et attestations joints (${certifs.length})`}</div>
-    <RTable head={['Document', 'Catégorie', 'Date']} rows={certifs.map((d) => [docNom(d), d.cat || '', fmtDate(d.date || '')])} empty="Aucun certificat joint : ajoutez-les aux fiches (📎)." />
+    <RTable head={['Document', 'Catégorie', 'Date']} rows={certifs.map((d) => [docNom(d), d.cat ? docCatLabel((d.cible || {}).type, d.cat) : '', fmtDate(d.date || '')])} empty="Aucun certificat joint : ajoutez-les aux fiches (📎)." />
   </div>); }
   if (piece === 'bilan') { const B = bilanOf(db, { debut: a.debut, fin: a.fin, nom: '' }); return (<div>
     <RTable head={['Poste', 'Volume (hL)']} rows={bilanRows(db, B).map((r) => [r.label, fmtHL(r.v)])} />
@@ -176,20 +180,22 @@ function AuditPreparer({ a, m, regs }) {
 // mode audit : chapitres, pièces, points, dossier imprimable
 function ModeAudit({ id, onClose }) {
   const { db, R, act, confirm, toast, uid } = useApp(); const ref = useRef(null); const [chap, setChap] = useState('synthese');
-  const a = (db.audits || []).find((x) => x && x.id === id); const m = a ? auditModele(db, a.modeleId) : null;
+  const a = (db.audits || []).find((x) => x && x.id === id); const m = a ? ctrlModele(db, a) : null; // 0.190.0-alpha.1 : pièces du public d'un contrôle
   const regs = useAuditRegistres(a);
-  const out = useReportOutput(ref, a ? `audit-${slug(a.nom || '')}-${a.date}` : 'audit');
+  const out = useReportOutput(ref, a ? `audit-${slug(a.nom || '')}-${a.date}${a.modeleId === 'douanes' && docExpEstExperimental(REG_EXP_ID) ? '-EXPERIMENTAL' : ''}` : 'audit', { orientation: 'paysage', numeros: true }); // 0.187.0-alpha.1 : pages numérotées
   if (!a || !m) return null;
   // 0.84.0-alpha.1 : chapitre « Partage avec l'auditeur » (demandes, pièces communiquées, accès) — 69d-audit-partage.jsx
   const chaps = [['synthese', 'Points de contrôle'], ...m.pieces.map((p) => [p, auditPieceNom(p)]), ['partage', '🔗 Partage avec l’auditeur']];
+  const exp = a.modeleId === 'douanes' && docExpEstExperimental(REG_EXP_ID); // 0.187.0-alpha.1 : dossier « Douanes » expérimental
   const r0 = auditResume(db, a); const clos = a.statut === 'clos';
   const clore = async () => { if (clos) { act((d) => auditClore(d, a.id, false), 'Audit rouvert.'); return; } if (await confirm({ title: 'Clore cet audit ?', body: r0.attente ? `${r0.attente} point(s) sans réponse.` : 'Les réponses ne pourront plus être modifiées (sauf en rouvrant l’audit).', ok: 'Clore' })) { const r = act((d) => auditClore(d, a.id, true), 'Audit clos.'); if (r && r.ok) await auditClotureRetirer({ a, confirm, act, uid, toast }); } }; // 0.84.0-alpha.1 : proposer de tout retirer (choix validé)
   return (
-    <Sheet wide title={<>{m.icone} <span>{a.nom}</span></>} sub={`Période du ${fmtDate(a.debut)} au ${fmtDate(a.fin)} · audit du ${fmtDate(a.date)}${a.auditeur ? ` · ${a.auditeur}` : ''}${a.organisme ? ` (${a.organisme})` : ''}`} onClose={onClose}
+    <Sheet wide title={<>{m.icone} <span>{a.nom}</span>{exp ? <> <DocExpChip id={REG_EXP_ID} /></> : null}</>} sub={`Période du ${fmtDate(a.debut)} au ${fmtDate(a.fin)} · audit du ${fmtDate(a.date)}${a.auditeur ? ` · ${a.auditeur}` : ''}${a.organisme ? ` (${a.organisme})` : ''}`} onClose={onClose}
       footer={<><span className="mr-auto flex flex-wrap items-center gap-2"><AuditResumeChips a={a} />{clos ? <Chip>clos</Chip> : null}</span><Btn onClick={clore} data-audit-clore="">{clos ? 'Rouvrir' : 'Clore l’audit'}</Btn><BoutonsSortie out={out} html={false} /></>}>
+      {exp ? <DocExpBandeau id={REG_EXP_ID} /> : null}
       <div className="flex flex-col gap-4 md:flex-row" data-mode-audit={a.id}>
         <nav className="md:w-64 md:flex-none" aria-label="Chapitres de l’audit">
-          <SI plain value={chap} onChange={setChap} options={chaps.map(([c, cl]) => ({ value: c, label: cl }))} aria-label="Chapitre" className="md:hidden" />
+          <div className="md:hidden" data-audit-chapitres-tel=""><SI plain value={chap} onChange={setChap} options={chaps.map(([c, cl]) => ({ value: c, label: cl }))} aria-label="Chapitre" /></div>{/* 0.187.0-alpha.1 (T22) : seulement au téléphone */}
           <div className="hidden flex-col gap-1 md:flex">{chaps.map(([c, cl]) => { const pts = c === 'synthese' ? [] : m.points.filter((p) => (p.pieces || []).includes(c)); const nc = pts.some((p) => ((a.reponses || {})[p.id] || {}).etat === 'nc'); return <button key={c} type="button" className={cx('rounded-md px-3 py-2 text-left text-sm', chap === c ? 'bg-accent text-accentInk' : 'hover:bg-surface2')} onClick={() => setChap(c)} data-chapitre={c}>{cl}{nc ? ' ⚠' : ''}</button>; })}</div>
         </nav>
         <div className="min-w-0 flex-1">
@@ -202,12 +208,13 @@ function ModeAudit({ id, onClose }) {
               <AuditPiece piece={chap} a={a} m={m} regs={regs} /></>}
         </div>
       </div>
-      <div className="hidden"><div ref={ref} className="report">
+      <div className="hidden"><div ref={ref} className="report">{exp ? <DocExpFiligrane id={REG_EXP_ID} /> : null}
         <ReportHead title={`Audit — ${a.nom}`} sub={`Période du ${fmtDate(a.debut)} au ${fmtDate(a.fin)} · audit du ${fmtDate(a.date)}${a.auditeur ? ` · ${a.auditeur}` : ''}${a.organisme ? ` (${a.organisme})` : ''}`} />
         <h3>Points de contrôle</h3>
         <RTable head={['Point de contrôle', 'Résultat', 'Note']} rows={m.points.map((p, i) => { const rr = (a.reponses || {})[p.id] || {}; return [<>{i + 1}. <span>{p.texte}</span></>, rr.etat ? (AUDIT_ETATS.find((e) => e[0] === rr.etat) || ['', ''])[1] : '—', rr.note || '']; })} />
         {a.notes ? <p>{a.notes}</p> : null}
         {m.pieces.map((p) => <div key={p} className="rpt-section"><h3>{auditPieceNom(p)}</h3><AuditPiece piece={p} a={a} m={m} regs={regs} imprime /></div>)}
+        <p className="muted reg-mention" data-reg-mention=""><span>{REG_MENTION}</span>{exp ? <b> <span>{REG_MENTION_EXP}</span></b> : null}</p>
       </div></div>
     </Sheet>
   );
@@ -223,7 +230,7 @@ function AuditsView() {
         <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill,minmax(min(100%,300px),1fr))' }}>
           {M.map((m) => (
             <div key={m.id} className="card flex flex-col gap-2 p-4" data-audit-type={m.id}>
-              <div className="flex items-start gap-2"><span style={{ fontSize: 22 }} aria-hidden="true">{m.icone}</span><b className="min-w-0 flex-1">{m.nom}</b>{m.modifie ? <Chip tone="info">personnalisé</Chip> : !m.fourni ? <Chip>créé par vous</Chip> : null}</div>
+              <div className="flex items-start gap-2"><span style={{ fontSize: 22 }} aria-hidden="true">{m.icone}</span><b className="min-w-0 flex-1">{m.nom}</b>{m.id === 'douanes' ? <DocExpChip id={REG_EXP_ID} /> : null}{m.modifie ? <Chip tone="info">personnalisé</Chip> : !m.fourni ? <Chip>créé par vous</Chip> : null}</div>
               <div className="text-sm text-ink2">{m.desc}</div>
               <div className="text-xs text-ink2">{`${m.pieces.length} pièce(s) · ${m.points.length} point(s) de contrôle`}</div>
               <div className="mt-auto flex flex-wrap gap-2 pt-1"><Btn kind="primary" onClick={() => setNouv(m.id)}>Préparer un audit</Btn><Btn onClick={() => setEdM({ id: m.id })}>Personnaliser</Btn></div>

@@ -1,13 +1,13 @@
 // 0.142.0-alpha.1 : conformité réglementaire — SO₂ sans analyse en information, charbon jugé traitement par traitement, alerte écartée
 // avec motif (refus sans motif, liste « Alertes écartées », « Remettre »), pastille du sous-onglet, fiche du lot, anglais.
 // Données fictives (base de test 0.142.0-alpha.1).
-import { open } from './ui.mjs'; import fs from 'fs';
+import { open, tracabilite } from './ui.mjs'; import fs from 'fs';
 const SC = (process.env.OENOTRACK_TESTS || '/tmp/oenotrack-tests'); fs.mkdirSync(SC + '/shots', { recursive: true });
 let ko = 0; const ok = (n, c, x) => { if (!c) ko++; console.log(c ? '✓' : '✗ ÉCHEC', n, x !== undefined && !c ? JSON.stringify(x).slice(0, 700) : ''); };
 const txt = async (l) => ((await l.count()) ? (await l.first().innerText()).replace(/\s+/g, ' ') : '');
 const fx = fs.readFileSync(new URL('./fixtures/base-0.142.0-alpha.1-conformite.json', import.meta.url), 'utf8');
 const init = `if (!localStorage.getItem('t219')) { localStorage.setItem('oenotrack-db-v2', ${JSON.stringify(fx)}); localStorage.setItem('t219', '1'); }`;
-const conformite = async (page) => { await page.click('#tab-trace'); await page.waitForTimeout(400); await page.locator('main [role=tab]', { hasText: /Conformit|ompliance/ }).first().click(); await page.waitForTimeout(600); };
+const conformite = async (page) => { await tracabilite(page, 'conformite'); await page.waitForTimeout(600); };
 {
   const { browser, page, errors } = await open({ viewport: { width: 1440, height: 950 }, init });
   const db = () => page.evaluate(() => JSON.parse(localStorage.getItem('oenotrack-db-v2')));

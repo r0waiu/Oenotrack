@@ -9,7 +9,7 @@
    même lieu). Une forme ne change jamais le plan de cuverie, et le plan de cuverie ne change jamais une forme. */
 const PLANS_LIEUX_MAX = 60; const PLAN_FORMES_MAX = 300; const PLAN_FORME_MIN = 0.015; const PLAN_RATIO_DEFAUT = 1.5;
 const PLAN_LIEUX_COULEURS = ['#8454B3', '#B3372F', '#C07A2C', '#5F7A8A', '#3E8E4E', '#A88B2D', '#6E8B3D', '#2F6FB3', '#1E9AA0', '#7A5A3A', '#77808A', '#C2589B'];
-const PLAN_LIEUX_TYPES = { nett: 'Zone de nettoyage', local: 'Pièce', element: 'Élément à nettoyer', zone: 'Cuves et fûts', emp: 'Flacons', site: 'Site entier' }; // 0.164.0-alpha.1 : d'après l'usage
+const PLAN_LIEUX_TYPES = { nett: 'Zone de nettoyage', local: 'Pièce', element: 'Élément à nettoyer', zone: 'Cuves et fûts', emp: 'Flacons', site: 'Site entier', equip: 'Matériel', cont: 'Contenant' }; // 0.164.0-alpha.1 : d'après l'usage
 const planLieuTypeNom = (db, x) => PLAN_LIEUX_TYPES[x && x.type === 'local' && lieuGenre(locauxDe(db).find((l) => l && `local:${l.id}` === x.cle)) === 'element' ? 'element' : x && x.type] || '';
 const plansLieux = (db, siteId) => (Array.isArray(db && db.plansLieux) ? db.plansLieux : []).filter((p) => p && p.id && (!siteId || p.siteId === siteId));
 const planLieuxDe = (db, id) => plansLieux(db).find((p) => p.id === id) || null;
@@ -25,6 +25,7 @@ function lieuxDessinables(db, siteId, o) {
 // lieu d'une forme, même masqué ou d'un autre site ; null = supprimé depuis
 function lieuDeCle(db, cle) {
   const [t, ...r] = String(cle || '').split(':'); const id = r.join(':');
+  if (planPoseCle(cle)) return planPoseDe(db, cle); // 0.197.0-alpha.1 : matériel, contenant
   if (t === 'nett') { const z = hygListeItems(db, 'hygZones').find((x) => x.id === id && !hygListeSupprime(x)); return z ? { cle, type: t, nom: z.label, zone: id } : null; }
   if (t === 'local') { const l = locauxDe(db).find((x) => x && x.id === id); return l ? { cle, type: t, nom: l.label, zone: hygLocalLieu(db, l) } : null; }
   if (t === 'emp') { const e = (db.emplacements || []).find((x) => x && x.id === id); return e ? { cle, type: t, nom: emplacementChemin(db, id), zone: hygPlaceLieu(db, cle) } : null; }
@@ -75,6 +76,8 @@ function planFormeSave(db, planId, f, uid, maintenant) {
   let cad = planCadre({ ...(old || {}), ...f }); const n = { ...(old || { id: nid(db, 'fl') }), cle, ...cad };
   if (f.pts !== undefined) { if (f.pts) { const N = planPtsNorm(f.pts); if (!N) return fail('Contour trop petit : placez au moins trois points écartés.', { champ: 'pts' }); cad = planCadre(planPtsCadre(N)); Object.assign(n, { pts: N, ...cad }); } else delete n.pts; }
   else if (old && Array.isArray(old.pts)) n.pts = planFormePts({ ...old, pts: planFormePts(old), ...cad }); // 0.164.0-alpha.1 : le contour suit son cadre
+  // 0.197.0-alpha.1 : numéro fixe et icône suivent l'élément (autre place du même élément), jamais un autre élément
+  if (!old || old.cle !== cle) { const fr = p.formes.find((x) => x && x.cle === cle && x !== old); ['numero', 'icone'].forEach((k) => { if (fr && fr[k]) n[k] = fr[k]; else delete n[k]; }); }
   if (mode) n.mode = mode; else delete n.mode; if (mode === 'repere') delete n.pts;
   if (f.couleur !== undefined) { if (/^#[0-9a-f]{6}$/i.test(f.couleur || '')) n.couleur = f.couleur; else delete n.couleur; }
   p.formes = old ? p.formes.map((x) => (x === old ? n : x)) : [...p.formes, n]; planLieuxTouche(p, uid, maintenant); return okr({ id: n.id });

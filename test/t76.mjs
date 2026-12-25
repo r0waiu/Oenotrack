@@ -2,7 +2,7 @@
 // par revendication » et « Revendications & plafonds » liés (synthèse commune, « Aligner »), composés actifs de la fiche du produit,
 // alerte à la saisie (motif exigé), alerte persistante sur le lot (labels visés) et dans Traçabilité › Conformité réglementaire.
 // Données fictives (base de test 0.40.0-alpha.1).
-import { open, pick } from './ui.mjs'; import fs from 'fs'; import path from 'path';
+import { open, pick, tracabilite } from './ui.mjs'; import fs from 'fs'; import path from 'path';
 const SC = (process.env.OENOTRACK_TESTS || '/tmp/oenotrack-tests'); fs.mkdirSync(SC + '/shots', { recursive: true });
 let ko = 0; const ok = (n, c, x) => { if (!c) ko++; console.log(c ? '✓' : '✗ ÉCHEC', n, x !== undefined && !c ? JSON.stringify(x).slice(0, 900) : ''); };
 const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
@@ -74,7 +74,7 @@ const pK = d.produits.find((p) => p.nom === 'Zymaflore klima');
 ok('… ajouté : page du produit, fiche technique et FDS préremplies, autorisation bio (attestée par Ecocert ou à vérifier)', pK && /^https:\/\/laffort\.com\//.test(pK.lien) && /\.pdf$/.test(pK.ftUrl || '') && d.regles.some((r) => r.produitId === pK.id && r.qualifId === 'bio' && r.autorise && (r.aVerifier || r.verifiePar === 'Ecocert')), pK);
 
 // ---- 4. Traçabilité › Conformité réglementaire (alerte a posteriori, registre)
-await page.click('#tab-trace'); await page.waitForTimeout(400); await sous('⚖ Conformité réglementaire');
+await tracabilite(page, 'conformite');
 t = await txt(page.locator('[data-conformite-registre]'));
 ok('Traçabilité › Conformité réglementaire : lot en alerte listé avec ses référentiels et ses alertes', t.includes(lotV.code) && /non autorisé/.test(t), t.slice(0, 400));
 await page.screenshot({ path: SC + '/shots/t76-conformite.png' });

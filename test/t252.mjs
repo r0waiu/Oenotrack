@@ -2,7 +2,7 @@
 // inventaire et sortie sur la fiche du produit, lot proposé et alertes dans le journal, rappel d'un lot depuis Traçabilité et depuis la
 // recherche de l'en-tête (vin passé ensuite), fiche imprimée parmi les pièces d'audit, « Équipements utilisés » d'un relevé et champ ajouté
 // « Équipement (parc) » ; anglais au téléphone. Données entièrement fictives.
-import { open } from './ui.mjs'; import fs from 'fs';
+import { open, tracabilite } from './ui.mjs'; import fs from 'fs';
 const SC = (process.env.OENOTRACK_TESTS || '/tmp/oenotrack-tests'); fs.mkdirSync(SC + '/shots', { recursive: true });
 let ko = 0; const ok = (n, c, x) => { if (!c) ko++; console.log(c ? '✓' : '✗ ÉCHEC', n, x !== undefined && !c ? JSON.stringify(x).slice(0, 900) : ''); };
 const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
@@ -66,7 +66,7 @@ const PREP = (avecStock) => {
   await page.locator('[data-recherche-globale] input').fill('HY-252-B'); await page.waitForTimeout(500); await page.locator('[data-rg="lotp"]').first().click(); await page.waitForTimeout(700);
   ok('4 : recherche de l’en-tête : « Lot de produit », même fiche au premier plan ; lot jamais utilisé', (await top().locator('[data-lot-produit="HY-252-B"]').count()) === 1 && /n’a pas encore servi/.test(await txt(top())) && await top().locator('.sheet-f button', { hasText: 'Fermer' }).first().click({ timeout: 3000 }).then(() => true, () => false));
   // ---- 5. audit : fiche imprimée parmi les pièces
-  await page.waitForTimeout(400); await sous(/Mode audit/); await page.locator('[data-audit-ouvrir]').first().click(); await page.waitForTimeout(900);
+  await page.waitForTimeout(400); await tracabilite(page, 'audit'); /* 0.191.0-alpha.1 : Traçabilité › Contrôles */ await page.locator('[data-audit-ouvrir]').first().click(); await page.waitForTimeout(900);
   await page.locator('[data-chapitre="fiches"]').click(); await page.waitForTimeout(500); ok('5 : audit — chapitre « Fiches d’enregistrement imprimées » avec la fiche', /MVT-252-1/.test(await txt(page.locator('main'))), (await txt(page.locator('main'))).slice(0, 500));
   await page.locator('[data-chapitre="stock_hygiene"]').click(); await page.waitForTimeout(500); ok('5 : … chapitre « Réceptions et stock » avec le lot et le bon', /HY-252-A/.test(await txt(page.locator('main'))) && /BL-252/.test(await txt(page.locator('main'))));
   await page.locator('[data-chapitre="partage"]').click(); await page.waitForTimeout(400);

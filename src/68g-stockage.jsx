@@ -102,6 +102,7 @@ function useCloud({ db, dbRef, applyDb, toast, uidRef }) {
       // 0.87.0-alpha.1 (audit F-C2) : réunion sans version commune — suppressions faites ailleurs appliquées grâce aux marques
       if (r.recu && r.premier && (r.recu.marquesRetirees || r.recu.marquesGardees)) toast(`Synchronisation sans version commune : ${r.recu.marquesRetirees} élément(s) supprimé(s) ailleurs retiré(s) ici, ${r.recu.marquesGardees} modifié(s) depuis gardé(s) (journal des conflits).`, 'warn');
       if (r.recu && r.recu.doublons && r.recu.doublons.length) toast(`Deux lots portent le même code (${r.recu.doublons.join(', ')}) : renommez l’un d’eux.`, 'bad');
+      { const DA = ((r.recu && r.recu.doublonsCodes) || []).filter((x) => x.cle !== 'lots').map((x) => x.code); if (DA.length) toast(`Numéros en double après la réunion (${DA.slice(0, 5).join(', ')}) : voyez le journal des conflits.`, 'warn'); } // 0.198.0-alpha.1 (audit T-03)
     } catch (er0) {
       const er = cloudErreur(er0); reporter(e0, e);
       if (er0 && er0.chiffre) { setStatut('chiffre'); setMessage(er0.message || 'Fichier chiffré : mot de passe de l’équipe nécessaire.'); setClair(!!er0.clair); }
@@ -188,7 +189,7 @@ function useCloud({ db, dbRef, applyDb, toast, uidRef }) {
     const r = await synchroRef.current({ adopter: mode === 'adopter', remplacer: mode === 'remplacer' }); // 0.124.0-alpha.1 : « remplacer »
     // 0.126.0-alpha.2 : mise en attente dès le reliage (le dossier contient le jeu d'exemple…) — dite aussitôt, jamais « relié »
     if (r && r.attente) { const t = syncRemplacementTexte(r.attente, dossier.nom); if (t) toast(t.texte, 'bad'); return; }
-    if (r && !r.adopte && !r.remplace) toast(r.recu && !r.recu.identique ? `Dossier « ${dossier.nom} » relié : données réunies avec celles de cet appareil. Pour revenir en arrière : Paramètres › Sauvegarde & Drive › Points de restauration, « Avant réunion sans version commune avec le dossier ».` : `Dossier « ${dossier.nom} » relié : Œnotrack y enregistre maintenant ses données.`);
+    if (r && !r.adopte && !r.remplace) toast(r.recu && !r.recu.identique ? `Dossier « ${dossier.nom} » relié : données réunies avec celles de cet appareil. Pour revenir en arrière : Paramètres › Sécurité des importations › Points de restauration, « Avant réunion sans version commune avec le dossier ».` : `Dossier « ${dossier.nom} » relié : Œnotrack y enregistre maintenant ses données.`);
   };
   // connexion (dans un clic : Google ouvre une fenêtre, Microsoft et Dropbox passent par leur page puis reviennent ici)
   // 0.92.0-alpha.1 (audit S-M3) : o.portee = « reduite » | « etendue » (droits demandés au service) ; absente = celle déjà notée
@@ -235,7 +236,7 @@ function useCloud({ db, dbRef, applyDb, toast, uidRef }) {
     setEtat({ suspendu: false, attente: null, syncId: null, rev: null, lignee: [], fil: '', empreinteDistante: '' });
     const r = await synchroRef.current({ adopter: mode === 'adopter', reunir: mode === 'reunir', remplacer: mode === 'remplacer' });
     // 0.126.0-alpha.2 (choix validé) : rappel du retour en arrière après une réunion sans version commune
-    if (r && !r.attente && r.premier && r.recu && !r.recu.identique) toast('Données réunies avec celles du dossier. Pour revenir en arrière : Paramètres › Sauvegarde & Drive › Points de restauration, « Avant réunion sans version commune avec le dossier ».');
+    if (r && !r.attente && r.premier && r.recu && !r.recu.identique) toast('Données réunies avec celles du dossier. Pour revenir en arrière : Paramètres › Sécurité des importations › Points de restauration, « Avant réunion sans version commune avec le dossier ».');
   }; // 0.124.0-alpha.1 : « remplacer » (administrateurs) // 0.103.0-alpha.2 : « réunir » est un choix exprès (plus de mise en attente)
   // 0.184.0-alpha.1 : marque du jeu d'exemple retirée sur cet appareil — dossier vide ou au jeu d'exemple : la synchronisation reprend (le jeu
   // d'exemple du dossier n'est toujours jamais réuni) ; dossier rempli entre-temps par de vraies données : la personne choisit

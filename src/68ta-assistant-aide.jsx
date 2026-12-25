@@ -79,6 +79,9 @@ function AssistantAide({ onClose, guide0 }) {
   const aller = (l) => { onClose(); setTab(l.module, l.sub || undefined); };
   const montrer = (depuis) => { const P = guideParcours(g, depuis); if (P.length && montrerGuide) montrerGuide(P, g.id); };
   const nMontrer = g ? guideParcours(g).length : 0;
+  // 0.198.0-alpha.1 : pendant une recherche, une seule liste, du plus proche au plus lointain
+  const bouton = (x) => <button key={x.id} type="button" className="btn btn-sm justify-between text-left" style={{ width: '100%', whiteSpace: 'normal', height: 'auto' }} onClick={() => setGid(x.id)} data-guide-ouvrir-guide={x.id}>
+              <span><b className="block">{x.titre}</b><span className="text-xs text-ink2">{x.resume}</span></span><span aria-hidden="true">›</span></button>;
   return (<Sheet title="💬 Comment faire ?" sub="Guides pas à pas, lisibles sans IA ; « Me montrer » désigne chaque élément à l’écran." onClose={onClose}
     footer={<Btn onClick={onClose}>Fermer</Btn>}>
     <div data-comment-faire="">
@@ -92,10 +95,9 @@ function AssistantAide({ onClose, guide0 }) {
         <AideQuestionIa db={db} permis={permis} niveau={niveau} onAller={aller} />
         <div className="mt-3"><Field label="Chercher un guide"><TI value={q} onChange={setQ} placeholder="levain, codification, clé d’accès…" aria-label="Chercher un guide" data-guides-recherche="" /></Field></div>
         {!trouves.length ? <p className="help mt-2" data-guides-aucun="">Aucun guide ne correspond : essayez un autre mot, ou la visite guidée.</p> : null}
-        {GUIDES_THEMES.map((t) => { const L = trouves.filter((x) => x.theme === t.id); if (!L.length) return null;
+        {q.trim() && trouves.length ? <div className="mt-3 grid gap-1" data-guides-resultats={trouves.length}>{trouves.map(bouton)}</div> : GUIDES_THEMES.map((t) => { const L = trouves.filter((x) => x.theme === t.id); if (!L.length) return null;
           return (<section key={t.id} className="mt-3" data-guides-theme={t.id}><div className="lbl mb-1"><span aria-hidden="true">{`${t.icone} `}</span><span>{t.label}</span></div>
-            <div className="grid gap-1">{L.map((x) => <button key={x.id} type="button" className="btn btn-sm justify-between text-left" style={{ width: '100%', whiteSpace: 'normal', height: 'auto' }} onClick={() => setGid(x.id)} data-guide-ouvrir-guide={x.id}>
-              <span><b className="block">{x.titre}</b><span className="text-xs text-ink2">{x.resume}</span></span><span aria-hidden="true">›</span></button>)}</div></section>); })}
+            <div className="grid gap-1">{L.map(bouton)}</div></section>); })}
       </>}
     </div>
   </Sheet>);

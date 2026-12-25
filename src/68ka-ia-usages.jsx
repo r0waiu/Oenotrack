@@ -41,7 +41,7 @@ function useIaUsage() {
   const { db, toast } = useApp(); const dbRef = useRef(db); dbRef.current = db; useIaRegle();
   const refus = useCallback((id) => iaUsageRefus(iaPour(id), id, iaNiveau2Reglage(dbRef.current)), []);
   const demander = useCallback(async (id, o) => {
-    const opts = { ...(o || {}) }; const actif = iaPour(id); // 0.169.0-alpha.1 : assistant figé — celui de l'aperçu est celui qui reçoit
+    const opts = { ...(o || {}) }; const actif = opts.actif || iaPour(id); delete opts.actif; /* 0.197.0-alpha.1 : assistant choisi par « ↻ Autre assistant » */ // 0.169.0-alpha.1 : assistant figé — celui de l'aperçu est celui qui reçoit
     for (let essai = 0; essai < 2; essai += 1) {
       try {
         const r = await iaUsage(id, opts, { db: dbRef.current, actif });

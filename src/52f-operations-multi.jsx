@@ -87,7 +87,7 @@ function OpAutres({ db, Rd, type, f, setF, lignesB, sim, perso, onDetail, lectur
             {produits.map((x) => { const q = g && !lignesPropres ? ((g.lignes || [])[x.k] || {}).qty : ''; const de = p && hasNum(q) ? doseHL(num(q), x.pr.unite, p.vol) : null; const rule = x.pr.categorie !== 'sec' ? ruleFor(db, x.pr.id, lot.qualif) : null;
               const nonAut = !!(p && x.pr.categorie && x.pr.categorie !== 'sec' && !(rule && rule.autorise)); const trop = !!(rule && rule.autorise && rule.doseMax != null && rule.doseMax !== '' && de != null && de > num(rule.doseMax) + 1e-9);
               return (<td key={x.cle} className="r" style={{ minWidth: 104 }}><span className="tc-l" translate="no">{x.pr.nom}{x.pr.unite ? ` (${x.pr.unite})` : ''}</span>{lignesPropres ? <span className="text-xs text-ink2">propre à ce contenant</span> : <>
-                <NI value={q === undefined || q === null ? '' : String(q)} onChange={(v) => updA(a.cle, { qtes: { ...(a.qtes || {}), [x.cle]: v } })} disabled={lecture || !p} aria-label={`Quantité de ${x.pr.nom} — ${nom}`} data-op-autre-qte={`${i}:${x.k}`} />
+                <NI value={q === undefined || q === null ? '' : String(q)} unite={x.pr.unite} onChange={(v) => updA(a.cle, { qtes: { ...(a.qtes || {}), [x.cle]: v } })} disabled={lecture || !p} aria-label={`Quantité de ${x.pr.nom} — ${nom}`} data-op-autre-qte={`${i}:${x.k}`} />
                 {de != null ? <div className="text-xs" data-op-autre-dose={`${i}:${x.k}`}><Chip tone={trop ? 'bad' : ''}>{doseTexte(de, x.pr.unite)}</Chip></div> : null}{nonAut ? <div className="text-xs"><Chip tone="bad">non autorisé en {qLabel(lot.qualif)}</Chip></div> : null}</>}</td>); })}
             {cols.map((c) => { const mesure = mesures.includes(c[0]); const val = (a.ov || {})[c[0]]; const Ch = c[2] === 'v' ? VI : NI;
               if (!montre(y, c[0])) return <CelluleSansObjet key={c[0]} titre={c[1]} rep={`${i}:${c[0]}`} />;
@@ -122,8 +122,15 @@ function JaugeLigne({ db, Rd, p, ov, onChange, lecture, nom, i }) {
   const b = baremeDe(db, p.contenantId); if (!b) return null; const autres = Math.max(0, (Rd.contVol[p.contenantId] || 0) - p.vol);
   return (<div className="mt-1 flex items-center gap-1 text-xs"><span title={mesureLabel(b)}>📏</span><span style={{ width: 84 }}><NI value={ov.hauteurMesure === undefined || ov.hauteurMesure === null ? '' : String(ov.hauteurMesure)} onChange={(v) => { const r = hasNum(v) ? baremeVolume(b, v) : null; onChange({ hauteurMesure: v, baremeId: b.id, mesureJauge: b.mesure, ...(r ? { volMesure: String(Math.round(Math.max(0, r.v - autres))) } : {}) }); }} placeholder="cm" disabled={lecture} aria-label={b.mesure === 'creux' ? `Creux mesuré (cm) — ${nom}` : `Hauteur mesurée (cm) — ${nom}`} data-op-autre-hauteur={i} /></span></div>);
 }
-function OpAutreDocs({ a, Rd, pieces, setPieces, lecture, onClose }) {
-  const { db } = useApp(); if (!a) return null; const p = (Rd.portions || {})[a.portionId]; const c = a.editId ? { type: 'op', id: a.editId } : a.prevId ? { type: 'prev', id: a.prevId } : null;
-  return (<Sheet title="Documents de ce contenant" sub={p ? <span translate="no">{contName(db, p.contenantId)}</span> : ''} onClose={onClose} footer={<Btn kind="primary" onClick={onClose}>Terminé</Btn>}><div data-op-autre-docs-fiche="">
-    {c ? <DocsPanel cible={c} kind="op" locked={lecture} /> : <><DocsAttente items={pieces} onChange={setPieces} filtre={(d) => d.ligneCle === a.cle} extra={{ ligneCle: a.cle }} inputLabel="Documents du contenant" /><p className="help mt-2">Joints à l’opération de ce contenant dès « ✓ Valider ».</p></>}</div></Sheet>);
+// 0.196.0-alpha.1 : bouton des documents d'une ligne (autres mouvements, autres lots)
+function OpLigneDocsBtn({ a, pieces, setPieces, lecture, nom, data }) {
+  const { db } = useApp(); const [ouvert, setOuvert] = useState(false); if (!setPieces) return null;
+  const n = a.editId ? docsOf(db, 'op', a.editId).length : a.prevId ? docsOf(db, 'prev', a.prevId).length : (pieces || []).filter((d) => d.ligneCle === a.cle).length;
+  return (<><Btn size="sm" kind="ghost" onClick={() => setOuvert(true)} title="Documents de cette ligne" aria-label={`Documents — ${nom}`} data-ligne-docs={data}>{`📎${n ? ` ${n}` : ''}`}</Btn>
+    {ouvert ? <OpAutreDocs a={a} titre="Documents de cette ligne" sous={nom} pieces={pieces} setPieces={setPieces} lecture={lecture} onClose={() => setOuvert(false)} /> : null}</>);
+}
+function OpAutreDocs({ a, Rd, pieces, setPieces, lecture, onClose, titre, sous }) {
+  const { db } = useApp(); if (!a) return null; const p = ((Rd || {}).portions || {})[a.portionId]; const c = a.editId ? { type: 'op', id: a.editId } : a.prevId ? { type: 'prev', id: a.prevId } : null;
+  return (<Sheet title={titre || 'Documents de ce contenant'} sub={sous ? <span translate="no">{sous}</span> : p ? <span translate="no">{contName(db, p.contenantId)}</span> : ''} onClose={onClose} footer={<Btn kind="primary" onClick={onClose}>Terminé</Btn>}><div data-op-autre-docs-fiche="">
+    {c ? <DocsPanel cible={c} kind="op" locked={lecture} /> : <><DocsAttente items={pieces} onChange={setPieces} filtre={(d) => d.ligneCle === a.cle} extra={{ ligneCle: a.cle }} inputLabel="Documents du contenant" /><p className="help mt-2">{sous ? 'Joints à l’opération de cette ligne dès « ✓ Valider ».' : 'Joints à l’opération de ce contenant dès « ✓ Valider ».'}</p></>}</div></Sheet>);
 }

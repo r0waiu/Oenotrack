@@ -15,7 +15,8 @@ function portionOptions(db, Rd, filter) {
     .map((p) => { const l = Rd.lots[p.lotId] || {}; return { value: p.id, label: `${contName(db, p.contenantId)} · ${l.code || '?'}${codeEtapeCote(db, l.id) ? ` (${codeEtapeCote(db, l.id)})` : ''} · ${stadeCourt(db, l.stade)}${l.couleur && l.couleur !== couleurDefaut(db) ? ` ${couleurLabel(db, l.couleur).toLowerCase()}` : ''} · ${fmtL(p.vol)} · ${qDef(l.qualif).court}` }; });
 }
 // 0.144.0-alpha.1 : un contenant à compartiments est remplacé par ses compartiments, à sa place (« Belon 3 › 1 »)
-const contOptions = (db, withArchived) => compOrdonner(db, contenantsTries(db, db.contenants.filter((c) => withArchived || c.statut !== 'archive'))).map((c) => ({ value: c.id, label: `${c.compDe ? compLibelle(db, c) : c.nom} (${fmtL(c.volMax)})${c.statut === 'archive' ? ' – archivé' : ''}` }));
+// 0.198.0-alpha.1 (audit E-C1) : Rd (état rejoué à la date de la saisie) → la liste dit ce que chaque cuve contient déjà
+const contOptions = (db, withArchived, Rd) => compOrdonner(db, contenantsTries(db, db.contenants.filter((c) => withArchived || c.statut !== 'archive'))).map((c) => ({ value: c.id, label: `${c.compDe ? compLibelle(db, c) : c.nom} (${fmtL(c.volMax)})${c.statut === 'archive' ? ' – archivé' : ''}${Rd && !contEstCadre(db, c) ? ` · ${contContenuTexte(db, Rd, c.id)}` : ''}` }));
 
 function PortionSelect({ db, Rd, value, onChange, filter, placeholder = 'Choisir la cuve (lot · volume)…' }) {
   const o = portionOptions(db, Rd, filter);
@@ -47,7 +48,7 @@ function LignesEditor({ db, Rd, lignes, onChange, qualif, vol, cats, hideDose, a
               <Group label="Produit"><ProduitFournisseurChoix fo={fo} value={l.produitId} cats={cats} Rd={Rd} onChange={(v) => setProd(i, v, fo)} /></Group>
               <Group label="Lot fournisseur (arrivage)"><div className="flex gap-2"><SI value={l.arrivageId} onChange={(v) => upd(i, { arrivageId: v })} placeholder={l.produitId ? (arrs.length ? 'Lot fournisseur…' : 'Aucun arrivage') : '—'} aria-label={`Lot fournisseur, intrant ${i + 1}`} options={arrs.map((x) => ({ value: x.a.id, label: `${x.a.numLot} · reste ${fmt(x.rest, 2)} ${pr.unite}${x.a.dluo ? ' · DDM ' + fmtDate(x.a.dluo) : ''}` }))} />
                 {l.produitId && !arrs.some((x) => x.rest > 1e-6) ? <Btn size="sm" onClick={() => setRecep({ i, produitId: l.produitId })} title="Enregistrer la réception d’un lot fournisseur de ce produit">＋ Réception…</Btn> : null}</div></Group>
-              <Group label={`Quantité${pr.unite ? ` (${pr.unite})` : ''}`}><div className="flex gap-2"><NI value={l.qty} onChange={(v) => upd(i, { qty: v })} placeholder="0" aria-label={`Quantité, intrant ${i + 1}`} /><Btn kind="danger" size="sm" aria-label="Retirer la ligne" onClick={() => onChange(lignes.filter((_, k) => k !== i))}>✕</Btn></div></Group>
+              <Group label={`Quantité${pr.unite ? ` (${pr.unite})` : ''}`}><div className="flex gap-2"><NI value={l.qty} unite={pr.unite} onChange={(v) => upd(i, { qty: v })} placeholder="0" aria-label={`Quantité, intrant ${i + 1}`} /><Btn kind="danger" size="sm" aria-label="Retirer la ligne" onClick={() => onChange(lignes.filter((_, k) => k !== i))}>✕</Btn></div></Group>
             </div>
             <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
               {dose != null && num(l.qty) > 0 ? <Chip tone={over ? 'bad' : ''}>{fmt(dose, 1)} {doseUnit(pr.unite)}{rule && rule.autorise && rule.doseMax != null && rule.doseMax !== '' ? ` / max ${fmt(rule.doseMax, 1)}` : ''}</Chip> : null}
@@ -85,14 +86,14 @@ function PertesEditor({ db, pertes, onChange, defaultType, recup }) {
           <div className="min-w-0"><SI value={p.typeId} onChange={(v) => upd(i, { typeId: v })} options={opts(db, 'typesPerte')} aria-label={`Type de perte ${i + 1}`} /></div>
           <div className="min-w-0"><VI value={p.volL} onChange={(v) => upd(i, { volL: v })} placeholder="0" aria-label={`Volume (hL), perte ${i + 1}`} /></div>
           <Btn kind="danger" size="sm" aria-label="Retirer la perte" onClick={() => onChange(pertes.filter((_, k) => k !== i))}>✕</Btn>
-          {recup ? <div className="min-w-0" style={{ gridColumn: '1 / -1' }}><DepotDevenir db={db} value={p} onChange={(v) => { const q = { ...p }; delete q.recupId; delete q.envoiDist; onChange(pertes.map((x, k) => (k === i ? { ...q, ...v } : x))); }} champ={`pertes.${i}`} recup={recup} label={`Devenir de la perte ${i + 1}`} n={i + 1} data-perte-recup={i} /></div> : null}{/* 0.170.0-alpha.1 : cuve à lies ou envoi direct en distillerie */}
+          {recup ? <div className="min-w-0" style={{ gridColumn: '1 / -1' }}><DepotDevenir db={db} value={p} onChange={(v) => { const q = { ...p }; delete q.recupId; delete q.recupChoix; delete q.envoiDist; onChange(pertes.map((x, k) => (k === i ? { ...q, ...v } : x))); }} champ={`pertes.${i}`} recup={recup} label={`Devenir de la perte ${i + 1}`} n={i + 1} data-perte-recup={i} /></div> : null}{/* 0.170.0-alpha.1 : cuve à lies ou envoi direct en distillerie */}
         </div>
       ))}
       <Btn size="sm" onClick={() => onChange([...pertes, { typeId: defaultType || (db.lists.typesPerte[0] || {}).id, volL: '' }])}>＋ Ajouter une perte</Btn>
     </div>
   );
 }
-const cleanPertes = (p) => (p || []).filter((x) => num(x.volL) > 0).map((x) => ({ typeId: x.typeId, volL: num(x.volL), ...(x.recupId ? { recupId: x.recupId } : x.envoiDist ? { envoiDist: x.envoiDist } : {}) })); // 0.170.0-alpha.1 : envoi direct ; 0.102.0-alpha.1 : lies récupérées dans un contenant
+const cleanPertes = (p) => (p || []).filter((x) => num(x.volL) > 0).map((x) => ({ typeId: x.typeId, volL: num(x.volL), ...(x.recupId ? { recupId: x.recupId, ...liesChoixChamp(x) } : x.envoiDist ? { envoiDist: x.envoiDist } : {}) })); // 0.170.0-alpha.1 : envoi direct ; 0.102.0-alpha.1 : lies récupérées dans un contenant
 
 /* ---------- préparations consommées (liqueur, levain, pied de cuve…) ---------- */
 function PrepUsesEditor({ db, Rd, uses, onChange, types }) {
@@ -116,9 +117,10 @@ function PrepUsesEditor({ db, Rd, uses, onChange, types }) {
 const cleanPrepUses = (u) => (u || []).filter((x) => x.prepId && num(x.volL) > 0).map((x) => ({ prepId: x.prepId, volL: num(x.volL) }));
 
 /* ---------- aperçu des avertissements / alertes avant enregistrement ---------- */
-function PreviewBox({ pv }) {
-  if (!pv) return null;
+function PreviewBox({ pv, reunion }) {
+  if (!pv) return null; // 0.198.0-alpha.1 (audit E-C1) : reunion = des vins sont réunis dans une cuve (ou resteront ensemble)
   if (!pv.ok) return <Notice tone="bad" title="Enregistrement impossible">{pv.msg}</Notice>;
+  if (!pv.warnings.length && !pv.alerts.length && reunion) return <div data-apercu-reunion=""><Notice tone="warn">La cuve de destination contient déjà un vin : vérifiez l’encadré « Lot obtenu en destination » avant de valider.</Notice></div>;
   if (!pv.warnings.length && !pv.alerts.length) return <Notice tone="ok">Aucun avertissement : l’opération est cohérente avec les stocks et les règles.</Notice>;
   return (
     <div className="space-y-2">
@@ -132,12 +134,12 @@ function PreviewBox({ pv }) {
 // Une fiche ouverte depuis un formulaire (nouveau cru, nouvel apporteur, nouvel opérateur…) est rendue hors du formulaire
 // parent (portail) : sinon les formulaires seraient imbriqués et « Entrée » rechargerait la page au lieu d'enregistrer.
 const FormDepth = createContext(0);
-function FormSheet({ title, sub, onClose, onSave, saveLabel = 'Enregistrer', saveTitle, children, wide, extraFooter, secondary, disabled, readOnly }) {
+function FormSheet({ avis, title, sub, onClose, onSave, saveLabel = 'Enregistrer', saveTitle, children, wide, extraFooter, secondary, disabled, readOnly }) {
   const depth = useContext(FormDepth);
   // 0.48.0-alpha.1 : un enregistrement refusé (fail(msg, { champ }) renvoyé par onSave) s'affiche dans la fiche, sous le champ
   const enregistrer = (...a) => { const r = onSave(...a); if (r && typeof r === 'object' && r.ok === false) ficheErreur(r); return r; };
   const sheet = ( // readOnly : consultation (droits insuffisants) — pas d'enregistrement
-    <Sheet title={title} sub={sub} onClose={onClose} wide={wide} footer={readOnly ? <>{extraFooter}<Btn kind="primary" onClick={onClose}>Fermer</Btn></> : <>{extraFooter}<Btn onClick={onClose}>Annuler</Btn>{secondary}<Btn kind="primary" onClick={() => enregistrer()} disabled={disabled} title={saveTitle}>{saveLabel}</Btn></>}>
+    <Sheet title={title} sub={sub} onClose={onClose} wide={wide} avis={readOnly ? null : avis} footer={readOnly ? <>{extraFooter}<Btn kind="primary" onClick={onClose}>Fermer</Btn></> : <>{extraFooter}<Btn onClick={onClose}>Annuler</Btn>{secondary}<Btn kind="primary" onClick={() => enregistrer()} disabled={disabled} title={saveTitle}>{saveLabel}</Btn></>}>
       <form onSubmit={(e) => { e.preventDefault(); e.stopPropagation(); if (!readOnly) enregistrer(); }} className="space-y-4">{children}<button type="submit" hidden /></form>
     </Sheet>
   );

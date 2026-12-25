@@ -3,12 +3,13 @@
    17ak (IA : synthèse des avis, variante du plan ; jamais enregistrée ni décidante sans un geste). */
 /* ---------- questions d'une séance : réglage, réponses, fiches à remplir, résultats ---------- */
 function DegQuestionsChamps({ f, set }) {
+  const { db } = useApp();
   const q = f.questions || {}; const jar = q.jar || []; const poser = (p) => set({ questions: { preference: !!q.preference, jar, ...p } });
   return (<div className="mt-3" data-dg-questions-champs="">
     <Group label="Questions posées à chaque dégustateur (facultatif)">
       <div data-dg-question-preference={q.preference ? 'oui' : 'non'}><Check checked={!!q.preference} onChange={(v) => poser({ preference: v })} label="Appréciation : « Ce vin vous plaît-il ? », sur une échelle de 9 degrés" /></div>
       <p className="help mt-2">« Juste comme il faut » : le dégustateur dit si chaque caractère est trop faible, juste ou trop fort. Choisissez les caractères :</p>
-      <div className="mt-1 flex flex-wrap gap-1.5" role="group" aria-label="Caractères « juste comme il faut »">{DG_JAR_ATTRIBUTS.map(([id, l]) => { const on = jar.includes(id); return <button key={id} type="button" className={cx('opr-tog', on && 'on')} aria-pressed={on} onClick={() => poser({ jar: on ? jar.filter((x) => x !== id) : [...jar, id] })} data-dg-question-jar={id}>{l}</button>; })}</div>
+      <div className="mt-1 flex flex-wrap gap-1.5" role="group" aria-label="Caractères « juste comme il faut »">{dgJarChoix(db, q).map(([id, l]) => { const on = jar.includes(id); return <button key={id} type="button" className={cx('opr-tog', on && 'on')} aria-pressed={on} onClick={() => poser({ jar: on ? jar.filter((x) => x !== id) : [...jar, id] })} data-dg-question-jar={id}><span translate={dgJarPlusEst(id) ? 'no' : undefined}>{l}</span></button>; })}</div>
     </Group>
   </div>);
 }
@@ -16,12 +17,12 @@ function DegQuestionsSaisie({ d, f, set, lect }) {
   const Q = degQuestions(d); if (!Q) return null; const J = f.jar || {};
   return (<div className="dg-criteres" data-dg-questions="">
     {Q.preference ? <Group label="Ce vin vous plaît-il ?" className="dg-large" champ="preference"><div className="dg-echelle" role="radiogroup" aria-label="Ce vin vous plaît-il ?" data-dg-preference={f.preference || ''}>{DG_HEDONIQUE.map((n, i) => <button key={n} type="button" role="radio" aria-checked={f.preference === i + 1} disabled={lect} className={cx('dg-cran', f.preference === i + 1 && 'on')} onClick={() => set({ preference: f.preference === i + 1 ? null : i + 1 })} data-dg-preference-choix={i + 1}>{n}</button>)}</div></Group> : null}
-    {(Q.jar || []).map((k) => <Group key={k} label={dgJarLabel(k)} className="dg-large"><div className="dg-echelle" role="radiogroup" aria-label={dgJarLabel(k)} data-dg-jar={k}>{DG_JAR_NIVEAUX.map((n, i) => <button key={n} type="button" role="radio" aria-checked={J[k] === i} disabled={lect} className={cx('dg-cran', J[k] === i && 'on')} onClick={() => { const x = { ...J }; if (J[k] === i) delete x[k]; else x[k] = i; set({ jar: x }); }} data-dg-jar-choix={i}>{n}</button>)}</div></Group>)}
+    {(Q.jar || []).map((k) => <Group key={k} label={dgJarPlusEst(k) ? <span translate="no">{dgJarLabel(k)}</span> : dgJarLabel(k)} className="dg-large"><div className="dg-echelle" role="radiogroup" aria-label={dgJarLabel(k)} data-dg-jar={k}>{DG_JAR_NIVEAUX.map((n, i) => <button key={n} type="button" role="radio" aria-checked={J[k] === i} disabled={lect} className={cx('dg-cran', J[k] === i && 'on')} onClick={() => { const x = { ...J }; if (J[k] === i) delete x[k]; else x[k] = i; set({ jar: x }); }} data-dg-jar-choix={i}>{n}</button>)}</div></Group>)}
   </div>);
 }
 function DegQuestionsPapier({ d }) {
   const Q = degQuestions(d); if (!Q) return null; const cases = (L) => <span className="dg-cases">{L.map((n) => <span key={n}><span className="dg-case" />{n}</span>)}</span>;
-  return (<div data-dg-questions-papier=""><h3 className="ft-papier-t">Questions de la séance</h3>{Q.preference ? <p className="dg-ligne dg-petit"><b>Ce vin vous plaît-il ?</b>{cases(DG_HEDONIQUE)}</p> : null}{(Q.jar || []).map((k) => <p key={k} className="dg-ligne dg-petit"><b>{dgJarLabel(k)}</b>{cases(DG_JAR_NIVEAUX)}</p>)}</div>);
+  return (<div data-dg-questions-papier=""><h3 className="ft-papier-t">Questions de la séance</h3>{Q.preference ? <p className="dg-ligne dg-petit"><b>Ce vin vous plaît-il ?</b>{cases(DG_HEDONIQUE)}</p> : null}{(Q.jar || []).map((k) => <p key={k} className="dg-ligne dg-petit"><b translate={dgJarPlusEst(k) ? 'no' : undefined}>{dgJarLabel(k)}</b>{cases(DG_JAR_NIVEAUX)}</p>)}</div>);
 }
 const dgPct0 = (x) => `${fmt(num(x) * 100, 0)} %`;
 // écart « trop faible » ou « trop fort » en clair : part, et chute de l'appréciation quand elle est retenue
@@ -34,7 +35,7 @@ function DegQuestionsVue({ d, nom, expert }) {
         { h: 'En clair', r: (x) => (x.moyenne == null ? '—' : <span>{DG_HEDONIQUE[Math.round(x.moyenne) - 1]}</span>) }, { h: 'Répartition', r: (x) => <span className="flex flex-wrap gap-1">{x.rep.map((n, i) => (n ? <Chip key={i} title={DG_HEDONIQUE[i]}>{`${i + 1} × ${n}`}</Chip> : null))}</span> }]} />
       {P.anova ? <p className="text-sm mt-1" data-dg-preference-verdict={P.anova.produit.significatif ? 'oui' : 'non'}><DgVerdict ok={P.anova.produit.significatif} oui="Les vins ne plaisent pas autant" non="Pas de préférence démontrée" />{expert ? <span className="num">{` analyse de variance : p = ${dgP(P.anova.produit.p)}${P.friedman ? ` · Friedman : p = ${dgP(P.friedman.p)}` : ''}`}</span> : null}</p> : <p className="help mt-1">Pour comparer les vins, il faut au moins deux dégustateurs ayant répondu pour tous les vins.</p>}</div> : null}
     {q.jar.length ? <div data-dg-jar-resultats=""><h4 className="lbl mb-1">Juste comme il faut</h4>
-      {q.jar.map((c) => <div key={c.id} className="mb-3" data-dg-jar-critere={c.id}><b className="text-sm">{c.label}</b><TblCartes rows={c.lignes} perso={false} cols={[{ h: 'Vin', r: (x) => <span translate="no">{de(x.id)}</span> }, { h: 'Trop faible', cls: 'r', r: (x) => <span className="num">{dgPct0(x.pasAssez.part)}</span> }, { h: 'Juste', cls: 'r', r: (x) => <b className="num" data-dg-jar-juste={x.id}>{dgPct0(x.juste.part)}</b> }, { h: 'Trop fort', cls: 'r', r: (x) => <span className="num">{dgPct0(x.trop.part)}</span> },
+      {q.jar.map((c) => <div key={c.id} className="mb-3" data-dg-jar-critere={c.id}><b className="text-sm" translate={c.plus ? 'no' : undefined}>{c.label}</b><TblCartes rows={c.lignes} perso={false} cols={[{ h: 'Vin', r: (x) => <span translate="no">{de(x.id)}</span> }, { h: 'Trop faible', cls: 'r', r: (x) => <span className="num">{dgPct0(x.pasAssez.part)}</span> }, { h: 'Juste', cls: 'r', r: (x) => <b className="num" data-dg-jar-juste={x.id}>{dgPct0(x.juste.part)}</b> }, { h: 'Trop fort', cls: 'r', r: (x) => <span className="num">{dgPct0(x.trop.part)}</span> },
         { h: 'À corriger', r: (x) => { const L = [[x.pasAssez, 'trop faible'], [x.trop, 'trop fort']].filter(([y]) => y.retenu && y.chute > 0); return L.length ? L.map(([y, l]) => <Chip key={l} tone="warn">{`${l} : − ${fmt(y.chute, 1)}`}</Chip>) : '—'; } }]} /></div>)}
       <p className="help">{q.surPreference ? '« À corriger » : au moins 20 % des dégustateurs le disent, et ils apprécient moins le vin (écart de leur appréciation moyenne).' : '« À corriger » : au moins 20 % des dégustateurs le disent, et ils notent moins bien le vin (écart de leur note moyenne).'}</p></div> : null}
   </div></Sec>);
@@ -64,6 +65,26 @@ function DgAromesPlus({ lect }) {
       <Field label="Descripteur" champ={`aromesPlus.${cur}`}><input className="inp" value={txt} maxLength={40} onChange={(e) => setTxt(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); ajouter(); } }} aria-label="Descripteur à ajouter" data-dg-arome-texte="" /></Field><Btn onClick={ajouter} data-dg-arome-ajouter="">＋ Ajouter</Btn></div>}
     {A.length ? <ul className="mt-2 grid gap-1 text-sm">{A.map((f) => <li key={f[0]} data-dg-arome-liste={f[0]}><span className="text-ink2">{f[1]}</span>{' : '}<span className="inline-flex flex-wrap gap-1">{g.aromesPlus[f[0]].map((x) => (lect ? <Chip key={x}><span translate="no">{x}</span></Chip> : <button key={x} type="button" className="chip" onClick={() => suppr('Retirer ce descripteur ?', (b) => degAromeRetirer(b, f[0], x, uid), 'Descripteur retiré.', { ok: 'Retirer', corps: <span>{`Il n’est plus proposé dans les fiches. Les fiches déjà saisies le gardent (${degAromeUsage(db, f[0], x)}).`}</span> })} aria-label={`Retirer ${x}`} data-dg-arome-retirer={x}><span translate="no">{x}</span> ✕</button>))}</span></li>)}</ul> : <p className="help mt-1">Aucun descripteur ajouté : ceux d’Œnotrack sont proposés.</p>}
   </div></Group>);
+}
+/* ---------- Dégustation › Réglages : caractères « juste comme il faut » ajoutés (0.196.0-alpha.1) ---------- */
+function DgJarPlus({ lect }) {
+  const { db, act, uid } = useApp(); const suppr = useSupprimer(); const [txt, setTxt] = useState(''); const L = dgJarPlusReglage(db);
+  const ajouter = () => { const r = act((b) => dgJarPlusAjouter(b, txt, uid), 'Caractère ajouté.'); if (r && r.ok) setTxt(''); };
+  return (<Group label="Vos caractères « juste comme il faut »" className="mb-3" help="Proposés dans les questions d’une séance, à côté de ceux d’Œnotrack."><div data-dg-jar-plus={L.length}>
+    {lect ? null : <div className="flex flex-wrap items-end gap-2"><Field label="Caractère" champ="jarPlus"><input className="inp" value={txt} maxLength={40} onChange={(e) => setTxt(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); ajouter(); } }} aria-label="Caractère à ajouter" data-dg-jar-texte="" /></Field><Btn onClick={ajouter} data-dg-jar-ajouter="">＋ Ajouter</Btn></div>}
+    {L.length ? <div className="mt-2 flex flex-wrap gap-1">{L.map((x) => (lect ? <Chip key={x}><span translate="no">{x}</span></Chip> : <button key={x} type="button" className="chip" onClick={() => suppr('Retirer ce caractère ?', (b) => dgJarPlusRetirer(b, x, uid), 'Caractère retiré.', { ok: 'Retirer', corps: <span>{`Il n’est plus proposé. Les séances qui le demandent déjà le gardent (${dgJarPlusUsage(db, x)}).`}</span> })} aria-label={`Retirer ${x}`} data-dg-jar-retirer={x}><span translate="no">{x}</span> ✕</button>))}</div> : <p className="help mt-1">Aucun caractère ajouté.</p>}
+  </div></Group>);
+}
+/* ---------- projet d'assemblage : pertes prévues et pertes réelles (0.196.0-alpha.1) ---------- */
+function FictifPertesReelles({ f }) {
+  const { db, R } = useApp(); const p = useMemo(() => fictifPertesReelles(db, R, f), [db, R, f]); if (!p) return null; const pc = (x) => `${fmt(x, 1)} %`; const plus = p.pct != null && p.prevuPct != null && p.pct > p.prevuPct + 0.05;
+  return (<Sec title="Pertes prévues et réelles" className="mt-4"><div data-af-pertes-reelles={p.n}>
+    <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))' }}>
+      <Kpi label="Pertes prévues" value={p.prevuPct == null ? '—' : pc(p.prevuPct)} sub={p.prevuPct == null ? 'aucune saisie dans le projet' : fmtL(p.prevuL)} />
+      <Kpi label="Pertes réelles" value={<span data-af-pertes-pct="">{p.pct == null ? '—' : pc(p.pct)}</span>} sub={`${fmtL(p.pertesL)} sur ${fmtL(p.prelL)} prélevés`} tone={plus ? 'warn' : undefined} />
+      <Kpi label="Volume obtenu" value={fmtL(p.obtenuL)} sub={`${p.n} mouvement(s) fait(s) sur ${p.total}`} /></div>
+    {p.types.length ? <p className="text-sm mt-1">{p.types.map((x, i) => <Fragment key={x.typeId}>{i ? ' · ' : ''}<span>{lbl(db, 'typesPerte', x.typeId)}</span>{' : '}<span className="num">{fmtL(x.volL)}</span></Fragment>)}</p> : null}
+    <p className="help">{p.n < p.total ? 'Calculées sur les mouvements du plan déjà validés : le chiffre change jusqu’au dernier.' : 'Calculées d’après les pertes saisies dans les mouvements du plan.'}</p></div></Sec>);
 }
 /* ---------- décision : un essai retenu (projet d'assemblage ouvert, mouvements planifiés) ---------- */
 function DegEssaiRetenu({ x, i, n, nom, lectM, onVoir }) {

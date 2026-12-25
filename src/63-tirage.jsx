@@ -175,7 +175,7 @@ function TabCave() {
           { h: 'Mises', cls: 'r', r: (t) => <span className="num">{fmt(t.mis)}</span> }, { h: 'Dégorgées', cls: 'r', r: (t) => <span className="num">{fmt(t.deg || 0)}</span> }, { h: 'Cassées', cls: 'r', r: (t) => <span className="num" data-cave-cassees={t.lotId}>{fmt(t.casseLattes || 0)}</span> },
           vus.some((t) => sum(Object.values(t.sortis || {}), (x) => x) + num(t.remis) > 0) && { h: 'Autres sorties', cls: 'r hm', r: (t) => { const n = sum(Object.values(t.sortis || {}), (x) => x) + num(t.remis); return <span className="num" data-cave-sorties={t.lotId} title="Prélèvements, ventes ou cessions sur lattes, remises en cercle">{fmt(n)}</span>; } },
           { h: 'En stock', cls: 'r', r: (t) => <span data-cave-stock={t.lotId}><b className="num">{fmt(t.nb)}</b>{tirRestants(t).length > 1 ? <span className="block text-xs text-ink2">{tirRestants(t).map((x, i) => <span key={x.format} className="whitespace-nowrap">{i ? ' · ' : ''}<span className="num">{fmt(x.nb)}</span>{' × '}<span>{(tirageFormat(x.format) || {}).label || 'Autre format'}</span></span>)}</span> : null}</span> },
-          { h: '', r: (t) => (t.nb > 0 ? <div className="flex flex-wrap gap-1">{surP(t) < t.nb ? <Btn size="sm" disabled={camp.figee} onClick={() => remuage(t.lotId)}>Remuage</Btn> : null}{moduleActif(db, 'degorgement') && (surP(t) > 0 || !btRegleDegorgement(db)) ? <Btn size="sm" disabled={camp.figee} onClick={() => setForm({ type: 'degorgement', preset: { sourceLotId: t.lotId, nb: String(btRegleDegorgement(db) ? surP(t) : t.nb) } })}>Dégorger</Btn> : null}</div> : <Chip>soldé</Chip>) }].filter(Boolean)} />
+          { h: '', r: (t) => (t.nb > 0 ? <div className="flex flex-wrap gap-1">{surP(t) < t.nb ? <Btn size="sm" disabled={camp.figee} onClick={() => remuage(t.lotId)}>Remuage</Btn> : null}{moduleActif(db, 'degorgement') && (surP(t) > 0 || !btRegleDegorgement(db)) ? <Btn size="sm" disabled={camp.figee} onClick={() => setForm({ type: 'degorgement', preset: { sourceLotId: t.lotId } })}>Dégorger</Btn> : null}</div> : <Chip>soldé</Chip>) }].filter(Boolean)} />
       </Sec>
       <Sec title="Mouvements en cave" data-vg="cave-mouvements"><TblCartes rows={mouvements} id="cave-mouvements" dates={(o) => o.date} empty="Aucun mouvement." cols={[
         { h: 'Opération', r: (o) => <Chip tone={OP_TONE[o.type]}>{opNom(o)}</Chip> }, { h: 'Date', r: (o) => <span className="num whitespace-nowrap">{fmtDate(o.date)}</span> },
@@ -203,7 +203,7 @@ function TabDegorgement() {
   const pD = preps.filter((p) => PREPS_DEGORGEMENT.includes(p.ptype)); const aDeg = tirs.filter((t) => t.nb > 0);
   const pointe = ((opDef(db, 'remuage') || {}).stadeAuto || {}).stade || 'sur_pointes'; const stade = (t) => (R.lots[t.lotId] || {}).stade;
   const finC = finis.filter((f) => f.date >= camp.debut && f.date <= camp.fin);
-  const degorger = (t) => setForm({ type: 'degorgement', preset: t ? { sourceLotId: t.lotId, nb: String(btRegleDegorgement(db) ? btDegorgeables(db, t) || t.nb : t.nb) } : undefined });
+  const degorger = (t) => setForm({ type: 'degorgement', preset: t ? { sourceLotId: t.lotId } : undefined }); // 0.198.0-alpha.1 (audit E-m3) : nombre à saisir, « Tout (n) » dans le formulaire
   const liqDispo = pD.filter((p) => p.remaining > 0.05).length;
   const tvOK = !((opDef(db, 'transvasage') || {}).masque) || transvasages(db).length > 0; const tvSans = tvOK && docExpActif(db, 'transvasage') ? transvasagesSansDeclaration(db).length : 0; // 0.104.0-alpha.1
   return (

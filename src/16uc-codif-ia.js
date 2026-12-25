@@ -104,8 +104,8 @@ async function docZipLire(u8, entree) {
   const debut = p + 30 + v.getUint16(p + 26, true) + v.getUint16(p + 28, true); const data = u8.subarray(debut, debut + entree.tailleComp);
   if (entree.methode === 0) return data;
   if (entree.methode !== 8 || typeof DecompressionStream === 'undefined') return null;
-  const flux = new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
-  const buf = new Uint8Array(await new Response(flux).arrayBuffer()); return buf.length > DOC_IA_MAX ? null : buf;
+  // 0.198.0-alpha.1 (audit S-08) : arrêté au budget (la taille annoncée par le fichier peut mentir)
+  try { return await inflateBorne(data, true, DOC_IA_MAX); } catch (e) { return null; }
 }
 const docXmlEntites = (s) => String(s).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, '\'').replace(/&#(\d+);/g, (x, n) => String.fromCodePoint(+n)).replace(/&#x([0-9a-f]+);/gi, (x, n) => String.fromCodePoint(parseInt(n, 16))).replace(/&amp;/g, '&');
 // texte d'un document Word (word/document.xml) : paragraphes, tabulations, tableaux (cellules séparées par « | »)

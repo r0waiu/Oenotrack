@@ -149,20 +149,31 @@ function NouvelleOpChoix({ groupes, versBouteilles, onChoisir, onChoisirPreset, 
   const couleur = choix.couleur || ''; const comptes = useMemo(() => opsCouleursComptes(db, tous), [db, tous]);
   const phase = choix.phase || ''; const comptesP = useMemo(() => opsPhasesComptes(db, opsPourCouleur(db, tous, couleur)), [db, tous, couleur]); const phaseBout = useMemo(() => tous.some((t) => opPhasesDe(db, t).includes('bout')), [db, tous]); // 0.95.0-alpha.2
   const groupesC = couleur || phase ? groupes.map((g) => ({ ...g, items: g.items.filter((t) => opPourCouleur(db, t, couleur) && opPourPhase(db, t, phase)) })).filter((g) => g.items.length) : groupes;
-  const nq = norm(q.trim());
-  const trouves = nq ? tous.filter((t) => { const x = opDef(db, t) || {}; const anciens = opFusionDoublons(t).map((k) => (opDef(db, k) || {}).label || '').join(' '); /* 0.131.0-alpha.1 : trouvée aussi par le nom d'une opération fusionnée */ return norm(`${x.label} ${x.aide || ''} ${OP_LABELS[x.base] || ''} ${x.groupe || ''} ${anciens}`).includes(nq); }) : [];
+  // 0.198.0-alpha.1 (audit E-M2) : noms avant l'aide, mots usuels, « SO2 » = « SO₂ » ; saisies des autres modules avec leur page
+  const nq = opRechNorm(q); const trT = (x) => traduire(x);
+  const trouvesR = useMemo(() => opsRechercher(db, q, tous, trT), [db, q, tous]); const trouves = trouvesR.map((x) => x.id);
+  const ailleurs = useMemo(() => saisiesAilleurs(db, q, (m) => moduleActif(db, m) && niveauModule(db, uid, m) === 'ecriture', trT), [db, q, uid]);
+  // le nom exact est dans un autre module (« tirage », « analyse ») : ces saisies d'abord, Entrée y mène
+  const ailleursAvant = ailleurs.length > 0 && (!trouvesR.length || ailleurs[0].r < trouvesR[0].r);
+  const allerA = (x) => setTab(x.module, x.sub || undefined);
+  const blocAilleurs = <div className={trouves.length ? (ailleursAvant ? 'mb-3' : 'mt-3') : undefined} data-nouvelle-op-ailleurs={ailleurs.length}><div className="lbl">Se saisit dans un autre module</div>
+          <div className="flex flex-wrap gap-2">{ailleurs.map((x) => <Btn key={x.id} onClick={() => allerA(x)} data-op-ailleurs={x.id}><span>{x.label}</span><span className="ml-2 font-normal text-ink2" aria-hidden="true">→</span><span className="ml-1 font-normal text-ink2">{moduleNom(x.module === 'pressoir' ? 'vendanges' : x.module)}</span>{x.page ? <><span className="mx-1 text-ink2" aria-hidden="true">›</span><span className="font-normal text-ink2">{x.page}</span></> : null}</Btn>)}</div></div>;
   const btn = (t, prefixe) => <OpChoixBtn key={`${prefixe || ''}${t}`} t={t} prefixe={prefixe} fav={choix.favoris.includes(t)} onChoisir={choisir} onFav={prefixe ? null : fav} disabled={figee} />;
   return (
     <div className="nouvelle-op card p-3" data-nouvelle-op-panneau="" role="region" aria-label="Choisir une opération" onKeyDown={(e) => { if (e.key === 'Escape' && !document.querySelector('.overlay')) { e.stopPropagation(); onFermer(); } }}>
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <input ref={champ} className="inp min-w-0 flex-1" style={{ minWidth: 180 }} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher une opération…" aria-label="Rechercher une opération" data-nouvelle-op-recherche=""
-          onKeyDown={(e) => { if (e.key === 'Enter' && trouves.length && !figee) { e.preventDefault(); choisir(trouves[0]); } }} />
+          onKeyDown={(e) => { if (e.key === 'Enter' && ailleursAvant) { e.preventDefault(); allerA(ailleurs[0]); } else if (e.key === 'Enter' && trouves.length && !figee) { e.preventDefault(); choisir(trouves[0]); } }} />
       </div>
       {/* 0.76.0-alpha.1 (audit d'ergonomie) : recherche d'abord ; la saisie en langage courant (IA) vient en second, plus discrète ; une seule
           fermeture (bouton « ▴ Masquer le choix » ou Échap) */}
       {onChoisirPreset ? <div className="nouvelle-op-ia mb-3"><div className="help mb-1">🤖 Ou décrivez l’opération en une phrase (préremplissage par l’assistant IA) :</div><IaSaisieChamp opIds={tous} disabled={figee} onOuvrir={(t, preset) => { setChoix((c) => ({ ...c, recentes: [t, ...c.recentes.filter((x) => x !== t)].slice(0, OPS_RECENTES_MAX) })); onChoisirPreset(t, preset); }} /></div> : null}
       {nq ? null : <div className="mb-3 flex flex-wrap gap-x-6 gap-y-2"><OpCouleursFiltre value={couleur} onChange={(c) => setChoix((x) => ({ ...x, couleur: c }))} comptes={comptes} /><OpPhasesFiltre value={phase} onChange={(c) => setChoix((x) => ({ ...x, phase: c }))} comptes={comptesP} bouteilles={phaseBout} /></div>}
-      {nq ? (trouves.length ? <div className="flex flex-wrap gap-2" data-nouvelle-op-trouves="">{trouves.map((t) => btn(t))}</div> : <Empty>Aucune opération ne correspond à « {q.trim()} ».</Empty>) : (<>
+      {nq ? (<>
+        {ailleursAvant ? blocAilleurs : null}
+        {trouves.length ? <div className="flex flex-wrap gap-2" data-nouvelle-op-trouves="">{trouves.map((t) => btn(t))}</div> : ailleurs.length ? null : <Empty>Aucune opération ne correspond à « {q.trim()} ».</Empty>}
+        {!ailleursAvant && ailleurs.length ? blocAilleurs : null}
+      </>) : (<>
         {favoris.length || recentes.length ? <div className="mb-3 grid gap-3 sm:grid-cols-2">
           {favoris.length ? <div data-ops-favoris=""><div className="lbl">★ Favoris</div><div className="flex flex-wrap gap-2">{favoris.map((t) => btn(t, '★'))}</div></div> : null}
           {recentes.length ? <div data-ops-recentes=""><div className="lbl">Dernières utilisées</div><div className="flex flex-wrap gap-2">{recentes.map((t) => btn(t, '↺'))}</div></div> : null}
@@ -209,7 +220,7 @@ function TabOps() {
   // 0.39.0-alpha.1 : catalogue des opérations (avant : Paramètres › Opérations), avec les droits des paramètres
   const voirCatalogue = !secu || niveauModule(db, uid, 'params') !== 'aucun';
   // 0.48.0-alpha.1 : le sous-onglet du journal s'appelle « Journal » (identifiant « journal » inchangé)
-  const sousItems = [{ id: 'journal', label: 'Journal' }, { id: 'pieds', label: '🧫 Pieds de cuve' }, { id: 'liqueurs', label: 'Liqueurs de chaptalisation' }, ...(voirDeclass ? [{ id: 'declass', label: 'Déclassements', badge: nDeclass || null }] : []), ...(reservesPageVisible(db) ? [{ id: 'reserves', label: 'Réserves', badge: reservesBadge(db, R) }] : []) /* 0.176.0-alpha.1 */, ...(voirCatalogue ? [{ id: 'catalogue', label: '⚙ Catalogue des opérations' }] : [])];
+  const sousItems = [{ id: 'journal', label: 'Journal' }, { id: 'pieds', label: '🧫 Pieds de cuve' }, { id: 'liqueurs', label: 'Liqueurs de chaptalisation' }, ...(voirDeclass ? [{ id: 'declass', label: 'Déclassements', badge: nDeclass || null }] : []), ...(reservesPageVisible(db) ? [{ id: 'reserves', label: 'Réserves', badge: reservesBadge(db, R) }] : []) /* 0.176.0-alpha.1 */, ...(tfActif(db) ? [{ id: 'facon', label: 'Travail à façon 🧪', badge: tfBadge(db, R), badgeTitre: 'retours en retard', tone: 'bad' }] : []) /* 0.193.0-alpha.1 */, ...(voirCatalogue ? [{ id: 'catalogue', label: '⚙ Catalogue des opérations' }] : [])];
   // préparations, mixtions, remuage et dégorgement : saisis dans leur onglet (Tirages, Cave, Dégorgement) quand il est affiché
   const ailleurs = (x) => { const m = opModuleSaisie(db, x); return m !== 'ops' && moduleActif(db, m) && moduleAutorise(db, uid, m); };
   const [sousOnglet, setSousOnglet] = useSousOnglet(sousItems, 'journal');
@@ -241,6 +252,7 @@ function TabOps() {
   const del = (op) => opSupprimerDemander({ db, confirm, act }, op, { corps: `${opNom(op)} du ${fmtDate(op.date)} — ${opSummaryEcran(db, R, op)}. Les stocks seront recalculés.`, fn: (d, o) => (op.recalageId ? rougeOpSupprimer(d, op.id, o) : opDelete(d, op.id, o)), msg: 'Opération supprimée.' });
   const acts = (r) => <OpActions r={r} onEdit={() => setForm({ editId: r.op.id })} onDel={() => del(r.op)} />;
   if (sousOnglet === 'reserves') return <div><SubNav value={sousOnglet} onChange={setSousOnglet} items={sousItems} /><ReservesVue /></div>; // 0.176.0-alpha.1
+  if (sousOnglet === 'facon') return <div><SubNav value={sousOnglet} onChange={setSousOnglet} items={sousItems} /><TravailFaconVue /></div>; // 0.193.0-alpha.1
   if (sousOnglet === 'liqueurs') return <div><SubNav value={sousOnglet} onChange={setSousOnglet} items={sousItems} /><LiqueursChaptalVue /></div>; // 0.110.0-alpha.1
   if (sousOnglet === 'pieds') return <div><SubNav value={sousOnglet} onChange={setSousOnglet} items={sousItems} /><PiedsCuveVue /></div>; // 0.69.0-alpha.1
   if (sousOnglet === 'declass') return <div><SubNav value={sousOnglet} onChange={setSousOnglet} items={sousItems} /><TabDeclass /></div>;
@@ -259,7 +271,15 @@ function TabOps() {
             : k === 'Opérateur(s)' ? <td key={k}><OperateursChips ids={r.op.operateurs} />{r.op.saisiPar ? <div className="mt-0.5 text-xs text-ink2" title={r.op.modifiePar ? `corrigée par ${utilisateurNom(db, r.op.modifiePar)}` : undefined}>saisie : {utilisateurNom(db, r.op.saisiPar)}{r.op.modifiePar ? ' · corrigée' : ''}</div> : null}</td>
               : <td key={k}><OpWarns r={r} open={!!openW[r.id]} setOpen={(v) => setOpenW((s2) => ({ ...s2, [r.id]: v }))} /></td>);
   const ligneOp = (r, gid) => (<tr key={r.id} className={gid ? 'journal-membre' : undefined} data-groupe-membre={gid || undefined}>{visJ.map((k) => celluleOp(r, gid, k))}<td className="op-acts-td">{acts(r)}</td></tr>);
-  const carteOp = (r, gid) => (<div key={r.id} className={cx('card p-3', gid && 'journal-carte-membre')} data-groupe-membre={gid || undefined}><div className="flex flex-wrap items-center gap-2"><Chip tone={OP_TONE[r.op.type]}>{opNom(r.op)}</Chip>{gid ? null : <GroupeChip x={r.op} />}<LieeChip op={r.op} /><DepassementChip op={r.op} /><SchemaChip x={r.op} /><IaTrace ia={r.op.ia} />{vj('Date') ? <span className="num text-sm" data-carte-col="Date">{fmtDate(r.op.date)}{opHeureTexte(r.op) ? ` ${opHeureTexte(r.op)}` : ''}</span> : null}{r.vol != null && vj('Volume') ? <span className="num ml-auto text-sm" data-carte-col="Volume">{fmtL(r.vol)}</span> : null}</div>
+  // 0.197.0-alpha.1 : ordre des colonnes choisi par la personne aussi dans les cartes du téléphone (sans choix : la carte d'origine)
+  const carteOrdre = Tj.C.ordre.join('|') !== JOURNAL_COLS.join('|');
+  const carteOrdonnee = (M) => <div className="mt-1.5 flex flex-wrap items-start gap-x-3 gap-y-1.5 text-sm" data-carte-ordre="">{visJ.filter((k) => M[k]).map((k) => <div key={k} className={cx('min-w-0', (k === 'Détail' || k === 'Contrôle') && 'w-full', k === 'Volume' && 'num')} data-carte-col={k}>{M[k]}</div>)}</div>;
+  const carteOpMorceaux = (r) => ({ Date: <span className="num">{fmtDate(r.op.date)}{opHeureTexte(r.op) ? ` ${opHeureTexte(r.op)}` : ''}</span>, Volume: r.vol != null ? fmtL(r.vol) : null, Lots: r.lots && r.lots.length ? lotsOf(r) : null, Contenants: r.conts.length ? contsOf(r) : null,
+    'Détail': <><OpResume db={db} R={R} op={r.op} />{r.op.notes && !r.op.repli ? <div className="text-xs text-ink2">{r.op.notes}</div> : null}</>,
+    'Opérateur(s)': operateursValides(db, r.op.operateurs).length || r.op.saisiPar ? <><OperateursChips ids={r.op.operateurs} />{r.op.saisiPar ? <div className="text-xs text-ink2">saisie : {utilisateurNom(db, r.op.saisiPar)}</div> : null}</> : null,
+    'Contrôle': r.warns.length ? <OpWarns r={r} open={!!openW[r.id]} setOpen={(v) => setOpenW((s) => ({ ...s, [r.id]: v }))} /> : null });
+  const carteOp = (r, gid) => (carteOrdre ? <div key={r.id} className={cx('card p-3', gid && 'journal-carte-membre')} data-groupe-membre={gid || undefined}><div className="flex flex-wrap items-center gap-2"><Chip tone={OP_TONE[r.op.type]}>{opNom(r.op)}</Chip>{gid ? null : <GroupeChip x={r.op} />}<LieeChip op={r.op} /><DepassementChip op={r.op} /><SchemaChip x={r.op} /><IaTrace ia={r.op.ia} /></div>{carteOrdonnee(carteOpMorceaux(r))}<div className="journal-carte-pied mt-2 flex justify-end">{acts(r)}</div></div>
+    : <div key={r.id} className={cx('card p-3', gid && 'journal-carte-membre')} data-groupe-membre={gid || undefined}><div className="flex flex-wrap items-center gap-2"><Chip tone={OP_TONE[r.op.type]}>{opNom(r.op)}</Chip>{gid ? null : <GroupeChip x={r.op} />}<LieeChip op={r.op} /><DepassementChip op={r.op} /><SchemaChip x={r.op} /><IaTrace ia={r.op.ia} />{vj('Date') ? <span className="num text-sm" data-carte-col="Date">{fmtDate(r.op.date)}{opHeureTexte(r.op) ? ` ${opHeureTexte(r.op)}` : ''}</span> : null}{r.vol != null && vj('Volume') ? <span className="num ml-auto text-sm" data-carte-col="Volume">{fmtL(r.vol)}</span> : null}</div>
             {vj('Détail') ? <div className="mt-1 text-sm" data-carte-col="Détail"><OpResume db={db} R={R} op={r.op} />{r.op.notes && !r.op.repli ? <div className="text-xs text-ink2">{r.op.notes}</div> : null}</div> : null}{vj('Lots') || vj('Contenants') ? <div className="mt-1 flex flex-wrap gap-x-3 text-sm">{vj('Lots') ? <span data-carte-col="Lots">{lotsOf(r)}</span> : null}{vj('Contenants') ? <span data-carte-col="Contenants">{contsOf(r)}</span> : null}</div> : null}
             {r.op.saisiPar && vj('Opérateur(s)') ? <div className="mt-1 text-xs text-ink2">saisie : {utilisateurNom(db, r.op.saisiPar)}{r.op.modifiePar ? ` · corrigée par ${utilisateurNom(db, r.op.modifiePar)}` : ''}</div> : null}
             {r.warns.length && vj('Contrôle') ? <div className="mt-2" data-carte-col="Contrôle"><OpWarns r={r} open={!!openW[r.id]} setOpen={(v) => setOpenW((s) => ({ ...s, [r.id]: v }))} /></div> : null}
@@ -273,6 +293,9 @@ function TabOps() {
             : k === 'Opérateur(s)' ? <td key={k}><OperateursChips ids={t.operateurs} /></td> : <td key={k}>{t.nWarns ? <WarnChip n={t.nWarns} /> : <span className="text-xs text-ink2">—</span>}</td>);
     return (<tr key={e.id} className="journal-groupe" data-journal-groupe={e.gid}>{visJ.map(cel)}<td className="op-acts-td"><JournalGroupeActions gid={e.gid} libelle={lib} /></td></tr>); };
   const carteGroupe = (e) => { const { t, x0, lib, date } = groupeInfos(e); const ouvert = !!ouverts[e.gid];
+    if (carteOrdre) return (<div key={e.id} className="card journal-groupe p-3" data-journal-groupe={e.gid}><div className="flex flex-wrap items-center gap-2"><GroupeDeplier gid={e.gid} ouvert={ouvert} onToggle={() => deplier(e.gid)} libelle={lib} /><Chip tone={OP_TONE[x0.type]}>{lib}</Chip><GroupeChip x={x0} /></div><div className="mt-1 text-sm" data-groupe-compte={e.gid}>{`${groupeCompteTexte(e)} · ${t.conts.length} contenant(s)`}</div>
+      {carteOrdonnee({ Date: <span className="num">{date}</span>, Volume: t.vol != null ? fmtL(t.vol) : null, Lots: t.lots.length ? <div className="flex flex-wrap gap-x-2">{t.lots.map((id) => <LotLink key={id} id={id} />)}</div> : null, Contenants: t.conts.length ? <div className="flex flex-wrap gap-x-2">{t.conts.map((id) => <ContLink key={id} id={id} />)}</div> : null, 'Opérateur(s)': t.operateurs.length ? <OperateursChips ids={t.operateurs} /> : null, 'Contrôle': t.nWarns ? <WarnChip n={t.nWarns} /> : null })}
+      <div className="journal-carte-pied mt-2 flex justify-end"><JournalGroupeActions gid={e.gid} libelle={lib} /></div></div>);
     return (<div key={e.id} className="card journal-groupe p-3" data-journal-groupe={e.gid}><div className="flex flex-wrap items-center gap-2"><GroupeDeplier gid={e.gid} ouvert={ouvert} onToggle={() => deplier(e.gid)} libelle={lib} /><Chip tone={OP_TONE[x0.type]}>{lib}</Chip><GroupeChip x={x0} />{vj('Date') ? <span className="num text-sm">{date}</span> : null}{t.vol != null && vj('Volume') ? <span className="num ml-auto text-sm">{fmtL(t.vol)}</span> : null}</div>
       <div className="mt-1 text-sm" data-groupe-compte={e.gid}>{`${groupeCompteTexte(e)} · ${t.conts.length} contenant(s)`}</div><div className="mt-1 flex flex-wrap gap-x-3 text-sm">{vj('Lots') ? <div className="flex flex-wrap gap-x-2">{t.lots.map((id) => <LotLink key={id} id={id} />)}</div> : null}{vj('Contenants') ? <div className="flex flex-wrap gap-x-2">{t.conts.map((id) => <ContLink key={id} id={id} />)}</div> : null}</div>
       {t.nWarns && vj('Contrôle') ? <div className="mt-2"><WarnChip n={t.nWarns} /></div> : null}<div className="journal-carte-pied mt-2 flex flex-wrap items-center gap-2">{t.operateurs.length && vj('Opérateur(s)') ? <OperateursChips ids={t.operateurs} /> : null}<div className="ml-auto"><JournalGroupeActions gid={e.gid} libelle={lib} /></div></div></div>); };
@@ -287,6 +310,7 @@ function TabOps() {
   return (
     <div>
       {sousItems.length > 1 ? <SubNav value={sousOnglet} onChange={setSousOnglet} items={sousItems} /> : null}
+      <TfRappelNotice onOuvrir={() => setSousOnglet('facon')} />{/* 0.193.0-alpha.1 */}
       <div className="mb-5 grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))' }}>
         <Kpi label={`Opérations ${camp.nom}`} value={fmt(nCamp)} /><Kpi label="À vérifier" value={fmt(toCheck)} tone={toCheck ? 'warn' : undefined} sub="avertissements non bloquants" onClick={toCheck ? () => { Tj.setPeriode(null); setVerifF(true); } : undefined} va={toCheck ? 'Voir les opérations' : undefined} />
         <Kpi label="Volume en cuve" value={`${fmtL(R.totalVol)}`} />{voirDeclass ? <Kpi label="Déclassements à valider" value={fmt(pending)} tone={pending ? 'bad' : undefined} sub={pending ? 'voir « Déclassements »' : 'aucun'} onClick={() => setSousOnglet('declass')} va="Voir les déclassements" /> : <Kpi label="Déclassements à valider" value={fmt(pending)} tone={pending ? 'bad' : undefined} sub={moduleActif(db, 'declass') ? 'non accessible avec votre profil' : 'module Déclassements désactivé'} />}

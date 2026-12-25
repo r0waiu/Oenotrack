@@ -3,7 +3,7 @@
 // cuve close, emplacements, remise en cercle, dégustations et projets d'assemblage, échantillons, DRM et titres de mouvement activés,
 // audit) ; fiche d'un lot du second vignoble ; « Ma journée » ; « Recharger le jeu d'exemple » ; le harnais garde le jeu d'origine pour
 // les tests écrits avant ; anglais au téléphone. Données fictives.
-import { open } from './ui.mjs'; import fs from 'fs';
+import { open, declaration, tracabilite } from './ui.mjs'; import fs from 'fs';
 const SC = (process.env.OENOTRACK_TESTS || '/tmp/oenotrack-tests'); fs.mkdirSync(SC + '/shots', { recursive: true });
 let ko = 0; const ok = (n, c, x) => { if (!c) ko++; console.log(c ? '✓' : '✗ ÉCHEC', n, x !== undefined && !c ? JSON.stringify(x).slice(0, 900) : ''); };
 const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
@@ -53,9 +53,9 @@ const sous = async (page, re) => { await page.locator(SOUS).filter({ hasText: re
   await aller(page, 'degustation'); t = await txt(page.locator('main')); ok('3 : Dégustation — trois séances', /DG-2026-001/.test(t) && /DG-2026-003/.test(t), t.slice(0, 300));
   t = await sous(page, /Projets d’assemblage/); ok('3 : Dégustation › Projets d’assemblage — PA-2026-001 décidé', /PA-2026-001/.test(t) && /Décidé/i.test(t), t.slice(0, 300));
   await aller(page, 'analyses'); t = await sous(page, /Échantillons/); ok('3 : Analyses › Échantillons — trois échantillons codés en attente', /Échantillons \(3\)/.test(t) && /EC26-000[234]/.test(t), t.slice(0, 500));
-  await aller(page, 'registres'); t = await sous(page, /Titres de mouvement/); ok('3 : Registres › Titres de mouvement — un DAE déposé, un MVV en brouillon', /DAE26-0001/.test(t) && /MVV26-0001/.test(t), t.slice(0, 400));
-  t = await sous(page, /DRM/); ok('3 : Registres › DRM — affichée (document expérimental activé), bandeau « à vérifier »', await page.locator('[data-doc-experimental]').count() >= 1 && /Saumur/.test(t), t.slice(0, 300));
-  await aller(page, 'trace'); t = await sous(page, /Mode audit/); ok('3 : Traçabilité › Mode audit — l’audit bio en cours', /Camille Lenoir/.test(t) || /Audit/i.test(t), t.slice(0, 300));
+  await declaration(page, 'titres'); t = await txt(page.locator('main')); ok('3 : Registres › Titres de mouvement — un DAE déposé, un MVV en brouillon', /DAE26-0001/.test(t) && /MVV26-0001/.test(t), t.slice(0, 400));
+  await declaration(page, 'drm'); t = await txt(page.locator('main')); ok('3 : Registres › DRM — affichée (document expérimental activé), bandeau « à vérifier »', await page.locator('[data-doc-experimental]').count() >= 1 && /Saumur/.test(t), t.slice(0, 300));
+  await tracabilite(page, 'audit'); t = await txt(page.locator('main')); ok('3 : Traçabilité › Mode audit — l’audit bio en cours', /Camille Lenoir/.test(t) || /Audit/i.test(t), t.slice(0, 300));
   await aller(page, 'hygiene'); t = await sous(page, /Plan de nettoyage/); ok('3 : Hygiène › Plan de nettoyage — les barriques et la cuve close du chai de Saumur', /Barriques du chai de Saumur/.test(t) && /Cuve close CC1/.test(t));
 
   // 4. fiche d'un lot du second vignoble par la recherche de l'en-tête

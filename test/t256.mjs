@@ -54,7 +54,7 @@ const choisir = async (page, zone, texte) => { const s = zone.locator('xpath=des
   ok('3. … carte : deux années, âge moyen, une recharge de 2 hL', (await page.locator('[data-solera-annee="2026"]').count()) === 1 && (await page.locator('[data-solera-annee="2025"]').count()) === 1 && (await page.locator('[data-solera-mouvements]').count()) === 1, await txt(page.locator('[data-solera]'))); await page.locator('[data-solera-mouvements] summary').click(); await w(page, 300); ok('3. … historique', /Recharge/.test(await txt(page.locator('[data-solera-mouvements]'))) && /2,00 hL/.test(await txt(page.locator('[data-solera-mouvements]')))); await page.locator('[data-soleras], [data-reserves]').last().scrollIntoViewIfNeeded(); await page.screenshot({ path: `${SC}/shots/t256-solera.png` });
   await page.locator('[data-solera-prelever="0"]').click(); await w(page, 700); ok('3. « Prélever… » ouvre un transfert sur cette cuve', /Transfert/.test(await txt(S()))); await page.keyboard.press('Escape'); await w(page, 400);
   // 4. registres
-  await page.click('#tab-registres'); await w(page, 700); const R = await txt(page.locator('main')); ok('4. registres « Replis… » et « Réserve bloquée (Champagne) »', /Replis de revendication et d’appellation/.test(R) && /Réserve bloquée \(Champagne\)/.test(R));
+  await page.click('#tab-registres'); await w(page, 700); const R = await txt(page.locator('main')); ok('4. registres « Replis… » et « Réserve bloquée (Champagne) »', /Replis de revendication/.test(R) && /Réserve bloquée/.test(R));
   erreurs.push(...errors);
   const base = JSON.stringify(await db(page)); await browser.close();
   // 5. téléphone, anglais

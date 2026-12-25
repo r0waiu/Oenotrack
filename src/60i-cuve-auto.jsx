@@ -40,7 +40,7 @@ function CuveAutoLotChip({ lotId }) {
    une ligne par cuve où le mélange peut être réuni (case cochée par défaut pour une saisie nouvelle) ou un sous-lot créé (case décochée),
    n° proposé par la règle « Lots de cuve », modifiable pour ce lot seulement. Moteur : 16ug-reunion-cuve.js. */
 function ReunionCuveBox({ cands, choix, onChange, lecture }) {
-  const { db } = useApp(); if (!cands || !cands.length) return null; const C = choix || {};
+  const { db } = useApp(); const RU = getR(db); if (!cands || !cands.length) return null; const C = choix || {};
   const set = (cid, patch) => onChange({ ...C, [cid]: { ...(C[cid] || {}), ...patch } });
   return (<div className="card grid gap-3 p-3" data-reunion-cuve="" data-champ="reunion">
     <div className="flex flex-wrap items-center gap-2"><span className="codif-pastille" aria-hidden="true">⧉</span><div className="min-w-0 flex-1 font-semibold">Lot obtenu en destination</div></div>
@@ -49,6 +49,7 @@ function ReunionCuveBox({ cands, choix, onChange, lecture }) {
         <div className="text-sm font-semibold" translate="no">{nom}</div>
         <Check checked={coche} disabled={lecture} onChange={(v) => set(c.cid, { reunir: v })} label={c.mode === 'sous_lot' ? 'Créer un sous-lot (nouveau n°)' : c.mode === 'cuve' ? 'Créer aussitôt le lot de cuve' : 'Réunir en un seul lot'} />
         <div className="help">{reunionTexte(db, c)}</div>
+        {(() => { const D = coche ? reunionDifferences(db, RU, c) : []; return D.length ? <div className="cuve-diff" role="alert" data-reunion-differences={D.length}><b>⚠ Vins différents</b>{D.map((x) => <div key={x}>{x}</div>)}</div> : null; })()}{/* 0.198.0-alpha.1 (audit E-C1) */}
         {coche ? <div className="w-64 max-w-full"><Field label="N° du lot"><TI value={code || ''} placeholder={c.code} disabled={lecture} onChange={(v) => set(c.cid, { reunir: true, code: v })} aria-label="N° du lot" data-reunion-code={c.cid} /></Field></div> : null}
       </div>); })}
     <p className="help">N° proposé par la règle « Lots de cuve » (Paramètres › Codification), modifiable pour ce lot seulement. Décochez pour garder les lots séparés dans la cuve.</p>

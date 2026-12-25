@@ -44,7 +44,7 @@ function BtChamps({ db, Rd, type, f, upd, avec, lecture }) {
 }
 
 /* autres lots de la même saisie (étapes de cave, sorties de bouteilles) : une opération par lot, enregistrées ensemble */
-function BtAutres({ db, Rd, type, f, setF, lignesB, sim, lecture, principalKo, versPlace, RdDe }) {
+function BtAutres({ db, Rd, type, f, setF, lignesB, sim, lecture, principalKo, versPlace, RdDe, pieces, setPieces }) {
   const M = Array.isArray(f.btLots) ? f.btLots : []; const nb = btRemplies(f).length; const champ = btLotChamp(type);
   const maj = (cle, patch) => setF((x) => ({ ...x, btLots: (Array.isArray(x.btLots) ? x.btLots : []).map((m) => (m.cle === cle ? { ...m, ...patch } : m)) }));
   const ajouter = () => setF((x) => ({ ...x, btLots: [...(Array.isArray(x.btLots) ? x.btLots : []), btLigneVide()].slice(0, BT_MULTI_MAX) }));
@@ -82,6 +82,7 @@ function BtAutres({ db, Rd, type, f, setF, lignesB, sim, lecture, principalKo, v
             <td className="tc-actions"><span className="flex flex-wrap items-center gap-1">
               {dep.length ? <Chip tone="bad">dépassement</Chip> : null}
               {y && y.b.error && !principalKo ? <span data-bt-autre-erreur={i}><Chip tone="warn" title={y.b.error}>à compléter</Chip></span> : null}
+              <OpLigneDocsBtn a={m} pieces={pieces} setPieces={setPieces} lecture={lecture} nom={code} data={i} />{/* 0.196.0-alpha.1 */}
               {lecture ? null : <Btn size="sm" kind="ghost" onClick={() => retirer(m.cle)} aria-label={`Retirer le lot ${code}`} title="Retirer ce lot de la saisie" data-bt-autre-retirer={i}>✕</Btn>}
             </span></td>
           </tr>); })}</tbody>
@@ -108,8 +109,17 @@ function BtDegorgeNotice({ db, Rd, f }) {
   const fm = tirFormatDe(t, f.format); const F = btFiltreOp({ format: fm, dePlace: f.dePlace }); const d = btDegorgeables(db, t, F); const ici = btDispo(t, F);
   if (d >= ici) return null;
   return (<div data-bt-degorge={d}><Notice tone={d > 0 ? 'info' : 'warn'}>
-    <span>{d > 0 ? `${fmt(d)} flacon(s) sur pointes peuvent être dégorgés ; les ${fmt(ici - d)} autres ne sont pas encore remuées.` : 'Aucun flacon de ce lot n’est sur pointes : le remuage se saisit d’abord (Cave › Remuage).'}</span>
+    <span>{d > 0 ? `${fmt(d)} flacon(s) sur pointes peuvent être dégorgés ; les ${fmt(ici - d)} autres ne sont pas encore remués.` : 'Aucun flacon de ce lot n’est sur pointes : le remuage se saisit d’abord (Cave › Flacons).'}</span>
   </Notice></div>);
+}
+
+// 0.198.0-alpha.1 (audit E-m3) : le nombre à dégorger n'est plus prérempli (ouvrir puis valider dégorgeait tout le lot) — « Tout (n) » le
+// remplit d'un geste avec les flacons dégorgeables du choix en cours (format, emplacement, rangement), moins ceux déjà écartés
+function BtDegorgeTout({ db, Rd, f, upd }) {
+  const t = f.sourceLotId ? Rd.tir[f.sourceLotId] : null; if (!t || !(t.nb > 0) || (!f.format && tirRestants(t).length > 1)) return null;
+  const n = btDegorgeables(db, t, btFiltreOp({ format: tirFormatDe(t, f.format), dePlace: f.dePlace, ...btDeRangChamp(f.deRangChoix) })) - btEcartTotal({ ecartees: btEcartsNorm(f.ecartees || []).ecartees || [] });
+  if (!(n > 0)) return null;
+  return (<div className="mt-1"><Btn size="sm" onClick={() => upd({ nb: String(n) })} title="Dégorger tous les flacons sur pointes de ce choix" data-bt-degorge-tout={n}>{`Tout (${fmt(n)})`}</Btn></div>);
 }
 
 // 0.148.0-alpha.1 : fiche du lot — flacons par emplacement (état, rangement, format), sous-total par emplacement, totaux par état

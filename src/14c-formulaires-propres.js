@@ -17,6 +17,9 @@ const formulaireTypePropre = (catId) => FORMULAIRES_PROPRES[catId] || '';
 // champ « Équipements utilisés » replié par défaut (« Replié » tant que l'exploitation n'a pas choisi « Affiché »)
 const CH_EQUIPS_R = ['equipementIds', 'Équipements utilisés', { bare: true, def: 'equips', replie: true }];
 CHAMPS_STD.froid.push(CH_EQUIPS_R); CHAMPS_STD.tirage.push(CH_EQUIPS_R); CHAMPS_STD.degorgement.push(CH_EQUIPS_R);
+// 0.196.0-alpha.1 : équipements d'un assemblage, d'un jaugeage et d'une expédition ; destination facultative d'une filtration ou d'un froid réglable dans l'éditeur
+CHAMPS_STD.assemblage.push(CH_EQUIPS_R); CHAMPS_STD.jaugeage.push(CH_EQUIPS_R); CHAMPS_STD.sortie.push(CH_EQUIPS_R);
+const CH_ENVOI = ['envoiDestId', 'Contenant de destination (facultatif)', { bare: true }]; ['filtration', 'froid'].forEach((t) => CHAMPS_STD[t].splice(CHAMPS_STD[t].findIndex((x) => x[0] === 'equipementIds'), 0, CH_ENVOI));
 const CH_HEURE = ['heure', 'Heure', {}];
 const CH_NOTES = ['notes', 'Notes', { def: 'texte' }];
 CHAMPS_STD.mise = [CH_DATE, CH_HEURE, ['chantierId', 'Chantier de mise'], ['code', 'N° de lot', { ess: true }], ['designation', 'Désignation', { def: 'texte' }], ['ddm', 'DDM'],

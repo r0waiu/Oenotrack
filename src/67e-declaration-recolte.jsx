@@ -55,6 +55,7 @@ function RecolteVue() {
         <Chip tone={depose ? 'ok' : 'info'} data-dr-statut={d.statut}>{depose ? `Déposée le ${fmtDate(d.deposeLe)}${d.reference ? ` · ${d.reference}` : ''}` : 'Brouillon'}</Chip>
         <Btn onClick={() => setImp(true)} data-dr-imprimer="">🖨 Imprimer</Btn>
         <Btn onClick={() => drExporterExcel(drFeuilles(db, R, d), `declaration-recolte-${a}`, toast)} data-dr-tableur="">⬇ Exporter (Excel)</Btn>
+        <VdFichierBtn quoi="recolte" d={d} lect={lect} />
         {lect ? null : depose ? <Btn onClick={() => setMotif('')} data-dr-rouvrir="">Rouvrir…</Btn> : <>
           <Btn onClick={() => setAjout({ appellationId: '', couleur: 'blanc' })} data-dr-ajouter-produit="">＋ Produit</Btn>
           <Btn kind="primary" onClick={() => setDep({ deposeLe: todayISO(), reference: '' })} data-dr-deposer="">Marquer déposée…</Btn>
@@ -99,10 +100,10 @@ function DrTableau({ d, cols, lect, onDest }) {
   const { db, act, uid } = useApp(); const supprimer = useSupprimer();
   const set = (cle, champ, v) => act((x) => drDeclValeur(x, d.id, cle, champ, v, uid));
   const retour = (c, k) => (c.corrige[k] && !lect ? <button type="button" className="linkish ml-1" title="Revenir à la valeur calculée" aria-label="Revenir à la valeur calculée" onClick={() => set(c.cle, k, '')} data-dr-recalculer={`${c.cle}:${k}`}>↺</button> : null);
-  const vol = (c, k) => (lect ? <span className="num">{drHLTexte(c.v[k])}</span>
+  const vol = (c, k) => (lect ? <span className="num">{drHLTexte(num(c.v[k]))}</span>
     : <span className="inline-flex items-center"><NIB valeur={drHLTxt(c.v[k])} onValide={(v) => set(c.cle, k, hasNum(v) ? Math.round(num(v) * 100) : '')} aria-label={`${k} — ${c.libelle} (hL)`} className={cx('inp num w-24', c.corrige[k] && 'dr-corrige')} data-dr-cellule={`${c.cle}:${k}`} data-dr-corrige={c.corrige[k] ? 'oui' : 'non'} />{retour(c, k)}</span>);
   const ligne = (k) => (DR_LIGNES.find((x) => x[0] === k) || [])[1];
-  const tr = (k, unite, cells) => <tr key={k} data-dr-ligne={k}><th className="text-left align-top"><span className="num">{k}.</span> <span>{ligne(k)}</span>{unite ? <span className="help">{` (${unite})`}</span> : null}</th>{cells}</tr>;
+  const tr = (k, unite, cells) => <tr key={k} data-dr-ligne={k}><th className="text-left align-top" style={{ whiteSpace: 'normal', minWidth: '9rem', maxWidth: '20rem' }}><span className="num">{k}.</span> <span>{ligne(k)}</span>{unite ? <span className="help">{` (${unite})`}</span> : null}</th>{cells}</tr>;
   const alertes = cols.flatMap((c) => c.alertes.map((x) => ({ ...x, c })));
   return (<div className="space-y-3">
     <div className="overflow-x-auto"><table className="tbl dr-tbl" data-dr-tableau={cols.length}>
@@ -118,6 +119,7 @@ function DrTableau({ d, cols, lect, onDest }) {
         {DR_DESTINATIONS.map((g) => tr(g, 'hL', cols.map((c) => { const L = c.destinations.filter((x) => x.ligne === g); return <td key={c.cle}><span className="num">{L.length ? drHLTexte(sum(L, (x) => num(x.volL))) : '—'}</span>
           {lect ? null : <button type="button" className="linkish ml-1" aria-label={`Ajouter une destination ${g} — ${c.libelle}`} onClick={() => onDest(c.cle, { ligne: g, partenaireId: '', nom: '', ident: '', kg: '', moutL: '', volL: '' })} data-dr-dest-ajouter={`${c.cle}:${g}`}>＋</button>}</td>; })))}
         {drLignesVol(db, cols).map((k) => tr(k, 'hL', cols.map((c) => <td key={c.cle}>{vol(c, k)}</td>)))}
+        {drAssociesLignes({ cols, lect, set, vol })}
       </tbody></table></div>
     <DrVinifAide db={db} cols={cols} />
     <p className="help">Volumes bruts, lies et bourbes comprises, avant enrichissement (sauf la ligne P, enrichissement compris). Une valeur corrigée reste telle quelle (↺ : revenir au calcul) ; les autres suivent vos opérations jusqu’au dépôt.</p>
@@ -172,7 +174,7 @@ function DrDestForm({ d, cle, x, onClose }) {
 
 // impression de la déclaration
 function DrDeclRapport({ d, cols, edr, refEl }) {
-  const { db } = useApp(); const dec = (d.instantane && d.instantane.declarant) || d.declarant || drDeclarant(db); const S = (db.sites || []).filter((s) => s && cols.some((c) => c.sites[s.id] > 0));
+  const { db, R } = useApp(); const achats = drAchats(db, R, d).filter((x) => x.inclus); const dec = (d.instantane && d.instantane.declarant) || d.declarant || drDeclarant(db); const S = (db.sites || []).filter((s) => s && cols.some((c) => c.sites[s.id] > 0));
   const ligne = (k) => (DR_LIGNES.find((x) => x[0] === k) || [])[1];
   const L = (k, f) => <tr key={k}><td><b>{k}.</b> <span>{ligne(k)}</span></td>{cols.map((c) => <td key={c.cle} className="num">{f(c)}</td>)}</tr>;
   return (<div ref={refEl} className="report" data-dr-rapport={d.id}><DocExpFiligrane id="declarationRecolte" />
@@ -184,19 +186,22 @@ function DrDeclRapport({ d, cols, edr, refEl }) {
       {L('A', (c) => <span translate="no">{c.code}</span>)}{L('B', (c) => <span translate="no">{c.mention}</span>)}{L('C', (c) => c.zone)}{L("D", (c) => (c.ares ? `${fmt(c.ares / 100, 4)} ha` : "—"))}{L('E', (c) => drHLTexte(c.v.E))}
       {L('F', (c) => (c.motif ? `${drMotifLabel(c.motif)}${c.motifTexte ? ` : ${c.motifTexte}` : ''}` : ''))}
       {DR_DESTINATIONS.map((g) => L(g, (c) => { const x = c.destinations.filter((y) => y.ligne === g); return x.length ? drHLTexte(sum(x, (y) => num(y.volL))) : ''; }))}
-      {drLignesVol(db, cols).map((k) => L(k, (c) => drHLTexte(c.v[k])))}
+      {drLignesVol(db, cols).map((k) => L(k, (c) => drHLTexte(num(c.v[k]))))}
+      {drColonnesAssocies(cols).map((x) => <tr key={x[0]} data-dr-rapport-associe={x[1]}><td><b>{x[0]}.</b> <span>{x[3]}</span> <span>(produit associé, hL)</span></td>{cols.map((c) => <td key={c.cle} className="num">{num(c.v[x[1]]) > 0 ? <span>{drHLTexte(c.v[x[1]])}<span translate="no">{` · ${c[x[2]] || '—'}${x[1] === 'cdr' && c.cdrMention ? ` · ${c.cdrMention}` : ''}`}</span></span> : ''}</td>)}</tr>)}
     </tbody></table> : null}
     <p className="help">Volumes en hL, bruts (lies et bourbes comprises), avant enrichissement, sauf la ligne P.</p>
-    {cols.some((c) => c.destinations.length) ? <><h4 className="mt-3 font-semibold">Destinations de la récolte</h4><table className="tbl"><thead><tr><th>Produit</th><th>Ligne</th><th>Destinataire</th><th>Raisins (kg)</th><th>Moûts (hL)</th><th>Vin obtenu (hL)</th></tr></thead>
-      <tbody>{cols.flatMap((c) => c.destinations.map((x) => <tr key={x.id}><td translate="no">{c.libelle}</td><td>{x.ligne}</td><td translate="no">{`${x.nom}${x.ident ? ` · ${x.ident}` : ''}`}</td><td className="num">{x.kg ? fmt(x.kg) : ''}</td><td className="num">{x.moutL ? drHLTexte(x.moutL) : ''}</td><td className="num">{drHLTexte(x.volL)}</td></tr>))}</tbody></table></> : null}
-    {S.length ? <><h4 className="mt-3 font-semibold">Répartition des volumes dans les sites (hL)</h4><table className="tbl"><thead><tr><th>Produit</th><th>Volume total</th>{S.map((s) => <th key={s.id} translate="no">{dpSiteNom(s)}</th>)}</tr></thead>
-      <tbody>{cols.filter((c) => c.v.P > 0).map((c) => <tr key={c.cle}><td translate="no">{c.libelle}</td><td className="num">{drHLTexte(c.v.P)}</td>{S.map((s) => <td key={s.id} className="num">{drHLTexte(c.sites[s.id] || 0)}</td>)}</tr>)}</tbody></table></> : null}
+    {cols.some((c) => c.destinations.length) ? <><h4 className="mt-3 font-semibold">Destinations de la récolte</h4><table className="tbl"><thead><tr><th>Code produit</th><th>Produit</th><th>Ligne</th><th>Destinataire</th><th>Raisins (kg)</th><th>Moûts (hL)</th><th>Vin obtenu (hL)</th></tr></thead>
+      <tbody>{cols.flatMap((c) => c.destinations.map((x) => <tr key={x.id}><td translate="no">{c.code}</td><td translate="no">{c.libelle}</td><td>{x.ligne}</td><td translate="no">{`${x.nom}${x.ident ? ` · ${x.ident}` : ''}`}</td><td className="num">{x.kg ? fmt(x.kg) : ''}</td><td className="num">{x.moutL ? drHLTexte(x.moutL) : ''}</td><td className="num">{drHLTexte(x.volL)}</td></tr>))}</tbody></table></> : null}
+    {S.length ? <><h4 className="mt-3 font-semibold">Répartition des volumes dans les sites (hL)</h4><table className="tbl"><thead><tr><th>Code produit</th><th>Produit</th><th>Volume total</th>{S.map((s) => <th key={s.id} translate="no">{dpSiteNom(s)}</th>)}</tr></thead>
+      <tbody>{cols.filter((c) => c.v.P > 0).map((c) => <tr key={c.cle}><td translate="no">{c.code}</td><td translate="no">{c.libelle}</td><td className="num">{drHLTexte(c.v.P)}</td>{S.map((s) => <td key={s.id} className="num">{drHLTexte(c.sites[s.id] || 0)}</td>)}</tr>)}</tbody></table></> : null}
+    {achats.length ? <><h4 className="mt-3 font-semibold">Achats de vendanges</h4><table className="tbl" data-dr-rapport-achats={achats.length}><thead><tr><th>Code produit</th><th>Produit</th><th>Vendeur</th><th>Motif d’achat</th><th>Raisins (kg)</th><th>Moûts (hL)</th></tr></thead>
+      <tbody>{achats.map((x) => <tr key={x.k}><td translate="no">{x.code}</td><td translate="no">{x.libelle}</td><td translate="no">{`${x.nom}${x.ident ? ` · ${x.ident}` : ''}`}</td><td>{(DR_ACHAT_MOTIFS.find((m) => m.id === x.motif) || {}).label || ''}</td><td className="num">{x.kg ? fmt(x.kg) : ''}</td><td className="num">{x.moutL ? drHLTexte(x.moutL) : ''}</td></tr>)}</tbody></table></> : null}
     <div className="mt-6 grid grid-cols-2 gap-6 text-sm"><div><span>Fait à</span> <span translate="no">{d.faitA || '…………………'}</span>, <span>le</span> …………………</div><div>Signature</div></div>
   </div>);
 }
 function DrDeclSheet({ d, onClose }) {
   const { db, R } = useApp(); const ref = useRef(null); const e = useMemo(() => edrDeclaration(db, R, d), [db, R, d]); const cols = useMemo(() => drColonnes(db, R, d).filter((c) => !e || !edrAppChampagne(db, c.appellationId)), [db, R, d, e]);
-  const out = useReportOutput(ref, docExpNomFichier('declarationRecolte', `declaration-recolte-${d.campagne}`), { orientation: 'paysage' });
+  const out = useReportOutput(ref, docExpNomFichier('declarationRecolte', `declaration-recolte-${d.campagne}`), { orientation: 'paysage', numeros: true });
   return (<Sheet wide title={`Déclaration de récolte ${d.campagne}`} onClose={onClose} footer={<><BoutonsSortie out={out} /><Btn onClick={onClose}>Fermer</Btn></>}>
     <DocExpBandeau id="declarationRecolte" /><div className="overflow-x-auto"><DrDeclRapport d={d} cols={cols} edr={e} refEl={ref} /></div>
   </Sheet>);
@@ -223,7 +228,7 @@ function DrReleveRapport({ a, V, refEl }) {
 }
 function DrReleveSheet({ a, pids, onClose }) {
   const { db, R, toast } = useApp(); const ref = useRef(null); const V = useMemo(() => drReleveVendeurs(db, R, a).filter((v) => !pids || pids.includes(v.partenaireId)), [db, R, a, pids]);
-  const out = useReportOutput(ref, docExpNomFichier('declarationRecolte', `releve-recolte-${a}${V.length === 1 ? `-${V[0].nom}` : ''}`), { orientation: 'paysage' });
+  const out = useReportOutput(ref, docExpNomFichier('declarationRecolte', `releve-recolte-${a}${V.length === 1 ? `-${V[0].nom}` : ''}`), { orientation: 'paysage', numeros: true });
   return (<Sheet wide title={V.length === 1 ? `Relevé de récolte ${a} — ${V[0].nom}` : `Relevés de récolte ${a}`} onClose={onClose}
     footer={<><Btn onClick={() => drExporterExcel(drReleveFeuilles(db, R, a, pids), `releve-recolte-${a}`, toast)} data-dr-releve-tableur="">⬇ Exporter (Excel)</Btn><BoutonsSortie out={out} /><Btn onClick={onClose}>Fermer</Btn></>}>
     <DocExpBandeau id="declarationRecolte" />{V.length ? <div className="overflow-x-auto"><DrReleveRapport a={a} V={V} refEl={ref} /></div> : <Empty>Aucune réception de ce vendeur pour ces vendanges.</Empty>}
@@ -250,8 +255,11 @@ function EdrRapport({ e, titre }) {
       <tbody>{e.lignes.map((l) => <tr key={l.cle} data-edr-ligne={l.cle}><td>{C(l.cadre)}</td><td translate="no">{l.bailleur}</td><td className="num">{l.partage == null ? '' : fmt(l.partage, 2)}</td><td className="num">{edrHaTexte(l.ares)}</td><td className="num">{fmt(l.vendus)}</td><td className="num">{fmt(l.conserves)}</td><td className="num">{fmt(l.reserve)}</td><td className="num">{fmt(l.total)}</td><td className="num">{fmt(l.depassement)}</td><td className="num">{edrHL(l.rebecheL)}</td></tr>)}
         <tr><td><b>Total</b></td><td /><td /><td className="num">{edrHaTexte(e.totaux.ares)}</td><td className="num">{fmt(e.totaux.vendus)}</td><td className="num">{fmt(e.totaux.conserves)}</td><td className="num">{fmt(e.totaux.reserve)}</td><td className="num">{fmt(e.totaux.total)}</td><td className="num">{fmt(e.totaux.depassement)}</td><td className="num">{edrHL(e.totaux.rebecheL)}</td></tr></tbody></table>
     <div className="lbl mt-2">Récapitulatif de la récolte</div>
-    <table className="tbl" data-edr-recap={e.recap.length}><thead><tr><th>Pressoir</th><th>Lieu de stockage</th><th>Dénomination particulière</th><th>Kg vendus</th><th>Kg conservés</th><th>CAF individuelle</th><th>CAF collective</th><th>Réserve (kg)</th><th>Kg de raisin</th><th>Moûts blancs (hL)</th><th>Moûts rouges (hL)</th><th>Dépassement (kg)</th><th>Dépassement (hL)</th><th>Rebêches (hL)</th></tr></thead>
-      <tbody>{e.recap.map((r) => <tr key={r.cle}><td translate="no">{r.pressoir}</td><td translate="no">{r.lieu}</td><td translate="no">{r.denomination}</td><td className="num">{fmt(r.vendus)}</td><td className="num">{fmt(r.conserves)}</td><td className="num">{fmt(r.cafI)}</td><td className="num">{fmt(r.cafC)}</td><td className="num">{fmt(r.reserve)}</td><td className="num">{fmt(r.kg)}</td><td className="num">{edrHL(r.blancL)}</td><td className="num">{edrHL(r.rougeL)}</td><td className="num">{fmt(r.depKg)}</td><td className="num">{edrHL(r.depL)}</td><td className="num">{edrHL(r.rebecheL)}</td></tr>)}</tbody></table>
+    {/* 0.198.0-alpha.1 (audit I-01) : kilos puis volumes, deux tableaux lisibles sur une feuille au lieu de quatorze colonnes */}
+    <table className="tbl" data-edr-recap={e.recap.length}><thead><tr><th>Pressoir</th><th>Lieu de stockage</th><th>Dénomination particulière</th><th>Kg vendus</th><th>Kg conservés</th><th>CAF individuelle</th><th>CAF collective</th><th>Réserve (kg)</th><th>Kg de raisin</th></tr></thead>
+      <tbody>{e.recap.map((r) => <tr key={r.cle}><td translate="no">{r.pressoir}</td><td translate="no">{r.lieu}</td><td translate="no">{r.denomination}</td><td className="num">{fmt(r.vendus)}</td><td className="num">{fmt(r.conserves)}</td><td className="num">{fmt(r.cafI)}</td><td className="num">{fmt(r.cafC)}</td><td className="num">{fmt(r.reserve)}</td><td className="num">{fmt(r.kg)}</td></tr>)}</tbody></table>
+    <table className="tbl mt-1" data-edr-recap-volumes={e.recap.length}><thead><tr><th>Pressoir</th><th>Lieu de stockage</th><th>Dénomination particulière</th><th>Moûts blancs (hL)</th><th>Moûts rouges (hL)</th><th>Dépassement (kg)</th><th>Dépassement (hL)</th><th>Rebêches (hL)</th></tr></thead>
+      <tbody>{e.recap.map((r) => <tr key={r.cle}><td translate="no">{r.pressoir}</td><td translate="no">{r.lieu}</td><td translate="no">{r.denomination}</td><td className="num">{edrHL(r.blancL)}</td><td className="num">{edrHL(r.rougeL)}</td><td className="num">{fmt(r.depKg)}</td><td className="num">{edrHL(r.depL)}</td><td className="num">{edrHL(r.rebecheL)}</td></tr>)}</tbody></table>
     {e.totaux.depassement > 0 ? <p className="text-sm mt-1" data-edr-engagement=""><span>{`Récolte en dépassement du rendement autorisé : ${fmt(e.totaux.depassement)} kg, soit ${edrHL(e.totaux.depL)} hL à livrer à la transformation en alcool avant le ${fmtDate(e.engagement)}.`}</span></p> : null}
     {e.kgNonPresses > 0 ? <p className="help">{`${fmt(e.kgNonPresses)} kg pas encore pressés : leur volume n’est pas compté.`}</p> : null}
     <p className="help">{EDR_MENTION}</p>

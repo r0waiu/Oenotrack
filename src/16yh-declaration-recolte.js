@@ -12,6 +12,7 @@
      deposeLe, reference, instantane, historique, par, le, maj }]
    settings.recolte = { propres: [ids de partenaires qui sont l'exploitation elle-même], par, le }
    0.186.0-alpha.1 : lignes P1 et P2 (vins doux naturels et vins de liqueur), lies soutirées (Q), enrichissement compris (P) : 16yha.
+   0.195.0-alpha.1 : produits associés (rebêches, râpé, complément de rendement) de la récolte, fichier pour VENDANGES : 16yk.
    Les valeurs calculées ne sont jamais gardées : seule une valeur corrigée l'est (« valeurs »), le reste suit la base.
    ================================================================================================= */
 
@@ -130,13 +131,15 @@ const drDraPropose = (L, rend, ares) => (rend && hasNum(rend.r) && ares > 0 ? Ma
 function drCalcul(db, R, a) {
   // 0.186.0-alpha.1 : lies soutirées, enrichissement et mutage de votre récolte
   const V = drVinif(db, R, a);
+  // 0.195.0-alpha.1 : les rebêches sont un produit associé, jamais comprises dans le produit principal (Champagne : dans l'eDR)
+  const parts = dpPartsPesees(db);
   const recs = drReceptions(db, R, a); const sup = drSuperficies(db, recs); const parCle = {};
   recs.filter((r) => r.propre).forEach((r) => { (parCle[r.cle] = parCle[r.cle] || []).push(r); });
   return Object.keys(parCle).map((cle) => {
-    const L = parCle[cle]; const { appellationId, couleur } = drCleDecoupe(cle); const s = sup(L); const vol = Math.round(sum(L, (r) => r.volL)); const sites = {};
+    const L = parCle[cle]; const { appellationId, couleur } = drCleDecoupe(cle); const s = sup(L); const reb = edrAppChampagne(db, appellationId) ? 0 : Math.round(sum(L.filter((r) => r.kind === 'pesee'), (r) => (parts[r.opId] || {}).rebecheL || 0)); const vol = Math.max(0, Math.round(sum(L, (r) => r.volL)) - reb); const sites = {};
     L.forEach((r) => Object.keys(r.sites).forEach((k) => { sites[k] = (sites[k] || 0) + r.sites[k]; }));
     return { cle, appellationId, couleur, libelle: drLibelle(db, appellationId, couleur), code: drCode(db, appellationId, couleur), zone: drZonePropose(db, appellationId), ares: s.ares, parcelles: s.parcelles,
-      kg: sum(L, (r) => r.kg), kgNonPresse: sum(L, (r) => r.kgNonPresse), moutL: sum(L, (r) => r.moutL), volL: vol, sites, estime: L.some((r) => r.estime), receptions: L.length, rendement: drRendement(db, appellationId, couleur), vinif: V[cle] || { liesL: 0, enrichL: 0, alcoolL: 0, moutApteL: 0 }, calcule: true };
+      kg: sum(L, (r) => r.kg), kgNonPresse: sum(L, (r) => r.kgNonPresse), moutL: sum(L, (r) => r.moutL), volL: vol, rebeche: reb, sites, estime: L.some((r) => r.estime), receptions: L.length, rendement: drRendement(db, appellationId, couleur), vinif: V[cle] || { liesL: 0, enrichL: 0, alcoolL: 0, moutApteL: 0 }, calcule: true };
   }).sort((x, y) => x.libelle.localeCompare(y.libelle, 'fr'));
 }
 
@@ -173,11 +176,14 @@ function drColonne(db, c, d) {
   const M = val('M', 0); const Lv = val('L', K - M);
   // 0.186.0-alpha.1 : Q = dépassement proposé ou lies soutirées (le plus grand des deux) ; P = L − Q, enrichissement et alcool ajouté compris
   const vi = c.vinif || {}; const mu = drMutage(db, c); const dra = drDraPropose(Lv, c.rendement, ares); const Q = val('Q', Math.max(dra, Math.min(num(vi.liesL), Lv))); const P2 = val('P2', mu.alcoolL); const P = val('P', Lv - Q + (Lv > 0 ? num(vi.enrichL) + P2 : 0));
-  const v = { E, K, L: Lv, M, N: val('N', 0), O: val('O', 0), P, P1: val('P1', mu.moutApteL), P2, Q, R: val('R', 0), S: val('S', 0), T: val('T', 0) };
+  const v = { E, K, L: Lv, M, N: val('N', 0), O: val('O', 0), P, P1: val('P1', mu.moutApteL), P2, Q, R: val('R', 0), S: val('S', 0), T: val('T', 0), rebeche: val('rebeche', c.rebeche || 0), rape: val('rape', 0), cdr: val('cdr', 0) };
   const sitesC = ((d && d.sites) || {})[c.cle] || {}; const totS = sum(Object.keys(c.sites), (k) => c.sites[k]); const sites = {};
   Object.keys(c.sites).forEach((k) => { sites[k] = totS > 0 ? Math.round((c.sites[k] / totS) * P) : 0; }); Object.keys(sitesC).forEach((k) => { if (hasNum(sitesC[k])) { sites[k] = num(sitesC[k]); corr[`site:${k}`] = true; } });
   const col = { ...c, code: o.code !== undefined ? String(o.code) : c.code, mention: String(o.mention || ''), zone: o.zone !== undefined ? String(o.zone) : c.zone, ares, motif, motifTexte: String(o.motifTexte || ''), destinations: dest, v, sites, corrige: corr };
-  col.alertes = drAlertes(db, col); return col;
+  // 0.195.0-alpha.1 : codes des produits associés (proposés pour les rebêches et le râpé)
+  DP_ASSOCIES.forEach((x) => { if (o[x[2]] !== undefined) corr[x[2]] = true; col[x[2]] = o[x[2]] !== undefined ? String(o[x[2]]) : v[x[1]] > 0 ? (DP_CODES_ASSOCIES[x[1]] || {})[c.couleur] || '' : ''; });
+  col.cdrMention = String(o.cdrMention || ''); col.associes = drAssociesPour(db, c.appellationId, c.couleur);
+  col.alertes = [...drAlertes(db, col), ...drAssociesAlertes(col)]; return col;
 }
 function drAlertes(db, c) {
   const A = []; const v = c.v; const dests = (c.destinations || []); const somme = sum(dests, (x) => num(x.volL)) + v.K;
@@ -200,10 +206,11 @@ function drAlertes(db, c) {
 function drDeclValeur(db, id, cle, champ, valeur, uid) {
   const d = drDeclDe(db, id); const m = drModifiable(d); if (m) return m; if (!cle) return fail('Produit introuvable.');
   d.valeurs = d.valeurs || {}; const o = { ...(d.valeurs[cle] || {}) }; const c = `v:${cle}:${champ}`; const vide = valeur === '' || valeur === null || valeur === undefined;
-  if (DR_VOLUMES.includes(champ)) { if (vide) delete o[champ]; else { if (!hasNum(valeur) || num(valeur) < 0) return fail('Volume invalide (en litres, positif).', { champ: c }); o[champ] = Math.round(num(valeur)); } }
+  if (DR_VOLUMES.includes(champ) || DP_ASSOCIES.some((x) => x[1] === champ)) { if (vide) delete o[champ]; else { if (!hasNum(valeur) || num(valeur) < 0) return fail('Volume invalide (en litres, positif).', { champ: c }); o[champ] = Math.round(num(valeur)); } }
   else if (champ === 'ares') { if (vide) delete o.ares; else { if (!hasNum(valeur) || num(valeur) < 0) return fail('Superficie invalide.', { champ: c }); o.ares = Math.round(num(valeur) * 100) / 100; } }
   else if (champ === 'zone') { if (vide) delete o.zone; else { if (!DR_ZONES.includes(String(valeur))) return fail('Zone viticole inconnue.', { champ: c }); o.zone = String(valeur); } }
   else if (champ === 'motif') { if (vide) { delete o.motif; delete o.motifTexte; } else { if (!DR_MOTIFS.some((x) => x.id === valeur)) return fail('Motif inconnu.', { champ: c }); o.motif = valeur; } }
+  else if (champ === 'cdrMention' || DP_ASSOCIES.some((x) => x[2] === champ)) { if (vide) delete o[champ]; else o[champ] = String(valeur).trim().slice(0, champ === 'cdrMention' ? 120 : 8); }
   else if (champ === 'motifTexte' || champ === 'mention' || champ === 'code') { const t = String(valeur || '').trim().slice(0, champ === 'code' ? 20 : 120); if (t || champ === 'code') o[champ] = t; else delete o[champ]; if (champ === 'code' && vide) delete o.code; }
   else return fail('Champ inconnu.');
   if (Object.keys(o).length) d.valeurs[cle] = o; else delete d.valeurs[cle]; drTouche(d, uid); return okr();
@@ -252,7 +259,7 @@ function drDeclDeposer(db, R, id, s, uid) {
   const le = isoValide(s && s.deposeLe) ? s.deposeLe : todayISO(); if (le > todayISO()) return fail('La date du dépôt ne peut pas être dans le futur.', { champ: 'deposeLe' });
   const cols = drColonnes(db, R, d); if (!cols.length) return fail('Aucun produit à déclarer pour cette campagne.');
   const vide = cols.find((c) => !c.motif && !(c.v.E > 0)); if (vide) return fail(`« ${vide.libelle} » : indiquez la récolte totale (E) ou un motif d’absence (F).`, { champ: `v:${vide.cle}:E` });
-  const dec = d.declarant && d.declarant.nom ? d.declarant : drDeclarant(db); if (!String(dec.nom || '').trim()) return fail('Indiquez le nom du déclarant (Paramètres › Identité de la société).', { champ: 'declarant' });
+  const dec = d.declarant && d.declarant.nom ? d.declarant : drDeclarant(db); if (!String(dec.nom || '').trim()) return fail('Indiquez le nom du déclarant (Paramètres › Société & opérateurs).', { champ: 'declarant' });
   d.statut = 'deposee'; d.deposeLe = le; d.deposePar = uid || ''; d.reference = String((s && s.reference) || '').trim().slice(0, 80); const edr = typeof edrDeclaration === 'function' ? edrDeclaration(db, R, d) : null; const achats = typeof drAchats === 'function' ? drAchats(db, R, d).filter((x) => x.inclus) : []; d.instantane = { colonnes: clone(cols), ...(edr ? { edr: clone(edr) } : {}), ...(achats.length ? { achats: clone(achats) } : {}), declarant: dec, le: new Date().toISOString() }; drTouche(d, uid); return okr();
 }
 function drDeclRouvrir(db, id, motif, uid) {
@@ -293,6 +300,7 @@ function drFeuilles(db, R, d) {
     ligne('E', 'Récolte totale (hL)', (c) => drHL(c.v.E)), ligne('F', 'Motif d’absence de récolte', (c) => (c.motif ? `${(DR_MOTIFS.find((x) => x.id === c.motif) || {}).label || ''}${c.motifTexte ? ` : ${c.motifTexte}` : ''}` : ''))];
   DR_DESTINATIONS.forEach((g) => { const t = (DR_LIGNES.find((x) => x[0] === g) || [])[1]; L.push(ligne(g, `${t} (hL)`, (c) => drHL(sum(c.destinations.filter((x) => x.ligne === g), (x) => num(x.volL))) || '')); });
   drLignesVol(db, cols).forEach((k) => L.push(ligne(k, `${(DR_LIGNES.find((x) => x[0] === k) || [])[1]} (hL)`, (c) => drHL(num(c.v[k])))));
+  drColonnesAssocies(cols).forEach((x) => { L.push(ligne(x[0], `${x[3]} (produit associé, hL)`, (c) => drHL(num(c.v[x[1]])) || '')); L.push(ligne('', `Code du produit associé (${x[0]})`, (c) => (num(c.v[x[1]]) > 0 ? c[x[2]] : ''))); });
   const D = [['Produit', 'Ligne', 'Destinataire', 'Identifiant (EVV, TVA)', 'Raisins (kg)', 'Moûts (hL)', 'Volume de vin obtenu (hL)']];
   cols.forEach((c) => c.destinations.forEach((x) => D.push([c.libelle, x.ligne, x.nom, x.ident, x.kg || '', x.moutL ? drHL(x.moutL) : '', drHL(x.volL)])));
   const S = [['Code produit', 'Produit', 'Mention valorisante', 'Volume total (hL)', ...sites.map(dpSiteNom)]]; cols.filter((c) => c.v.P > 0).forEach((c) => S.push([c.code, c.libelle, c.mention, drHL(c.v.P), ...sites.map((s) => drHL(c.sites[s.id] || 0))]));

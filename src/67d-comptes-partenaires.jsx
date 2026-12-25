@@ -7,7 +7,7 @@
 function PcReglageCard() {
   const { db, act, uid } = useApp(); const lect = useLectureSeule('params'); const on = pcActif(db);
   return (<div className="mb-3 rounded-md border border-line p-3" data-pc-reglage={on ? 'actif' : 'inactif'}>
-    <Check checked={on} disabled={lect} onChange={(v) => act((d) => pcActiver(d, v, uid), v ? 'Comptes des partenaires activés : Registres › Comptes des partenaires.' : 'Comptes des partenaires désactivés.')} label={<span data-pc-actif="">Suivre les vins confiés par des partenaires (comptes de propriété)</span>} />
+    <Check checked={on} disabled={lect} onChange={(v) => act((d) => pcActiver(d, v, uid), v ? 'Comptes des partenaires activés : Registres › Vins de vos clients.' : 'Comptes des partenaires désactivés.')} label={<span data-pc-actif="">Suivre les vins confiés par des partenaires (comptes de propriété)</span>} />
     <span className="help block">Travail à façon, stockage, échanges : un compte de volumes par client et par catégorie de vin, séparé des lots (le vin peut circuler librement d’une cuve à l’autre). Œnotrack vérifie que la cave contient de quoi couvrir les comptes et prépare un relevé par client. Document préparatoire : il ne remplace ni la comptabilité matières ni les registres tenus pour la douane.</span>
   </div>);
 }
@@ -204,7 +204,7 @@ function PcReleveSheet({ pid, onClose }) {
   const { db, R, uid, toast } = useApp(); const act = useActFiche(); const lect = useLectureSeule('registres'); const ref = useRef(null);
   const [du, setDu] = useState(`${todayISO().slice(0, 4)}-01-01`); const [au, setAu] = useState(todayISO());
   const rel = useMemo(() => pcReleve(db, R, pid, du, au), [db, R, pid, du, au]);
-  const out = useReportOutput(ref, `releve-compte-${rel ? rel.partenaire.nom : ''}`, { orientation: 'portrait' });
+  const out = useReportOutput(ref, `releve-compte-${rel ? rel.partenaire.nom : ''}`, { orientation: 'portrait', numeros: true });
   if (!rel) return null;
   const pertes = rel.categories.filter((c) => c.perte.volL >= 0.1);
   const constater = () => act((d) => pcPertesConstater(d, pid, au, uid), 'Pertes convenues enregistrées.');

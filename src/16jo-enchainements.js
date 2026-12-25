@@ -13,10 +13,16 @@ const ENSUITE_ORIGINE = { collage: [{ catId: 'soutirage', jours: 10 }], stab_pro
 // opérations qui peuvent suivre : celles du catalogue, ni internes ni à formulaire hors catalogue (pesée)
 // 0.179.0-alpha.1 : aussi une analyse à saisir ou un échantillon codé à prélever (identifiants « @… », ignorés par une version antérieure)
 const ENSUITE_CIBLES_PLUS = [{ id: '@analyse', label: 'Analyse à saisir', module: 'analyses' }, { id: '@echantillon', label: 'Échantillon codé à prélever', module: 'analyses' }];
+// 0.196.0-alpha.1 : habillage et mise en carton à saisir (formulaires hors du catalogue), après des flacons finis
+ENSUITE_CIBLES_PLUS.push({ id: '@habillage', label: 'Habillage', module: 'degorgement', modules: ['degorgement', 'mise'], hab: 'habillage' }, { id: '@carton', label: 'Mise en carton', module: 'degorgement', modules: ['degorgement', 'mise'], hab: 'carton' });
+const ENSUITE_ORIGINE_PLUS = { habillage: [{ catId: '@carton', jours: 0 }] };
+const ensuiteCibleActive = (db, x) => (x.modules || [x.module]).some((m) => moduleActif(db, m));
+const ENSUITE_HORS = ['habillage', 'carton']; // formulaires hors du catalogue : réglage dans settings.ensuitePlus
+const ensuiteHors = (catId) => ENSUITE_HORS.includes(catId);
 const ensuiteCiblePlus = (catId) => ENSUITE_CIBLES_PLUS.find((x) => x.id === catId) || null;
 const ensuiteCibleDef = (db, catId) => ensuiteCiblePlus(catId) || opDef(db, catId) || null;
 const ensuiteCiblePossible = (db, catId) => { if (ensuiteCiblePlus(catId)) return true; const d = opDef(db, catId); return !!d && !d.interne; };
-const ensuiteOrigineDe = (catId) => (ENSUITE_ORIGINE[catId] || []).map((x) => ({ ...x }));
+const ensuiteOrigineDe = (catId) => (ENSUITE_ORIGINE[catId] || ENSUITE_ORIGINE_PLUS[catId] || []).map((x) => ({ ...x }));
 // liste nettoyée : opérations connues, jours entiers 0–365, condition nettoyée ; au plus six
 function ensuiteNorm(db, L) {
   return (Array.isArray(L) ? L : []).filter((x) => x && ensuiteCiblePossible(db, x.catId)).slice(0, ENSUITE_MAX).map((x) => {
@@ -26,6 +32,7 @@ function ensuiteNorm(db, L) {
 }
 // réglage en vigueur : { liste, origine (enchaînements d'origine en vigueur) }
 function ensuiteReglage(db, catId) {
+  if (ensuiteHors(catId)) { const x = (((db.settings || {}).ensuitePlus) || {})[catId]; return Array.isArray(x) ? { liste: ensuiteNorm(db, x), origine: false } : { liste: ensuiteNorm(db, ensuiteOrigineDe(catId)), origine: true }; }
   const d = opDef(db, catId); if (d && Array.isArray(d.ensuite)) return { liste: ensuiteNorm(db, d.ensuite), origine: false };
   return { liste: ensuiteNorm(db, ensuiteOrigineDe(catId)), origine: true };
 }
@@ -44,6 +51,13 @@ function ensuiteControle(db, catId, L) {
 }
 // enregistrement (catalogue) : null = retour aux enchaînements d'origine ; [] = aucun
 function ensuiteSet(db, catId, L) {
+  if (ensuiteHors(catId)) { // 0.196.0-alpha.1 : habillage, mise en carton
+    const e = L == null ? null : ensuiteControle(db, catId, L); if (e) return fail(e.msg, { champ: e.champ });
+    const n = L == null ? null : ensuiteNorm(db, L); const orig = !n || ensuiteEgal(n, ensuiteNorm(db, ensuiteOrigineDe(catId))); if (!db.settings) db.settings = {}; const x = { ...(db.settings.ensuitePlus || {}) };
+    if (orig) delete x[catId]; else x[catId] = n;
+    if (Object.keys(x).length) db.settings.ensuitePlus = x; else delete db.settings.ensuitePlus;
+    return okr({ origine: orig });
+  }
   const ops = opCatEnsure(db); const it = ops.find((y) => y.id === catId); if (!it) return fail('Opération introuvable.');
   if (L == null) { delete it.ensuite; syncOps(db); return okr({ origine: true }); }
   const e = ensuiteControle(db, catId, L); if (e) return fail(e.msg, { champ: e.champ });
@@ -56,7 +70,7 @@ function ensuitePropositions(db, catId, f, ctx) {
   const R = ensuiteReglage(db, catId); if (!R.liste.length) return [];
   const d = opDef(db, catId) || {}; const type = formulaireTypePropre(catId) || d.base || catId; const cfg = formulaireDe(db, catId); f = f || {};
   const date0 = isoOK(f.date) ? f.date : todayISO();
-  return R.liste.map((x, i) => ({ ...x, i })).filter((x) => { const p = ensuiteCiblePlus(x.catId); return !p || moduleActif(db, p.module); }).filter((x) => !x.si || fcEtat({ champs: { ...cfg.champs, [ENSUITE_CLE]: { si: x.si } }, perso: cfg.perso }, type, f, ctx).actif(ENSUITE_CLE))
+  return R.liste.map((x, i) => ({ ...x, i })).filter((x) => { const p = ensuiteCiblePlus(x.catId); return !p || ensuiteCibleActive(db, p); }).filter((x) => !x.si || fcEtat({ champs: { ...cfg.champs, [ENSUITE_CLE]: { si: x.si } }, perso: cfg.perso }, type, f, ctx).actif(ENSUITE_CLE))
     .map((x) => { const c = ensuiteCibleDef(db, x.catId) || {}; return { i: x.i, catId: x.catId, label: c.label || x.catId, base: c.base || x.catId, jours: x.jours, date: addDays(date0, x.jours) }; });
 }
 // 0.179.0-alpha.1 : plusieurs opérations enregistrées ensemble (autres contenants, mouvements) → une proposition par enchaînement, avec les
@@ -77,11 +91,27 @@ function ensuitePortions(db, op, Rx) {
   return P.filter((p) => crees.has(p.lotId)).map((p) => p.id);
 }
 const ensuiteCuves = (db, opIds) => { const R = getR(db); return uniq([].concat(...(opIds || []).map((id) => ensuitePortions(db, (db.ops || []).find((o) => o.id === id), R)))); };
+/* ---------- flacons finis : habillage, mise en carton, réception de flacons (0.196.0-alpha.1) ---------- */
+// saisie d'où viennent les propositions : opération du journal, ou habillage / mise en carton → { id, hab?, op?, date, label, code, source }
+function ensuiteSource(db, id) {
+  const o = (db.ops || []).find((x) => x && x.id === id); const fini = o && o.lotFiniId ? finiDe(db, o.lotFiniId) : null;
+  if (o) return { id, op: o, date: o.date, label: (opDef(db, o.sousType || o.type) || {}).label || OP_LABELS[o.type] || o.type, code: fini ? fini.code : ((db.lots || []).find((l) => l && l.id === o.lotId) || {}).code || '', source: fini ? { type: 'fini', id: fini.id } : null };
+  const h = habillages(db).find((x) => x && x.id === id); if (!h) return null;
+  return { id, hab: h, date: h.date, label: FORMULAIRES_HORS_CATALOGUE[h.type === 'carton' ? 'carton' : 'habillage'].label, code: h.code, source: { type: 'habillage', id: h.id } };
+}
+// flacons à habiller ou à mettre en carton après ces saisies (un lot mis en carton ne se rhabille pas ; rien de libre : écarté)
+const ensuiteHabSources = (db, ids, hab) => (ids || []).map((id) => ensuiteSource(db, id)).filter((s) => s && s.source && !(s.hab && s.hab.type === 'carton') && habillageRestant(db, s.source, hab) > 0);
+// préréglage du formulaire d'une opération sur des flacons : lot habillé, lot fini ou lot sur lattes de la saisie
+function ensuiteFlaconPreset(db, base, s) {
+  if (!s) return {}; if (base === 'casse' && s.source) return s.hab ? { sourceKind: 'hab', habId: s.hab.id } : { sourceKind: 'fini', finiId: s.source.id };
+  const l = s.op && s.op.lotId ? s.op.lotId : ''; const t = l ? getR(db).tir[l] : null; if (!t || !(t.nb > 0)) return {};
+  return ['etape', 'casse', 'degorgement'].includes(base) ? { [btLotChamp(base)]: l } : {};
+}
 // préréglage du formulaire de l'opération proposée pour ces cuves → { preset, reste } (reste = cuves que le formulaire ne prend pas ensemble)
 function ensuitePreset(db, catId, portions, op) {
   const P = (portions || []).filter(Boolean); const d = opDef(db, catId) || {}; const base = d.base || catId; const prep = op && op.type === 'alimentation' ? op.prepId : '';
   if (prep && base === 'alimentation') return { preset: { prepId: prep }, reste: [] };
-  if (P.length < 2) return { preset: P[0] ? { portionId: P[0] } : {}, reste: [] };
+  if (P.length < 2) return { preset: P[0] ? { portionId: P[0] } : op ? ensuiteFlaconPreset(db, base, ensuiteSource(db, op.id)) : {}, reste: [] };
   if (opMultiPossible(db, base, catId)) return { preset: { portionId: P[0], multi: P.slice(1, OPS_MULTI_MAX).map((id) => opMultiLigneVide(id)) }, reste: [] };
   if (mouvPossible(db, base)) return { preset: { portionId: P[0], mouvs: P.slice(1, MOUV_MAX).map((id) => mouvLigneVide('', { portionId: id })) }, reste: [] };
   return { preset: { portionId: P[0] }, reste: P.slice(1) };
@@ -89,11 +119,13 @@ function ensuitePreset(db, catId, portions, op) {
 // cible d'une analyse ou d'un échantillon : la cuve et son lot, sinon la préparation
 function ensuiteAnalyseCibles(db, portions, op) {
   const R = getR(db); const L = (portions || []).map((id) => R.portions[id]).filter(Boolean).map((p) => ({ lotId: p.lotId, contenantId: p.contenantId }));
+  if (!L.length && op && !op.lotId) { const s = ensuiteSource(db, op.id); const f = s && s.hab ? habillageFini(db, s.hab) : null; if (f && f.sourceLotId) return [{ lotId: f.sourceLotId }]; }
   return L.length ? L : op && op.prepId && op.type === 'alimentation' ? [{ prepId: op.prepId }] : op && op.lotId ? [{ lotId: op.lotId }] : [];
 }
 // planifier une proposition dans « À réaliser » : une opération à réaliser par cuve (réunies quand le formulaire les prend ensemble) ;
 // une analyse ou un échantillon codé est planifié comme un prélèvement d'échantillons (f.planifiePour : le bon formulaire s'ouvre)
 function ensuitePlanifier(db, prop, op) {
+  { const ids = prop && Array.isArray(prop.opIds) && prop.opIds.length ? prop.opIds : op ? [op.id] : []; const S = ids.map((id) => ensuiteSource(db, id)).filter(Boolean); const plus = prop ? ensuiteCiblePlus(prop.catId) : null; if (S.length && ((plus && plus.hab) || S.some((s) => s.hab) || (S[0].op && S[0].op.type === 'reprise' && Array.isArray(S[0].op.flacons)))) return ensuiteFlaconsPlanifier(db, prop, S, plus); }
   const ids = prop && Array.isArray(prop.opIds) && prop.opIds.length ? prop.opIds : op ? [op.id] : []; const op0 = op || (db.ops || []).find((o) => o.id === ids[0]);
   if (!prop || !op0) return fail('Opération introuvable.'); const plus = ensuiteCiblePlus(prop.catId); const catP = plus ? 'echantillon' : prop.catId; const cat = opDef(db, catP); if (!cat) return fail('Opération introuvable.');
   const type = cat.base || catP; const src = opDef(db, op0.sousType || op0.type) || {}; const date = isoOK(prop.date) ? prop.date : addDays(op0.date, prop.jours || 0);
@@ -104,5 +136,16 @@ function ensuitePlanifier(db, prop, op) {
   const items = P.map(prev); const ensemble = !plus && (opMultiPossible(db, type, catP) || mouvPossible(db, type));
   if (ensemble) { const action = opMultiPossible(db, type, catP) ? opMultiAction(db, type, catP) : mouvAction(type, catP); const r = previsionsGroupeEnregistrer(db, groupeNouvelId(db), items.map((x) => ({ ...x, groupe: { action } })), []); return r.ok ? okr({ id: r.ids[0], ids: r.ids }) : r; }
   const out = []; for (const x of items) { const r = previsionSave(db, x); if (!r.ok) return r; out.push(r.id); }
+  return okr({ id: out[0], ids: out });
+}
+// 0.196.0-alpha.1 : après un habillage, une mise en carton ou une réception de flacons — une opération à réaliser par lot de flacons
+function ensuiteFlaconsPlanifier(db, prop, S, plus) {
+  const catP = plus ? 'echantillon' : prop.catId; const cat = opDef(db, catP); if (!cat) return fail('Opération introuvable.'); const type = cat.base || catP; const out = [];
+  const L = plus && plus.hab ? S.filter((s) => ensuiteHabSources(db, [s.id], plus.hab).length) : S; if (!L.length) return fail('Aucun flacon libre pour cette opération.');
+  for (const s of L) {
+    const date = isoOK(prop.date) ? prop.date : addDays(s.date, prop.jours || 0); const an = plus && !plus.hab ? ensuiteAnalyseCibles(db, [], s.op || { id: s.id })[0] || {} : {};
+    const f = { date, ...(plus ? {} : ensuiteFlaconPreset(db, type, s)), ...(an.lotId ? { lotId: an.lotId } : {}), ...(catP !== type ? { sousType: catP } : {}), ...(plus ? { planifiePour: plus.id } : {}), ...(plus && plus.hab ? { habSource: s.source } : {}), planifieDe: s.id };
+    const r = previsionSave(db, { type, date, f, resume: `${(plus || cat).label}${s.code ? ` · ${s.code}` : ''} — après « ${s.label} » du ${fmtDate(s.date)}` }); if (!r.ok) return r; out.push(r.id);
+  }
   return okr({ id: out[0], ids: out });
 }

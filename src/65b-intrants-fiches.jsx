@@ -333,7 +333,7 @@ function IntrantsFichesView() {
         <TI value={q} onChange={setQ} placeholder="Rechercher un produit, une référence…" style={{ width: 240 }} aria-label="Rechercher un intrant" />
         <SI plain value={filtre} onChange={setFiltre} style={{ width: 'auto' }} options={FICHES_FILTRES.map(([v, l]) => ({ value: v, label: l }))} aria-label="Filtre des fiches" />
         <SI value={cat} onChange={setCat} placeholder="Toutes catégories" style={{ width: 'auto' }} options={Object.keys(CATEGORIES).map((k) => ({ value: k, label: CATEGORIES[k] }))} aria-label="Catégorie d’intrant" />
-        <Check checked={inactifs} onChange={setInactifs} label="Inactifs" />
+        <Check checked={inactifs} onChange={setInactifs} label="Inactifs" /><FdsDateBtn types={FDS_DATE_TYPES.produit} />
         <span className="ml-auto" />
         <Btn kind={A.pret ? 'primary' : undefined} disabled={V.enCours || (A.pret && !aVerifier.length)} onClick={verifier} title={A.pret ? `Chercher en ligne, avec ${A.nom}, les dernières FT et FDS des produits affichés` : 'Configurer l’assistant IA (votre propre clé)'}>{A.pret ? `🔎 Vérifier en ligne (${aVerifier.length})` : '🤖 Configurer l’assistant IA…'}</Btn><IaChoix usage="veille" disabled={V.enCours} />
       </div>
@@ -375,7 +375,7 @@ function VeilleAuto() {
         const P = iaPromptVeille(dbR.current, id, type); if (!P) continue;
         try { const R = await iaUsage('veille', P, { db: dbR.current, actif: c }); const v = iaLireVeille(iaJson(R.texte), R.sources, c); const p = ficheCibleObj(dbR.current, { type, id }); if (p && prodVeilleEtat(dbR.current, { ...p, veille: v }, type).k === 'nouvelle') { nouv[type] = 1; n += 1; } act((d) => prodVeilleEnregistrer(d, id, v, { type })); } catch (e) { break; }
       }
-      const ou = [['produit', 'Intrants › Fiches FT & FDS'], ['produitHygiene', 'Hygiène › Produits'], ['produitMaintenance', 'Équipements › Produits de maintenance']].filter((x) => nouv[x[0]]).map((x) => x[1]).join(', ');
+      const ou = [['produit', 'Intrants › Fiches FT & FDS'], ['produitHygiene', 'Hygiène › Produits d’hygiène'], ['produitMaintenance', 'Équipements › Maintenance']].filter((x) => nouv[x[0]]).map((x) => x[1]).join(', ');
       if (n) toast(`Veille FT / FDS : ${n} nouvelle${n > 1 ? 's' : ''} version${n > 1 ? 's' : ''} repérée${n > 1 ? 's' : ''} en ligne (${ou}).`);
     }, 15000);
     return () => clearTimeout(minuterie);

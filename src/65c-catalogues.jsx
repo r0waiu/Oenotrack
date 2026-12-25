@@ -116,7 +116,7 @@ function CatalogueImportSheet({ onClose, onFait }) {
   const { db, act, uid, toast } = useApp(); const garde = useGarde(); useIaRegle(); const ia = iaPour('catalogue'); const sansIa = iaChoixActuel('catalogue') === IA_SANS;
   const [f, set] = useDraft({ fournisseur: '', marque: '', titre: '', annee: String(new Date().getFullYear()) });
   const [lu, setLu] = useState(null); const [busy, setBusy] = useState(''); const [err, setErr] = useState(''); const fichier = useRef(null);
-  const lire = async (file0, avecIa) => {
+  const lire = async (file0, avecIa, A) => { const ia1 = A || ia; // A (0.197.0-alpha.1) : autre assistant
     setErr(''); const ok = await garde([file0], 'catalogue'); const file = ok[0]; if (!file) return; fichier.current = file;
     try {
       let lignes = []; let mode = 'tableur'; let texte = ''; let info = '';
@@ -130,14 +130,14 @@ function CatalogueImportSheet({ onClose, onFait }) {
       } else {
         if (estPdf(file)) { mode = 'pdf'; const r = await lireTextePdf(file, { onEtape: (t) => setBusy(t) }); texte = r.texte; if (r.vides === r.lues) throw new Error('ce PDF ne contient que des images, sans texte : demandez au fournisseur son catalogue en tableur, ou ajoutez les produits à la main'); if (r.vides) info = `${r.vides} page(s) sans texte (images) ignorée(s).`; }
         else { mode = 'texte'; texte = String(await lectureFichier(file) || ''); }
-        if (avecIa && ia.pret) {
+        if (avecIa && ia1.pret) {
           mode = 'ia'; const M = texteMorceaux(texte, 12000).slice(0, 12); const vu = new Set();
-          for (let i = 0; i < M.length; i += 1) { setBusy(`${ia.nom} relève les produits (partie ${i + 1} / ${M.length})…`); const P = catalogueIaPrompt(M[i], { fournisseur: f.fournisseur, fichier: file.name }); const R0 = await iaUsage('catalogue', { system: P.system, texte: P.texte, max: 8000 }, { db, actif: ia }); // 0.67.0-alpha.2 : socle des usages
+          for (let i = 0; i < M.length; i += 1) { setBusy(`${ia1.nom} relève les produits (partie ${i + 1} / ${M.length})…`); const P = catalogueIaPrompt(M[i], { fournisseur: f.fournisseur, fichier: file.name }); const R0 = await iaUsage('catalogue', { system: P.system, texte: P.texte, max: 8000 }, { db, actif: ia1 }); // 0.67.0-alpha.2 : socle des usages
             catalogueIaLire(iaJson(R0.texte)).forEach((l) => { const k = catCle(l.nom); if (!vu.has(k)) { vu.add(k); lignes.push({ ...l, id: `l${lignes.length + 1}` }); } }); }
         } else lignes = catalogueDepuisTexte(texte);
         if (!lignes.length) throw new Error('aucun produit reconnu dans le texte');
       }
-      setLu({ lignes, mode, fichier: file.name, info }); if (!f.titre) set('titre', file.name.replace(/\.[a-z0-9]+$/i, ''));
+      setLu({ lignes, mode, fichier: file.name, info, ia: mode === 'ia' ? ia1.nom : '' }); if (!f.titre) set('titre', file.name.replace(/\.[a-z0-9]+$/i, ''));
     } catch (e) { setErr((e && e.message) || String(e)); } finally { setBusy(''); }
   };
   const enregistrer = () => {
@@ -160,7 +160,7 @@ function CatalogueImportSheet({ onClose, onFait }) {
       </Group>
       {lu ? (
         <Group label="Produits reconnus (à vérifier)">
-          <div className="text-sm"><span translate="no">{fmt(lu.lignes.length)}</span> <span>produit(s) reconnu(s)</span>{lu.info ? <> · <span>{lu.info}</span></> : null}</div>
+          <div className="text-sm"><span translate="no">{fmt(lu.lignes.length)}</span> <span>produit(s) reconnu(s)</span>{lu.info ? <> · <span>{lu.info}</span></> : null}{lu.ia && fichier.current ? <span className="ml-2"><IaRelire usage="catalogue" fait={lu.ia} nom={lu.fichier} disabled={!!busy} onRelire={(A) => lire(fichier.current, true, A)} /></span> : null}</div>
           <div className="mt-1 max-h-72 overflow-auto"><Tbl rows={lu.lignes.slice(0, 300).map((l) => ({ ...l, id: l.id }))} cols={[{ h: 'Produit', r: (l) => <b translate="no">{l.nom}</b> }, { h: 'Famille', r: (l) => famLabel(l.famille) }, { h: 'Dose', r: (l) => <span translate="no">{l.dose || '—'}</span> }, { h: 'Unité', r: (l) => <span translate="no">{l.unite}</span> }, { h: 'Conditionnements', r: (l) => <span className="text-xs" translate="no">{l.cond || '—'}</span> }]} /></div>
         </Group>
       ) : null}

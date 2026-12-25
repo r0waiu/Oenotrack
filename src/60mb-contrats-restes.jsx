@@ -68,7 +68,7 @@ function CaExportSheet({ annee, onClose }) {
   return (<Sheet title={`Exporter les contrats — vendanges ${annee}`} onClose={onClose} footer={<><Btn onClick={onClose}>Fermer</Btn><Btn kind="primary" onClick={exporter} data-ca-export-ok="">⬇ Exporter (Excel)</Btn></>}>
     <div className="space-y-3" data-ca-export={F.length}>
       <Notice tone="info">{CA_EXPORT_MENTION}</Notice>
-      <span data-ca-export-prix=""><Check checked={prix} onChange={setPrix} label="Avec les prix, les échéances et les montants" /></span>
+      {financesAffichees() ? <span data-ca-export-prix=""><Check checked={prix} onChange={setPrix} label="Avec les prix, les échéances et les montants" /></span> : null}
       <ul className="text-sm">{F.map((x) => <li key={x.nom}><span>{x.nom}</span></li>)}</ul>
       {vend.length ? <p className="help" data-ca-export-siret={vend.length}><span>{`${vend.length} vendeur(s) sans SIRET : complétez leur fiche (Paramètres › Partenaires).`}</span></p> : null}
     </div>
@@ -78,7 +78,11 @@ function CaExportSheet({ annee, onClose }) {
 // relevé d'apports : ce qui reste sous réserve de propriété chez l'acheteur
 function CaReleveReserve({ pid, annee }) {
   const { db, R } = useApp(); const L = useMemo(() => rpDuVendeur(db, R, pid, annee), [db, R, pid, annee]); if (!L.length) return null;
+  // 0.194.0-alpha.1 : prix et paiements masqués
+  if (!financesAffichees()) return (<div data-ca-releve-reserve={L.length}><h2>Réserve de propriété</h2>
+    <RTable head={['Contrat', 'Livré', 'Réserve de propriété', 'Encore en cave']} rows={L.map((x) => [x.contrat.numero, rpRecu(x), rpEtatTexte(x), x.active ? fmtL(x.enCaveL) : '—'])} />
+    <p className="muted">{rpMention()}</p></div>);
   return (<div data-ca-releve-reserve={L.length}><h2>Réserve de propriété</h2>
     <RTable head={['Contrat', 'Livré', 'Paiement', 'Encore en cave', 'Part non payée']} rows={L.map((x) => [x.contrat.numero, rpRecu(x), x.active ? (x.paye.sans ? 'Aucun paiement noté' : `Payé à ${rpPct(x.paye.part)}`) : x.paye.le ? `Réserve levée le ${fmtDate(x.paye.le)}` : 'Réserve levée', x.active ? fmtL(x.enCaveL) : '—', x.active ? fmtL(x.duL) : '—'])} />
-    <p className="muted">{RP_MENTION}</p></div>);
+    <p className="muted">{rpMention()}</p></div>);
 }
