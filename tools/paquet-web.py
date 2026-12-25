@@ -108,10 +108,11 @@ open(os.path.join(dossier, 'index.html'), 'w', encoding='utf8').write(page)
 # fichiers respecté, adresse de la page jamais transmise aux autres sites ; recopié à la racine du dépôt à la livraison
 # 0.92.0-alpha.1 (audit de sécurité) : caméra et micro pour ce site seulement (lecteur QR, dictée), ni position, ni paiement, ni USB ; fenêtre
 # isolée des sites qui l'ouvrent, sauf les fenêtres de connexion qu'elle ouvre elle-même (Google) ; https imposé pendant un an.
+# 0.201.0-alpha.1 : port série pour ce site seulement (balance reliée au quai de pesée, Web Serial) ; la CSP n'a rien à changer.
 # La politique de sécurité du contenu complète reste dans la page (balise meta) : en en-tête, un index.html recopié sans son _headers
 # bloquerait toute l'application (empreintes des scripts différentes).
 ENTETES = ("/*\n  Content-Security-Policy: frame-ancestors 'none'\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: same-origin\n"
-           "  Permissions-Policy: camera=(self), microphone=(self), geolocation=(), payment=(), usb=()\n"
+           "  Permissions-Policy: camera=(self), microphone=(self), geolocation=(), payment=(), usb=(), serial=(self)\n"
            "  Cross-Origin-Opener-Policy: same-origin-allow-popups\n  Strict-Transport-Security: max-age=31536000\n")
 open(os.path.join(dossier, '_headers'), 'w', encoding='utf8').write(ENTETES)
 manifeste = {"name": "Œnotrack — traçabilité de cuverie et de chai", "short_name": "Œnotrack", "description": "Traçabilité de cuverie et de chai : cuves, lots, opérations, registres, jaugeage.",
