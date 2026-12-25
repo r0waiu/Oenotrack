@@ -73,7 +73,8 @@ function edrCalcul(db, R, a, o, d) {
   const kgDe = (x) => (estVenteRaisins(x) ? venteRaisinsKg(x) : num(x && x.kg));
   const pesees = (db.ops || []).filter((x) => x && x.type === 'apport' && x.sousType !== 'encuvage' && !peseeRefusee(x) && (!estVenteRaisins(x) || !vend) && isoOK(x.date) && caCampagneDe(x.date) === a && proprio(x.apporteurId || '')).filter((x) => {
     const p = (db.parcelles || []).find((y) => y && y.id === x.parcelleId); const ps = x.pesee || {};
-    return estVenteRaisins(x) ? edrAppChampagne(db, venteAppellation(db, x)) : ps.appellationId ? edrAppChampagne(db, ps.appellationId) : p ? edrParcelleChampagne(db, p) : edrAppChampagne(db, drAppDuCru(db, x.cruId)); });
+    const ap = estVenteRaisins(x) ? x.venteRaisins.appellationId : ps.appellationId;
+    return ap ? edrAppChampagne(db, ap) : p ? edrParcelleChampagne(db, p) : edrAppChampagne(db, drAppDuCru(db, x.cruId)); });
   // lignes des cadres : propriété et fermage réunis par cadre ; métayages et bailleur par nom
   const L = {}; const ligneDe = (p) => { const fv = edrFv(p); const k = fv.cadre === 'I' || fv.cadre === 'II' ? fv.cadre : `${fv.cadre}|${(p && p.bailleur) || ''}|${p && p.partage != null ? p.partage : ''}`;
     return L[k] || (L[k] = { cle: k, cadre: fv.cadre, bailleur: fv.cadre === 'I' || fv.cadre === 'II' ? '' : String((p && p.bailleur) || ''), partage: fv.cadre === 'I' || fv.cadre === 'II' ? null : (p && p.partage != null ? p.partage : null), ares: 0, kg: 0, kgVendus: 0, pesees: [] }); };
