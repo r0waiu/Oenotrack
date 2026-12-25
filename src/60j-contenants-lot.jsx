@@ -113,8 +113,8 @@ function ZoneRangerSheet({ ids, onClose }) {
 /* ---------- création en lot ---------- */
 function ContLotForm({ siteId, onClose }) {
   const { db, act } = useApp();
-  const type0 = (db.lists.typesContenant.find((x) => x.forme === 'fut') || db.lists.typesContenant[0] || {}).id;
-  const [f, set, setF] = useDraft(() => ({ type: type0, matiere: (db.lists.matieres.find((m) => m.finition === 'bois') || db.lists.matieres[0] || {}).id, volMax: '', siteId: siteId && siteId !== 'all' ? siteId : (db.sites[0] || {}).id, zoneId: '', fabricant: '', annee: '', notes: '', fut: futDraft(null),
+  const dep0 = contLotDepart(db); const type0 = dep0.type; // 0.200.0-alpha.1 : une cuve d'abord sur une cuverie vide
+  const [f, set, setF] = useDraft(() => ({ type: type0, matiere: dep0.matiere, volMax: '', siteId: siteId && siteId !== 'all' ? siteId : (db.sites[0] || {}).id, zoneId: '', fabricant: '', annee: '', notes: '', fut: futDraft(null),
     mode: 'serie', prefixe: `${lbl(db, 'typesContenant', type0)} `, debut: '1', chiffres: '2', suffixe: '', nombre: '10', liste: '', comps: [] }));
   const bois = contEstBois(db, { type: f.type, matiere: f.matiere });
   const serie = useMemo(() => (f.mode === 'serie' ? contNomsSerie(db, { prefixe: f.prefixe, debut: f.debut, chiffres: f.chiffres, suffixe: f.suffixe, nombre: f.nombre }) : null), [db, f.mode, f.prefixe, f.debut, f.chiffres, f.suffixe, f.nombre]);

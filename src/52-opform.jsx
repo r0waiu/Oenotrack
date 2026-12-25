@@ -147,6 +147,7 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
     if (!old && type === 'reprise' && !receptionOrigineNorm(s.origine)) s.origine = (s.sousType || sousType) === 'entree_vin' ? 'achat' : 'depart'; // 0.95.0-alpha.2 : origine proposée
     // étape d'un schéma (0.31.0-alpha.1) : la portion prévue a pu changer depuis (débourbage, soutirage) → portion actuelle du lot
     if (!old && plan0 && plan0.schema && s.portionId !== undefined) { const Rp = getR(db, s.date || defaultDate); if (!Rp.portions[s.portionId]) { const pp = Object.values(Rp.portions).filter((x) => x.lotId === plan0.schema.lotId && x.vol > 0.5).sort((a, b) => b.vol - a.vol)[0]; if (pp) s.portionId = pp.id; } }
+    if (!old && !prevId) Object.assign(s, choixUnique(db, getR(db, isoOK(s.date) ? s.date : undefined), type, cat.id, s)); // 0.200.0-alpha.1 : un seul lot, une seule cuve → déjà choisis
     if (!old && !prevId) formulaireDefauts(db, cat.id, type, s, preset || {}); // valeurs par défaut réglées pour ce formulaire
     // 0.51.0-alpha.1 : intrants et quantités préremplis d'après le plan de vinification du lot (colonne, ligne de l'opération), modifiables
     if (!old && !prevId && s.portionId && Array.isArray(s.lignes) && !s.lignes.some((x) => x && x.produitId) && !(preset && preset.lignes)) { const pre = planVinifPrefill(db, cat.id, s.portionId, s.date || defaultDate); if (pre && pre.lignes.length) s.lignes = pre.lignes; }
