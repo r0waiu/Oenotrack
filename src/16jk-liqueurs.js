@@ -18,7 +18,7 @@ const LIQ_ECART_DENS_PCT = 1; // écart toléré entre la masse volumique mesur�
 const LIQ_RESTE_MIN_L = 0.05; // en dessous, la liqueur est épuisée et la cuve libre
 const LIQ_COULEUR = '#D9A441'; // couleur d'une liqueur sur le plan et les cartes
 const LIQ_TIRAGE_TAV_MAX = 1.5; // % vol : hausse du TAV total de la cuvée par la liqueur de tirage (règlement (UE) 2019/934, annexe II, A, 5)
-const LIQ_TIRAGE_VOL_PAR_TAV = 1.12; // % de volume par % vol gagné (cahier des charges AOC Champagne du 31/07/2025, IX 2° d) ; avec du saccharose : ≈ 1,08 % (16,83 g × 0,6329 L/kg, rapporté à la cuvée sans le sucre)
+const LIQ_TIRAGE_VOL_PAR_TAV = 1.12; // % de volume par % vol gagné (cahier des charges AOC Champagne du 31/07/2025, IX 2° d) ; avec du saccharose : ≈ 1,03 % (16,0 g × 0,6329 L/kg, rapporté à la cuvée sans le sucre)
 const LIQ_ETAPES_CUVE = [['vidage', 'Cuve vidée (liqueur terminée ou jetée)'], ['transfert', 'Liqueur transférée dans une autre cuve']];
 
 // masse volumique saisie → g/mL (null si illisible ou hors de toute liqueur)
@@ -121,11 +121,15 @@ function liqSo2Analyse(db, prepId, date) {
 }
 
 /* ---------- liqueur de tirage : besoin d'après la cuvée, alertes ---------- */
+// 0.203.0-alpha.1 (audit L4-07) : % vol donné par du saccharose. 16,83 g/L vaut pour le glucose et le fructose ; 342,3 g de saccharose en
+// donnent 360,3 (hydrolyse) : 24 g/L de saccharose = 25,3 g/L de sucres fermentescibles = 1,50 % vol (avant : 1,43)
+const SACCHAROSE_INVERSION = 360.31 / 342.3;
+const saccharoseTav = (db, gL) => num(gL) * SACCHAROSE_INVERSION / num(chaptalReglages(db).sucresTap || 16.83);
 // besoin : { vinL, pointGL } (cuvée prévue ou saisie) → liqueur à préparer, levain compris, et hausse de TAV et de volume
 function liqTirageBesoin(db, e) {
   const p = { ...tirageProfil(db), pointGL: num(e && e.pointGL), ...(e && num(e.titreGL) > 0 ? { titreLiqueurGL: num(e.titreGL) } : {}) };
   const k = tirageCalcul({ mode: 'vin', vinL: num(e && e.vinL) }, p); if (!k.ok) return k;
-  const tav = num(p.pointGL) / num(chaptalReglages(db).sucresTap || 16.83); const sucreKg = k.liqueurTotaleL * num(p.titreLiqueurGL) / 1000;
+  const tav = saccharoseTav(db, p.pointGL); /* 0.203.0-alpha.1 (audit L4-07) : inversion du saccharose comprise */ const sucreKg = k.liqueurTotaleL * num(p.titreLiqueurGL) / 1000;
   // hausse de volume due à la liqueur = volume apporté par le sucre (le vin de fonte est déjà du vin) : sucre × L/kg, rapportée à la cuvée sans lui
   const sv = k.liqueurL * num(p.titreLiqueurGL) / 1000 * num(p.volSucreLkg || SUCRE_VOL_PHYSIQUE_LKG); const volPct = k.mixL - sv > 0 ? sv / (k.mixL - sv) * 100 : 0; // sucre de la liqueur de la mixtion (celui du levain est fermenté avant le tirage), rapporté à la cuvée sans lui
   return okr({ liqueurL: k.liqueurTotaleL, liqueurMixL: k.liqueurL, liqueurLevainL: k.liqLevainL, sucreKg, mixL: k.mixL, tavGagne: tav, volPct, titreGL: num(p.titreLiqueurGL), pointGL: num(p.pointGL) });
@@ -133,7 +137,7 @@ function liqTirageBesoin(db, e) {
 // alertes d'une liqueur de tirage (jamais un refus) : hausse de TAV, hausse de volume en Champagne, vin de fonte d'une autre appellation
 function liqTirageAlertes(db, R, e) {
   const out = []; const b = e && e.besoin;
-  if (b && b.tavGagne > LIQ_TIRAGE_TAV_MAX + 1e-9) out.push(`Point de tirage ${fmt(b.pointGL, 1)} g/L : la liqueur ajoute ${fmt(b.tavGagne, 2)} % vol à la cuvée, au-delà de ${fmt(LIQ_TIRAGE_TAV_MAX, 1)} % vol (règlement (UE) 2019/934).`);
+  if (b && Math.round(b.tavGagne * 100) / 100 > LIQ_TIRAGE_TAV_MAX + 1e-9) out.push(/* au centième, comme affiché : 24 g/L = 1,50 % vol, sans alerte */ `Point de tirage ${fmt(b.pointGL, 1)} g/L : la liqueur ajoute ${fmt(b.tavGagne, 2)} % vol à la cuvée, au-delà de ${fmt(LIQ_TIRAGE_TAV_MAX, 1)} % vol (règlement (UE) 2019/934).`);
   if (b && b.tavGagne > 0 && e.champagne && b.volPct / b.tavGagne > LIQ_TIRAGE_VOL_PAR_TAV + 1e-9) out.push(`Hausse de volume ${fmt(b.volPct, 2)} % pour ${fmt(b.tavGagne, 2)} % vol : au-delà de ${fmt(LIQ_TIRAGE_VOL_PAR_TAV, 2)} % par % vol (cahier des charges AOC Champagne).`);
   if (e && e.sourceLotId && Array.isArray(e.cuveeLotIds) && e.cuveeLotIds.length && typeof lotAppellations === 'function') {
     const ap = (id) => new Set((lotAppellations(db, R, id) || []).map((x) => x.appId).filter(Boolean)); const s = ap(e.sourceLotId); const c = new Set(); e.cuveeLotIds.forEach((id) => ap(id).forEach((x) => c.add(x)));

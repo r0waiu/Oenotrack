@@ -117,7 +117,23 @@ function liqueurFonteSpec(x) {
   if (x.notes) o.notes = String(x.notes).trim(); return Object.keys(o).length ? o : null;
 }
 // point de tirage : densité théorique = densité du vin + points par g/L × g/L visés ; liqueur à ajouter si la densité lue est trop basse
-function tirageCorrection(e, p) {
+// 0.203.0-alpha.1 (audit L4-08) : une seule façon de lire les densités de la mixtion, partout — « 0,9918 » comme « 991,8 » (densimètre) ;
+// { ok, base, mix (g/mL ou null), sucreGL (null si l'une manque), champ, msg }
+// old (opération corrigée) : des densités illisibles d'avant, non touchées, n'empêchent pas de corriger le reste
+function mixtionDensites(db, base, mix, old) {
+  const b = densiteLire(base); const m = densiteLire(mix); const o = { ok: b.ok && m.ok, base: b.valeur, mix: m.valeur, sucreGL: null };
+  if (!o.ok && old && num(old.densBase) === num(base) && num(old.densMix) === num(mix)) return { ok: true, base: hasNum(base) ? num(base) : null, mix: hasNum(mix) ? num(mix) : null, sucreGL: null };
+  if (!o.ok) return { ...o, champ: b.ok ? 'densMix' : 'densBase', msg: densiteRefus(b.ok ? mix : base) };
+  if (o.base !== null && o.mix !== null) o.sucreGL = r2((o.mix - o.base) * 1000 * coefSucre(db)); return o;
+}
+// sucre de la mixtion d'un tirage enregistré : valeur gardée, recalculée quand les densités avaient été saisies comme sur le densimètre (24 000 g/L)
+function tirageSucreMixtion(db, o) {
+  if (!o) return null; const brut = [o.densBase, o.densMix].some((x) => hasNum(x) && num(x) > 10); const k = brut || !hasNum(o.sucreGL) ? mixtionDensites(db, o.densBase, o.densMix) : null;
+  return k && k.ok && k.sucreGL !== null ? k.sucreGL : hasNum(o.sucreGL) && !brut ? num(o.sucreGL) : null;
+}
+const densiteForm = (x) => { if (!hasNum(x)) return ''; const d = densiteLire(x); return String(d.ok ? d.valeur : num(x)).replace('.', ','); };
+function tirageCorrection(e0, p) {
+  const kgm3 = (x) => (hasNum(x) && num(x) > 0 && num(x) < 10 ? num(x) * 1000 : num(x)); const e = { ...e0, densInit: kgm3(e0.densInit), densLue: kgm3(e0.densLue) };
   const k = num((p || {}).densPtParGL) || 1 / COEF_SUCRE_DEFAUT; const dth = num(e.densInit) + k * num(e.pointGL);
   // 0.109.0-alpha.1 (étude des liqueurs, L4) : titre de la liqueur réellement versée (e.titreGL), sinon celui du profil ; la liqueur ajoutée
   // dilue aussi la mixtion : x = V × manque ÷ (titre − point visé)

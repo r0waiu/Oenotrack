@@ -105,7 +105,7 @@ const stadeAssemblage = (db, ids, auto) => { const m = stadeMix(db, ids); const 
 function stadeSuggestion(db, R, a) {
   const lot = a && R.lots[a.lotId]; if (!lot) return null; const v = a.valeurs || {}; const role = (stadeDef(db, lot.stade) || {}).role;
   const has = (k) => v[k] != null && v[k] !== '' && Number.isFinite(num(v[k]));
-  if (role === 'levurage' && ((has('sucres') && num(v.sucres) < 2) || (has('densite') && num(v.densite) <= fermReglages(db).fin + 1e-9))) { const t = stadeRole(db, 'finfa'); return t ? { lotId: lot.id, stade: t, why: has('sucres') ? `sucres ${fmt(v.sucres, 1)} g/L` : `densité ${fmt(v.densite, 3)}` } : null; }
+  if (role === 'levurage' && ((has('sucres') && num(v.sucres) < 2) || (has('densite') && densiteLue(v.densite) <= fermReglages(db).fin + 1e-9))) { const t = stadeRole(db, 'finfa'); return t ? { lotId: lot.id, stade: t, why: has('sucres') ? `sucres ${fmt(v.sucres, 1)} g/L` : `densité ${fmt(densiteLue(v.densite), 3)}` } : null; }
   if (role === 'bacteries' && has('malique') && num(v.malique) <= 0.2) { const t = stadeRole(db, 'finfml'); return t ? { lotId: lot.id, stade: t, why: `acide malique ${fmt(v.malique, 2)} g/L` } : null; }
   return null;
 }
