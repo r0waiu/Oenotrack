@@ -173,7 +173,7 @@ function iaAideDoc(o) {
   const O = o || {}; const L = [];
   L.push('# Modules (identifiant — nom : rôle)'); (O.modules || []).forEach((x) => L.push(`${x.id} — ${x.label} : ${x.desc || ''}`));
   L.push('', '# Visite guidée (chapitre [module] › étape [sous-onglet] : explication)');
-  (O.chapitres || []).forEach((c) => { L.push(`## ${c.titre} [${c.module || 'en-tête'}]`); (c.etapes || []).forEach((e) => L.push(`- ${e.titre}${e.sub ? ` [${e.sub}]` : ''} : ${e.texte}`)); });
+  (O.chapitres || []).forEach((c) => { L.push(`## ${c.titre} [${c.module || 'en-tête'}]`); (c.etapes || []).forEach((e) => L.push(`- ${e.titre}${e.sub ? ` [${e.sub}]` : ''} : ${e.texte}${e.texteTel ? ` Au téléphone : ${e.texteTel}` : ''}`)); });
   if ((O.guides || []).length) { L.push('', '# Guides « Comment faire ? » (guide › étape [module|sous-onglet] : explication)');
     O.guides.forEach((g) => { L.push(`## ${g.titre} — ${g.resume}`); (g.etapes || []).forEach((e, i) => L.push(`${i + 1}. ${e.titre}${e.module ? ` [${e.module}${e.sub ? `|${e.sub}` : ''}]` : ''} : ${e.texte}`)); }); }
   L.push('', '# Paramètres (module params, sous-onglet = identifiant de la rubrique)'); (O.rubriques || []).forEach((x) => L.push(`${x.id} — ${x.label}${x.groupe ? ` (${x.groupe})` : ''}`));

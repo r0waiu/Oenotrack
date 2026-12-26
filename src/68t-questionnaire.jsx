@@ -161,7 +161,8 @@ function visitePlacer(r, W, h, vw, vh) {
   if (r.y >= h + 2 * m) return { top: r.y - h - m, left: cx0, cote: 'dessus' };
   if (!tel && vw - (r.x + r.w) >= W + 2 * m) return { top: haut, left: r.x + r.w + m, cote: 'droite' };
   if (!tel && r.x >= W + 2 * m) return { top: haut, left: r.x - W - m, cote: 'gauche' };
-  if (tel) return { feuille: true, cote: 'feuille' };
+  // 0.203.0-alpha.1 (L6b-05) : la feuille va du côté où elle cache le moins la cible (en haut quand la cible est dans le bas de l'écran)
+  if (tel) { const hf = Math.min(h, vh * 0.45); const cache = (a, b) => Math.max(0, Math.min(b, r.y + r.h) - Math.max(a, r.y)); return cache(0, hf) < cache(vh - hf, vh) ? { feuille: true, enHaut: true, cote: 'feuille' } : { feuille: true, cote: 'feuille' }; }
   return { top: vh - h - m, left: vw - W - m, cote: 'coin' };
 }
 // 0.56.0-alpha.1 : `parcours` (chapitres déjà choisis : un guide « Comment faire ? » montré à l'écran) lance la visite sans sommaire ;
@@ -184,7 +185,7 @@ function VisiteGuidee({ onClose, parcours, onFin }) {
   const ch = file ? file[pos.c] : null; const et = ch ? ch.etapes[pos.e] : null;
   const total = file ? sum(file, (c) => c.etapes.length) : 0; const rangE = file ? sum(file.slice(0, pos.c), (c) => c.etapes.length) + pos.e + 1 : 0;
   const nTout = sum(chapitres, (c) => c.etapes.length);
-  const deplacer = (dir) => { setPret(false); setPos((p) => { const F = file || []; let c = p.c; let e = p.e + dir;
+  const deplacer = (dir) => { setPret(false); setHB(0); /* 0.203.0-alpha.1 : hauteur mesurée à chaque étape (celle du sommaire envoyait toute la visite en bas du téléphone) */ setPos((p) => { const F = file || []; let c = p.c; let e = p.e + dir;
     if (e >= ((F[c] || {}).etapes || []).length) { c += 1; e = 0; } else if (e < 0) { c -= 1; e = c >= 0 ? F[c].etapes.length - 1 : 0; }
     if (c >= F.length) { if (parcours && onFin) { setTimeout(onFin, 0); return p; } setFin(true); return p; } if (c < 0) return { c: 0, e: 0, dir: 1 }; return { c, e, dir }; }); };
   const mesurer = () => { let el = elRef.current; if ((!el || !document.body.contains(el)) && cibleRef.current) { el = visiteCible(cibleRef.current); elRef.current = el; } /* cible remplacée par un nouveau rendu : retrouvée */
@@ -210,7 +211,7 @@ function VisiteGuidee({ onClose, parcours, onFin }) {
   useEffect(() => { if (!pret) return undefined; const h = setInterval(mesurer, 350); return () => clearInterval(h); }, [pret]); /* la page peut encore bouger après la mesure (images, polices) */
   React.useLayoutEffect(() => { const b = bulleRef.current; if (!b || b.classList.contains('visite-feuille')) return; const h = Math.ceil(b.offsetHeight); if (h && Math.abs(h - hB) > 1) setHB(h); }); // hauteur réelle de la bulle (0.56.0-alpha.1 : jamais celle de la feuille basse, plus large, qui faisait osciller le placement)
   useEffect(() => { const k = (ev) => { if (ev.key === 'Escape') onClose(); else if (file && !fin && pret && ev.key === 'ArrowRight') deplacer(1); else if (file && !fin && pret && ev.key === 'ArrowLeft') deplacer(-1); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }); // eslint-disable-line react-hooks/exhaustive-deps
-  const lancer = (L) => { setFin(false); setR(null); elRef.current = null; setPos({ c: 0, e: 0, dir: 1 }); setFile(L); };
+  const lancer = (L) => { setHB(0); setFin(false); setR(null); elRef.current = null; setPos({ c: 0, e: 0, dir: 1 }); setFile(L); };
   const sommaire = () => { setFile(null); setFin(false); setR(null); };
   const vw = typeof window !== 'undefined' ? window.innerWidth : 800; const vh = typeof window !== 'undefined' ? window.innerHeight : 800;
   if (!file || fin) {
@@ -235,9 +236,9 @@ function VisiteGuidee({ onClose, parcours, onFin }) {
   const dernier = pos.c === file.length - 1 && pos.e === ch.etapes.length - 1;
   return ReactDOM.createPortal(<div className="visite" data-visite={rangE} data-visite-chap={ch.id} role="dialog" aria-modal="true" aria-label="Visite guidée">
     {pret && halo ? <div className="visite-cible" style={halo} /> : <div className="visite-voile" />}
-    {pret ? <div ref={bulleRef} className={cx('visite-bulle card', P.feuille && 'visite-feuille')} style={P.feuille ? undefined : { top: P.top, left: P.left, width: W }} data-visite-cote={P.cote}>
+    {pret ? <div ref={bulleRef} className={cx('visite-bulle card', P.feuille && 'visite-feuille', P.enHaut && 'visite-feuille-haut')} style={P.feuille ? undefined : { top: P.top, left: P.left, width: W }} data-visite-cote={P.cote}>
       <div className="text-xs text-ink2"><span>{ch.titre}</span>{` · étape ${rangE} / ${total}`}</div>
-      <div className="font-semibold">{et.titre}</div><p className="text-sm">{et.texte}</p>
+      <div className="font-semibold">{et.titre}</div><p className="text-sm">{et.texteTel && vw <= 900 ? et.texteTel : et.texte}</p>
       <div className="mt-2 flex flex-wrap gap-2"><Btn size="sm" kind="ghost" onClick={onClose} data-visite-passer="">Passer</Btn>{parcours ? (onFin ? <Btn size="sm" kind="ghost" onClick={onFin} data-visite-retour-guide="">Revenir au guide</Btn> : null) : <Btn size="sm" kind="ghost" onClick={sommaire} data-visite-retour="">Sommaire</Btn>}<span className="ml-auto" />{rangE > 1 ? <Btn size="sm" onClick={() => deplacer(-1)}>← Précédent</Btn> : null}<Btn size="sm" kind="primary" onClick={() => deplacer(1)} data-visite-suivant="">{dernier ? 'Terminer' : 'Suivant →'}</Btn></div>
     </div> : null}
   </div>, document.body);
