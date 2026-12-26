@@ -390,7 +390,9 @@ function gardeDroits(avant, apres, uid) {
       // 0.177.0-alpha.1 : saisies d'avant à ne plus proposer aux comptes des partenaires — écriture dans les Registres
       const ecartesSeuls = sk.includes('partenairesComptes') && pcApresEcartesSeuls(A.partenairesComptes, B.partenairesComptes);
       if (ecartesSeuls && !ecr('registres') && !ecr('params')) return refus(`le profil ${nomP} ne permet pas de saisir dans « ${nomMod('registres')} »`);
-      const SPX = [...(ecartesSeuls ? ['partenairesComptes'] : []), 'caisses', 'securite', 'chiffrement', 'dossierReseau', 'ia', 'referentiel', 'controleVerre', 'declarationTirage', 'schemas', 'experimental', 'carto', 'hygieneFermetures', 'hygieneChai', 'hygieneLieux', 'couleursProduits', 'nsf', 'degustation', 'labos'];
+      // 0.203.0-alpha.1 (audit L3a-08) : adresse des étiquettes QR — ancienne et nouvelle valeur au journal
+      if (sk.includes('qr')) { if (!ecr('params')) return refus(`le profil ${nomP} ne permet pas de modifier les paramètres`); audit.push({ uid, action: 'securite', type: 'reglage', cibleId: 'settings.qr', resume: `Adresse des étiquettes QR : ${qrAdresseTexte(A.qr)} → ${qrAdresseTexte(B.qr)}` }); }
+      const SPX = [...(ecartesSeuls ? ['partenairesComptes'] : []), 'qr', 'caisses', 'securite', 'chiffrement', 'dossierReseau', 'ia', 'referentiel', 'controleVerre', 'declarationTirage', 'schemas', 'experimental', 'carto', 'hygieneFermetures', 'hygieneChai', 'hygieneLieux', 'couleursProduits', 'nsf', 'degustation', 'labos'];
       if (sk.some((x) => !SPX.includes(x))) { if (!ecr('params')) return refus(`le profil ${nomP} ne permet pas de modifier les paramètres`); audit.push({ uid, action: 'modification', type: 'parametres', resume: `${GARDE_NOMS[k]} : ${sk.filter((x) => !SPX.includes(x)).slice(0, 6).join(', ')}` }); }
       continue;
     }

@@ -518,18 +518,19 @@ function GoogleDurable({ onConnecter }) {
 }
 function CloudCard() {
   const { cloud, confirm, db, uid } = useApp(); const c = cloud; const seul = !!(c.etat.attente && c.etat.attente.motif === 'exempleSeul' && !(db.meta && db.meta.exemple)); const e = c.etat.attente ? { ...c.etat, attente: syncAttenteActuelle(c.etat.attente, db) } : c.etat; /* 0.184.0-alpha.1 : marque du jeu d'exemple retirée ici */ const cfg = c.config; const reseau = dossierReseau(db); const [remplacerOuvert, setRemplacerOuvert] = useState(false); // 0.124.0-alpha.1
-  useEffect(() => { if (!c.integre) GD.precharger(); }, [cfg.google.clientId]);
   // 0.95.0-alpha.1 : connexion Google permanente possible quand le site a son relais (connu après sa réponse)
   const [durableDispo, setDurableDispo] = useState(() => GD.durable());
   useEffect(() => { let vivant = true; if (!c.integre) GD.sonderRelais().then(() => { if (vivant) setDurableDispo(GD.durable()); }); return () => { vivant = false; }; }, [cfg.google.clientId, cfg.google.relais]);
   // 0.92.0-alpha.1 (audit S-M3) : l'accès étendu se demande exprès, après explication
+  // 0.203.0-alpha.1 (audit L7-08) : programme de connexion de Google demandé à l'appui sur un bouton de connexion, jamais à l'affichage de cette carte
+  const appui = (fid) => (fid === 'google' && !c.integre ? () => GD.preparer() : undefined);
   const etendu = async (fid) => { if (await confirm({ title: `Accès étendu à ${CLOUD_FOURNISSEURS[fid].nom} ?`, body: <CloudPorteeCorps fid={fid} portee="etendue" />, ok: 'Se connecter avec l’accès étendu' })) c.connecter(fid, { portee: 'etendue' }); };
   const changer = async (portee) => { if (await confirm({ title: portee === 'reduite' ? `Réduire l’accès à ${c.F.nom} ?` : `Passer à l’accès étendu à ${c.F.nom} ?`, body: <CloudPorteeCorps fid={c.F.id} portee={portee} lie />, ok: portee === 'reduite' ? 'Réduire l’accès' : 'Passer à l’accès étendu' })) c.changerPortee(portee); };
   const tuile = (fid) => { const P = CLOUD_FOURNISSEURS[fid]; const ok = P.pret(); return (
     <div key={fid} className={cx('cloud-tuile', !ok && 'off')} data-fournisseur={fid}><div className="flex items-center gap-2"><span className="cloud-ic" aria-hidden="true">{CLOUD_INFOS[fid].ic}</span><b>{P.nom}</b></div><div className="text-xs text-ink2">{CLOUD_INFOS[fid].aide}</div>
       {fid === 'reseau' && reseau.chemin ? <div className="text-xs" data-reseau-tuile=""><span className="text-ink2">Dossier de l’entreprise : </span><code translate="no">{reseau.chemin}</code></div> : null}
-      <Btn kind={ok ? 'primary' : undefined} size="sm" disabled={!ok || c.integre} onClick={() => c.connecter(fid)}>{P.local ? 'Choisir le dossier' : 'Se connecter'}</Btn>
-      {P.portees && ok && !c.integre ? <button type="button" className="linkish text-xs text-left" data-cloud-etendu={fid} onClick={() => etendu(fid)}>Dossier partagé avec d’autres comptes ? Se connecter avec l’accès étendu…</button> : null}
+      <Btn kind={ok ? 'primary' : undefined} size="sm" disabled={!ok || c.integre} onPointerDown={appui(fid)} onClick={() => c.connecter(fid)}>{P.local ? 'Choisir le dossier' : 'Se connecter'}</Btn>
+      {P.portees && ok && !c.integre ? <button type="button" className="linkish text-xs text-left" data-cloud-etendu={fid} onPointerDown={appui(fid)} onClick={() => etendu(fid)}>Dossier partagé avec d’autres comptes ? Se connecter avec l’accès étendu…</button> : null}
       {fid === 'dropbox' && ok ? <div className="text-xs text-ink2" data-cloud-portee-dropbox={cloudDropboxDossierApp() ? 'reduite' : 'etendue'}>{cloudPorteeTexte('dropbox')}</div> : null}
       {!ok ? <div className="text-xs text-ink2">{P.local ? (fid === 'reseau' ? 'Chrome ou Edge sur ordinateur ; sinon, synchronisation par fichier ci-dessous' : 'Chrome ou Edge sur ordinateur') : 'Service non déclaré à cette adresse'}</div> : null}</div>); };
   const statut = c.lie ? (

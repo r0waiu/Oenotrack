@@ -81,6 +81,8 @@ function useDictee(onTexte) {
   };
   return { dispo: !!R0, ecoute, basculer };
 }
+// 0.203.0-alpha.1 (audit L7-08) : où part le son d'une dictée, dit à côté du micro (avant : seulement au survol, invisible au toucher)
+const DicteeAide = () => <p className="help mt-1" data-dictee-aide="">🎤 Dictée : votre navigateur peut envoyer le son à son éditeur (Google pour Chrome, Microsoft pour Edge, Apple pour Safari) pour le changer en texte. Œnotrack ne garde pas le son.</p>;
 // encadré du formulaire prérempli par l'IA (52-opform, nouvelle opération ou opération à réaliser ouverte avec la trace « ia »)
 function IaPrerempliNotice({ ia }) {
   const x = (ia && IA_PREREMPLI[ia.le]) || {};
@@ -124,6 +126,7 @@ function IaSaisieChamp({ opIds, onOuvrir, disabled, contId }) {
         {dictee.dispo ? <Btn kind={dictee.ecoute ? 'primary' : undefined} onClick={dictee.basculer} disabled={disabled || !!raison} aria-pressed={dictee.ecoute} aria-label={dictee.ecoute ? 'Arrêter la dictée' : 'Dicter l’opération'} title="Dictée par la reconnaissance vocale du navigateur (selon le navigateur, le son peut être traité par son éditeur)" data-ia-dictee="">{dictee.ecoute ? '⏹' : '🎤'}</Btn> : null}
         <IaBouton usage="saisie" busy={busy} disabled={disabled || !phrase.trim()} onClick={lancer} data-ia-saisie-ok="">Préremplir</IaBouton>
       </div>
+      {dictee.dispo && !disabled && !raison ? <DicteeAide /> : null}
       {res ? <div className="mt-2" data-ia-saisie-choix="">
         <Notice tone="info" title={res.lu.choix.length ? 'Plusieurs opérations possibles : choisissez' : 'Opération non reconnue'}>
           {res.lu.question ? <div translate="no">{res.lu.question}</div> : null}

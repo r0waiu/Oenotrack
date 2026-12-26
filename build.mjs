@@ -85,8 +85,14 @@ const cspFichier = ["default-src 'self'", `script-src 'self' ${cspHashes.join(' 
   `connect-src ${CSP_CONNECT.join(' ')}`, "frame-src 'self' blob: https://accounts.google.com", "object-src 'none'", "base-uri 'self'", "form-action 'self'"].join('; ');
 head = head.replace('<title>Œnotrack</title>', () => `<title>Œnotrack</title>\n<meta http-equiv="Content-Security-Policy" content="${cspFichier}">`);
 if (!head.includes('http-equiv="Content-Security-Policy"')) { console.error('ERREUR : balise de la politique de sécurité (CSP) non insérée (titre de head.html changé ?)'); process.exit(1); }
+// 0.203.0-alpha.1 (audit L8-02) : l'hébergeur du site refuse un fichier de plus de 25 Mio — prévenir à 22, s'arrêter à 24,5 (tools/taille-page.json,
+// aussi lu par paquet-web.py) ; code lisible ou source jointe : jamais publiés, non concernés
+const TAILLE = JSON.parse(fs.readFileSync(path.join(dir, 'tools', 'taille-page.json'), 'utf8')); const MIO = 1048576; const mio = (n) => (n / MIO).toFixed(1).replace('.', ',');
+const pesee = Buffer.byteLength(head, 'utf8'); const publiee = !dev && !avecSource;
+if (publiee && pesee > TAILLE.arretMio * MIO) { console.error(`ERREUR : la page pèse ${mio(pesee)} Mio — l’hébergeur du site refuse un fichier de plus de ${TAILLE.limiteMio} Mio (arrêt à ${String(TAILLE.arretMio).replace('.', ',')} Mio). Il faut alléger la page (tables de traduction, données de référence) avant de publier.`); process.exit(1); }
+if (publiee && pesee > TAILLE.alerteMio * MIO) console.error(`ATTENTION : la page pèse ${mio(pesee)} Mio, la limite de l’hébergeur est de ${TAILLE.limiteMio} Mio : à alléger bientôt.`);
 fs.writeFileSync(sortie, head);
 if (!silencieux) {
   const ko = (n) => `${(n / 1024).toFixed(0)} Ko`; const gz = zlib.gzipSync(Buffer.from(head, 'utf8'), { level: 9 }).length;
-  console.log('OK', files.length, 'fichiers;', ko(Buffer.byteLength(head, 'utf8')), `(${ko(gz)} compressé pour le réseau)`, dev ? '· lisible (--dev)' : '· compacté', avecSource ? '· source jointe' : '', '→', path.relative(process.cwd(), sortie) || sortie);
+  console.log('OK', files.length, 'fichiers;', ko(Buffer.byteLength(head, 'utf8')), `(${ko(gz)} compressé pour le réseau)`, dev ? '· lisible (--dev)' : '· compacté', avecSource ? '· source jointe' : '', publiee ? `· marge ${mio(TAILLE.limiteMio * MIO - pesee)} Mio avant la limite de l’hébergeur` : '', '→', path.relative(process.cwd(), sortie) || sortie);
 }

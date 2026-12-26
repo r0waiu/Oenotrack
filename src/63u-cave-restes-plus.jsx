@@ -62,6 +62,7 @@ function EmplacementsEtiquettesSheet({ ids, onClose }) {
     <p className="help no-print mb-3">{lien ? 'L’appareil photo du téléphone ouvre la fiche de l’emplacement dans Œnotrack en ligne ; le QR code ne contient aucune donnée de la cave.' : 'Ces étiquettes se lisent avec le scanner d’Œnotrack (Cave › Emplacements › 📷 Scanner).'}</p>
     <div className="etq-scroll"><div ref={ref} className="report etiquettes" data-format="a4" data-emp-etiquettes={L.length}>{pages.map((pg, i) => <div key={i} className="etq-page etq-page-a4">{pg.map((e) => { const P = emplacementLignee(db, e.id).slice(0, -1).map((y) => y.nom).join(' › '); return (
       <div key={e.id} className="etq etq-a4" data-emp-etiquette={e.id}><QrImage texte={qrTexteEmplacement(db, e.id, qrBaseDefaut())} titre={`QR ${e.nom}`} className="etq-qr" /><div className="etq-txt"><div className="etq-nom" translate="no">{e.nom}</div>{P ? <div className="etq-sub" translate="no">{P}</div> : null}<div className="etq-sub">{emplacementGenreNom(e.genre)}</div></div></div>); })}</div>)}</div></div>
+    <QrAdresse className="mt-3" />
   </Sheet>);
 }
 

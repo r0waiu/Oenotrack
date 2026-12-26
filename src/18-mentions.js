@@ -4,7 +4,18 @@
    mise en ligne par quelqu'un d'autre y met les siennes). Plus de réglage dans les Paramètres (retiré en 0.22.0-alpha.1). Rien dans la base.
    0.82.0-alpha.1 : Œnotrack est sous licence d'utilisation « tous droits réservés » (LICENCE.txt, gratuit pour tous, ni réutilisation, ni
    modification, ni redistribution ; contributions avec cession de droits, CLA.md) ; versions jusqu'à 0.81.0-alpha.1 sous GNU AGPL v3 ou ultérieure. */
-const LEGAL_DATE = '2026-12-06'; // dernière mise à jour des textes (0.82.0-alpha.1 : licence d'utilisation, tous droits réservés)
+// 0.203.0-alpha.1 (audit L7-04) : date de la dernière modification réelle de chaque texte (68l-legal.jsx), avec l'empreinte du texte ce jour-là —
+// après une retouche : node tools/textes-legaux.cjs --dater (un essai du moteur refuse un texte changé sans nouvelle date)
+const LEGAL_TEXTES = {
+  mentions: { maj: '2026-12-06', empreinte: '371dcf0e1131bbcc' },
+  confidentialite: { maj: '2026-12-24', empreinte: 'bde3c10deefe7d7e' },
+  cgu: { maj: '2026-12-25', empreinte: '33ad6ea088157ca1' },
+  licence: { maj: '2026-12-06', empreinte: 'd7de5a44cecc29f1' },
+  reglementation: { maj: '2026-12-03', empreinte: '065f38f83d3d3067' },
+};
+const LEGAL_DATE = Object.values(LEGAL_TEXTES).map((x) => x.maj).sort().pop(); // le plus récent des textes
+// date affichée au bas d'un texte : la sienne, ou celle des mentions du site (config.json) si elle est plus récente
+const legalMaj = (m, id) => { const d = (LEGAL_TEXTES[id] || {}).maj || LEGAL_DATE; return m && m.maj && m.maj > d ? m.maj : d; };
 const OENOTRACK_AUTEUR = 'Romain Gréfils'; // titulaire des droits sur le code (0.94.0-alpha.2 : nommé) ; vide : « l'auteur d'Œnotrack »
 const OENOTRACK_DEPOT = 'https://github.com/r0waiu/Oenotrack'; // dépôt officiel du code source (GitHub, depuis 0.24.0-alpha.1)
 const OENOTRACK_SITE = 'https://oenotrack.pages.dev'; // site officiel (0.23.0-alpha.1 ; adresse en ligne depuis 0.47.0-alpha.3, déclarée chez Google, Microsoft et Dropbox)

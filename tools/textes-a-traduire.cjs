@@ -1,12 +1,12 @@
 // Textes d'interface à traduire : liste, fichier par fichier, les textes français (JSX, chaînes, gabarits `…${x}…`)
-// que les tables de traduction (src/17b… à 17z…) ne savent pas encore rendre dans les six langues.
+// que les tables de traduction (src/17b… à 17z…, 17z0001… depuis la 0.203) ne savent pas encore rendre dans les six langues.
 // Usage : node tools/textes-a-traduire.cjs [fichiers…]   (sans argument : tous les fichiers de src/)
 // Nécessite le paquet « typescript » (npm install --no-save typescript, dans le dossier du projet), utilisé seulement pour lire le JSX.
 const fs = require('fs'); const path = require('path');
 let ts; for (const p of ['typescript', '/opt/npm-tools/node_modules/typescript']) { try { const t = require(p); if (t && typeof t.createSourceFile === 'function' && t.ScriptTarget) { ts = t; break; } } catch (e) { /* suivant */ } }
 if (!ts) { console.error('Installez d’abord TypeScript 6 dans le dossier du projet (npm ci ; la version 7 ne convient pas)'); process.exit(1); }
 const SRC = path.join(__dirname, '..', 'src');
-const tables = fs.readdirSync(SRC).filter((f) => /^17[b-z][a-z]*-/.test(f)).sort(); // 17za…, 17zb…, 17zza… compris (0.49.0-alpha.1)
+const tables = fs.readdirSync(SRC).filter((f) => /^17[b-z][a-z]*-|^17z\d{4}-trad-/.test(f)).sort(); // 17za…, 17zza… compris (0.49.0-alpha.1), 17z0001… aussi (0.203.0-alpha.1)
 // OENOTRACK_TABLES_EN_PLUS=fichier1.js:fichier2.js : tables en cours de rédaction, hors de src/ (contrôlées avec les autres)
 const enPlus = String(process.env.OENOTRACK_TABLES_EN_PLUS || '').split(':').filter(Boolean);
 const L = new Function(tables.map((f) => fs.readFileSync(path.join(SRC, f), 'utf8')).concat(enPlus.map((f) => fs.readFileSync(f, 'utf8'))).join('\n') + '\n;return { traduire, TRAD_TABLE, TRAD_MOTIFS, tradControle };')();
@@ -86,7 +86,7 @@ function extraire(fichier) {
 // ni les fichiers de données (référentiels, relevés, dessins : textes « à vérifier » gardés en français) — le passage complet prenait
 // plus de cinq minutes et restait bloqué sur 16t-referentiel.js
 const DONNEES = /-donnees\.js$|^16t-referentiel\.js$|^16ka-catalogues-web\.js$|^16k-catalogues\.js$|^48-chartes-data\.js$|^42a-logo-anime\.js$/;
-const fichiers = process.argv.slice(2).length ? process.argv.slice(2) : fs.readdirSync(SRC).filter((f) => /\.(js|jsx)$/.test(f) && !/^17[b-z][a-z]*-/.test(f) && !DONNEES.test(f)).sort();
+const fichiers = process.argv.slice(2).length ? process.argv.slice(2) : fs.readdirSync(SRC).filter((f) => /\.(js|jsx)$/.test(f) && !/^17[b-z][a-z]*-|^17z\d{4}-trad-/.test(f) && !DONNEES.test(f)).sort();
 let total = 0;
 for (const f of fichiers) {
   const p = fs.existsSync(f) ? f : path.join(SRC, f);
