@@ -674,6 +674,7 @@ class Boundary extends React.Component {
     this.setState({ occupe: true, msg: '' }); const db = erreurBase();
     if (db) { const ok = await pointRetourEcrire(db, 'Avant effacement des données locales (écran d’erreur)'); if (!ok) { this.setState({ occupe: false, msg: 'Le point de restauration n’a pas pu être écrit : rien n’a été effacé.' }); return; } }
     try { window.localStorage.removeItem(STORAGE_KEY); } catch (e) { /* ignoré */ }
+    try { await coffreBaseEffacerIdb(); } catch (e) { /* ignoré */ } // 0.203.0-alpha.1 : copie de la base rangée dans IndexedDB, sinon elle reviendrait
     window.location.reload();
   }
   render() {
