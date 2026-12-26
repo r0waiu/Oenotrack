@@ -2,6 +2,28 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.204.0-alpha.1 — 26/12/2026
+
+- Enrichissement : le volume du sucre ou du moût concentré rectifié s’ajoute désormais à la cuve, au stock, au bilan et à la DRM (ligne à vérifier auprès de la douane). Vos enrichissements déjà enregistrés ne changent pas : un bouton permet d’ajouter leur volume.
+- Plusieurs enrichissements d’un même vin s’additionnent : une alerte paraît quand leur total dépasse la limite de votre zone. Du sucre ajouté à un moût par une opération de la maison entre aussi au registre d’enrichissement.
+- Quand une opération d’avant est corrigée, l’enrichissement ou le mutage qui suit signale que ses valeurs (volume, TAV, titre de la liqueur) sont à recalculer. Rien n’est réécrit sans vous : ouvrez l’opération puis validez-la.
+- Dégorgement : le volume de liqueur tient compte du vin dilué par la liqueur elle-même. Mutage : le resserrement de l’eau et de l’alcool est annoncé. Une analyse prise dans une autre cuve du lot est toujours signalée.
+- Petits volumes en litres : une barrique, une bonbonne ou une dose en grammes ne sont plus arrondies à zéro.
+- Chaque vin a sa catégorie : vin muté, pétillant, mousseux de cuve close, vin gazéifié, édulcoré, désalcoolisé, élevé sous voile. Œnotrack la lit dans vos opérations et la montre sur la fiche du lot ; le plafond de SO₂, le titre de mouvement et la DRM la suivent. Pour un vin reçu, elle se choisit dans la réception. Classements en DRM à vérifier dans votre compte.
+- Vins mutés et liquoreux : deux nouveaux stades, « Vin muté » et « Sous voile ». Le mutage et l’arrêt de fermentation font sortir le lot des fermentations : plus de relevé réclamé à tort. Un liquoreux garde son plafond de SO₂ après la mise en flacons.
+- Cuve close : quand une partie seulement d’un lot y part, cette partie reçoit son propre n° de lot (vous pouvez le changer ou refuser). Le reste du lot demeure un vin tranquille.
+- Pétillant et méthode ancestrale vendus sur leurs lies : « Sans dégorgement… » (Cave et Dégorgement) en fait un lot fini à habiller, sans remuage ni dégorgement. Le pétillant se choisit au tirage.
+- Nouvelles opérations, masquées au départ : édulcoration et gazéification. Désalcoolisation, concentration et réduction de l’acidité volatile demandent la valeur obtenue et la reportent sur le lot. Des alertes préviennent, sans jamais bloquer : fût sous voile ouillé, durée sous voile trop courte à la mise, édulcoration trop forte.
+- Rosé de pressurage : des raisins noirs pressés directement sont proposés en « Rosé » quand votre Vignoble produit des rosés. Un blanc de noirs se choisit à la main ; en Champagne, rien ne change.
+- Vin orange, mutage sur grains : une case dans Vignoble › Types de vins affiche la page « Encuvage & écoulage » et ses opérations. Elle s’affiche toute seule pour un vin doux rouge (Banyuls, Maury…).
+- Alertes plus justes : un volume impossible pour les kilos récoltés, un moût mis en flacons, un vin rouge mis sans fin de fermentation malolactique et le vin d’un client mélangé au vôtre sont signalés, sans jamais bloquer. Plusieurs alertes qui sonnaient à tort ont disparu.
+- Calculs mieux expliqués : le SO₂ moléculaire dit quand le TAV est supposé et donne aussi la valeur des tables usuelles. Une année sans taux de rebêches renseigné est signalée dans le bilan du pressoir.
+- DRM : les flacons expédiés en cartons sont maintenant proposés d’office. Pour chaque expédition, vous choisissez : droits acquittés, droits suspendus, ou déjà comptée dans vos saisies. Tant que rien n’est choisi, le rappel reste, aussi les mois suivants. Une DRM déposée n’est jamais modifiée. Rubriques à vérifier avec votre service des douanes.
+- DRM plus claire : l’alcool du mutage, les pertes à la mise en flacons et la vendange rouge ramenée à son volume réel sont nommés. La DRM et les déclarations de stock disent aussi comment les flacons sur lattes sont comptés, et que les liqueurs en stock ne le sont pas.
+- Registre des sous-produits complet : une ligne de marcs par pressurage, les rebêches envoyées en distillerie, les bourbes et les lies comptées en pertes. Ce qui manque est marqué « à compléter ».
+- Registres plus justes : pesées refusées ou annulées hors du total, volumes additionnés au dixième de litre, kilos pesés sans parcelle, n° de contrat d’achat, VCI, un seul n° de titre par sortie. Les raisins reçus et jamais pressés sont signalés.
+- Campagne figée : la photo d’ouverture montre le stock de la veille du premier jour, comme le bilan matière et la DRM. Une campagne déjà figée ne change pas : une phrase le dit.
+
 ## 0.203.0-alpha.1 — 26/12/2026
 
 - Lecture des fiches techniques : « non autorisé en bio », « interdit », « sauf » ne sont plus lus comme un oui. Une autorisation (bio, Demeter, contact alimentaire) n’est plus jamais cochée d’avance. Une dose maximale lue par l’IA seule non plus. La fiche garde la mention « lu par l’IA, à vérifier » jusqu’à votre vérification.
