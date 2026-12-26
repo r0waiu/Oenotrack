@@ -180,7 +180,7 @@ function enrichMethodeTexte(e, A, db) {
 // 0.204.0-alpha.1 (audit L4-01, L4-04) : R (état rejoué) → volume réel de la cuve quand celui des produits y est entré ; le volume gardé
 // n'est plus repris si le volume traité a changé depuis la saisie
 function enrichVolFinal(db, o, volTraite, R) {
-  const va = R ? opVolumesAjout(R, o) : null; if (va && va.ajoute) return va.apresL;
+  const va = R ? opVolumesAjout(R, o) : null; const xe = va ? (R.enrichis || {})[o.id] : null; if (va && (va.ajoute || (xe && xe.liqL > 0 && !(xe.ajoutL > 0)))) return va.apresL;
   const e = (o && o.enrichissement) || {}; const change = !!R && num(volTraite) > 0 && num(e.volL) > 0 && Math.abs(num(volTraite) - num(e.volL)) > ENR_ECART_VOL_L;
   if (!change && hasNum(e.volFinalL) && num(e.volFinalL) > 0) return num(e.volFinalL);
   const v0 = num(volTraite) > 0 ? num(volTraite) : num(e.volL); if (!(v0 > 0)) return null;
