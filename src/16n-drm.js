@@ -197,6 +197,7 @@ function drmCalcul(db, key) {
       if (!S.length) add(pid, 'E', 'autresE', v, 'Remise en cercle'); return; }
     if (f.kind === 'entree') { if (f.reprise) add(pid, 'E', 'autresE', v, 'Reprise de stock (externes) — mise en service d’Œnotrack'); else if (f.mout) add(pid, 'E', 'achats', v); else add(pid, 'E', 'production', v); }
     else if (f.kind === 'perte') add(pid, 'S', 'internesS', v);
+    else if (f.kind === 'jaugeage' && f.ajoutDe === 'enrichissement') add(pid, 'E', 'autresE', v, 'Volume apporté par l’enrichissement (ligne à vérifier auprès de la douane)'); // 0.204.0-alpha.1 (audit L4-01)
     else if (f.kind === 'jaugeage') { if (f.L > 0) add(pid, 'E', 'autresE', v, 'Excédent constaté au jaugeage'); else add(pid, 'S', 'internesS', v); }
     else if (f.kind === 'sortie' && f.envoi) add(pid, 'S', 'definitives', v, DIST_DRM_OBS); // 0.170.0-alpha.1 : envoi direct (classement à vérifier)
     else if (f.kind === 'sortie') { const st = op.sousType || ''; const m = norm(f.motif || op.motif || '');

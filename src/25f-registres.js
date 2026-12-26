@@ -25,7 +25,7 @@ const regLot = (db, R, id) => ((R && R.lots && R.lots[id]) || lotById(db, id) ||
 const regPrep = (R, id) => ((R && R.preps && R.preps[id]) || {}).code || '';
 const regPartenaire = (db, id) => (id ? (((db.apporteurs || []).find((a) => a && a.id === id)) || {}).nom || '' : '');
 const regFlux = { entree: 'Entrée de moût / vin', ajout: 'Ajout de préparation', perte: 'Perte', prelevement: 'Prélèvement pour préparation', jaugeage: 'Écart de jaugeage', tirage: 'Vin mis en flacons (tirage)', sortie: 'Sortie de cave' };
-const regFluxNature = (f) => (f.recup ? 'Lies et bourbes récupérées (sorties du lot)' : f.lies ? 'Lies et bourbes récupérées (cuve à lies)' : f.kind === 'entree' && f.remise ? 'Remise en cercle (vin remis en cuve)' : f.bourbes ? 'Bourbes d’un marc (gardées ou envoyées)' : f.depot ? 'Dépôt de dégorgement récupéré' : f.envoi ? 'Envoi direct en distillerie' : f.kind === 'tirage' && f.mise ? 'Vin mis en flacons (mise)' : regFlux[f.kind] || f.kind);
+const regFluxNature = (f) => (f.ajoutDe === 'enrichissement' ? ENR_MOTIF : f.recup ? 'Lies et bourbes récupérées (sorties du lot)' : f.lies ? 'Lies et bourbes récupérées (cuve à lies)' : f.kind === 'entree' && f.remise ? 'Remise en cercle (vin remis en cuve)' : f.bourbes ? 'Bourbes d’un marc (gardées ou envoyées)' : f.depot ? 'Dépôt de dégorgement récupéré' : f.envoi ? 'Envoi direct en distillerie' : f.kind === 'tirage' && f.mise ? 'Vin mis en flacons (mise)' : regFlux[f.kind] || f.kind);
 // nom d'une opération dans un registre : « Reprise de stock (externes) » (nom d'origine d'avant 0.95) dit en clair
 function regOpNom(o) {
   const n = opNom(o); if (o && o.type === 'casse' && o.finiId && /sur lattes/.test(n)) return 'Casse de flacons';
@@ -174,8 +174,8 @@ function bilanOf(db, c) {
   const R0 = getR(db, addDays(c.debut, -1)); const R1 = getR(db, c.fin); // 0.58.0-alpha.2 : états rejoués gardés (l’interface ne modifie jamais une base en place)
   const fl = R1.flows.filter((f) => f.date >= c.debut && f.date <= c.fin); const by = (k, p) => sum(fl.filter((f) => f.kind === k && (!p || p(f))), (f) => f.L);
   const pertes = {}; fl.filter((f) => f.kind === 'perte' && !f.recup).forEach((f) => { pertes[f.typeId] = (pertes[f.typeId] || 0) + f.L; });
-  const B = { c, ouv: R0.totalVol, entPress: by('entree', (f) => !f.reprise), entRep: by('entree', (f) => f.reprise && !f.lies) /* 0.102.0-alpha.1 : lies récupérées dans une cuve à lies = ni perte ni entrée pour la cave */, ajout: by('ajout', (f) => !f.depot), depot: by('ajout', (f) => f.depot) /* 0.170.0-alpha.1 : dépôts de dégorgement récupérés */, pertes, jaug: by('jaugeage'), prel: by('prelevement'), tir: by('tirage'), sortie: by('sortie'), clo: R1.totalVol };
-  B.calc = B.ouv + B.entPress + B.entRep + B.ajout + B.depot + sum(Object.values(pertes)) + B.jaug + B.prel + B.tir + B.sortie; B.ecart = B.clo - B.calc;
+  const B = { c, ouv: R0.totalVol, entPress: by('entree', (f) => !f.reprise), entRep: by('entree', (f) => f.reprise && !f.lies) /* 0.102.0-alpha.1 : lies récupérées dans une cuve à lies = ni perte ni entrée pour la cave */, ajout: by('ajout', (f) => !f.depot), depot: by('ajout', (f) => f.depot) /* 0.170.0-alpha.1 : dépôts de dégorgement récupérés */, pertes, jaug: by('jaugeage', (f) => f.ajoutDe !== 'enrichissement'), enrich: by('jaugeage', (f) => f.ajoutDe === 'enrichissement') /* 0.204.0-alpha.1 */, prel: by('prelevement'), tir: by('tirage'), sortie: by('sortie'), clo: R1.totalVol };
+  B.calc = B.ouv + B.entPress + B.entRep + B.ajout + B.depot + sum(Object.values(pertes)) + B.jaug + B.enrich + B.prel + B.tir + B.sortie; B.ecart = B.clo - B.calc;
   const inC = (o) => o.date >= c.debut && o.date <= c.fin; const ops = (t) => db.ops.filter((o) => o.type === t && inC(o));
   const rais = Object.values(R1.raisins).filter((r) => inC(r)); B.kgByCep = {}; rais.forEach((r) => { const rp = apportRepartition(r, r.kg); Object.keys(rp).forEach((c) => { B.kgByCep[c] = (B.kgByCep[c] || 0) + rp[c]; }); }); // 0.71.0-alpha.1 : complantation à parts égales
   B.kgRecus = sum(rais, (r) => r.kg); B.kgPresses = sum(ops('pressurage').flatMap((o) => o.charges), (x) => x.kg); B.lMout = sum(ops('pressurage').flatMap((o) => o.fractions), (x) => x.volL);
@@ -187,6 +187,7 @@ function bilanOf(db, c) {
 }
 function bilanRows(db, B) {
   const rows = [['Stock d’ouverture', B.ouv, 'open'], ['Entrées de moût (pressurages)', B.entPress, 'plus'], ['Reprises de stock (vin)', B.entRep, 'plus'], ['Préparations ajoutées (levain, liqueur…)', B.ajout, 'plus']];
+  if (B.enrich) rows.push([ENR_MOTIF, B.enrich, 'plus']);
   if (B.depot) rows.push(['Dépôts de dégorgement récupérés', B.depot, 'plus']);
   Object.keys(B.pertes).forEach((k) => rows.push([`Perte — ${lbl(db, 'typesPerte', k)}`, B.pertes[k], 'minus']));
   rows.push(['Écarts de jaugeage', B.jaug, B.jaug < 0 ? 'minus' : 'plus'], ['Vin prélevé pour préparations', B.prel, 'minus'], ['Sorties de cave (ventes en vrac, distillerie…)', B.sortie || 0, 'minus'], ['Vin mis en flacons (tirages)', B.tir, 'minus'], ['Stock de clôture calculé', B.calc, 'total'], ['Stock de clôture en cuverie', B.clo, 'total'], ['Écart de contrôle', B.ecart, 'check']);

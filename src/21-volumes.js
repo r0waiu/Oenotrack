@@ -6,6 +6,8 @@
    Le contrôle porte sur l'état juste avant l'opération (replayAvant : les opérations du même jour placées après elle ne comptent pas) ;
    une opération corrigée sans toucher à ses volumes (notes, opérateurs…) n'est jamais refusée, même si une saisie d'avant était fausse. */
 const VOL_TOLERANCE_L = 0.5;
+// 0.204.0-alpha.1 (audit L4-16) : petit contenant — tolérance ramenée à 5 % de son contenu (8,5 L n'est plus accepté d'une bonbonne de 8 L)
+const volTolerance = (stockL) => Math.min(VOL_TOLERANCE_L, Math.max(0.02, num(stockL) * 0.05));
 // champs d'une opération qui décident de ses volumes (comparés avant / après une correction)
 const VOL_CHAMPS = ['type', 'sousType', 'date', 'portionId', 'volL', 'sources', 'pertes', 'nb', 'sourceLotId', 'sourcePortionId', 'sourceVolL', 'format', 'prepUses', 'finiId', 'habId', 'destId', 'envoi', 'repartition', 'depot', 'deStade', 'dePlace', 'deRang', 'deRef'];
 const volEmpreinte = (o) => JSON.stringify(VOL_CHAMPS.map((k) => (o && o[k] !== undefined ? o[k] : null)));
@@ -42,7 +44,7 @@ function opVolumesControle(db, spec, old, seq) {
   const pertes = (L) => sum((Array.isArray(L) ? L : []).filter((x) => x && typeof x === 'object'), (x) => Math.max(0, num(x.volL)));
   if (['debourbage', 'soutirage', 'transfert', 'sortie'].includes(t)) {
     const p = volPortion(R, spec.portionId); if (!p) return null; // portion absente : déjà signalée par le rejeu (« introuvable »)
-    if (num(spec.volL) > p.vol + T) return { msg: `Volume supérieur au stock de la cuve à cette date (${fmtL(p.vol)} disponibles).`, champ: 'volL' };
+    if (num(spec.volL) > p.vol + volTolerance(p.vol)) return { msg: `Volume supérieur au stock de la cuve à cette date (${fmtL(p.vol)} disponibles).`, champ: 'volL' };
     if (pertes(spec.pertes) > Math.max(0, num(spec.volL)) + T) return { msg: `Les pertes (${fmtL(pertes(spec.pertes))}) dépassent le volume repris (${fmtL(spec.volL)}).`, champ: 'pertes' };
     return null;
   }
@@ -50,7 +52,7 @@ function opVolumesControle(db, spec, old, seq) {
   if (t === 'assemblage' || t === 'tirage') {
     const S = (Array.isArray(spec.sources) ? spec.sources : []).map((s, i) => ({ s, i })).filter((x) => x.s && typeof x.s === 'object');
     const par = {}; S.forEach(({ s, i }) => { const p = volPortion(R, s.portionId); if (!p) return; const k = p.id; (par[k] = par[k] || { p, v: 0, i }).v += Math.max(0, num(s.volL)); });
-    for (const k of Object.keys(par)) { const x = par[k]; if (x.v > x.p.vol + T) return { msg: `Volume pris dans cette cuve supérieur à son stock à cette date (${fmtL(x.v)} demandés, ${fmtL(x.p.vol)} disponibles).`, champ: `sources.${x.i}.volL` }; }
+    for (const k of Object.keys(par)) { const x = par[k]; if (x.v > x.p.vol + volTolerance(x.p.vol)) return { msg: `Volume pris dans cette cuve supérieur à son stock à cette date (${fmtL(x.v)} demandés, ${fmtL(x.p.vol)} disponibles).`, champ: `sources.${x.i}.volL` }; }
     const tot = sum(Object.values(par), (x) => x.v) + sum((Array.isArray(spec.prepUses) ? spec.prepUses : []).filter((u) => u && typeof u === 'object'), (u) => Math.max(0, num(u.volL)));
     { const fb = t === 'assemblage' ? filtrBourbesControle(R, spec) : null; if (fb) return fb; } // 0.170.0-alpha.1 : filtration des bourbes
     if (t === 'assemblage' && pertes(spec.pertes) > tot + T) return { msg: `Les pertes (${fmtL(pertes(spec.pertes))}) dépassent le volume assemblé (${fmtL(tot)}).`, champ: 'pertes' };
@@ -58,7 +60,7 @@ function opVolumesControle(db, spec, old, seq) {
   }
   if (t === 'preparation' || t === 'alimentation') {
     if (!spec.sourcePortionId || !(num(spec.sourceVolL) > 0)) return null; const p = volPortion(R, spec.sourcePortionId); if (!p) return null;
-    if (num(spec.sourceVolL) > p.vol + T) return { msg: `Vin prélevé supérieur au stock de la cuve à cette date (${fmtL(p.vol)} disponibles).`, champ: 'sourceVolL' };
+    if (num(spec.sourceVolL) > p.vol + volTolerance(p.vol)) return { msg: `Vin prélevé supérieur au stock de la cuve à cette date (${fmtL(p.vol)} disponibles).`, champ: 'sourceVolL' };
     return null;
   }
   if (t === 'casse' && spec.finiId) return typeof finiSortieControle === 'function' ? finiSortieControle(db, spec, old && old.id) : null; // 0.105.0-alpha.1 : sortie d'un lot fini

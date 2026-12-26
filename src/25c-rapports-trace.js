@@ -309,7 +309,7 @@ function rtBlocComposition(db, R, P, C) {
   }
   return [{ cols: [['N° de lot'], ['Rubrique'], ['Élément'], ['Part', 'p']], rows, vide: 'Composition non connue.' }];
 }
-const RT_ECARTS = { interdit: 'intrant non autorisé', cumul: 'dose cumulée dépassée', teneur: 'teneur maximale dépassée', so2t: 'SO₂ total au-delà du plafond', traitement: 'dose d’un traitement dépassée', fournisseurBio: 'certificat bio du fournisseur non valable', vendeurBio: 'certificat bio du vendeur non valable' }; // 0.148.0-alpha.1 : traitement (0.142) et certificat bio
+const RT_ECARTS = { interdit: 'intrant non autorisé', cumul: 'dose cumulée dépassée', teneur: 'teneur maximale dépassée', so2t: 'SO₂ total au-delà du plafond', traitement: 'dose d’un traitement dépassée', fournisseurBio: 'certificat bio du fournisseur non valable', vendeurBio: 'certificat bio du vendeur non valable', enrichissement: 'enrichissements cumulés au-delà de la limite' }; // 0.148.0-alpha.1 : traitement (0.142) et certificat bio
 function rtBlocConformite(db, R, P, C) {
   const ecarts = []; const nb = {};
   P.lots.forEach((l) => lotConformite(db, R, l.id).forEach((x) => { nb[l.id] = (nb[l.id] || 0) + 1; ecarts.push([l.code || '', RT_ECARTS[x.type] || x.type, x.p ? x.p.nom || '' : x.partenaire || x.libelle || (x.type === 'so2t' ? 'SO₂ total' : ''), hasNum(x.valeur) ? num(x.valeur) : '', hasNum(x.max) ? num(x.max) : '', x.unite || '', x.label ? refLabelNom(x.label) : '', x.justifie ? 'justifié' : 'non justifié', x.type === 'fournisseurBio' ? `fournisseur : ${x.fournisseur}${x.fin ? `, certificat expiré le ${fmtDate(x.fin)}` : ''}${bioPrepTexte(x)}` : x.type === 'vendeurBio' ? vbTexte(x) : x.aVerifier ? 'règle à vérifier' : '']); }));

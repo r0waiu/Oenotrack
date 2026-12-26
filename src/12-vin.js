@@ -102,11 +102,17 @@ function stadeMix(db, ids) {
 const stadeAssemblage = (db, ids, auto) => { const m = stadeMix(db, ids); const cible = auto === undefined ? stadeRole(db, 'assemblage') : auto; if (!m) return cible || ''; return cible && stadeDef(db, cible) && stadePhase(db, m) === 'vin' ? cible : m; };
 
 // Une analyse peut confirmer un passage de stade : sucres < 2 g/L (ou densité ≤ seuil de fin de FA, 0,994 par défaut : fermReglages) en FA → fin de FA ; acide malique ≤ 0,2 g/L en FML → FML terminée
+// 0.204.0-alpha.1 (audit L4-10) : lot réparti dans plusieurs cuves et analyse d'une seule — le stade est celui du lot entier, il n'est proposé que
+// si la dernière analyse de chaque cuve le confirme
+function stadeCuvesConfirment(db, R, a, ok) {
+  if (!a.contenantId) return true; const C = uniq(Object.values((R && R.portions) || {}).filter((p) => p && p.lotId === a.lotId && p.vol > 0.5).map((p) => p.contenantId)); if (C.length < 2) return true;
+  return C.every((cid) => { if (cid === a.contenantId) return true; const L = (db.analyses || []).filter((x) => x && x.lotId === a.lotId && x.contenantId === cid && x.valeurs).sort(byDate); return L.length > 0 && ok(L[L.length - 1].valeurs); });
+}
 function stadeSuggestion(db, R, a) {
   const lot = a && R.lots[a.lotId]; if (!lot) return null; const v = a.valeurs || {}; const role = (stadeDef(db, lot.stade) || {}).role;
-  const has = (k) => v[k] != null && v[k] !== '' && Number.isFinite(num(v[k]));
-  if (role === 'levurage' && ((has('sucres') && num(v.sucres) < 2) || (has('densite') && densiteLue(v.densite) <= fermReglages(db).fin + 1e-9))) { const t = stadeRole(db, 'finfa'); return t ? { lotId: lot.id, stade: t, why: has('sucres') ? `sucres ${fmt(v.sucres, 1)} g/L` : `densité ${fmt(densiteLue(v.densite), 3)}` } : null; }
-  if (role === 'bacteries' && has('malique') && num(v.malique) <= 0.2) { const t = stadeRole(db, 'finfml'); return t ? { lotId: lot.id, stade: t, why: `acide malique ${fmt(v.malique, 2)} g/L` } : null; }
+  const hasV = (w, k) => w[k] != null && w[k] !== '' && Number.isFinite(num(w[k])); const has = (k) => hasV(v, k); const finie = (w) => (hasV(w, 'sucres') && num(w.sucres) < 2) || (hasV(w, 'densite') && densiteLue(w.densite) <= fermReglages(db).fin + 1e-9); const finFml = (w) => hasV(w, 'malique') && num(w.malique) <= 0.2;
+  if (role === 'levurage' && finie(v)) { if (!stadeCuvesConfirment(db, R, a, finie)) return null; const t = stadeRole(db, 'finfa'); return t ? { lotId: lot.id, stade: t, why: has('sucres') ? `sucres ${fmt(v.sucres, 1)} g/L` : `densité ${fmt(densiteLue(v.densite), 3)}` } : null; }
+  if (role === 'bacteries' && finFml(v)) { if (!stadeCuvesConfirment(db, R, a, finFml)) return null; const t = stadeRole(db, 'finfml'); return t ? { lotId: lot.id, stade: t, why: `acide malique ${fmt(v.malique, 2)} g/L` } : null; }
   return null;
 }
 

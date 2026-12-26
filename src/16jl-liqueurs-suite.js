@@ -52,6 +52,8 @@ function liqSo2Prep(db, R, prepId, date) {
 }
 
 /* ---------- au dégorgement : sucre résiduel, mL par flacon, mention, alertes ---------- */
+// nom de la cuve analysée quand ce n'est pas la cuve visée (0.204.0-alpha.1, audit L4-10) ; '' sinon
+const analyseAutreCuve = (db, a, contId) => (a && a.contenantId && a.contenantId !== contId ? contName(db, a.contenantId) : '');
 // dernière valeur d'un paramètre analysé pour un lot à une date
 function liqDerniereValeur(db, lotId, param, date) {
   let best = null; (db.analyses || []).forEach((a) => { if (!a || a.lotId !== lotId || (date && a.date > date) || !a.valeurs || !hasNum(a.valeurs[param])) return; if (!best || a.date >= best.date) best = { date: a.date, v: num(a.valeurs[param]) }; });
@@ -96,7 +98,9 @@ function liqDegorgement(db, R, e) {
   const deltaTav = f != null && tavLiq != null && tavA ? Math.round(f * (tavLiq - tavA.v) * 1000) / 1000 : null;
   const so2Liq = x.prepId ? liqSo2Prep(db, R, x.prepId, x.date) : null; const so2A = x.lotId ? liqDerniereValeur(db, x.lotId, 'so2t', x.date) : null;
   const so2Apres = f != null && so2Liq && so2A ? Math.round(((1 - f) * so2A.v + f * so2Liq.v) * 10) / 10 : null;
-  const k = sucreVolPhysique(db); const sucreVolPct = S != null ? Math.round(S * k / 10 * 1000) / 1000 : null;
+  const k = sucreVolPhysique(db); // 0.204.0-alpha.1 (audit L4-09) : volume réellement ajouté = part de la liqueur qui n'est pas du vin (sucre, ou MCR en entier) ; recette inconnue : le sucre seul
+  const horsVin = op && num(op.volL) > 0 && num(fo.vinL) > 0 && num(fo.vinL) < num(op.volL) ? (num(op.volL) - num(fo.vinL)) / num(op.volL) : null;
+  const sucreVolPct = S != null ? Math.round((fo.base === 'mcr' && horsVin != null ? f * horsVin * 100 : S * k / 10) * 1000) / 1000 : null;
   const volAutorisePct = S != null ? Math.round((LIQ_EXP_VOL_A * Math.max(0, deltaTav || 0) + LIQ_EXP_VOL_S * S) * 1000) / 1000 : null;
   const champagne = liqLotChampagne(db, R, x.lotId); const mention = hasNum(c.doseGL) ? effDosageMention(c.doseGL, { sansAjout: !(S > 0) }) : null;
   const alertes = [];
@@ -104,7 +108,7 @@ function liqDegorgement(db, R, e) {
   const so2Plafond = x.lotId ? liqSo2Plafond(db, R, x.lotId, hasNum(c.doseGL) ? c.doseGL : null) : null; // 0.112.0-alpha.1 : selon la mention
   const plMax = so2Plafond ? so2Plafond.valeur : LIQ_EXP_SO2_MAX;
   if (so2Apres != null && so2Apres > plMax + 1e-9) alertes.push(`SO₂ total prévu ${fmt(so2Apres, 0)} mg/L après la liqueur : au-delà de ${fmt(plMax, 0)} mg/L (${liqSo2PlafondTexte(so2Plafond)}).`);
-  if (champagne && sucreVolPct != null && volAutorisePct != null && sucreVolPct > volAutorisePct + 1e-6) alertes.push(`Volume ajouté par le sucre ${fmt(sucreVolPct, 2)} % : au-delà des ${fmt(volAutorisePct, 2)} % de la formule du cahier des charges AOC Champagne (1,266 A + 0,0666 S).`);
+  if (champagne && sucreVolPct != null && volAutorisePct != null && sucreVolPct > volAutorisePct + 1e-6) alertes.push(`Volume ajouté par la liqueur, hors vin : ${fmt(sucreVolPct, 2)} % : au-delà des ${fmt(volAutorisePct, 2)} % de la formule du cahier des charges AOC Champagne (1,266 A + 0,0666 S).`);
   if (fo && liqDistillatDans(db, (op || {}).lignes) && deltaTav == null) alertes.push('Liqueur avec du distillat de vin : vérifiez que la hausse du TAV reste sous 0,5 % vol (TAV du vin ou de la liqueur inconnu).');
   return { titreGL: titre, contenanceL: cL, doseGL: c.doseGL, mlCol: c.mlCol, deduit: c.deduit, residuelGL: res, residuelAnalyse: resA, sucreAjouteGL: S, fraction: f, tavLiqueur: tavLiq, tavVin: tavA, deltaTav, so2Liqueur: so2Liq, so2Vin: so2A, so2Apres,
     so2Plafond, sucreVolPct, volAutorisePct, champagne, mention, mentionsVoisines: hasNum(c.doseGL) ? liqMentionVoisines(c.doseGL, { sansAjout: !(S > 0) }) : [], alertes };
@@ -154,10 +158,13 @@ function enrichCalcul(db, R, e) {
 function enrichAlertes(db, R, e) {
   const x = e || {}; const c = x.calc; const out = []; if (!c || c.impossible) return out; const champ = x.champagne != null ? x.champagne : liqLotChampagne(db, R, x.lotId);
   if (c.depasse) out.push(`Enrichissement de ${fmt(c.ecart, 2)} % vol : au-delà de ${fmt(c.max, 1)} % vol pour la zone viticole (règlement (UE) n° 1308/2013, annexe VIII).`);
+  // 0.204.0-alpha.1 (audit L4-03) : enrichissements déjà reçus par cette cuve, additionnés
+  const deja = x.portionId ? enrCumulCuve(R, x.portionId) : x.lotId ? enrCumulLot(R, x.lotId) : 0; if (deja > 0.02 && !c.depasse && num(c.max) > 0 && deja + num(c.ecart) > num(c.max) + 0.02) out.push(`Enrichissements cumulés de ${fmt(deja + num(c.ecart), 2)} % vol (${fmt(deja, 2)} % vol déjà reçus par ce vin) : au-delà de ${fmt(c.max, 1)} % vol pour la zone viticole (règlement (UE) n° 1308/2013, annexe VIII).`);
   if (champ) { const apres = Math.round((num(c.tav) + ENRICH_POINT_TIRAGE_REPERE * SACCHAROSE_INVERSION / num(c.coef || 16.83)) * 100) / 100; /* 0.203.0-alpha.1 : inversion du saccharose (L4-07) */ if (apres > ENRICH_TAV_APRES_MOUSSE_MAX + 1e-9) out.push(`TAV total estimé après prise de mousse ${fmt(apres, 2)} % vol (TAV visé + ${ENRICH_POINT_TIRAGE_REPERE} g/L de tirage) : au-delà de ${ENRICH_TAV_APRES_MOUSSE_MAX} % vol (cahier des charges AOC Champagne).`);
     // hausse rapportée au volume enrichi (avec du saccharose : ≈ 1,11 % par % vol ; rapportée au volume d'avant, la dilution par le sucre
     // donnerait ≈ 1,13 % et une alerte pour tout enrichissement ordinaire) — 0.111.0-alpha.1 : convention confirmée par l'exploitation
-    const vf = c.volL + num(c.augmentationL); const pct = vf > 0 ? num(c.augmentationL) / vf * 100 : 0; if (c.ecart > 0 && pct / c.ecart > ENRICH_VOL_PAR_TAV + 1e-9) out.push(`Hausse de volume ${fmt(pct, 2)} % pour ${fmt(c.ecart, 2)} % vol : au-delà de ${fmt(ENRICH_VOL_PAR_TAV, 2)} % par % vol (cahier des charges AOC Champagne).`); }
+    // 0.204.0-alpha.1 (audit L4-03) : les tables donnent elles-mêmes 1,10 à 1,20 % avec du saccharose — alerte au-delà seulement (MCR)
+    const vf = c.volL + num(c.augmentationL); const pct = vf > 0 ? num(c.augmentationL) / vf * 100 : 0; if (c.ecart > 0 && pct / c.ecart > ENR_VOL_PAR_TAV_ALERTE + 1e-9) out.push(`Hausse de volume ${fmt(pct, 2)} % pour ${fmt(c.ecart, 2)} % vol : au-delà de ${fmt(ENRICH_VOL_PAR_TAV, 2)} % par % vol (cahier des charges AOC Champagne).`); }
   return out;
 }
 // libellé d'une méthode d'enrichissement enregistrée (registre)
@@ -170,10 +177,14 @@ function enrichMethodeTexte(e, A, db) {
 }
 // volume final d'un enrichissement enregistré (registre ; étude L8 : avant, le volume initial était écrit comme « volume final ») :
 // gardé par le formulaire de 0.110, sinon volume traité + liqueur, MCR versés ou sucre × L/kg
-function enrichVolFinal(db, o, volTraite) {
-  const e = (o && o.enrichissement) || {}; if (hasNum(e.volFinalL) && num(e.volFinalL) > 0) return num(e.volFinalL);
+// 0.204.0-alpha.1 (audit L4-01, L4-04) : R (état rejoué) → volume réel de la cuve quand celui des produits y est entré ; le volume gardé
+// n'est plus repris si le volume traité a changé depuis la saisie
+function enrichVolFinal(db, o, volTraite, R) {
+  const va = R ? opVolumesAjout(R, o) : null; const xe = va ? (R.enrichis || {})[o.id] : null; if (va && (va.ajoute || (xe && xe.liqL > 0 && !(xe.ajoutL > 0)))) return va.apresL;
+  const e = (o && o.enrichissement) || {}; const change = !!R && num(volTraite) > 0 && num(e.volL) > 0 && Math.abs(num(volTraite) - num(e.volL)) > ENR_ECART_VOL_L;
+  if (!change && hasNum(e.volFinalL) && num(e.volFinalL) > 0) return num(e.volFinalL);
   const v0 = num(volTraite) > 0 ? num(volTraite) : num(e.volL); if (!(v0 > 0)) return null;
   const preps = sum((o && Array.isArray(o.prepUses) ? o.prepUses : []).filter((u) => u && u.prepId), (u) => num(u.volL));
-  const aj = preps > 0 ? preps : num(e.liqueurL) > 0 ? num(e.liqueurL) : num(e.mcrL) > 0 ? num(e.mcrL) : num(e.sucreKg) > 0 ? num(e.sucreKg) * sucreVolPhysique(db) : 0;
+  const aj = preps > 0 ? preps : num(e.liqueurL) > 0 ? num(e.liqueurL) : num(e.mcrL) > 0 ? num(e.mcrL) : num(e.sucreKg) > 0 ? num(e.sucreKg) * sucreVolPhysique(db) : R ? enrApport(db, o).ajoutL : 0;
   return v0 + aj;
 }

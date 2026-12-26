@@ -5,7 +5,7 @@ function useRd(db, date, editingId) {
   // 0.99.0-alpha.1 : plusieurs opérations exclues (correction d'une saisie sur plusieurs contenants)
   const cle = Array.isArray(editingId) ? editingId.join('|') : editingId || '';
   return useMemo(() => {
-    const ids = cle ? cle.split('|') : [];
+    const ids = enrIdsLies(db, cle ? cle.split('|') : []);
     const base = ids.length ? { ...db, ops: db.ops.filter((o) => !ids.includes(o.id)) } : db;
     return getR(base, isoOK(date) ? date : undefined);
   }, [db, date, cle]);

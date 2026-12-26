@@ -107,6 +107,7 @@ function liqFicheFonte(db, R, prepId) {
   const base = op.ptype === 'liqueur_exp' ? (fo.base === 'mcr' ? 'mcr' : 'saccharose') : op.ptype === 'liqueur_chaptal' ? (fo.methode || 'liqueur_mout') : 'saccharose';
   const cid = op.contenantId || p.contenantId;
   return { prepId, opId: op.id, code: op.code || p.code || '', ptype: op.ptype, type: PREP_TYPES[op.ptype] || op.ptype, date: op.date, heure: op.heure || '', qualif: op.qualifId || p.qualif || '',
+    alertes: liqControle(op), titreReel: liqTitrePerime(op), // 0.204.0-alpha.1 (audit L4-04)
     titreGL: hasNum(fo.titreGL) ? num(fo.titreGL) : null, teneurGL: hasNum(fo.teneurGL) ? num(fo.teneurGL) : null, base, volL: num(op.volL), sucreKg: hasNum(fo.sucreKg) ? num(fo.sucreKg) : null, mcrL: hasNum(fo.mcrL) ? num(fo.mcrL) : null,
     mcrTeneurGL: hasNum(fo.mcrTeneurGL) ? num(fo.mcrTeneurGL) : null, augmentationL: hasNum(fo.sucreKg) ? num(fo.sucreKg) * k : null, k, sMout: hasNum(fo.sMout) ? num(fo.sMout) : null,
     vin: src || op.sourcePortionId ? { contenant: src ? contName(db, src.contenantId) : '', lot: lot ? lot.code || '' : '', volL: num(op.sourceVolL) } : null,

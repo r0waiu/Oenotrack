@@ -51,7 +51,7 @@ const DATE = '2026-12-14T10:00:00';
   ok('5 : titre de la liqueur repris (600 g/L)', /600/.test(await Fd.locator('[data-deg-titre]').getAttribute('placeholder')), await Fd.locator('[data-deg-titre]').getAttribute('placeholder'));
   ok('5 : sucre résiduel proposé d’après l’analyse (2 g/L)', /2 g\/L/.test(await Fd.locator('[data-deg-residuel-reprendre]').innerText()));
   await Fd.locator('[data-deg-residuel-reprendre]').click(); await page.waitForTimeout(300);
-  ok('6 : 8 g/L − 2 g/L résiduel → 7,5 mL par flacon de 75 cL', /7,5 mL de liqueur par flacon/.test(await txt(Fd.locator('[data-deg-liqueur-calcul]'))), await txt(Fd.locator('[data-deg-liqueur-calcul]')));
+  ok('6 : 8 g/L − 2 g/L résiduel → 7,53 mL par flacon de 75 cL (0.204 : la liqueur remplace un peu de vin)', /7,53 mL de liqueur par flacon/.test(await txt(Fd.locator('[data-deg-liqueur-calcul]'))), await txt(Fd.locator('[data-deg-liqueur-calcul]')));
   ok('7 : mention « Brut » avec la tolérance (aussi Extra brut)', /Brut ; à 3 g\/L près.*Extra brut/.test(await txt(Fd.locator('[data-deg-mention]'))), await txt(Fd.locator('[data-deg-mention]')));
   ok('8 : effets de la liqueur : TAV et SO₂ total prévu', /TAV : − [\d,]+ % vol/.test(await txt(Fd.locator('[data-deg-liqueur-effets]'))) && /SO₂ total prévu : \d+ mg\/L/.test(await txt(Fd.locator('[data-deg-liqueur-effets]'))), await txt(Fd.locator('[data-deg-liqueur-effets]')));
   await page.screenshot({ path: `${SC}/shots/t185-degorgement.png` });

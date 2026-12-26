@@ -121,7 +121,7 @@ function rougeOpSupprimer(db, id, opts) { // 0.58.0-alpha.2 : opts.forcer (élé
   const op = (db.ops || []).find((o) => o.id === id); if (!op) return fail('Opération introuvable.');
   const rec = op.recalageId ? (db.ops || []).find((o) => o.id === op.recalageId) : null;
   if (rec) { const dep = dependentsOf(db, rec).filter((o) => o.id !== id); if (dep.length) return fail(`Suppression impossible : ${dep.length} opération(s) sur la cuve de vendange suivent (${dep.slice(0, 2).map((o) => `${opNom(o)} du ${fmtDate(o.date)}`).join(', ')}). Supprimez-les d’abord.`); }
-  const r = opDelete(db, id, opts); if (!r.ok) return r; if (rec) { const r2 = opDelete(db, rec.id, opts); if (!r2.ok) return r2; } return okr();
+  const r = opDelete(db, id, opts); if (!r.ok) return r; if (rec && db.ops.some((o) => o.id === rec.id)) { const r2 = opDelete(db, rec.id, opts); if (!r2.ok) return r2; } return okr();
 }
 // bilan d'un encuvage : kg, volume estimé, goutte, presse, recalages, rendement réel (L / 100 kg)
 function rougeBilan(db, R, encuvageId) {

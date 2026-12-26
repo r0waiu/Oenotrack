@@ -24,7 +24,7 @@ const opMultiTypeOK = (type) => OPS_MULTI_TYPES.includes(type);
 // l'opération du catalogue accepte-t-elle « ＋ Autre contenant » ? (jamais les opérations à formulaire propre)
 function opMultiPossible(db, type, catId) {
   if (!opMultiTypeOK(type)) return false;
-  return !(typeof GROUPE_EXCLUS !== 'undefined' && GROUPE_EXCLUS.includes(catId)) && !['recalage_encuvage', 'ajout_mutage'].includes(catId);
+  return !(typeof GROUPE_EXCLUS !== 'undefined' && GROUPE_EXCLUS.includes(catId)) && !['recalage_encuvage', 'ajout_mutage', 'ajout_enrichissement'].includes(catId);
 }
 // action gardée dans op.groupe : `op:<id>` pour les ajouts d'intrants et les relevés (lus par les versions 0.73 à 0.98), `multi:<id>`
 // pour les autres comportements (une version antérieure ne propose alors pas « Corriger le groupe », qu'elle ferait en ajout d'intrant)
@@ -53,7 +53,7 @@ function opMultiQte(mode, qty0, vol0, vol, unite) {
   const q0 = num(qty0); if (mode === 'qte' || unite === 'u') return opMultiNombre(q0);
   if (!(vol0 > 0) || !(vol > 0)) return '';
   const q = (q0 * vol) / vol0;
-  return opMultiNombre(unite === 'kg' || unite === 'L' ? q : q >= 10 ? Math.round(q) : Math.round(q * 10) / 10);
+  return opMultiNombre(unite === 'kg' || unite === 'L' || q < 1 ? q : q >= 10 ? Math.round(q) : Math.round(q * 10) / 10); // 0.204.0-alpha.1 (audit L4-16) : sous 1, au millième (0,225 g par fût devenait 0,2 ; 0,045 g devenait 0)
 }
 const opMultiVol = (Rd, portionId) => { const p = portionId && Rd && Rd.portions ? Rd.portions[portionId] : null; return p ? p.vol : 0; };
 const opMultiUnite = (db, produitId) => { const p = produitId ? (db.produits || []).find((x) => x && x.id === produitId) : null; return p ? p.unite || '' : ''; };

@@ -410,7 +410,8 @@ const frCompareNum = (a, b) => FR_COLLATOR_NUM.compare(a, b);
 const frCompareBase = (a, b) => FR_COLLATOR_BASE.compare(a, b);
 // Volumes de vin et de contenants : affichés et saisis en hectolitres, 2 décimales (le moteur calcule en litres)
 const fmtHL = (L) => fmt(num(L) / 100, 2);
-const fmtL = (L) => `${fmtHL(L)} hL`;
+// 0.204.0-alpha.1 (audit L4-16) : moins de 10 L écrits en litres (0,4 L s'affichait « 0,00 hL », 8,6 L « 0,09 hL »)
+const fmtL = (L) => { const v = num(L); const a = Math.abs(v); if (a < 0.005 || a >= 9.995) return `${fmtHL(L)} hL`; const d = a < 1 ? 2 : 1; const x = Math.round(v * 10 ** d) / 10 ** d; return `${fmt(x, x % 1 ? d : 0)} L`; };
 const hlTxt = (L) => (hasNum(L) ? String(Math.round(num(L) / 100 * 10000) / 10000).replace('.', ',') : ''); // valeur de saisie en hL
 const pct = (x, d = 0) => `${fmt(num(x) * 100, d)} %`;
 // 0.198.0-alpha.1 (audit T-09) : une liste absente ou illisible compte pour zéro (l'écran ne s'arrête plus)
