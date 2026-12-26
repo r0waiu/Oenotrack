@@ -48,10 +48,13 @@ function plafondSupprimer(db, id) { const L = plafondsMaterialiser(db); const i 
 // type de vin d'un lot pour le plafond de SO₂ : effervescent (Champagne, ou vin tiré), sinon selon la couleur
 function lotTypeVin(db, R, lotId) {
   const fini = !(R && R.lots && R.lots[lotId]) && (db.lotsFinis || []).find((x) => x.id === lotId);
-  if (fini) return fini.mise ? lotTypeVin(db, R, fini.sourceLotId) : 'effervescent'; // lot fini : dégorgé (0.50.0-alpha.4 : ou mis en bouteille → type du vin mis)
+  if (fini) return fini.mise ? lotTypeVin(db, R, fini.sourceLotId) : catTypeVin(db, R, fini.sourceLotId, (R && R.lots && (R.lots[fini.sourceLotId] || {}).couleur) || '') || 'effervescent'; // lot fini : dégorgé (0.50.0-alpha.4 : ou mis en bouteille → type du vin mis)
   const l = (R && R.lots && R.lots[lotId]) || (db.lots || []).find((x) => x.id === lotId) || {};
   if (l.type === 'mise_bouteille' && typeof estMiseIsobaro === 'function' && estMiseIsobaro((db.ops || []).find((o) => o.id === l.opId))) return 'effervescent'; // 0.54.0-alpha.2 : mise isobarométrique
-  if (typeof lotEstCuveClose === 'function' && lotEstCuveClose(db, l.id)) return 'effervescent'; // 0.54.0-alpha.2 : prise de mousse en cuve close
+  // 0.204.0-alpha.1 : catégorie prouvée par une opération ou choisie à la réception (vin muté, pétillant, gazéifié, cuve close) — 16lb ;
+  // un lot dont une petite part seulement est allée en cuve close reste un vin tranquille
+  const tc = catTypeVin(db, R, l.id, l.couleur); if (tc) return tc;
+  if (typeof lotEstCuveClose === 'function' && !(R && R.catOps && catFractions(R, l.id)[CAT_CLES.cuve_close] > 0) && lotEstCuveClose(db, l.id)) return 'effervescent'; // 0.54.0-alpha.2 : prise de mousse en cuve close
   if (l.type === 'mise_bouteille') return l.couleur === 'rouge' ? 'rouge' : 'blanc_rose'; // vin tranquille ou doux mis en bouteille, même en Champagne (Coteaux champenois)
   const st = stadeList(db).find((s) => s.id === l.stade); if (st && st.phase === 'bout') return 'effervescent';
   // 0.58.0-alpha.2 (choix validé « couleur + appellation ») : dans une exploitation champenoise, lot de tirage ou de mixtion effervescent ;
@@ -83,11 +86,11 @@ function lotTypeVinTranquilleChampenois(db, R, lotId) {
 function plafondSo2Lot(db, R, lotId, opts) {
   const l = (R && R.lots && R.lots[lotId]) || (db.lots || []).find((x) => x.id === lotId) || (db.lotsFinis || []).find((x) => x.id === lotId); if (!l) return null; // lot fini (0.38.0-alpha.3)
   // 0.58.0-alpha.2 : exemples non validés (valeurs du référentiel) au palier des sucres du lot, comme le référentiel (refSo2Palier)
-  const ctx0 = typeof refSo2Contexte === 'function' ? refSo2Contexte(db, R, lotId) : null; const ctx = ctx0 && opts && hasNum(opts.sucres) ? { ...ctx0, sucres: num(opts.sucres) } : ctx0; const EX = ctx && hasNum(ctx.sucres) ? PLAFONDS_EXEMPLES() : [];
+  const ctx0 = typeof refSo2Contexte === 'function' ? refSo2Contexte(db, R, lotId) : null; const ctx = ctx0 && opts && hasNum(opts.sucres) ? { ...ctx0, sucres: num(opts.sucres) } : ctx0; const EX = ctx && (hasNum(ctx.sucres) || ctx.cat) ? PLAFONDS_EXEMPLES() : [];
   const pal = (p) => { const e = EX.find((x) => x.id === p.id); if (!e || !p.exemple || num(p.valeur) !== e.valeur || typeof refSo2Palier !== 'function') return p; return refSo2Palier({ ...p }, { conv: 'ue', bio: 'bio-ue', dem: 'demeter' }[p.id.split('-')[1]], p.vin, ctx); };
   const t = lotTypeVin(db, R, lotId); const L = plafondsDe(db).filter((p) => p.objet === 'so2t' && p.qualifId === l.qualif).map(pal);
   const c = L.filter((p) => p.vin === t); const m = (c.length ? c : L.filter((p) => p.vin === 'tous')).sort((a, b) => a.valeur - b.valeur);
-  const ref = typeof refSo2Plafonds === 'function' ? refSo2Plafonds(db, R, lotId, t, m.some((p) => !p.aVerifier), ctx) : [];
+  const ref = typeof refSo2Plafonds === 'function' ? refSo2Plafonds(db, R, lotId, t, m.some((p) => !p.aVerifier) && !(ctx && ctx.cat), ctx) : []; // 0.204.0-alpha.1 : le plafond vérifié d'un vin blanc ou rouge ne remplace pas celui d'un vin muté ou gazéifié
   const tous = [...m, ...ref].sort((a, b) => a.valeur - b.valeur || (a.referentiel ? 1 : 0) - (b.referentiel ? 1 : 0));
   return tous[0] ? { ...tous[0], typeVin: t } : null;
 }

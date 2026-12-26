@@ -73,7 +73,7 @@ function opVolumesControle(db, spec, old, seq) {
     if (spec.dePlace && spec.dePlace !== BT_SANS_PLACE && !emplacementDe(db, spec.dePlace)) return { msg: 'Emplacement introuvable.', champ: 'dePlace' };
     if (btTas(tr).length) {
       const f1 = tirFormatDe(tr, fm); const F = btFiltreOp({ format: f1, deStade: t === 'casse' ? spec.deStade : '', dePlace: spec.dePlace, deRang: spec.deRang, deRef: spec.deRef }); // 0.148.0-alpha.1 : rangement d'origine
-      if (t === 'degorgement' && btRegleDegorgement(db)) { const d = btDegorgeables(db, tr, F); const ici = btDispo(tr, F);
+      if (t === 'degorgement' && spec.sousType !== SANS_DEGORGEMENT && btRegleDegorgement(db)) { const d = btDegorgeables(db, tr, F); const ici = btDispo(tr, F);
         if (n > d + 1e-9) return { msg: d > 0 ? (spec.dePlace ? `Seulement ${fmt(d)} flacon(s) sur pointes à cet emplacement à cette date (${fmt(ici)} en stock) : enregistrez d’abord le remuage des autres.` : `Seulement ${fmt(d)} flacon(s) sur pointes à cette date (${fmt(ici)} en stock) : enregistrez d’abord le remuage des autres.`) : ici > 0 ? 'Aucun flacon de ce choix n’est sur pointes à cette date : enregistrez d’abord le remuage.' : 'Aucun flacon ne correspond à ce choix à cette date.', champ: 'nb' }; }
       else { const d = btDispo(tr, F); if (n > d + 1e-9) return { msg: d > 0 ? `Seulement ${fmt(d)} flacon(s) correspondent à ce choix à cette date (${fmt(tr.nb)} en stock pour ce lot).` : 'Aucun flacon ne correspond à ce choix à cette date.', champ: 'nb' }; }
     }

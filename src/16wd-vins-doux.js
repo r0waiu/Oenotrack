@@ -64,10 +64,16 @@ function mutageAlertes(db, R, lotId, calc) {
 // TAV et sucres du lot à une date : dernière analyse (tav, sucres) — valeurs proposées dans le formulaire
 // 0.203.0-alpha.1 : jamais une analyse d'après le mutage (date) ; tavLe = date de l'analyse d'où vient le TAV
 // 0.204.0-alpha.1 (audit L4-10) : contId = cuve visée — ses analyses d'abord (ou celles du lot sans cuve notée) ; à défaut celles d'une autre cuve, alors nommée (cuve)
-function mutageValeursLot(db, lotId, date, contId) {
+// 0.204.0-alpha.1 : R (état juste avant le mutage) — TAV et sucres obtenus par un mutage ou une désalcoolisation enregistrés après l'analyse (16lb) ; R et contId dans l'ordre voulu
+function mutageValeursLot(db, lotId, date, x, y) {
+  const R = [x, y].find((z) => z && typeof z === 'object') || null; const contId = [x, y].find((z) => z && typeof z === 'string') || '';
   const A = (db.analyses || []).filter((a) => a && a.lotId === lotId && a.valeurs && (!date || String(a.date || '') <= date)).sort(byDate);
   const der = (k) => { const T = A.filter((a) => hasNum(a.valeurs[k])); const P = contId ? T.filter((a) => !a.contenantId || a.contenantId === contId) : T; const L = P.length ? P : T; return L.length ? L[L.length - 1] : null; }; const val = (k) => { const a = der(k); return a ? num(a.valeurs[k]) : null; };
-  return { tav: val('tav'), sucres: val('sucres') !== null ? val('sucres') : val('sucresReducteurs'), tavLe: (der('tav') || {}).date || '', ...(contId ? { cuve: analyseAutreCuve(db, der('tav'), contId) } : {}) };
+  const v = { tav: val('tav'), sucres: val('sucres') !== null ? val('sucres') : val('sucresReducteurs'), tavLe: (der('tav') || {}).date || '', ...(contId ? { cuve: analyseAutreCuve(db, der('tav'), contId) } : {}) }; if (!R) return v;
+  // valeur d'une opération plus récente que l'analyse, ou des lots d'origine quand le lot n'a pas d'analyse
+  const t = lotTitre(db, R, lotId, 'tav', date); const sR = lotTitre(db, R, lotId, 'sucres', date); const prend = (z, w) => !!z && (w === null || z.source === 'operation');
+  if (prend(t, v.tav)) { v.tav = t.v; v.tavLe = t.date; v.tavSource = t.source; delete v.cuve; } else v.tavSource = v.tav !== null ? 'analyse' : '';
+  if (prend(sR, v.sucres)) v.sucres = sR.v; return v;
 }
 // enregistrement : jaugeage d'ajout puis traitement avec la ligne d'alcool (quantité dans l'unité du produit)
 function mutageSave(db, s, editId, opts) {
@@ -81,7 +87,7 @@ function mutageSave(db, s, editId, opts) {
   const titre = num(s.titre) || MUTAGE_TITRE_DEFAUT; if (!(titre >= 40 && titre <= 100)) return fail('Titre de l’alcool entre 40 et 100 % vol.', { champ: 'titre' });
   if (hasNum(s.tav) && !(num(s.tav) >= 0 && num(s.tav) < 25)) return fail('TAV du vin invalide.', { champ: 'tav' });
   if (hasNum(s.sucres) && !(num(s.sucres) >= 0 && num(s.sucres) <= 600)) return fail('Sucres du vin invalides (g/L).', { champ: 'sucres' });
-  const an = mutageValeursLot(db, p.lotId, s.date, p.contenantId); const repris = !hasNum(s.tav) && an.tav !== null; if (repris) s = { ...s, tav: an.tav }; // TAV non saisi : celui de la dernière analyse, daté
+  const an = mutageValeursLot(db, p.lotId, s.date, p.contenantId, R0); const repris = !hasNum(s.tav) && an.tav !== null; if (repris) s = { ...s, tav: an.tav }; // TAV non saisi : celui de la dernière analyse, daté
   const c = mutageCalcul({ volL: p.vol, tav: s.tav, sucres: s.sucres, titre, alcoolL: s.alcoolL, tavVise: s.tavVise }, db); if (!c.ok) return fail(c.msg, { champ: c.champ || 'alcoolL' });
   const opsAvant = db.ops.slice(); // 0.58.0-alpha.2 : rien n'est changé si l'enregistrement est refusé
   if (old && old.recalageId) db.ops = db.ops.filter((o) => o.id !== old.recalageId);
@@ -95,6 +101,9 @@ function mutageSave(db, s, editId, opts) {
     mutage: { titre, alcoolL: c.alcoolL, alcoolPur: c.alcoolPur, volAvantL: Math.round(p.vol * 10) / 10, volApresL: c.volApresL, ...(hasNum(s.tav) ? { tav: num(s.tav) } : {}), ...(an.tavLe && num(s.tav) === an.tav ? { tavAnalyse: an.tavLe } : {}), ...(hasNum(s.sucres) ? { sucres: num(s.sucres) } : {}),
       ...(hasNum(s.tavVise) && !(num(s.alcoolL) > 0) ? { tavVise: num(s.tavVise) } : {}), tavObtenu: c.tavObtenu, ...(c.sucresApres !== null ? { sucresApres: c.sucresApres, tavTotal: c.tavTotal } : {}) },
     recalageId, operateurs: qui, notes: String(s.notes || '').slice(0, 1000), ...(s.motifDepassement ? { motifDepassement: s.motifDepassement } : {}) };
+  // 0.204.0-alpha.1 (audit L4-15, L6c-05) : le vin muté passe au stade « Vin muté » (il restait en fermentation) ; seulement si la cuve mutée fait
+  // l'essentiel du lot ; un mutage d'avant corrigé garde ce qu'il avait
+  if (old) { if (old.stade) spec.stade = old.stade; } else { const st = stadeOrigine(db, 'mute'); const vl = sum(Object.values(R0.portions).filter((x) => x.lotId === p.lotId), (x) => x.vol); if (st && vl > 0 && p.vol >= vl / 2) spec.stade = st; }
   formPropreSpec(db, spec, 'mutage', 'mutage', s, old); // 0.115.0-alpha.1 : champs personnalisés
   const r2 = opSave(db, spec, editId, opts); if (!r2.ok) db.ops = opsAvant; return r2;
 }

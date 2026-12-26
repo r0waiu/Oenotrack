@@ -71,32 +71,32 @@ function profilOpsVeulent(db, RR, T) {
 
 /* ---------- catalogue d'origine corrigé (L4-14, L6c-10, L6c-11) : une base existante suit, une fois ---------- */
 // [opération, champ, valeur d'origine d'avant la 0.204] — la nouvelle valeur vient de DEFAULT_OPERATIONS
-const OPS_204_ORIGINE = [
+const SAISIE_204_ORIGINE = [
   ['saignee', 'aide', 'Rosé de saignée : jus tiré d’une cuve de macération de raisins noirs après quelques heures de contact. Vers une cuve vide, cochez « Créer un sous-lot » pour lui donner son n°, et précisez la couleur rosé.'],
   ['saignee', 'couleurs', ['rose']],
   ['eraflage', 'phases', ['mout']], ['mpf_froid', 'phases', ['mout']], ['thermovinification', 'phases', ['mout']], ['flash_detente', 'phases', ['mout']], ['tri_vendange', 'phases', ['mout']],
   ['elevage_bois', 'phases', ['vin']],
 ];
 // opérations que le Vignoble propose depuis cette version : affichées une fois dans une base réglée en direct
-const OPS_204_PROPOSEES = ['tri_vendange', 'refroidissement', 'arret_fermentation', 'elevage_voile'];
-const OPS_204_TRACE = 'catalogue204';
+const SAISIE_204_PROPOSEES = ['tri_vendange', 'refroidissement', 'arret_fermentation', 'elevage_voile'];
+const SAISIE_204_TRACE = 'catalogue204';
 function opsMigrer204(db) {
   if (!db || typeof db !== 'object') return db;
-  const S = db.settings && typeof db.settings === 'object' ? db.settings : {}; if (S[OPS_204_TRACE]) return db;
+  const S = db.settings && typeof db.settings === 'object' ? db.settings : {}; if (S[SAISIE_204_TRACE]) return db;
   const J = (x) => JSON.stringify(x == null ? '' : x); const L = db.lists && Array.isArray(db.lists.operations) ? db.lists.operations : null; const ch = []; const proposees = [];
   if (L) {
     const D = DEFAULT_OPERATIONS();
-    OPS_204_ORIGINE.forEach(([id, f, de]) => { const i = L.findIndex((x) => x && x.id === id); const d = D.find((x) => x.id === id); if (i < 0 || !d) return; const a = d[f]; if (J(a) === J(de) || J(L[i][f]) !== J(de)) return;
+    SAISIE_204_ORIGINE.forEach(([id, f, de]) => { const i = L.findIndex((x) => x && x.id === id); const d = D.find((x) => x.id === id); if (i < 0 || !d) return; const a = d[f]; if (J(a) === J(de) || J(L[i][f]) !== J(de)) return;
       L[i] = { ...L[i], [f]: clone(a) }; ch.push({ cle: `lists.operations.${id}.${f}`, de, a: clone(a) }); });
     if (typeof profilEstDirect === 'function' && profilEstDirect(db)) {
       let C = []; try { C = profilCibles(db); } catch (e) { C = []; }
-      OPS_204_PROPOSEES.forEach((id) => { const c = C.find((x) => x.cle === `op:${id}`); if (!c || !c.voulu || c.force || c.main) return; const i = L.findIndex((x) => x && x.id === id); if (i < 0 || !L[i].masque) return;
+      SAISIE_204_PROPOSEES.forEach((id) => { const c = C.find((x) => x.cle === `op:${id}`); if (!c || !c.voulu || c.force || c.main) return; const i = L.findIndex((x) => x && x.id === id); if (i < 0 || !L[i].masque) return;
         if (L.some((x, j) => x && j !== i && !x.masque && norm(x.label) === norm(L[i].label))) return; // même nom chez l'exploitation
         L[i] = { ...L[i], masque: false }; proposees.push(id); });
       if (proposees.length) db.settings.profilViticole = { ...db.settings.profilViticole, ops: uniq([...(Array.isArray(db.settings.profilViticole.ops) ? db.settings.profilViticole.ops : []), ...proposees]) };
     }
   }
-  db.settings = { ...(db.settings || S), [OPS_204_TRACE]: { version: '0.204.0-alpha.1', changements: ch, proposees } };
+  db.settings = { ...(db.settings || S), [SAISIE_204_TRACE]: { version: '0.204.0-alpha.1', changements: ch, proposees } };
   return db;
 }
 

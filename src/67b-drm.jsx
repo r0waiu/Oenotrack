@@ -12,7 +12,7 @@ const drmBt = (L) => fmt(Math.round(L / DRM_BOUTEILLE_L));
 function DrmRegle({ p }) {
   const { db } = useApp(); if (p.manuel) return <span>rattachement manuel seulement</span>;
   const liste = (L) => L.map((x, i) => <span key={x}>{i ? ', ' : ''}<span>{fracNom(db, x)}</span></span>);
-  const parts = [p.nature ? <span key="n">{p.nature === 'tranquille' ? 'vins tranquilles' : 'vins mousseux'}</span> : null, (p.fractions || []).length ? <span key="f"><span>fractions :</span> {liste(p.fractions)}</span> : null, (p.sansFractions || []).length ? <span key="s"><span>sauf</span> {liste(p.sansFractions)}</span> : null].filter(Boolean);
+  const parts = [p.nature ? <span key="n">{p.nature === 'tranquille' ? 'vins tranquilles' : p.nature === 'mute' ? 'vins mutés' : 'vins mousseux'}</span> : null, (p.fractions || []).length ? <span key="f"><span>fractions :</span> {liste(p.fractions)}</span> : null, (p.sansFractions || []).length ? <span key="s"><span>sauf</span> {liste(p.sansFractions)}</span> : null].filter(Boolean);
   return parts.length ? <>{parts.map((x, i) => <React.Fragment key={i}>{i ? ' · ' : null}{x}</React.Fragment>)}</> : <span>tous les lots</span>;
 }
 // message de contrôle : le libellé du produit est une donnée (jamais traduit), la suite est traduite

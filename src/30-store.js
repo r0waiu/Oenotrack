@@ -193,6 +193,7 @@ function normalizeDb(d) {
   if (typeof flaconsMigrer105 === 'function') flaconsMigrer105(out); // 0.105.0-alpha.1 : « flacons » à la place de « bouteilles » (valeurs encore d'origine, une fois, settings.termes105 ; après 0.47 et 0.95)
   if (typeof ops113Migrer === 'function') ops113Migrer(out); // 0.113.0-alpha.1 : pertes « Eau retirée », « Alcool retiré » et opérations du lot 5 utiles d'après le Vignoble (une fois, settings.ops113)
   if (typeof opsFusionMigrer131 === 'function') opsFusionMigrer131(out); // 0.131.0-alpha.1 : opérations fusionnées — libellés et aides des opérations gardées (une fois, settings.ops131)
+  stades204Migrer(out); // 0.204.0-alpha.1 : stades « Vin muté » et « Sous voile », aides (une fois, settings.stades204)
   if (typeof ops117Migrer === 'function') ops117Migrer(out); // 0.117.0-alpha.1 : « Débourbage à froid » masqué une fois s'il n'a jamais servi (settings.ops117)
   if (typeof opsMigrer204 === 'function') opsMigrer204(out); // 0.204.0-alpha.1 : aide et couleurs de la saignée, phases de quelques opérations, opérations du Vignoble (une fois, settings.catalogue204)
   if (typeof fdListesAssurer === 'function') fdListesAssurer(out);
@@ -385,7 +386,7 @@ function syncEntities(db, op) {
       const fx = db.lotsFinis.find((x) => x && x.id === op.lotFiniId); if (fx) { if (e !== 'mis') delete fx.mise; if (!hasNum(FI.dosageGL)) delete fx.dosageGL; if (!FI.ddm) delete fx.ddm; } }
     if (op.type === 'reprise' && !op.lotFiniId && Array.isArray(db.lotsFinis)) db.lotsFinis = db.lotsFinis.filter((x) => !(x && x.opId === op.id && x.reception));
     if (typeof repriseSoeurs === 'function') { const S = repriseSoeurs(db, op); if (op.lotPartage || S.length) { const lo = db.lots.find((l) => l.id === op.lotId); if (lo) lo.opId = op.lotPartage || op.id;
-      S.forEach((o) => { o.lotSpec = clone(op.lotSpec || {}); if (op.apporteurId) o.apporteurId = op.apporteurId; else delete o.apporteurId; if (op.couleur) o.couleur = op.couleur; if (op.stade) o.stade = op.stade; }); } }
+      S.forEach((o) => { o.lotSpec = clone(op.lotSpec || {}); if (op.apporteurId) o.apporteurId = op.apporteurId; else delete o.apporteurId; if (op.couleur) o.couleur = op.couleur; if (op.stade) o.stade = op.stade; if (op.categorie) o.categorie = op.categorie; else delete o.categorie; /* 0.204.0-alpha.1 */ }); } }
   }
   if (op.type === 'entree_mout') { // un lot « Moût » par cuve : mélange (au prorata des volumes) des moûts qui y sont versés
     const add = (m, k, v) => { m[k] = (m[k] || 0) + v; }; const keep = [];
@@ -410,7 +411,7 @@ function syncEntities(db, op) {
     if (!db.lotsFinis) db.lotsFinis = [];
     const fmL = op.format ? num(op.volBouteilleL) || (tirageFormat(op.format) || {}).L || 0 : 0; // 0.88.0-alpha.1 (audit M-M5) : format des bouteilles dégorgées
     const TF = estTransvasage(op) ? transvasageFormats(op) : []; const tn = sum(TF, (x) => x.nb); // 0.104.0-alpha.1 : transvasage — le lot fini reçoit les flacons d'arrivée
-    upsert(db.lotsFinis, { id: op.lotFiniId, code: sp.code, designation: sp.designation, sourceLotId: op.sourceLotId, date: op.date, nb: tn > 0 ? tn : num(op.nb), qualif: q, dosageGL: sp.dosageGL, ...(tn > 0 ? { formats: TF, volBouteilleL: Math.round(sum(TF, (x) => x.nb * x.L) / tn * 1e6) / 1e6, transvasage: true } : fmL ? { formats: [{ format: op.format, nb: num(op.nb), L: fmL }], volBouteilleL: fmL } : {}), prepIds: (op.prepUses || []).map((u) => u.prepId), opId: op.id, couleur: (Rd.lots[op.sourceLotId] || {}).couleur || couleurDefaut(db), stade: stadeRole(db, 'degorgement') || 'degorge', ...(sp.codif ? { codif: sp.codif } : {}), ...(typeof sp.millesimeRevendique === 'boolean' ? { millesimeRevendique: sp.millesimeRevendique } : {}) /* 0.58.0-alpha.2 */ });
+    upsert(db.lotsFinis, { id: op.lotFiniId, code: sp.code, designation: sp.designation, sourceLotId: op.sourceLotId, date: op.date, nb: tn > 0 ? tn : num(op.nb), qualif: q, dosageGL: sp.dosageGL, ...(tn > 0 ? { formats: TF, volBouteilleL: Math.round(sum(TF, (x) => x.nb * x.L) / tn * 1e6) / 1e6, transvasage: true } : fmL ? { formats: [{ format: op.format, nb: num(op.nb), L: fmL }], volBouteilleL: fmL } : {}), prepIds: (op.prepUses || []).map((u) => u.prepId), opId: op.id, couleur: (Rd.lots[op.sourceLotId] || {}).couleur || couleurDefaut(db), stade: estSansDegorgement(op) ? stadeRole(db, 'mise') || 'en_bouteille' : stadeRole(db, 'degorgement') || 'degorge', ...(estSansDegorgement(op) ? { sansDegorgement: true } : {}) /* 0.204.0-alpha.1 */, ...(sp.codif ? { codif: sp.codif } : {}), ...(typeof sp.millesimeRevendique === 'boolean' ? { millesimeRevendique: sp.millesimeRevendique } : {}) /* 0.58.0-alpha.2 */ });
   }
   if (op.type === 'degorgement' || op.type === 'reprise') finisApportsRecaler(db); // 0.165.0-alpha.1 : lots finis qui reçoivent des transvasages
 }

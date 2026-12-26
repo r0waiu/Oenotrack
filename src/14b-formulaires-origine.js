@@ -118,6 +118,9 @@ const FORMULAIRES_ORIGINE = {
   gomme_arabique: { champs: { prepUses: FO_MASQUE }, perso: [foC('oavantmise', 'Juste avant la mise'), foN('ocolmatage', 'Indice de colmatage', '', FO_R)] },
   reduction_av: { champs: { methodeId: FO_MASQUE }, perso: [foN('oavav', 'Acidité volatile avant', 'g/L H₂SO₄', { min: 0 }), foN('oavap', 'Acidité volatile après', 'g/L H₂SO₄', { min: 0 }), foN('ovoltraite', 'Volume traité', 'hL', FO_R)] },
   desalcoolisation: { champs: { methodeId: FO_MASQUE }, perso: [foL('oprocede', 'Procédé', ['Osmose inverse', 'Distillation sous vide', 'Colonne à cônes rotatifs', 'Autre']), foL('otypedesalc', 'Désalcoolisation', ['Partielle', 'Totale']), foN('otavav', 'TAV avant', '% vol.', { min: 0, max: 100 }), foN('otavap', 'TAV après', '% vol.', { min: 0, max: 100 }), foT('oprestataire', 'Prestataire', FO_R)] },
+  /* ---------- 0.204.0-alpha.1 (audit L6c-21) ---------- */
+  edulcoration: { perso: [foN('osucresav', 'Sucres avant', 'g/L', { min: 0 }), foN('osucresap', 'Sucres après', 'g/L', { min: 0 })] },
+  gazeification: { champs: { prepUses: FO_MASQUE }, perso: [foL('oproduitgaz', 'Produit obtenu', ['Vin pétillant gazéifié (1 à 2,5 bar)', 'Vin mousseux gazéifié (3 bar et plus)']), foN('opressiongaz', 'Pression à 20 °C', 'bar', { min: 0, max: 12 })] },
   destruction: { champs: { ref: FO_REPLIE }, perso: [foL('ocausedest', 'Cause', ['Vin altéré', 'Non conforme', 'Décision de l’administration', 'Autre']), foT('oattestation', 'N° de l’attestation de destruction', FO_R)] },
   vinaigrerie: { perso: [FO_DOC, { ...FO_TRANSPORTEUR, replie: true }, { ...FO_TAV, replie: true }] },
   consommation_interne: { champs: { ref: FO_MASQUE, destinataire: FO_MASQUE } },

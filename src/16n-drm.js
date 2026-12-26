@@ -20,7 +20,7 @@ const DRM_NS = 'http://douane.finances.gouv.fr/app/ciel/dtiplus/v1';
 const DRM_LIBELLES_FISCAUX = [['VT_IG_AOP', 'Vins tranquilles avec IG – AOP'], ['VT_IG_IGP', 'Vins tranquilles avec IG – IGP'], ['VT_SANS_IG_CEPAGE', 'Vins tranquilles sans IG – avec mention du cépage'],
   ['VT_SANS_IG_AUTRES', 'Vins tranquilles sans IG – autres'], ['VM_IG_AOP', 'Vins mousseux avec IG – AOP'], ['VM_IG_IGP', 'Vins mousseux avec IG – IGP'], ['VM_SANS_IG_CEPAGE', 'Vins mousseux sans IG – avec mention du cépage'],
   ['VM_SANS_IG_AUTRES', 'Vins mousseux sans IG – autres']];
-const DRM_NATURES = [['tranquille', 'Vins tranquilles (moûts et vins en cuve)'], ['mousseux', 'Vins mousseux (bouteilles tirées, sur lattes, dégorgées)']];
+const DRM_NATURES = [['tranquille', 'Vins tranquilles (moûts et vins en cuve)'], ['mousseux', 'Vins mousseux (bouteilles tirées, sur lattes, dégorgées)'], ['mute', 'Vins mutés (vins de liqueur, vins doux naturels, mistelles)']]; // 0.204.0-alpha.1 : vins mutés, classement à vérifier dans votre compte CIEL
 // 0.193.0-alpha.1 : reprises par TF_POSTES (16yfc) ; balises de la documentation DTI+ viti v17, § 3.11
 const DRM_TEMPORAIRES = [['tfEmb', 'embouteillage hors de vos locaux', 'embouteillage'], ['tfRel', 'relogement', 'relogement'], ['tfFac', 'travail à façon', 'travail-a-facon'], ['tfDis', 'distillation à façon', 'distillation-a-facon']];
 // rubriques de la balance : [clé, libellé, chemin dans le fichier DTI+]
@@ -73,7 +73,7 @@ function drmProduitSave(db, s, id, uid) {
   const civc = String(s.codeCivc || '').trim().toUpperCase(); if (civc && (civc.length < 5 || civc.length > 8)) return fail('Code CIVC : 5 à 8 caractères (repris dans le fichier pour le CIVC).');
   const tav = String(s.tav == null ? '' : s.tav).trim() === '' ? null : num(s.tav); if (tav != null && !(tav > 0.5 && tav < 100)) return fail('TAV : entre 0,5 et 100 % vol.');
   const liste = (x) => uniq((Array.isArray(x) ? x : []).map(String).filter(Boolean)).slice(0, 20);
-  const x = { libelle, codeInao: inao, libelleFiscal: lf, codeCivc: civc, tav, nature: ['tranquille', 'mousseux'].includes(s.nature) ? s.nature : '', fractions: liste(s.fractions), sansFractions: liste(s.sansFractions), manuel: !!s.manuel };
+  const x = { libelle, codeInao: inao, libelleFiscal: lf, codeCivc: civc, tav, nature: DRM_NATURES.some(([k]) => k === s.nature) ? s.nature : '', fractions: liste(s.fractions), sansFractions: liste(s.sansFractions), manuel: !!s.manuel };
   const verifie = s.aVerifier === false ? { aVerifier: false, verifiePar: uid || '', verifieLe: todayISO() } : { aVerifier: true };
   if (old) { DRM_PRODUIT_CHAMPS.forEach((k) => { delete old[k]; }); Object.assign(old, x, verifie); return okr({ id: old.id }); }
   const nouv = { id: nid(db, 'drmp'), ...x, ...verifie }; L.push(nouv); return okr({ id: nouv.id });
@@ -117,7 +117,16 @@ function drmPeriodes(db, type, today) {
 const drmFinPeriode = (db, key) => { const p = drmPeriode(db, key); return p ? p.d2 : ''; };
 
 /* ---------- rattachement des lots aux produits ---------- */
+// 0.204.0-alpha.1 (audit L4-05, L6c-04) : catégorie prouvée par une opération ou choisie à la réception (16lb), prise sur l'état complet (même produit
+// tous les mois) — vin muté ; pétillant et pétillant gazéifié : vins tranquilles au sens de l'accise (moins de 3 bar, directive 92/83/CEE, à vérifier) ;
+// cuve close et gazéifié à 3 bar : mousseux. Un lot dont une petite part est allée en cuve close reste un vin tranquille.
+function drmNatureCat(db, lotId) {
+  const R = getR(db); if (!R.catOps) return ''; const c = lotCategorie(db, R, lotId);
+  if (c.prouvee) return c.id === 'liqueur' ? 'mute' : c.id === 'petillant' || c.id === 'gaz_petillant' ? 'tranquille' : 'mousseux';
+  return catFractions(R, lotId)[CAT_CLES.cuve_close] > 0 && c.id === 'vin' ? 'tranquille' : '';
+}
 function drmNatureLot(db, Rs, lotId) {
+  const nc = drmNatureCat(db, lotId); if (nc) return nc;
   const l = (db.lots || []).find((x) => x.id === lotId) || {}; if (l.type === 'cuvee_tirage') return 'mousseux'; if (l.type === 'mise_bouteille') return typeof estMiseIsobaro === 'function' && estMiseIsobaro((db.ops || []).find((o) => o.id === l.opId)) ? 'mousseux' : 'tranquille'; // 0.50.0-alpha.2 ; 0.54.0-alpha.2 : mise isobarométrique
   if (typeof lotEstCuveClose === 'function' && lotEstCuveClose(db, lotId)) return 'mousseux'; // 0.58.0-alpha.2 : cuve close après la prise de mousse
   const bout = stadeList(db).filter((s) => s.phase === 'bout').map((s) => s.id);
@@ -133,7 +142,8 @@ function drmProduitDuLot(db, P, Rs, lotId, cache) {
   const man = (db.drmRattachements || []).find((x) => x && x.id === lotId); let best = '';
   if (man && P.some((p) => p.id === man.produitId)) best = man.produitId;
   else {
-    const nat = drmNatureLot(db, Rs, lotId); const R = Rs.find((r) => r && r.lots && r.lots[lotId]) || Rs[0]; const fr = drmFractionLot(db, R, lotId); let bs = -1;
+    // vin muté sans produit « vins mutés » dans la liste : produit des vins tranquilles, comme avant
+    const nat0 = drmNatureLot(db, Rs, lotId); const nat = nat0 === 'mute' && !P.some((p) => !p.manuel && p.nature === 'mute') ? 'tranquille' : nat0; const R = Rs.find((r) => r && r.lots && r.lots[lotId]) || Rs[0]; const fr = drmFractionLot(db, R, lotId); let bs = -1;
     P.forEach((p) => { if (p.manuel) return; if (p.nature && p.nature !== nat) return; if ((p.fractions || []).length && !p.fractions.includes(fr)) return; if ((p.sansFractions || []).includes(fr)) return;
       const s = ((p.fractions || []).length ? 2 : 0) + (p.nature ? 1 : 0); if (s > bs) { bs = s; best = p.id; } });
   }
