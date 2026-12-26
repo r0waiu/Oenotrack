@@ -128,9 +128,9 @@ function lotTitre(db, R, lotId, k, date, profondeur) {
   ks.some((x) => { const L = A.filter((a) => hasNum(a.valeurs[x])); if (!L.length) return false; an = { v: num(L[L.length - 1].valeurs[x]), date: L[L.length - 1].date || '', source: 'analyse' }; return true; });
   const o = R && R.titres && R.titres[lotId] && R.titres[lotId][k]; if (o && (!date || o.date <= date) && (!an || o.date >= an.date)) return { v: o.v, date: o.date, source: 'operation', sousType: o.sousType };
   if (an || num(profondeur) >= 6) return an;
-  // vin mis en flacons, ou même vin sous un nouveau n° (sous-lot, lot de cuve) : titre de ses lots d'origine, au prorata des volumes
+  // vin mis en flacons, ou même vin sous un nouveau n° (sous-lot, lot de cuve ; assemblage ou écoulage d'un vin de catégorie prouvée) : titre de ses lots d'origine, au prorata des volumes
   const l = (R && R.lots && R.lots[lotId]) || (db.lots || []).find((x) => x && x.id === lotId); if (!l) return null; const S = (l.sources || []).filter((s) => s && s.lotId && num(s.volL) > 0); if (!S.length) return null;
-  const op = (db.ops || []).find((x) => x && x.id === l.opId); if (!op || !((estMise(op) && !estMiseIsobaro(op)) || (op.type === 'assemblage' && op.sousType === 'lot_cuve'))) return null;
+  const op = (db.ops || []).find((x) => x && x.id === l.opId); if (!op || !((estMise(op) && !estMiseIsobaro(op)) || (op.type === 'assemblage' && (op.sousType === 'lot_cuve' || (R && R.catOps && lotCategorie(db, R, lotId).prouvee))))) return null;
   const V = S.map((s) => { const t = lotTitre(db, R, s.lotId, k, date && date < op.date ? date : op.date, num(profondeur) + 1); if (!t) return null; const fin = R && R.sortieFerm && R.sortieFerm[s.lotId]; return k === 'sucres' && fin && t.date < fin ? null : { ...t, vol: num(s.volL) }; });
   if (V.some((x) => !x)) return null; const tot = sum(V, (x) => x.vol); return { v: Math.round(sum(V, (x) => x.v * x.vol) / tot * 100) / 100, date: V.map((x) => x.date).sort()[V.length - 1], source: 'origine' };
 }

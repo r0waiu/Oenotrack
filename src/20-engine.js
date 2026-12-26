@@ -59,7 +59,7 @@ function replay(db, upTo, opts) {
     const L = R.lots[lotId]; if (!L || (!stade && !couleur)) return;
     const ns = stade || L.stade, nc = couleur || L.couleur; if (ns === L.stade && nc === L.couleur) return;
     // 0.204.0-alpha.1 : fin de la fermentation d'un lot — un titre analysé avant (sucres d'un moût) ne vaut plus pour le vin fini (16lb)
-    if (ns !== L.stade && ['mout', 'ferm'].includes(stadePhase(db, L.stade)) && ['vin', 'bout'].includes(stadePhase(db, ns))) R.sortieFerm[lotId] = op.date;
+    if (ns !== L.stade && ['mout', 'ferm'].includes(stadePhase(db, L.stade)) && ['vin', 'bout'].includes(stadePhase(db, ns)) && !R.sortieFerm[lotId]) R.sortieFerm[lotId] = op.date;
     L.stade = ns; L.couleur = nc; (R.stadeHist[lotId] = R.stadeHist[lotId] || []).push({ date: op.date, stade: ns, couleur: nc, opId: op.id });
   };
   // 0.103.0-alpha.1 (lot 6 de l'audit des opérations) : bouteilles suivies par tas (format × stade × emplacement) — voir 16jf-bouteilles.js
@@ -271,6 +271,7 @@ function replay(db, upTo, opts) {
         applyLignes(op, op.lignes, { kind: 'portion', portionId: p.id, lotId: p.lotId, contenantId: p.contenantId, vol: p.vol, qualif: lot && lot.qualif });
         if (op.stade) setStade(op, p.lotId, op.stade);
         L0(op.prepUses).forEach((u) => { const pr = usePrep(op, u, p.lotId); if (pr) { prepVerse(op, pr.id, p.lotId, p.vol, num(u.volL), p.id, volLot(p.lotId)); p.vol += num(u.volL); flow(op, 'ajout', num(u.volL), { lotId: p.lotId, prepId: pr.id }); if (lot && rang(pr.qualif) < rang(lot.qualif)) R.apps.push({ opId: op.id, date: op.date, opType: op.type, opSousType: op.sousType || '', kind: 'prep', prepId: pr.id, lotId: p.lotId, portionId: p.id, contenantId: p.contenantId, qualif: lot.qualif, prepQualif: pr.qualif, unauth: true, qty: num(u.volL), unite: 'L', produitId: null }); } });
+        if ((op.sousType === 'arret_fermentation' || op.sousType === 'mutage') && !R.sortieFerm[p.lotId]) R.sortieFerm[p.lotId] = op.date; // 0.204.0-alpha.1 : fermentation arrêtée, même si le stade n'a pas suivi
         // 0.204.0-alpha.1 : catégorie du vin et titres après l'opération (mutage, cuve close, désalcoolisation, gazéification, voile…) — 16lb
         if (R.portions[p.id] === p && p.vol > 0.005 && catPoser(db, R, op, p, volLot(p.lotId))) lotConcMaj(p.lotId);
         if (L0(op.prepUses).length) checkCap(op, p.contenantId); // seul un ajout de volume peut faire déborder

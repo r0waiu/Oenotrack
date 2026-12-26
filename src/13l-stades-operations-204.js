@@ -47,7 +47,8 @@ function stades204Migrer(db) {
       let pos = -1; for (let k = i - 1; k >= 0 && pos < 0; k -= 1) pos = L.findIndex((x) => x && x.id === D[k].id);
       // stades d'avant absents de la liste : juste avant le premier stade en flacons
       if (pos < 0) { const b = L.findIndex((x) => x && x.phase === 'bout'); pos = b < 0 ? L.length - 1 : b - 1; }
-      L.splice(pos + 1, 0, { ...d }); ajoutes.push(id);
+      // champs dans l'ordre que leur donne la normalisation des stades : base identique au second passage
+      L.splice(pos + 1, 0, { phase: d.phase, role: d.role, ...d }); ajoutes.push(id);
     });
     if (ajoutes.length) db.lists.stades = L;
   }
