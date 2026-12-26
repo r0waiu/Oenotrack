@@ -129,7 +129,7 @@ async function gdRelais(url, corps) {
   const j = await r.json().catch(() => ({}));
   if (r.ok) return j;
   if (r.status >= 500 || r.status === 429) throw { reseau: true, message: 'Service indisponible' };
-  throw { auth: true, message: (j && (j.error_description || j.error)) || `Connexion refusée (${r.status})` };
+  throw { auth: true, code: String((j && j.error) || ''), message: (j && (j.error_description || j.error)) || `Connexion refusée (${r.status})` };
 }
 const GD = {
   id: 'google', nom: 'Google Drive', partages: true, portees: true,
@@ -197,6 +197,9 @@ const GD = {
       const j = jetonsLire('google') || {}; let n;
       try { n = await gdRelais(this.relaisUrl(), { grant_type: 'refresh_token', refresh_token: j.refresh, client_id: cloudConfig().google.clientId }); }
       catch (e) {
+        // 0.203.0-alpha.1 : la connexion permanente n'est oubliée que si Google dit lui-même que l'autorisation n'existe plus (invalid_grant) ; un autre
+        // refus (page d'accueil d'un wifi, filtre du réseau, relais mal réglé) est passager : elle est gardée, nouvel essai à la synchronisation suivante
+        if (e && e.auth && e.code !== 'invalid_grant') throw { reseau: true, message: 'Service indisponible' };
         if (e && e.auth) { const k = jetonsLire('google') || {}; if (k.refresh === j.refresh) { const { refresh, ...reste } = k; jetonsEcrire('google', reste); } throw { auth: true, renouveler: true, message: 'Connexion Google à renouveler (autorisation retirée ou expirée).' }; }
         throw e;
       }
@@ -269,7 +272,9 @@ const GD = {
       try { if (j && j.acces && window.google && window.google.accounts) { window.google.accounts.oauth2.revoke(j.acces, () => fin(true)); setTimeout(() => fin(false), 4000); } else fin(false); } catch (e) { fin(false); }
     });
   },
-  deconnecter() { this.revoquer(); return { revoque: true }; },
+  // 0.203.0-alpha.1 : se déconnecter n'oublie que le jeton de cet appareil — chez Google l'autorisation est commune à tous les appareils du même
+  // compte : la retirer les déconnectait tous (seul « Réduire l'accès » la retire encore, et le dit)
+  deconnecter() { jetonsEcrire('google', null); return { revoque: false, message: 'Google Drive n’est plus relié sur cet appareil ; vos autres appareils restent reliés. Pour retirer l’autorisation partout : votre compte Google › Sécurité › Applications et services tiers, puis retirez Œnotrack.' }; },
 };
 
 /* ---------- OneDrive (Microsoft Graph), comptes personnels et professionnels ---------- */

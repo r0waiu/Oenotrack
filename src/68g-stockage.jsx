@@ -214,7 +214,7 @@ function useCloud({ db, dbRef, applyDb, toast, uidRef }) {
   // OneDrive — nouvelle connexion (page de Microsoft) ; rien dans la base
   const changerPortee = async (portee) => {
     const e0 = etatRef.current; const P = e0.fournisseur ? CLOUD_FOURNISSEURS[e0.fournisseur] : null; if (!P || !P.portees || !CLOUD_PORTEES.includes(portee)) return;
-    if (P.id === 'google') { await GD.revoquer(portee); await connecter(P.id, { portee }); if (!(jetonsLire('google') || {}).acces) { setStatut('reconnecter'); setMessage('Connexion à Google Drive à refaire pour appliquer le nouvel accès.'); } return; }
+    if (P.id === 'google') { /* 0.203.0-alpha.1 : l'étendre ne retire rien (les autres appareils restent reliés) */ if (portee === 'reduite') await GD.revoquer(portee); await connecter(P.id, { portee }); if (!(jetonsLire('google') || {}).acces) { setStatut('reconnecter'); setMessage('Connexion à Google Drive à refaire pour appliquer le nouvel accès.'); } return; }
     await connecter(P.id, { portee });
   };
   const reconnecter = async () => {
@@ -513,7 +513,7 @@ function CloudClairBouton() {
 // 0.95.0-alpha.1 — connexion Google permanente (relais du site) : dite quand elle est en place, proposée sinon (une seule reconnexion,
 // par la page de Google ; ensuite plus de fenêtre ni de clic toutes les heures)
 function GoogleDurable({ onConnecter }) {
-  if ((jetonsLire('google') || {}).refresh) return <div className="text-xs" data-cloud-durable="oui"><span className="text-ink2">Connexion permanente : Google Drive reste relié sans reconnexion, jusqu’à ce que vous vous déconnectiez ou retiriez l’accès dans votre compte Google.</span></div>;
+  if ((jetonsLire('google') || {}).refresh) return <div className="text-xs" data-cloud-durable="oui"><span className="text-ink2">Connexion permanente : Google Drive reste relié sans reconnexion, jusqu’à ce que vous vous déconnectiez ou retiriez l’accès dans votre compte Google.</span> <span className="text-ink2">Fermer l’application ne vous déconnecte pas.</span></div>;
   return <div className="text-xs flex flex-wrap items-center gap-2" data-cloud-durable="non"><span className="text-ink2">Connexion d’une heure : Google demande de se reconnecter ensuite.</span><Btn kind="primary" size="sm" data-cloud-durable-activer="" onClick={onConnecter}>Rester connecté en permanence</Btn></div>;
 }
 function CloudCard() {
@@ -578,6 +578,7 @@ function CloudPorteeCorps({ fid, portee, lie }) {
         : <p>{google ? 'Suffit quand un seul compte Google utilise le dossier, sur un ou plusieurs appareils. Si le dossier est partagé entre plusieurs comptes Google, chaque personne doit garder l’accès étendu.' : 'Suffit quand le dossier est dans votre propre OneDrive, ou partagé avec un compte personnel.'}</p>}
       {portee === 'etendue' && google ? <div data-cloud-portee-ecrans=""><p><b>Les écrans de Google, un par un</b></p><AccesGoogleEtapes /></div> : null}
       {lie && portee === 'reduite' && google ? <p>L’autorisation donnée à Œnotrack est retirée chez Google, puis redemandée avec l’accès réduit. Si le dossier relié n’a pas été créé par Œnotrack avec ce compte, il ne sera plus visible : vous pourrez revenir à l’accès étendu.</p> : null}
+      {lie && portee === 'reduite' && google ? <p>Vos autres appareils reliés avec ce compte Google devront se reconnecter une fois.</p> : null}
       {lie && portee === 'reduite' && !google ? <p>Vous repassez par la page de Microsoft. Pour retirer l’ancien accès étendu, supprimez aussi Œnotrack dans les applications de votre compte Microsoft avant de vous reconnecter.</p> : null}
     </div>
   );

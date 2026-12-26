@@ -3557,7 +3557,7 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
     jet(null);
     t('145. … ce que voit le service, dit en clair et traduit (Google, OneDrive, Dropbox selon le type de l’application)', ['google', 'onedrive'].every((f) => ['reduite', 'etendue'].every((p) => { const x = L.cloudPorteeTexte(f, p); return x && trad(x) && (p === 'reduite') === /^Accès réduit/.test(x); })) && /^Accès complet/.test(L.cloudPorteeTexte('dropbox')) && trad(L.cloudPorteeTexte('dropbox')) && trad('Accès réduit : Œnotrack ne voit dans votre Dropbox que son propre dossier (Applications › Œnotrack).'));
     { const src = S('34-cloud-fournisseurs.js'); const ui = S('68g-stockage.jsx');
-      t('145. … Google : le jeton ne couvre que la portée demandée (include_granted_scopes: false), portée gardée avec le jeton, dossier vérifié visible, autorisation révoquée avant de changer', /include_granted_scopes: false/.test(src) && /exp: Date\.now\(\) \+ \(num\(r\.expires_in\) - 90\) \* 1000, portee \}/.test(src) && /async accessible\(d\)/.test(src) && /await GD\.revoquer\(portee\); await connecter\(P\.id, \{ portee \}\)/.test(ui));
+      t('145. … Google : le jeton ne couvre que la portée demandée (include_granted_scopes: false), portée gardée avec le jeton, dossier vérifié visible, autorisation révoquée avant de réduire', /include_granted_scopes: false/.test(src) && /exp: Date\.now\(\) \+ \(num\(r\.expires_in\) - 90\) \* 1000, portee \}/.test(src) && /async accessible\(d\)/.test(src) && /if \(portee === 'reduite'\) await GD\.revoquer\(portee\); await connecter\(P\.id, \{ portee \}\)/.test(ui));
       t('145. … interface : accès étendu demandé exprès (tuile, choix du dossier), portée dite et changeable dans Sauvegarde & Drive, « Partagés avec moi » masqué en accès réduit Google', /data-cloud-etendu=\{fid\}/.test(ui) && /data-dossier-etendu=""/.test(ui) && /data-cloud-portee-changer=""/.test(ui) && /data-cloud-portee-courte=""/.test(ui) && /P\.partages && !\(P\.id === 'google' && cloudPortee\('google'\) === 'reduite'\)/.test(ui)); }
     // ---------- S-m10 : révocation à la déconnexion
     { const src = S('34-cloud-fournisseurs.js'); const m = L.MS.deconnecter();
@@ -13448,7 +13448,7 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
       reponses.refresh_token = { statut: 400, corps: { error: 'invalid_grant' } }; let e2 = null; try { await L.GD.jeton(); } catch (e) { e2 = e; }
       t('152. autorisation retirée chez Google : jeton de renouvellement oublié, reconnexion demandée', e2 && e2.auth && e2.renouveler && !L.jetonsLire('google').refresh);
       L.jetonsEcrire('google', { ...L.jetonsLire('google'), refresh: 'ref3' }); reponses.revoke = { statut: 200, corps: { revoque: true } }; const rv = await L.GD.revoquer();
-      t('152. déconnexion : autorisation retirée chez Google par le relais, jeton oublié ici', rv === true && appels.some((a) => a.c.grant_type === 'revoke' && a.c.token === 'ref3') && !L.jetonsLire('google'));
+      t('152. « Réduire l’accès » : autorisation retirée chez Google par le relais, jeton oublié ici', rv === true && appels.some((a) => a.c.grant_type === 'revoke' && a.c.token === 'ref3') && !L.jetonsLire('google'));
       L.GD._relais = null; reponses.etat = { statut: 200, corps: { pret: false } }; await L.GD.sonderRelais();
       t('152. relais sans secret (ou autre hébergement) : connexion d’une heure comme avant', !L.GD.durable());
     } finally { global.fetch = F0; global.window = W0; delete store['oenotrack-config']; L.GD._relais = null; }
