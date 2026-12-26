@@ -50,6 +50,14 @@ async function sauvDocumentsControler(fichiers) {
   const L = []; for (const x of (fichiers || [])) { if (!x.sha256) continue; let ok = false; try { const e = await sauvEmpreinte(x.lire ? await x.lire() : chDeB64(x.b64)); ok = !e || e === x.sha256; } catch (er) { ok = false; } if (!ok) { x.abime = true; L.push(x.nom || x.id); } }
   return L;
 }
+/* sauvegarde qui porte ses empreintes mais que sauvBlobLire ne reconnaît plus (longueur changée, fichier remis en page) : contrôlée d'après
+   son contenu relu, jamais acceptée sans le dire → { fichiers, abimes }, ou null (sans empreinte, illisible : le message ordinaire suit) */
+async function sauvTexteControler(texte) {
+  let j = null; try { j = JSON.parse(texte); } catch (e) { return null; }
+  if (!j || j.format !== 'oenotrack-sauvegarde' || !j.db || !j.empreintes || !j.empreintes.db) return null;
+  const e = await sauvEmpreinte(new TextEncoder().encode(JSON.stringify(j.db))); const fichiers = (Array.isArray(j.fichiers) ? j.fichiers : []).filter((x) => x && typeof x === 'object');
+  return { fichiers, abimes: { base: !!e && e !== j.empreintes.db, documents: await sauvDocumentsControler(fichiers) } };
+}
 // chiffrement par la clé de l'équipe, même enveloppe que chiffrerTexte (33b), sans passer par une chaîne de texte
 async function chiffrerBlob(k, blob) {
   const iv = chAleatoire(12); const entete = { format: CHIFFRE_FORMAT, formatVersion: CHIFFRE_VERSION, appVersion: APP_VERSION, chiffrement: { alg: 'AES-GCM', kdf: 'PBKDF2-SHA256', iter: k.iter, sel: k.sel, cleId: k.cleId }, iv: chB64(iv) };

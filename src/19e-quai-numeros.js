@@ -50,8 +50,9 @@ function quaiLettre(db, annee) {
   return QUAI_LETTRES.find((l) => !V.some((x) => x.l === l)) || QUAI_LETTRES[QUAI_LETTRES.length - 1];
 }
 const quaiToujours = (db) => ((db.settings || {}).pressoir || {}).quais === 'toujours';
-// un autre quai a-t-il déjà saisi (pesées, ou marcs) dans cette vendange ? → le numéro porte la lettre
-const quaiAvecLettre = (db, objet, annee, l) => quaiToujours(db) || quaiSaisies(db, annee).some((s) => s.objet === objet && yearOf(s.o.date) === annee && s.q.ap !== _quaiAppareil.ap && s.q.l !== l);
+// un autre quai a-t-il déjà saisi (pesées, ou marcs) dans cette vendange ? → le numéro porte la lettre ; une fois la lettre mise, elle
+// reste jusqu'à la fin de la vendange (saisie de l'autre quai annulée ou renumérotée ici)
+const quaiAvecLettre = (db, objet, annee, l) => quaiToujours(db) || quaiSaisies(db, annee).some((s) => s.objet === objet && yearOf(s.o.date) === annee && ((s.q.n && s.q.a === annee) || (s.q.ap !== _quaiAppareil.ap && s.q.l !== l)));
 // prochain numéro → { num, quai (à écrire, null sans appareil connu), texte }
 function regNumProchain(db, objet, annee) {
   const l = quaiLettre(db, annee); if (!l) { const n = numeroSuivant(db, objet, annee); return { num: n, quai: null, texte: n }; }

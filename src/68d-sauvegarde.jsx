@@ -58,7 +58,7 @@ async function sauvegardeFichierLire(file) {
     b = await dechiffrerBlob(k, b, e);
   }
   const s = await sauvBlobLire(b); if (s) { s.abimes.documents = await sauvDocumentsControler(s.fichiers); return s; }
-  return { texte: await lectureFichier(b), fichiers: null, abimes: null };
+  const texte = await lectureFichier(b); return { texte, ...(await sauvTexteControler(texte) || { fichiers: null, abimes: null }) };
 }
 // Lit toute sauvegarde Œnotrack, quelle que soit sa version : fichier complet, base seule (.json des versions précédentes,
 // « Cuverie champenoise » compris) ou ancienne sauvegarde de documents
@@ -133,7 +133,7 @@ function useRestaurer() {
   return async (text0, source, lu) => { // 0.203.0-alpha.1 : lu = { fichiers, abimes } d'un fichier lu par morceaux
     let text = text0; try { text = await logoOccupation(() => sauvTexteEntree(text0, true)); } catch (er) { toast((er && er.message) || 'Fichier chiffré illisible.', 'bad'); return false; } // sauvegarde chiffrée (0.29.0-alpha.1)
     let s; try { s = lireSauvegarde(text, { sansModeles: true }); } catch (er) { toast(er.message, 'bad'); return false; }
-    const abimes = lu && lu.abimes; if (lu && lu.fichiers) { const nF = lu.fichiers.length; s.fichiers = lu.fichiers.filter((x) => typeof x.id === 'string' && SAUV_ID_OK.test(x.id)); s.garde.ecartes += nF - s.fichiers.length; }
+    const abimes = lu && lu.abimes; if (lu && lu.fichiers) { const nF = lu.fichiers.length; s.fichiers = lu.fichiers.filter((x) => (x.lire || typeof x.b64 === 'string') && typeof x.id === 'string' && SAUV_ID_OK.test(x.id)); s.garde.ecartes += nF - s.fichiers.length; }
     if (s.kind === 'documents') {
       if (!(await confirm({ title: 'Ajouter ces documents ?', body: `${s.fichiers.length} document(s) d’une ancienne sauvegarde de documents seront ajoutés à la base actuelle (rien n’est remplacé).`, ok: 'Ajouter' }))) return false;
       const rap = sauvRapport(); const n = await ecrireFichiers(s.fichiers, rap);
