@@ -479,6 +479,8 @@ function opSave(db, spec, editingId, opts) {
   if (!camp) return fail('Aucune campagne ne couvre cette date. Créez-la dans Paramètres › Campagnes.', { champ: 'date' });
   if (camp.figee) return fail(`La campagne ${camp.nom} est figée : rouvrez-la pour enregistrer ou modifier une opération à cette date.`, { champ: 'date' });
   if (old && isLocked(db, old.date)) return fail('Cette opération appartient à une campagne figée.');
+  // 0.204.0-alpha.1 : volume ajouté par un enrichissement — il suit son opération, jamais corrigé seul
+  if (old && old.sousType === ENR_SOUS_TYPE) { const o0 = (db.ops || []).find((o) => o && o.recalageId === old.id); if (o0) return fail(`Cette opération a été créée par « ${opNom(o0)} » du ${fmtDate(o0.date)} : modifiez cette opération d’origine.`); }
   // 0.102.0-alpha.1 : une opération liée (transfert d'une filtration ou d'un assemblage réparti, lies récupérées) suit son opération d'origine
   if (old && typeof lieEst === 'function' && lieEst(old) && !(opts && opts.lieInterne)) { const o0 = lieOrigine(db, old); if (o0) return fail(`Cette opération a été créée par « ${opNom(o0)} » du ${fmtDate(o0.date)} : modifiez cette opération d’origine.`); }
   { const fg = campFigeeApres(db, old && old.date < spec.date ? old.date : spec.date); if (fg) return fail(`La campagne ${fg.nom}, postérieure, est figée : ses stocks dépendent de cette opération. Rouvrez-la d’abord (Paramètres › Campagnes).`, { champ: 'date' }); }
@@ -519,6 +521,8 @@ function opSave(db, spec, editingId, opts) {
   assignIds(db, op, old);
   if (old) db.ops[db.ops.indexOf(old)] = op; else db.ops.push(op);
   syncEntities(db, op);
+  // 0.204.0-alpha.1 (audit L4-01) : volume du sucre ou du MCR ajouté à la cuve par un jaugeage lié, juste après l'enrichissement
+  const enrV = enrVolAppliquer(db, op, old);
   // 0.64.0-alpha.1 : lots de cuve automatiques — mélanges de l'opération recalculés (avant le contrôle des dépendances : un mélange retiré
   // dont d'autres opérations dépendent demande confirmation, comme une fraction retirée)
   const cuveAuto = typeof cuveAutoAppliquer === 'function' ? cuveAutoAppliquer(db, op) : null;
@@ -526,7 +530,7 @@ function opSave(db, spec, editingId, opts) {
   const sauveL = !sauve && typeof liesDemandes === 'function' && (liesDemandes(op).n || liesDe(db, op.id).length) ? { ops: db.ops.slice(), lots: db.lots.slice() } : null;
   const liesR = typeof liesAppliquer === 'function' ? liesAppliquer(db, op) : null;
   if (liesR && !liesR.ok) { const sv = sauve || sauveL; if (sv) { db.ops = sv.ops; db.lots = sv.lots; if (sauve) { db.lotsFinis = sauve.lotsFinis; db.journalPressoir = sauve.journalPressoir; } } if (!old) db.ops = db.ops.filter((o) => o !== op); return liesR; }
-  if (old && typeof cuveAutoRecaler === 'function') cuveAutoRecaler(db, old.date < op.date || (old.date === op.date && num(old.seq) < num(op.seq)) ? old : op); // mélanges suivants recalés sur les volumes réels
+  if ((old || enrV) && typeof cuveAutoRecaler === 'function') cuveAutoRecaler(db, old && (old.date < op.date || (old.date === op.date && num(old.seq) < num(op.seq))) ? old : op); // mélanges suivants recalés sur les volumes réels
   if (verifDep) { // 0.58.0-alpha.2 : dépendants cassés → refus (rien n'est changé), sauf confirmation (opts.forcer)
     const dependants = opDependantsCasses(db, Ravant, replay(db), op.id);
     if (dependants.length) { db.ops = sauve.ops; db.lots = sauve.lots; db.lotsFinis = sauve.lotsFinis; db.journalPressoir = sauve.journalPressoir;
@@ -610,7 +614,7 @@ function opDelete(db, id, opts) {
   for (const a of [...liees].reverse()) { const r = opDelete(db, a.id, { ...(opts || {}), lieInterne: true, forcer: true }); if (!r.ok) return fail(`Opération liée « ${opNom(a)} » : ${r.msg}`); } // 0.102.0-alpha.1 : opérations liées retirées avec leur origine
   [...autos].reverse().forEach((a) => { const m = opCreates(a); db.ops = db.ops.filter((o) => o.id !== a.id); db.lots = db.lots.filter((l) => !m.lots.includes(l.id)); db.docs = (db.docs || []).filter((x) => !(x.cible && x.cible.type === 'op' && x.cible.id === a.id)); db.alertes = db.alertes.filter((al) => al.opId !== a.id); }); // mélanges automatiques retirés avec leur origine
   if (op.type === 'etape') codifEtapeAnnuler(db, op);
-  db.ops = db.ops.filter((o) => o.id !== id);
+  { const aj = enrAjoutDe(db, op); db.ops = db.ops.filter((o) => o.id !== id && o !== aj); } // 0.204.0-alpha.1 : volume d'un enrichissement retiré avec lui
   // l'opération réalisait une opération à réaliser : celle-ci revient « à réaliser » et récupère les documents joints
   const prevs = (db.previsions || []).filter((p) => p.opId === id); prevs.forEach((p) => { p.statut = 'prevue'; p.opId = null; delete p.realiseLe; });
   if (prevs.length) docsDeplacer(db, { type: 'op', id }, { type: 'prev', id: prevs[0].id });
@@ -641,7 +645,7 @@ function previewOp(db, spec, editingId) {
   const dependants = old0 && opCreeQuelqueChose(old0) ? opDependantsCasses(d, replay(db), R, r.op.id) : [];
   const reunion = typeof reunionCandidats === 'function' && cuveAutoTypeOk(r.op) ? reunionCandidats(d, r.op) : []; // 0.70.0-alpha.1
   if (typeof liesDe === 'function' && typeof reunionCandidats === 'function') liesDe(d, r.op.id).filter((x) => x.type === 'transfert').forEach((x) => { try { reunionCandidats(d, x).forEach((c) => { if (!reunion.some((y) => y.cid === c.cid)) reunion.push(c); }); } catch (e) { /* aperçu seulement */ } }); // 0.102.0-alpha.1 : transferts liés
-  return { ok: true, dependants, cuveAuto: r.cuveAuto || null, reunion, lies: r.lies || [], op: r.op, warnings: R.warn[r.op.id] || [], alerts: d.alertes.filter((a) => a.opId === r.op.id && a.statut === 'attente' && !before.has(a.id)), lot: r.op.lotId ? (R.lots[r.op.lotId] || null) : null, R, depassements };
+  return { ok: true, dependants, cuveAuto: r.cuveAuto || null, reunion, lies: r.lies || [], op: r.op, warnings: [...(R.warn[r.op.id] || []), ...(enrAjoutDe(d, r.op) ? R.warn[r.op.recalageId] || [] : [])], alerts: d.alertes.filter((a) => a.opId === r.op.id && a.statut === 'attente' && !before.has(a.id)), lot: r.op.lotId ? (R.lots[r.op.lotId] || null) : null, R, depassements };
 }
 
 /* ---------- campagnes ---------- */

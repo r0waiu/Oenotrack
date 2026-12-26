@@ -60,6 +60,7 @@ function FicheFonteRapport({ F, refEl }) {
       {ligne('TAV du vin de réserve', F.tavVin != null ? `${fmt(F.tavVin, 2)} % vol` : '')}{ligne('TAV de la liqueur', F.tavLiqueur != null ? `${fmt(F.tavLiqueur, 2)} % vol` : '')}
       {ligne('Masse volumique mesurée', F.densite != null ? `${fmt(F.densite, 4)} g/mL` : '')}{ligne('Cuve de stockage', F.cuve)}
     </dl>
+    {(F.alertes || []).length ? <div data-fiche-fonte-alertes={F.alertes.length}><p><b>À vérifier</b></p><ul style={{ paddingLeft: 18 }}>{F.alertes.map((a, i) => <li key={i}>{a}</li>)}</ul></div> : null}
     <h3>Ingrédients et lots</h3>
     {F.ingredients.length ? <table className="tbl" data-fiche-fonte-lots={F.ingredients.length}><thead><tr><th>Ingrédient</th><th className="r">Quantité</th><th>N° de lot</th><th>DDM</th><th>Fournisseur</th></tr></thead>
       <tbody>{F.ingredients.map((x, i) => <tr key={i}><td>{x.produit}</td><td className="r num">{`${fmt(x.qty, x.qty % 1 ? 2 : 0)} ${x.unite}`}</td><td translate="no">{x.numLot || '—'}</td><td>{x.ddm ? fmtDate(x.ddm) : '—'}</td><td>{x.fournisseur || '—'}</td></tr>)}</tbody></table>

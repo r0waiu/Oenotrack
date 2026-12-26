@@ -40,8 +40,10 @@ function drVinif(db, R, a) {
   Object.values(ops).forEach((o) => {
     const lotId = (R.pinfo[o.portionId] || {}).lotId || ((R.apps || []).find((x) => x.opId === o.id) || {}).lotId;
     if (o.type === 'sortie' && lotId) add(lotId, 'sortiL', num(o.volL)); // 0.203.0-alpha.1 : ce qui est sorti de la cave en vrac, comparé aux moûts vendus (ligne H)
-    if (o.enrichissement && typeof o.enrichissement === 'object') { const e = o.enrichissement; const v0 = num(e.volL); const vf = enrichVolFinal(db, o, v0); add(lotId, 'enrichL', num(e.augmentationL) > 0 ? num(e.augmentationL) : vf > v0 && v0 > 0 ? vf - v0 : 0); }
-    if (o.mutage && typeof o.mutage === 'object') { add(lotId, 'alcoolL', num(o.mutage.alcoolL)); add(lotId, 'moutApteL', num(o.mutage.volAvantL)); }
+    const xe = (R.enrichis || {})[o.id]; const va = opVolumesAjout(R, o); // 0.204.0-alpha.1 (audit L4-04, L5-09) : volumes du rejeu, ajouts de sucre par une autre opération compris
+    if (xe && ((va && va.ajoute) || !(o.enrichissement && typeof o.enrichissement === 'object'))) add(lotId, 'enrichL', xe.ajoutL);
+    else if (o.enrichissement && typeof o.enrichissement === 'object') { const e = o.enrichissement; const v0 = num(e.volL); const vf = enrichVolFinal(db, o, v0); add(lotId, 'enrichL', num(e.augmentationL) > 0 ? num(e.augmentationL) : vf > v0 && v0 > 0 ? vf - v0 : 0); }
+    if (o.mutage && typeof o.mutage === 'object') { add(lotId, 'alcoolL', num(o.mutage.alcoolL)); add(lotId, 'moutApteL', va ? va.avantL : num(o.mutage.volAvantL)); }
   });
   Object.values(out).forEach((x) => Object.keys(x).forEach((k) => { x[k] = Math.round(x[k]); })); return out;
 }

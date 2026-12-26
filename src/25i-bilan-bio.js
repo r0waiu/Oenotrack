@@ -89,7 +89,7 @@ function bilanBio(db, campagneId) {
 // compte écrit poste par poste : [libellé, volume en litres, nature]
 function bbCompte(x) {
   const L = [['Stock d’ouverture', x.ouverture.total, 'stock']]; const p = (l, v, s) => { if (Math.abs(v) > 0.05) L.push([l, v, s || (v > 0 ? 'plus' : 'moins')]); };
-  p('Vin et moût élaborés (pressurages)', x.elaboreL); p('Moûts reçus', x.recu.moutL); p('Vins reçus', x.recu.vinL); p('Flacons reçus', x.recu.flaconsL); x.depuis.forEach((d) => p(`Venu d’une autre revendication : ${d.label}`, d.L)); p('Préparations ajoutées ou prélevées', x.preparationsL); p('Recalages tracés (encuvage, mutage)', x.recalagesL); p('Excédents constatés', x.excedentsL);
+  p('Vin et moût élaborés (pressurages)', x.elaboreL); p('Moûts reçus', x.recu.moutL); p('Vins reçus', x.recu.vinL); p('Flacons reçus', x.recu.flaconsL); x.depuis.forEach((d) => p(`Venu d’une autre revendication : ${d.label}`, d.L)); p('Préparations ajoutées ou prélevées', x.preparationsL); p('Recalages tracés (encuvage, mutage, enrichissement)', x.recalagesL); p('Excédents constatés', x.excedentsL);
   p('Vendu', -x.vendu.L); x.autresSorties.forEach((d) => p(d.label, -d.L)); x.pertes.forEach((d) => p(`Pertes : ${d.label}`, -d.L)); x.vers.forEach((d) => p(`Passé dans une autre revendication : ${d.label}`, -d.L)); L.push(['Stock calculé', x.calculeL, 'stock'], ['Stock de clôture', x.cloture.total, 'stock'], ['Écart non expliqué', x.ecartL, 'ecart']); return L;
 }
 // tableaux du bilan pour un dossier remis (certificateur bio, Demeter) : résumé de toutes les revendications, puis le compte de chaque revendication bio

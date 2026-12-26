@@ -38,6 +38,10 @@ function mutageCalcul(o, db) {
   return { ok: true, alcoolL: Math.round(a * 10) / 10, alcoolPur: Math.round(a * A) / 100, volApresL: Math.round(Vf * 10) / 10, tavObtenu: Math.round(tav * 100) / 100,
     sucresApres: sucres === null ? null : Math.round(sucres * 10) / 10, tavTotal: sucres === null ? null : Math.round((tav + sucres / k) * 100) / 100 };
 }
+// 0.204.0-alpha.1 (audit L4-12) : contraction eau-alcool dite à l'écran — borne haute, environ 7 % de l'alcool pur versé (mélange eau pure)
+const MUTAGE_CONTRACTION = 0.07;
+const mutageContraction = (c) => Math.round(num(c && c.alcoolPur) * MUTAGE_CONTRACTION * 10) / 10;
+const mutageTavContracte = (c) => { const V = num(c && c.volApresL); const d = mutageContraction(c); return V > d ? Math.round(num(c.tavObtenu) * V / (V - d) * 100) / 100 : num(c && c.tavObtenu); };
 // seuils d'un bloc de cahier des charges : TAV acquis minimal, TAV total et sucres minimaux (texte « sr »)
 const cdcNombre = (s) => num(String(s || '').replace(',', '.'));
 function cdcSeuilsDoux(b) {
@@ -59,10 +63,11 @@ function mutageAlertes(db, R, lotId, calc) {
 }
 // TAV et sucres du lot à une date : dernière analyse (tav, sucres) — valeurs proposées dans le formulaire
 // 0.203.0-alpha.1 : jamais une analyse d'après le mutage (date) ; tavLe = date de l'analyse d'où vient le TAV
-function mutageValeursLot(db, lotId, date) {
+// 0.204.0-alpha.1 (audit L4-10) : contId = cuve visée — ses analyses d'abord (ou celles du lot sans cuve notée) ; à défaut celles d'une autre cuve, alors nommée (cuve)
+function mutageValeursLot(db, lotId, date, contId) {
   const A = (db.analyses || []).filter((a) => a && a.lotId === lotId && a.valeurs && (!date || String(a.date || '') <= date)).sort(byDate);
-  const der = (k) => { const L = A.filter((a) => hasNum(a.valeurs[k])); return L.length ? L[L.length - 1] : null; }; const val = (k) => { const a = der(k); return a ? num(a.valeurs[k]) : null; };
-  return { tav: val('tav'), sucres: val('sucres') !== null ? val('sucres') : val('sucresReducteurs'), tavLe: (der('tav') || {}).date || '' };
+  const der = (k) => { const T = A.filter((a) => hasNum(a.valeurs[k])); const P = contId ? T.filter((a) => !a.contenantId || a.contenantId === contId) : T; const L = P.length ? P : T; return L.length ? L[L.length - 1] : null; }; const val = (k) => { const a = der(k); return a ? num(a.valeurs[k]) : null; };
+  return { tav: val('tav'), sucres: val('sucres') !== null ? val('sucres') : val('sucresReducteurs'), tavLe: (der('tav') || {}).date || '', ...(contId ? { cuve: analyseAutreCuve(db, der('tav'), contId) } : {}) };
 }
 // enregistrement : jaugeage d'ajout puis traitement avec la ligne d'alcool (quantité dans l'unité du produit)
 function mutageSave(db, s, editId, opts) {
@@ -76,7 +81,7 @@ function mutageSave(db, s, editId, opts) {
   const titre = num(s.titre) || MUTAGE_TITRE_DEFAUT; if (!(titre >= 40 && titre <= 100)) return fail('Titre de l’alcool entre 40 et 100 % vol.', { champ: 'titre' });
   if (hasNum(s.tav) && !(num(s.tav) >= 0 && num(s.tav) < 25)) return fail('TAV du vin invalide.', { champ: 'tav' });
   if (hasNum(s.sucres) && !(num(s.sucres) >= 0 && num(s.sucres) <= 600)) return fail('Sucres du vin invalides (g/L).', { champ: 'sucres' });
-  const an = mutageValeursLot(db, p.lotId, s.date); const repris = !hasNum(s.tav) && an.tav !== null; if (repris) s = { ...s, tav: an.tav }; // TAV non saisi : celui de la dernière analyse, daté
+  const an = mutageValeursLot(db, p.lotId, s.date, p.contenantId); const repris = !hasNum(s.tav) && an.tav !== null; if (repris) s = { ...s, tav: an.tav }; // TAV non saisi : celui de la dernière analyse, daté
   const c = mutageCalcul({ volL: p.vol, tav: s.tav, sucres: s.sucres, titre, alcoolL: s.alcoolL, tavVise: s.tavVise }, db); if (!c.ok) return fail(c.msg, { champ: c.champ || 'alcoolL' });
   const opsAvant = db.ops.slice(); // 0.58.0-alpha.2 : rien n'est changé si l'enregistrement est refusé
   if (old && old.recalageId) db.ops = db.ops.filter((o) => o.id !== old.recalageId);

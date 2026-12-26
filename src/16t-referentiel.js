@@ -610,6 +610,7 @@ function lotConformite(db, R, lotId) {
   const e = so2TotalEstime(db, R, lotId); if (e.depasse && e.plafond) out.push({ ...(e.sansAnalyse ? { info: true, sansAnalyse: true } : {}), type: 'so2t', valeur: e.estime, max: e.plafond.valeur, unite: 'mg/L', label: e.plafond.referentiel || null, qualif: e.plafond.qualifId, justifie: just(null), aVerifier: !!e.plafond.aVerifier });
   if (typeof confFournisseursBio === 'function') confFournisseursBio(db, R, lotId).forEach((x) => out.push({ ...x, justifie: false })); // 0.148.0-alpha.1 : certificat bio du fournisseur expiré ou absent
   confVendeursBio(db, R, lotId).forEach((x) => out.push({ ...x, justifie: false })); // 0.199.0-alpha.1 : certificat bio du vendeur de raisins, de moûts ou de vin
+  { const en = enrConformite(db, R, lotId); if (en) out.push({ ...en, justifie: false }); } // 0.204.0-alpha.1 (audit L4-03) : enrichissements cumulés
   out.forEach((a) => { const ec = confEcartee(db, lotId, a); if (ec) a.ecarte = ec; }); // 0.142.0-alpha.1 : alerte écartée avec motif
   return out;
 }
@@ -620,6 +621,7 @@ function lotsNonConformes(db, R, tous) {
 const refAlerteTexte = (db, a) => {
   const L = a.label ? refLabelNom(a.label) : ''; const nom = a.p ? a.p.nom : 'Intrant';
   if (a.type === 'vendeurBio') return vbTexte(a);
+  if (a.type === 'enrichissement') return `Enrichissements cumulés ${fmt(a.valeur, 2)} % vol > ${fmt(a.max, 1)} % vol (limite de la zone viticole)`;
   if (a.type === 'interdit') return L ? `${nom} : non autorisé (${L})` : `${nom} : non autorisé`;
   if (a.type === 'cumul') { const v = `${fmt(a.valeur, 1)} ${a.unite}`; const m = fmt(a.max, 1); return L ? `${nom} : dose cumulée ${v} > ${m} (${L})` : `${nom} : dose cumulée ${v} > ${m}`; }
   if (a.type === 'traitement') { const v = `${fmt(a.valeur, 1)} ${a.unite}`; const m = fmt(a.max, 1); return L ? `${nom} : un traitement à ${v} > ${m} (${L})` : `${nom} : un traitement à ${v} > ${m}`; }

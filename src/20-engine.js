@@ -44,7 +44,7 @@ function replay(db, upTo, opts) {
   syncConfig(db);
   const R = { upTo: upTo || null, volTraite: {}, fusions: {}, alias: {}, lots: {}, portions: {}, pinfo: {}, contVol: {}, preps: {}, tir: {}, raisins: {}, arrUsed: {}, apps: [], warn: {}, flows: [], prepUse: [], opsByLot: {}, capOver: {}, stadeHist: {},
     conc: {}, concDir: {}, concPrep: {}, tirVol: {}, so2Ev: {}, depass: {}, arrRegul: {}, mises: {}, etapeConts: {}, finiVol: {},
-    concP: {}, prepLots: {}, liensAmont: {}, ouillages: {}, prises: {}, prepEntrees: {}, prepDans: [], liesApports: {}, liesJus: {}, finisRemis: {}, btEtapes: {} }; // 0.88.0-alpha.1 (audit, lot 4) : intrants par portion, lots d'origine des préparations, liens, ouillages, volumes réellement prélevés
+    concP: {}, prepLots: {}, liensAmont: {}, ouillages: {}, prises: {}, prepEntrees: {}, prepDans: [], liesApports: {}, liesJus: {}, finisRemis: {}, btEtapes: {}, enrichis: {}, volAjouts: {} }; // 0.88.0-alpha.1 (audit, lot 4) : intrants par portion, lots d'origine des préparations, liens, ouillages, volumes réellement prélevés
   // régularisations manuelles de stock (0.36.0-alpha.1) : ajoutées au restant de leur lot fournisseur, à leur date
   const regAv = {}; (Array.isArray(db.regulStocks) ? db.regulStocks : []).forEach((x) => { if (!x || !x.arrivageId || !isoOK(x.date) || (upTo && x.date > upTo)) return; R.arrRegul[x.arrivageId] = (R.arrRegul[x.arrivageId] || 0) + num(x.qty); (regAv[x.arrivageId] = regAv[x.arrivageId] || []).push(x); });
   const regulAu = (aid, date) => sum((regAv[aid] || []).filter((x) => x.date <= date), (x) => x.qty); // cumul des intrants, SO₂ ajouté, dépassements (0.30.0-alpha.1)
@@ -145,7 +145,14 @@ function replay(db, upTo, opts) {
     touch(op, p.lotId);
     return res;
   };
+  // 0.204.0-alpha.1 (audit L4-01, L4-03, L5-09) : enrichissement vu par le rejeu ; hausse de TAV cumulée de la cuve (« @enr », suivie comme une dose)
+  const enrichir = (op, tg) => {
+    const x = tg.kind === 'portion' ? enrRejeu(db, R, op, tg, (id) => prod[id]) : null; const q = x && portion(tg.portionId); if (!q) return; R.enrichis[op.id] = x;
+    if (x.ecart > 0) { const c = (R.concP[q.id] = R.concP[q.id] || {}); c['@enr'] = (c['@enr'] || 0) + x.ecart * (x.avantL + x.liqL) / x.avantL; lotConcMaj(tg.lotId); }
+    const e = op.enrichissement; if (x.declare && e && num(e.volL) > 0 && Math.abs(num(e.volL) - x.avantL) > ENR_ECART_VOL_L) warn(op, `Volume de la cuve à cette date (${fmtL(x.avantL)}) différent de celui noté à la saisie (${fmtL(e.volL)}) : ouvrez l’opération puis validez-la pour recalculer ses valeurs.`);
+  };
   const applyLignes = (op, lignes, tg) => {
+    enrichir(op, tg);
     L0(lignes).forEach((l) => {
       const pr = prod[l.produitId]; if (!pr) { warn(op, 'Produit introuvable dans une ligne d’intrant.'); return; }
       const a = arr[l.arrivageId]; const q = num(l.qty);
@@ -199,7 +206,7 @@ function replay(db, upTo, opts) {
   const usePrep = (op, u, lotId) => {
     const p = R.preps[u.prepId];
     if (!p) { warn(op, 'Préparation introuvable.'); return null; }
-    p.remaining -= num(u.volL);
+    p.remaining -= num(u.volL); if (p.titreReel && op.type !== 'alimentation') warn(op, `Liqueur ${p.code || ''} : titre recalculé ${fmt(p.titreReel, 0)} g/L au lieu de ${fmt(p.titreGL, 0)} g/L noté : les sucres calculés ici sont à revoir.`); // 0.204.0-alpha.1 (audit L4-04)
     if (p.remaining < -0.01) warn(op, `Préparation ${p.code} : volume utilisé supérieur au restant.`);
     R.prepUse.push({ opId: op.id, date: op.date, prepId: p.id, volL: num(u.volL), lotId: lotId || null });
     return p;
@@ -265,6 +272,8 @@ function replay(db, upTo, opts) {
         // 0.160.0-alpha.1 : volume traité (usage du matériel, plan de maintenance), jamais gardé
         if (opEquipIds(op).length) R.volTraite[op.id] = p.vol;
         const lot = R.lots[p.lotId];
+        // 0.204.0-alpha.1 (audit L4-04) : mutage dont le volume de départ a changé depuis
+        { const va = op.mutage && op.recalageId ? R.volAjouts[op.recalageId] : null; if (va && hasNum(op.mutage.volAvantL) && Math.abs(va.avantL - num(op.mutage.volAvantL)) > 0.5) warn(op, `Volume de la cuve à cette date (${fmtL(va.avantL)}) différent de celui noté à la saisie (${fmtL(op.mutage.volAvantL)}) : ouvrez l’opération puis validez-la pour recalculer ses valeurs.`); }
         if (op.type === 'filtration' && L0(op.pertes).length) { const lv = sum(L0(op.pertes), (x) => x.volL); L0(op.pertes).forEach((x, i) => fluxPerte(op, x, i, p.lotId)); p.vol = Math.max(0, p.vol - lv); }
         applyLignes(op, op.lignes, { kind: 'portion', portionId: p.id, lotId: p.lotId, contenantId: p.contenantId, vol: p.vol, qualif: lot && lot.qualif });
         if (op.stade) setStade(op, p.lotId, op.stade);
@@ -279,10 +288,10 @@ function replay(db, upTo, opts) {
         // 0.58.0-alpha.2 : jaugeage de recalage (mutage, encuvage) — volume de la cuve différent de celui noté à la saisie : signalé ;
         // jaugeage d'ajout du mutage avec recalage.ajoutL : l'alcool ajouté s'ajoute au volume rejoué (une sortie saisie ensuite, plus tôt, compte)
         const rc = op.recalage && typeof op.recalage === 'object' ? op.recalage : null;
-        if (rc && hasNum(rc.avantL) && Math.abs(p.vol - num(rc.avantL)) > 0.5) warn(op, `Volume de la cuve à cette date (${fmtL(p.vol)}) différent de celui noté au recalage (${fmtL(rc.avantL)}) : une opération antérieure a changé depuis.`);
+        if (rc && rc.cause !== 'enrichissement' && hasNum(rc.avantL) && Math.abs(p.vol - num(rc.avantL)) > 0.5) warn(op, `Volume de la cuve à cette date (${fmtL(p.vol)}) différent de celui noté au recalage (${fmtL(rc.avantL)}) : une opération antérieure a changé depuis.`);
         const vm = rc && rc.pour === 'mutage' && hasNum(rc.ajoutL) ? p.vol + num(rc.ajoutL) : num(op.volMesure);
-        const delta = vm - p.vol;
-        flow(op, 'jaugeage', delta, { lotId: p.lotId, typeId: op.typeId });
+        const delta = vm - p.vol; if (rc && rc.pour === 'mutage') R.volAjouts[op.id] = { avantL: p.vol, apresL: vm };
+        flow(op, 'jaugeage', delta, { lotId: p.lotId, typeId: op.typeId, ...(rc && rc.cause === 'enrichissement' ? { ajoutDe: 'enrichissement' } : {}) });
         p.vol = Math.max(0, vm);
         if (p.vol < 0.005) delete R.portions[p.id];
         checkCap(op, p.contenantId);
@@ -327,7 +336,7 @@ function replay(db, upTo, opts) {
         const vinP = srcLot ? num(op.sourceVolL) : 0; const eauP = num(op.eauL);
         R.preps[op.prepId] = { id: op.prepId, code: op.code, ptype: op.ptype, qualif: op.qualifId, vol: num(op.volL), remaining: num(op.volL), date: op.date, opId: op.id, srcLot,
           compo: { vin: vinP, liqueur: liqUse, eau: eauP, autre: Math.max(0, num(op.volL) - vinP - liqUse - eauP) } };
-        { const pp = R.preps[op.prepId]; const tt = liqTitreOp(op); if (tt) pp.titreGL = tt; // 0.109.0-alpha.1 : titre gardé, cuve de stockage
+        { const pp = R.preps[op.prepId]; const tt = liqTitreOp(op); if (tt) pp.titreGL = tt; const tr = liqTitrePerime(op); if (tr) { pp.titreReel = tr; warn(op, `Titre recalculé ${fmt(tr, 0)} g/L d’après le sucre et le volume, différent du titre noté (${fmt(tt, 0)} g/L).`); } // 0.109.0-alpha.1 : titre gardé, cuve de stockage
           if (op.contenantId && cont[op.contenantId]) { const cid = op.contenantId; const vin = sum(Object.values(R.portions).filter((x) => x.contenantId === cid), (x) => x.vol); const lq = liqEnContenant(R, cid);
             if (vin > 0.5) warn(op, `${cont[cid].nom} contient du vin (${fmtL(vin)}) : la liqueur ne peut pas y être stockée.`); if (lq) warn(op, `${cont[cid].nom} contient déjà la liqueur ${lq.code}.`);
             pp.contenantId = cid; checkCap(op, cid); } else if (op.contenantId) warn(op, 'Cuve de stockage de la liqueur introuvable.'); }
