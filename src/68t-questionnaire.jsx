@@ -25,7 +25,7 @@ function QuestionChamp({ q, v, set, err, r }) {
   if (q.type === 'groupe') { const o = v && typeof v === 'object' ? v : {}; return (<div className="grid max-w-xl gap-2" data-perso-groupe={q.id}>{persoAdminChamps(r).map((c) => <Field key={c.id} label={c.label} help={c.aide}><TI value={o[c.id] || ''} onChange={(x) => set({ ...o, [c.id]: x })} aria-label={c.label} data-perso-champ={c.id} /></Field>)}</div>); }
   if (q.type === 'choix') return <div className="grid gap-2" role="radiogroup" aria-label={q.texte}>{opts.map((o) => <label key={o.id} className={cx('perso-choix', v === o.id && 'perso-choix-on')}><input type="radio" name={q.id} checked={v === o.id} onChange={() => set(o.id)} /> <span>{o.label}</span></label>)}</div>;
   if (q.type === 'multi') { const L = Array.isArray(v) ? v : []; return <div className="grid gap-2" aria-label={q.texte}>{opts.map((o) => <label key={o.id} className={cx('perso-choix', L.includes(o.id) && 'perso-choix-on')}><input type="checkbox" checked={L.includes(o.id)} onChange={(e) => set(e.target.checked ? uniq([...L, o.id]) : L.filter((x) => x !== o.id))} /> <span>{o.label}</span></label>)}</div>; }
-  if (q.type === 'oui_non') return <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={q.texte}>{[[true, 'Oui'], [false, 'Non']].map(([b, l]) => <label key={l} className={cx('perso-choix', v === b && 'perso-choix-on')}><input type="radio" name={q.id} checked={v === b} onChange={() => set(b)} /> <span>{l}</span></label>)}</div>;
+  if (q.type === 'oui_non') return <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={q.texte}>{[...(q.auto ? [[null, q.auto]] : []), [true, 'Oui'], [false, 'Non']].map(([b, l]) => { const on = b === null ? v == null || v === '' : v === b; return <label key={l} className={cx('perso-choix', on && 'perso-choix-on')}><input type="radio" name={q.id} checked={on} onChange={() => set(b)} /> <span>{l}</span></label>; })}</div>;
   if (q.type === 'liste') return <TA value={v || ''} onChange={set} rows={5} placeholder="ex. Julien Morel" aria-label={q.texte} />;
   if (q.type === 'nombre') return <NI value={v ?? ''} onChange={set} aria-label={q.texte} style={{ maxWidth: 160 }} />;
   if (q.type === 'date') return <DI value={v || ''} onChange={set} aria-label={q.texte} style={{ maxWidth: 200 }} />;
@@ -88,21 +88,21 @@ function Questionnaire({ premiere, onClose, onVisite }) {
   const suivant = () => { const m = persoValider(q, rep[q.id], rep); if (m) { setErr(m); return; } setErr(''); setI(i + 1); };
   const appliquer = async () => {
     const v = persoValiderTout(mode, rep, ctxQ); if (!v.ok) { const k = Object.keys(v.erreurs)[0]; setI(Math.max(0, Q.findIndex((x) => x.id === k))); setErr(v.erreurs[k]); return; }
-    if (busy) return; setBusy(true);
+    if (busy) return; setBusy(true); let nb = 0; // 0.203.0-alpha.1 : réglages vraiment changés
     try {
-      if (plan.baseVide) { const nd = normalizeDb(emptyDb()); syncConfig(nd); const r = persoAppliquer(nd, plan, uid); if (!r.ok) { toast(r.msg, 'bad'); return; } if (nExtras) { const e = iaParcoursAppliquer(nd, extras, { par: uid }); if (!e.ok) { toast(e.msg, 'bad'); return; } } persoMemoriser(nd, mode, rep, uid); if (!app.replaceDb(nd, null, 'Configuration guidée : base vide')) return; }
-      else { const r = act((d) => { const x = persoAppliquer(d, plan, uid); if (!x.ok) return x; if (nExtras) { const e = iaParcoursAppliquer(d, extras, { par: uid }); if (!e.ok) return e; } return persoMemoriser(d, mode, rep, uid); }); if (!r || !r.ok) return; }
+      if (plan.baseVide) { const nd = normalizeDb(emptyDb()); syncConfig(nd); const r = persoAppliquer(nd, plan, uid); if (!r.ok) { toast(r.msg, 'bad'); return; } nb = r.n; if (nExtras) { const e = iaParcoursAppliquer(nd, extras, { par: uid }); if (!e.ok) { toast(e.msg, 'bad'); return; } } persoMemoriser(nd, mode, rep, uid); if (!app.replaceDb(nd, null, 'Configuration guidée : base vide')) return; }
+      else { const r = act((d) => { const x = persoAppliquer(d, plan, uid); if (!x.ok) return x; nb = x.n; if (nExtras) { const e = iaParcoursAppliquer(d, extras, { par: uid }); if (!e.ok) return e; } return persoMemoriser(d, mode, rep, uid); }); if (!r || !r.ok) return; }
       let code = '';
       if (rep.acces === 'equipe' && rep.compte && !securiteActive(db)) {
         const c = rep.compte; const h = await mdpEmpreinte(c.mdp); code = codeSecoursNouveau(); const hs = await mdpEmpreinte(codeSecoursNorm(code));
-        const r = act((d) => { const r1 = securiteActiver(d, { identifiant: c.identifiant, nom: c.nom, mdp: h, secours: hs }); if (r1.ok) { if (plan.verrouMin != null) securiteRegler(d, { verrouMin: plan.verrouMin }); auditAjouter(d, [{ uid: r1.id, action: 'securite', resume: 'Identifiants activés (configuration guidée)' }]); } return r1; }, null, { systeme: true });
-        if (r && r.ok) { dernierIdentEcrire(String(c.identifiant).trim()); connecter(r.id, false, { rester: true }); } else code = '';
+        const r = act((d) => { const r1 = securiteActiver(d, { identifiant: c.identifiant, nom: c.nom, mdp: h, secours: hs }); if (r1.ok) { if (plan.verrouMin != null && plan.verrouMin !== securiteReglages(d).verrouMin) securiteRegler(d, { verrouMin: plan.verrouMin }); auditAjouter(d, [{ uid: r1.id, action: 'securite', resume: 'Identifiants activés (configuration guidée)' }]); } return r1; }, null, { systeme: true });
+        if (r && r.ok) { nb += 1; dernierIdentEcrire(String(c.identifiant).trim()); connecter(r.id, false, { rester: true }); } else code = '';
       }
-      setFin({ n: plan.changements.length + nExtras, code });
+      setFin({ n: nb + nExtras, code });
     } finally { setBusy(false); }
   };
   if (fin) return (<Sheet title="Œnotrack est configuré" onClose={onClose} footer={<><Btn onClick={onClose}>Plus tard</Btn><Btn kind="primary" onClick={() => { onClose(); onVisite(); }} data-perso-visite="">❓ Lancer la visite guidée</Btn></>}>
-    <div data-perso-fin=""><p>{`${fmt(fin.n)} réglage(s) appliqué(s). Vous les retrouvez et les modifiez dans Paramètres ; le questionnaire peut être relancé à tout moment.`}</p>
+    <div data-perso-fin={fin.n}><p>{fin.n ? `${fmt(fin.n)} réglage(s) appliqué(s). Vous les retrouvez et les modifiez dans Paramètres ; le questionnaire peut être relancé à tout moment.` : 'Vos réponses correspondent déjà aux réglages en place : rien n’a changé.'}</p>
       {fin.code ? <div className="mt-3"><Notice tone="warn" title="Code de secours de l’administrateur">Notez ce code et gardez-le en lieu sûr : il permet de reprendre la main si le mot de passe est perdu. Il ne sera plus affiché.</Notice><CodeSecoursBloc code={fin.code} /></div> : null}
       <p className="mt-3 text-sm text-ink2">La visite guidée montre les principaux onglets et boutons de l’écran (moins d’une minute).</p></div>
   </Sheet>);

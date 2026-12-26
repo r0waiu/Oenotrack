@@ -152,7 +152,9 @@ function profilPlan(db, regionArg, types) {
   const cep = (db.lists && db.lists.cepages) || []; const has = (L, id, label) => L.some((x) => x.id === id || norm(x.label) === norm(label));
   R.cepages.forEach(([id, label]) => { if (!has(cep, id, label)) pousser(`cepage:${id}`, 'cepages', label, '', 'ajouté'); });
   const app = (db.lists && db.lists.appellations) || [];
-  R.appellations.forEach((a) => { if (!app.some((x) => norm(x.label) === norm(a))) pousser(`appellation:${a}`, 'appellations', a, '', 'ajoutée'); });
+  // 0.203.0-alpha.1 (audit L6b-08) : jamais une appellation d'exemple dont aucun type de vin n'est produit (Crémant sans effervescent)
+  const produite = (a) => { const d = typeof appRefParNom === 'function' && T.length ? RR.map((g) => appRefParNom(a, g)).find(Boolean) : null; return !d || appTypes(d).some((t) => T.includes(t)); };
+  R.appellations.filter(produite).forEach((a) => { if (!app.some((x) => norm(x.label) === norm(a))) pousser(`appellation:${a}`, 'appellations', a, '', 'ajoutée'); });
   // fractions
   const fr = fracList(db); const defFr = DEFAULT_FRACTIONS(); const dejaF = Array.isArray(pv.fractions) ? pv.fractions : [];
   if (!champ) PROFIL_FRACTIONS.forEach((f) => { if (!fr.some((x) => x.id === f.id)) pousser(`fraction:${f.id}`, 'fractions', f.label, '', 'ajoutée'); });

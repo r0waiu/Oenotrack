@@ -50,6 +50,9 @@ const persoAdminChamps = (r) => PERSO_ADMIN_CHAMPS.filter((c) => !c.si || c.si(r
 // questions : mode (basique ⊂ avancé), section, type (texte | choix | multi | oui_non | nombre | date | liste | compte), secondes (durée estimée),
 // si (réponses, contexte) → la question s'applique ; requis ; options ; contexte { premiere : première ouverture (choix de la base) }
 // 0.200.0-alpha.1 : « Votre activité » d'abord (même question « statut » qu'avant : les réponses gardées restent lues), puis le niveau d'affichage
+// 0.203.0-alpha.1 (audit L6b-08) : « auto » = réponse facultative d'un oui / non, choisie d'office — le module suit le niveau d'affichage, comme
+// dans le questionnaire basique ; « Oui » l'affiche toujours, « Non » le masque
+const PERSO_AUTO = 'Automatique : selon le nombre d’écrans choisi';
 const PERSO_QUESTIONS = [
   { id: 'statut', mode: 'basique', section: 'exploitation', type: 'multi', texte: 'Quelle est votre activité ? (plusieurs choix possibles)', aide: 'Œnotrack montre ce qui lui est propre ; le reste est caché. Tout se change ensuite dans Paramètres › Structure & affichage.', options: () => [{ id: 'recoltant', label: 'Vigneron : vos raisins, vos vins' }, { id: 'negociant', label: 'Négoce : raisins, moûts ou vins achetés' }, { id: 'cooperative', label: 'Coopérative : apports de vos adhérents' }, { id: 'prestataire', label: 'Prestataire : travail pour d’autres (pressurage, tirage, stockage…)' }], requis: true, secondes: 10 },
   { id: 'niveau', mode: 'basique', section: 'exploitation', type: 'choix', texte: 'Combien d’écrans voulez-vous ?', aide: 'Rien n’est perdu : une page cachée revient dès qu’elle contient des données, ou quand vous la réaffichez dans Paramètres › Structure & affichage.', options: () => [{ id: 'essentiel', label: 'Essentiel : les écrans de tous les jours (recommandé pour commencer)' }, { id: 'complet', label: 'Complet : tous les écrans et tous les réglages' }], secondes: 10 },
@@ -71,8 +74,8 @@ const PERSO_QUESTIONS = [
   { id: 'administratif', mode: 'avance', section: 'donnees', type: 'groupe', texte: 'Informations administratives', aide: 'Reprises par les fiches, la DRM et les déclarations de tirage.', champs: PERSO_ADMIN_CHAMPS, secondes: 50 },
   { id: 'cave', mode: 'avance', section: 'chai', type: 'oui_non', texte: 'Gardez-vous les flacons sur lattes dans votre cave ?', si: (r) => _persoMousse(r) && persoTirageIci(r), secondes: 8 },
   { id: 'degorgement', mode: 'avance', section: 'chai', type: 'oui_non', texte: 'Dégorgez-vous sur place ?', si: (r) => _persoMousse(r) && persoTirageIci(r), secondes: 8 },
-  { id: 'equipements', mode: 'avance', section: 'chai', type: 'oui_non', texte: 'Suivre l’entretien et la maintenance des équipements ?', secondes: 8 },
-  { id: 'plan', mode: 'avance', section: 'vins', type: 'oui_non', texte: 'Utiliser un plan de vinification (doses par cépage, revendication et fraction) ?', secondes: 10 },
+  { id: 'equipements', mode: 'avance', section: 'chai', type: 'oui_non', texte: 'Suivre l’entretien et la maintenance des équipements ?', auto: PERSO_AUTO, secondes: 8 },
+  { id: 'plan', mode: 'avance', section: 'vins', type: 'oui_non', texte: 'Utiliser un plan de vinification (doses par cépage, revendication et fraction) ?', auto: PERSO_AUTO, secondes: 10 },
   { id: 'planProposer', mode: 'avance', section: 'vins', type: 'oui_non', texte: 'À chaque nouveau lot, proposer les étapes du plan à prévoir ?', aide: 'Exemple : après un pressurage ou une entrée de moûts, Œnotrack propose d’ajouter à « À réaliser » les étapes du plan de vinification pour ce lot (débourbage, levurage, sulfitage…), avec leurs doses. Vous choisissez celles que vous gardez.', si: (r) => r.plan !== false, secondes: 10 },
   { id: 'referentiel', mode: 'avance', section: 'revendications', type: 'oui_non', texte: 'Alerter quand un intrant ou une dose dépasse un cahier des charges ?', secondes: 10 },
   { id: 'operateurs', mode: 'avance', section: 'equipe', type: 'liste', texte: 'Personnes qui réalisent les opérations (une par ligne)', aide: 'Prénom et nom ; elles signent les opérations, fiches et contrôles.', secondes: 40 },
@@ -91,6 +94,8 @@ const persoDuree = (mode, reponses, ctx) => Math.max(1, Math.round(sum(persoQues
 // réponses par défaut : réglages actuels de la base (questionnaire relancé), sinon valeurs courantes
 // 0.198.0-alpha.1 (audit E-M6) : le jeu d'exemple n'est pas l'exploitation — son nom, ses identifiants, ses vignobles, appellations et codes
 // d'agrément ne remplissent jamais le questionnaire (réponses d'une base neuve) ; les réponses déjà données par la personne sont reprises
+// 0.203.0-alpha.1 : module toujours affiché → oui, désactivé → non, sinon rien (automatique)
+const persoModuleRegle = (db, m) => (!moduleActif(db, m) ? false : structureForce(db, `module:${m}`, structureReglage(db)) === 'affiche' ? true : null);
 function persoDefauts(db, ctx) {
   if (db && db.meta && db.meta.exemple) { const s = db.settings || {}; const neuve = emptyDb(); neuve.settings = { ...neuve.settings, ...(s.personnalisation ? { personnalisation: s.personnalisation } : {}), ...(s.securite ? { securite: s.securite } : {}) }; if (Array.isArray(db.utilisateurs)) neuve.utilisateurs = db.utilisateurs; return persoDefauts(neuve, ctx); }
   const e = db.entreprise || {}; const pv0 = (db.settings && db.settings.profilViticole) || {}; const pv = profilViticole(db); const region = pv0.region || (champenois(db) ? 'champagne' : 'champagne');
@@ -103,13 +108,14 @@ function persoDefauts(db, ctx) {
   const S0 = structureReglage(db); const neuve = baseSansDonnees(db) && !S0.defini; // 0.200.0-alpha.1
   const statuts = S0.defini ? [...structureStatutsDeTypes(S0.types), ...(S0.types.includes('prestataire') ? ['prestataire'] : [])] : Array.isArray(e.statuts) && e.statuts.length ? e.statuts : [dt.statut || 'recoltant'];
   const base = { nom: e.nom || '', regions, appellations: apps, statut: statuts, niveau: S0.defini ? S0.niveau : neuve ? 'essentiel' : 'complet', suivis: [...(caActif(db) ? ['contrats'] : []), ...(pcActif(db) ? ['clients'] : [])], types, tirage: !mousse ? ['aucun'] : moduleActif(db, 'tirage') ? ['sur_place'] : ['aucun'], pressoir: moduleActif(db, 'pressoir'), revendications: neuve && !qs.some((id) => !['conv', 'bio', 'dem'].includes(id)) ? ['conv'] : qs.length ? qs : ['conv'], /* 0.200.0-alpha.1 : BIO et Demeter plus cochés d'office sur une base neuve */ hygiene: moduleActif(db, 'hygiene'),
-    codeBio: (qualifList(db).find((q) => q.id === 'bio') || {}).codeAgrement || '', acces: securiteActive(db) ? 'equipe' : 'seul', donnees: 'vide', administratif: { adresse: e.adresse || '', evv: d.cvi || '', accise: d.accise || '', codeRecoltant: dt.codeRecoltant || d.civc || '' }, cave: moduleActif(db, 'cave'), degorgement: moduleActif(db, 'degorgement'), equipements: moduleActif(db, 'equipements'),
-    plan: moduleActif(db, 'plan'), planProposer: typeof schemasReglage === 'function' ? schemasReglage(db).proposer : true, referentiel: typeof refActif === 'function' ? refActif(db) : true, operateurs: '', verrou: securiteReglages(db).verrouMin, campagne: `${new Date().getFullYear()}-08-01`, onglet: (db.settings && db.settings.ongletDefaut) || 'vinification' };
+    codeBio: (qualifList(db).find((q) => q.id === 'bio') || {}).codeAgrement || '', acces: securiteActive(db) ? 'equipe' : 'seul', donnees: 'vide', administratif: { adresse: e.adresse || '', evv: d.cvi || '', accise: d.accise || '', codeRecoltant: dt.codeRecoltant || d.civc || '' }, cave: moduleActif(db, 'cave'), degorgement: moduleActif(db, 'degorgement'), equipements: persoModuleRegle(db, 'equipements'),
+    plan: persoModuleRegle(db, 'plan'), planProposer: typeof schemasReglage === 'function' ? schemasReglage(db).proposer : true, referentiel: typeof refActif === 'function' ? refActif(db) : true, operateurs: '', verrou: securiteReglages(db).verrouMin, campagne: `${new Date().getFullYear()}-08-01`, onglet: (db.settings && db.settings.ongletDefaut) || 'vinification' };
   // 0.57.0-alpha.1 : réponses gardées par une version antérieure du questionnaire, converties
   if (prev.region && !prev.regions) prev.regions = [prev.region]; delete prev.region;
   if (typeof prev.statut === 'string') prev.statut = [prev.statut]; if (typeof prev.tirage === 'string') prev.tirage = [prev.tirage];
   if (['adresse', 'evv', 'accise', 'codeRecoltant', 'civc'].some((k) => prev[k] !== undefined) && !prev.administratif) prev.administratif = { ...base.administratif, ...['adresse', 'evv', 'accise', 'codeRecoltant'].reduce((o, k) => (prev[k] ? { ...o, [k]: prev[k] } : o), {}), ...(prev.civc && !prev.codeRecoltant ? { codeRecoltant: prev.civc } : {}) };
   ['adresse', 'evv', 'accise', 'codeRecoltant', 'civc'].forEach((k) => delete prev[k]);
+  ['equipements', 'plan'].forEach((k) => { if (prev[k] === true) delete prev[k]; }); // 0.203.0-alpha.1 : « oui » laissé d'office par une version antérieure ; un module toujours affiché est déjà lu dans les réglages
   if (S0.defini) { delete prev.statut; delete prev.niveau; delete prev.suivis; } // 0.200.0-alpha.1 : le réglage en vigueur l'emporte sur les réponses d'avant
   const out = { ...base, ...prev }; if (!(ctx && ctx.premiere)) delete out.donnees;
   out.types = (out.types || []).filter((t) => persoTypesPossibles(out).includes(t)); if (!out.types.length) out.types = persoTypesPossibles(out).slice(0, 1);
@@ -166,17 +172,19 @@ function persoPlan(db, mode, reponses, ctx) {
     const op = structureOptionsPour(TS); const su = a('suivis') ? persoListe(r.suivis).filter((x) => op.includes(x)) : []; if (TS.includes('cooperative') && !su.includes('contrats')) su.push('contrats');
     plan.structure.suivis = su; if (TS.includes('cooperative')) pousser('exploitation', 'Coopérative', 'activée'); if (su.includes('contrats')) pousser('exploitation', 'Contrats d’achat', 'activés'); if (su.includes('clients')) pousser('exploitation', 'Vins de vos clients', 'activés');
     // module demandé exprès (questions du mode avancé) : affiché même au niveau Essentiel
-    if (a('equipements') && r.equipements !== false) plan.structure.forces['module:equipements'] = 'affiche'; if (a('plan') && r.plan !== false) plan.structure.forces['module:plan'] = 'affiche';
+    if (a('equipements') && r.equipements === true) plan.structure.forces['module:equipements'] = 'affiche'; if (a('plan') && r.plan === true) plan.structure.forces['module:plan'] = 'affiche'; // 0.203.0-alpha.1 : seulement sur un « oui » choisi
   }
   // onglets : pressoir, tirage / cave / dégorgement, hygiène, équipements, plan
   const on = (id, v) => { modules[id] = !!v; };
   if (a('pressoir')) on('pressoir', r.pressoir !== false);
   if (mousse) { const ici = persoTirageIci(r); on('tirage', ici); on('cave', ici && (a('cave') ? r.cave !== false : true)); on('degorgement', ici && (a('degorgement') ? r.degorgement !== false : true)); } else if (r.types) { on('tirage', false); on('cave', false); on('degorgement', false); }
   if (Array.isArray(r.types) && r.types.length) on('mise', profilVeutMise(r.types)); // 0.50.0-alpha.2 : mise en bouteille des vins tranquilles et doux
-  if (a('hygiene')) { on('hygiene', r.hygiene !== false); if (!a('equipements')) on('equipements', r.hygiene !== false); }
-  if (a('equipements')) on('equipements', r.equipements !== false);
-  if (a('plan')) on('plan', r.plan !== false);
-  Object.keys(modules).forEach((id) => pousser('onglets', `Onglet ${PERSO_MODULES_NOMS[id] || id}`, modules[id] ? 'affiché' : 'masqué'));
+  if (a('hygiene')) { on('hygiene', r.hygiene !== false); if (!a('equipements') || r.equipements == null) on('equipements', r.hygiene !== false); }
+  if (a('equipements') && r.equipements != null) on('equipements', r.equipements !== false);
+  if (a('plan') && r.plan != null) on('plan', r.plan !== false);
+  // module actif mais caché par le niveau « Essentiel » : dit tel quel (0.203.0-alpha.1)
+  const cacheParNiveau = (id) => { if (!plan.structure || plan.structure.niveau !== 'essentiel' || plan.structure.forces[`module:${id}`]) return false; const x = plan.baseVide ? emptyDb() : db; const E = structureEtat({ ...x, settings: { ...(x.settings || {}), modulesOff: Object.keys(modules).filter((m) => !modules[m]), structure: { types: plan.structure.types, niveau: plan.structure.niveau, forces: {} } } }, '', `module:${id}`); return !E.visible && E.raison === 'niveau'; };
+  Object.keys(modules).forEach((id) => pousser('onglets', `Onglet ${PERSO_MODULES_NOMS[id] || id}`, !modules[id] ? 'masqué' : cacheParNiveau(id) ? 'caché tant qu’il est vide (niveau Essentiel)' : 'affiché'));
   if (a('revendications') && Array.isArray(r.revendications)) { const L = uniq(['conv', ...r.revendications]).filter((id) => PERSO_REVENDICATIONS.some((x) => x.id === id)); plan.revendications = L; pousser('revendications', 'Revendications proposées', L.map((id) => PERSO_REVENDICATIONS.find((x) => x.id === id).label).join(', ')); }
   if (a('codeBio') && Array.isArray(plan.revendications) && plan.revendications.includes('bio')) { plan.codeBio = codeAgrementValide(r.codeBio) ? codeAgrementNorm(r.codeBio) : ''; pousser('revendications', 'Code d’agrément bio (affiché comme revendication)', plan.codeBio || 'aucun : « BIO »'); }
   if (a('referentiel')) { plan.referentiel = r.referentiel !== false; pousser('revendications', 'Alertes de conformité (labels et cahiers des charges)', plan.referentiel ? 'activées' : 'désactivées'); }
@@ -193,21 +201,26 @@ function persoPlan(db, mode, reponses, ctx) {
   if (a('compte') && r.acces === 'equipe') pousser('equipe', 'Identifiants', 'activés, compte administrateur créé');
   return plan;
 }
+// onglet d'ouverture déjà en vigueur : le même réglage, ou « premier onglet » quand c'est lui qui s'ouvre
+const persoOngletDeja = (db, id) => { const o = (db.settings && db.settings.ongletDefaut) || ''; if (o) return o === id; const L = modulesVisibles(db); return ongletsBarre(L)[0] === id; };
 // application du plan (base déjà choisie : vide ou actuelle) ; rien n'est supprimé ; idempotente
 function persoAppliquer(db, plan, uid) {
   if (!plan || typeof plan !== 'object') return fail('Plan de personnalisation vide.'); let n = 0;
-  if (Object.keys(plan.entreprise || {}).length) { entrepriseSet(db, plan.entreprise); n += 1; }
+  // 0.203.0-alpha.1 (audit L6b-08) : n ne compte que ce qui a vraiment changé (dates et auteurs ignorés) ; une réponse déjà en vigueur n'écrit rien
+  const etat = () => JSON.stringify([db.entreprise, db.settings, db.lists, db.crus, db.drmProduits], (k, v) => (['le', 'par', 'maj', 'majPar', 'echelleLe', 'echellePar'].includes(k) ? undefined : v)); let avant = etat();
+  const compter = () => { const a = etat(); if (a !== avant) n += 1; avant = a; };
+  if (Object.keys(plan.entreprise || {}).length) { entrepriseSet(db, plan.entreprise); compter(); }
   if (plan.profil) { const RR = plan.profil.regions || [plan.profil.region]; const apps = plan.profil.appellations || [];
     if (apps.length) { // 0.57.0-alpha.1 : appellations cochées → liste de l'exploitation, puis réglage en direct (sans appellations d'exemple)
-      apps.forEach((id) => { const x = appellationDepuisRef(db, id); if (x.ok && !x.deja) n += 1; });
+      apps.forEach((id) => { appellationDepuisRef(db, id); });
       const r = profilEnregistrer(db, { regions: RR, types: plan.profil.types, typesAuto: false }, uid); if (!r.ok) return r;
       vignobleCrusSynchroniser(db); vignobleCepagesSynchroniser(db); // communes des aires et cépages des cahiers des charges
     } else { const r = profilAppliquer(db, RR, plan.profil.types, null, uid); if (!r.ok) return r; }
-    n += 1; }
-  if (plan.structure) { const ST = plan.structure; const r = structureSet(db, { types: ST.types, niveau: ST.niveau }, uid); if (!r.ok) return r; n += 1; // 0.200.0-alpha.1
-    if ((ST.suivis || []).includes('contrats') && !caActif(db)) { caReglageSet(db, { actif: true }, uid); n += 1; } if ((ST.suivis || []).includes('clients') && !pcActif(db)) { pcActiver(db, true, uid); n += 1; } }
-  Object.keys(plan.modules || {}).forEach((id) => { if (estModule(id) && id !== MODULE_FIXE && moduleActif(db, id) !== !!plan.modules[id]) { moduleActiver(db, id, !!plan.modules[id]); n += 1; } });
-  if (plan.structure) for (const cle of Object.keys(plan.structure.forces || {})) { const E = structureEtat(db, '', cle); if (!E.visible && E.raison !== 'force') { const r = structureForcer(db, cle, 'affiche', uid); if (!r.ok) return r; } }
+    compter(); }
+  if (plan.structure) { const ST = plan.structure; const r = structureSet(db, { types: ST.types, niveau: ST.niveau }, uid); if (!r.ok) return r; compter(); // 0.200.0-alpha.1
+    if ((ST.suivis || []).includes('contrats') && !caActif(db)) { caReglageSet(db, { actif: true }, uid); compter(); } if ((ST.suivis || []).includes('clients') && !pcActif(db)) { pcActiver(db, true, uid); compter(); } }
+  Object.keys(plan.modules || {}).forEach((id) => { if (estModule(id) && id !== MODULE_FIXE && moduleActif(db, id) !== !!plan.modules[id]) { moduleActiver(db, id, !!plan.modules[id]); compter(); } });
+  if (plan.structure) for (const cle of Object.keys(plan.structure.forces || {})) { const E = structureEtat(db, '', cle); if (!E.visible && E.raison !== 'force') { const r = structureForcer(db, cle, 'affiche', uid); if (!r.ok) return r; compter(); } }
   if (Array.isArray(plan.revendications)) {
     if (!Array.isArray(db.lists.qualifs) || !db.lists.qualifs.length) db.lists.qualifs = qualifList(db).map((x) => ({ ...x }));
     const Q = db.lists.qualifs;
@@ -215,18 +228,19 @@ function persoAppliquer(db, plan, uid) {
       if (!q) { q = { id, label: def.label, court: def.court, couleur: def.couleur, ...(def.referentiels.length ? { referentiels: def.referentiels } : {}) };
         /* 0.44.0-alpha.3 : certification de durabilité (HVE, VDC) rangée juste après Conventionnel (rang plus bas que Bio pour les assemblages) */
         const k = def.durable ? Math.max(-1, ...Q.map((x, j) => (x && (x.id === 'conv' || (PERSO_REVENDICATIONS.find((y) => y.id === x.id) || {}).durable) ? j : -1))) : -1;
-        if (k >= 0) Q.splice(k + 1, 0, q); else Q.push(q); n += 1; } else if (q.masque) { q.masque = false; n += 1; } });
-    Q.forEach((q) => { if (!q || q.id === 'conv' || plan.revendications.includes(q.id) || q.masque || !PERSO_REVENDICATIONS.some((x) => x.id === q.id)) return; /* une revendication propre à l'exploitation n'est jamais masquée */ if (typeof qualifUsage === 'function' && qualifUsage(db, q.id)) return; q.masque = true; n += 1; });
+        if (k >= 0) Q.splice(k + 1, 0, q); else Q.push(q); } else if (q.masque) q.masque = false; });
+    Q.forEach((q) => { if (!q || q.id === 'conv' || plan.revendications.includes(q.id) || q.masque || !PERSO_REVENDICATIONS.some((x) => x.id === q.id)) return; /* une revendication propre à l'exploitation n'est jamais masquée */ if (typeof qualifUsage === 'function' && qualifUsage(db, q.id)) return; q.masque = true; });
+    compter();
   }
-  if (typeof plan.codeBio === 'string') { const q = qualifList(db).find((x) => x.id === 'bio'); if (q && (q.codeAgrement || '') !== plan.codeBio) { const r = qualifCodeAgrementSet(db, 'bio', { codeAgrement: plan.codeBio }, uid); if (r.ok) n += 1; } } /* 0.45.0-alpha.1 */
-  if (plan.referentiel != null) { refActiver(db, plan.referentiel); n += 1; }
-  if (Object.keys(plan.drm || {}).length) { let r = drmReglageSet(db, plan.drm); if (!r.ok) { const { accise, ...reste } = plan.drm; void accise; r = drmReglageSet(db, reste); } if (r.ok) n += 1; } // accise invalide : les autres identifiants sont gardés
-  if (Object.keys(plan.declaration || {}).length) { declarationTirageReglagesSet(db, plan.declaration); n += 1; }
-  if (plan.schemasProposer != null) { db.settings.schemas = { ...((db.settings && db.settings.schemas) || {}), proposer: !!plan.schemasProposer }; n += 1; }
+  if (typeof plan.codeBio === 'string') { const q = qualifList(db).find((x) => x.id === 'bio'); if (q && (q.codeAgrement || '') !== plan.codeBio) { qualifCodeAgrementSet(db, 'bio', { codeAgrement: plan.codeBio }, uid); compter(); } } /* 0.45.0-alpha.1 */
+  if (plan.referentiel != null && refActif(db) !== !!plan.referentiel) { refActiver(db, plan.referentiel); compter(); }
+  if (Object.keys(plan.drm || {}).length) { let r = drmReglageSet(db, plan.drm); if (!r.ok) { const { accise, ...reste } = plan.drm; void accise; r = drmReglageSet(db, reste); } compter(); } // accise invalide : les autres identifiants sont gardés
+  if (Object.keys(plan.declaration || {}).length) { declarationTirageReglagesSet(db, plan.declaration); compter(); }
+  if (plan.schemasProposer != null && schemasReglage(db).proposer !== !!plan.schemasProposer) { db.settings.schemas = { ...((db.settings && db.settings.schemas) || {}), proposer: !!plan.schemasProposer }; compter(); }
   (plan.operateurs || []).forEach((o) => { if ((db.operateurs || []).some((x) => operateurCle(x.prenom, x.nom) === operateurCle(o.prenom, o.nom))) return; const r = operateurSave(db, o, null); if (r.ok) n += 1; });
-  if (plan.campagne && !(db.campagnes || []).some((c) => c.debut <= plan.campagne.debut && c.fin >= plan.campagne.debut)) { const r = campCreate(db, plan.campagne.nom, plan.campagne.debut, plan.campagne.fin); if (r.ok) { db.settings.campagneActive = plan.campagne.nom; n += 1; } }
-  if (plan.verrouMin != null && securiteActive(db)) { securiteRegler(db, { verrouMin: plan.verrouMin }); n += 1; }
-  if (plan.ongletDefaut) { const r = ongletDefautSet(db, plan.ongletDefaut); if (r.ok) n += 1; }
+  if (plan.campagne && !(db.campagnes || []).some((c) => c.debut <= plan.campagne.debut && c.fin >= plan.campagne.debut)) { const r = campCreate(db, plan.campagne.nom, plan.campagne.debut, plan.campagne.fin); if (r.ok) { db.settings.campagneActive = plan.campagne.nom; compter(); } }
+  if (plan.verrouMin != null && securiteActive(db) && securiteReglages(db).verrouMin !== plan.verrouMin) { securiteRegler(db, { verrouMin: plan.verrouMin }); compter(); }
+  if (plan.ongletDefaut && !persoOngletDeja(db, plan.ongletDefaut)) { ongletDefautSet(db, plan.ongletDefaut); compter(); }
   return okr({ n });
 }
 // trace des réponses (pour relancer le questionnaire) : jamais le compte ni le mot de passe
