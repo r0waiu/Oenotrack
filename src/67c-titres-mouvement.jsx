@@ -308,7 +308,7 @@ function TitreBoutonHab({ hab }) {
 function TitrePeseesSheet({ onClose }) {
   const { db, openTitre } = useApp(); const P = useMemo(() => tmPeseesSansTitre(db), [db]); const vendeurs = uniq(P.map((o) => o.apporteurId)); const [v, setV] = useState(vendeurs.length === 1 ? vendeurs[0] : ''); const [ch, setCh] = useState([]);
   const L = P.filter((o) => o.apporteurId === v); const kg = sum(L.filter((o) => ch.includes(o.id)), (o) => num(o.kg));
-  const choisir = (x) => { setV(x); setCh([]); }; const nom = (o) => [`${(o.pesee || {}).num ? `n° ${o.pesee.num} · ` : ''}${fmtDate(o.date)}`, `${fmt(num(o.kg))} kg`, apportCepageTexte(db, o), o.cruId ? cruName(db, o.cruId) : ''].filter(Boolean).join(' · ');
+  const choisir = (x) => { setV(x); setCh([]); }; const nom = (o) => [`${(o.pesee || {}).num ? `n° ${regNum(o)} · ` : ''}${fmtDate(o.date)}`, `${fmt(num(o.kg))} kg`, apportCepageTexte(db, o), o.cruId ? cruName(db, o.cruId) : ''].filter(Boolean).join(' · ');
   return (<Sheet title="MVV de raisins" sub="Choisissez les pesées d’un même vendeur : un produit par appellation et par cépage est préparé." onClose={onClose}
     footer={<><Btn onClick={onClose} className="mr-auto">Annuler</Btn><Btn kind="primary" disabled={!ch.length} onClick={() => { onClose(); openTitre({ opIds: ch, type: 'mvv' }); }} data-titre-pesees-ok={ch.length}>{`Préparer le titre (${ch.length})`}</Btn></>}>
     {P.length ? <div className="space-y-3" data-titre-pesees={L.length}>

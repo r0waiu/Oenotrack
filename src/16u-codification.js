@@ -314,7 +314,7 @@ function codifValeurVar(db, ctx, v, b) { // b : brique (seuil des ensembles, 0.6
     case 'apporteurNum': case 'apporteurIdent': { if (ctx.fictif && ctx.fictif[v] !== undefined) return { texte: String(ctx.fictif[v]) }; // 0.63.0-alpha.1 : exemple fictif de l'aperçu
       const a = ((db && db.apporteurs) || []).find((x) => x && x.id === (ctx.apporteurId || one('apporteurs'))); return { texte: a ? String((v === 'apporteurNum' ? a.numInterne : a.ident) || '').trim() : '' }; }
     case 'dosageMention': { const m = typeof effDosageMention === 'function' ? effDosageMention(ctx.dosage) : null; return { id: m ? m.id : '' }; }
-    case 'marc': return { texte: hasNum(ctx.marc) ? String(ctx.marc) : '' };
+    case 'marc': return { texte: regNumLire(ctx.marc) ? regNumLire(ctx.marc).replace('-', '') : hasNum(ctx.marc) ? String(ctx.marc) : '' }; /* 0.203.0-alpha.1 : marc « A-3 » → A3 */
     case 'codeFournisseur': return { texte: String(ctx.codeFournisseur || '') };
     case 'dosage': return { texte: hasNum(ctx.dosage) ? String(num(ctx.dosage)).replace('.', ',') : '' };
     case 'nb': return { texte: hasNum(ctx.nb) ? String(num(ctx.nb)) : '' };

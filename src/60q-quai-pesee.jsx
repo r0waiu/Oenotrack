@@ -27,10 +27,10 @@ function quaiClavier(e, finir) {
 
 /* ---------- pesée qui vient d'être enregistrée : dite en tête du formulaire resté ouvert ---------- */
 function QuaiDerniere({ der, n, onTicket, onModifier }) {
-  const { db } = useApp(); const o = db.ops.find((x) => x.id === der); if (!o) return null; const p = o.pesee || {};
+  const { db } = useApp(); const o = db.ops.find((x) => x.id === der); if (!o) return null; 
   return (
-    <div className="card flex flex-wrap items-center gap-2 p-2 text-sm" style={{ borderColor: "var(--ok)" }} role="status" data-quai-derniere={p.num || ''}>
-      <Chip tone="ok">✓ enregistrée</Chip><b>{`Pesée n° ${p.num || '—'}`}</b><span className="num">{kgTxt(o.kg)}</span><span className="text-ink2" translate="no">{o.apporteurId ? apporteurName(db, o.apporteurId) : ''}</span>
+    <div className="card flex flex-wrap items-center gap-2 p-2 text-sm" style={{ borderColor: "var(--ok)" }} role="status" data-quai-derniere={regNum(o) || ''}>
+      <Chip tone="ok">✓ enregistrée</Chip><b>{`Pesée n° ${regNum(o) || '—'}`}</b><span className="num">{kgTxt(o.kg)}</span><span className="text-ink2" translate="no">{o.apporteurId ? apporteurName(db, o.apporteurId) : ''}</span>
       {n > 1 ? <span className="text-ink2">{`${n} pesées à la suite`}</span> : null}
       <span className="ml-auto flex gap-1"><Btn size="sm" onClick={() => onTicket(o.id)} data-quai-ticket="">🖨 Ticket</Btn><Btn size="sm" onClick={() => onModifier(o.id)} data-quai-modifier="">Modifier</Btn></span>
     </div>
@@ -59,10 +59,10 @@ function useTicketsSortie(out, ids) {
 // plusieurs tickets : un seul aperçu, un ticket par page
 function TicketsSheet({ ids, onClose }) {
   const { db } = useApp(); const ref = useRef(null);
-  const L = useMemo(() => { const m = new Map(db.ops.map((o) => [o.id, o])); return uniq(ids).map((id) => m.get(id)).filter(estPesee).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : num(a.pesee.num) - num(b.pesee.num))).slice(0, TICKETS_LOT_MAX); }, [ids]); // eslint-disable-line react-hooks/exhaustive-deps
+  const L = useMemo(() => { const m = new Map(db.ops.map((o) => [o.id, o])); return uniq(ids).map((id) => m.get(id)).filter(estPesee).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : regNumCompare(a, b))).slice(0, TICKETS_LOT_MAX); }, [ids]); // eslint-disable-line react-hooks/exhaustive-deps
   const annees = useMemo(() => { const m = {}; L.forEach((o) => { const a = yearOf(o.date); if (!m[a]) m[a] = peseesDe(db, a); }); return m; }, [L]); // eslint-disable-line react-hooks/exhaustive-deps
   const out = useTicketsSortie(useReportOutput(ref, `tickets-pesee-${todayISO()}`, { units: (r) => [...r.querySelectorAll('.rpt-item')].map((el) => ({ el, orientation: 'portrait', fit: 'width' })) }), L.map((o) => o.id));
-  const corps = useMemo(() => L.map((o) => <div key={o.id} className="rpt-item" data-ticket-lot={o.pesee.num || ''}><TicketCorps o={o} pesees={annees[yearOf(o.date)]} /></div>), [L]); // eslint-disable-line react-hooks/exhaustive-deps
+  const corps = useMemo(() => L.map((o) => <div key={o.id} className="rpt-item" data-ticket-lot={regNum(o) || ''}><TicketCorps o={o} pesees={annees[yearOf(o.date)]} /></div>), [L]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <Sheet wide title={`Tickets de pesée (${L.length})`} sub="Un ticket par page, à remettre aux apporteurs" onClose={onClose} footer={<><Btn onClick={onClose} className="mr-auto">Fermer</Btn><BoutonsSortie out={out} /></>}>
       {uniq(ids).length > L.length ? <Notice tone="warn">{`${TICKETS_LOT_MAX} tickets au plus en une fois : les suivants restent à imprimer.`}</Notice> : null}

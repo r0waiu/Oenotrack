@@ -43,7 +43,7 @@ function MarcBourbesDevenir({ f, setF, lecture }) {
 // débourbage d'une fraction dont les bourbes ont déjà un devenir au carnet de pressoir : rappel, jamais un refus
 function BourbesDejaNotice({ Rd, f }) {
   const { db } = useApp(); if (!(sum(f.pertes || [], (x) => (x.typeId === 'bourbes' ? num(x.volL) : 0)) > 0)) return null; const m = bourbesDejaRecup(db, Rd, f.portionId); if (!m) return null;
-  return <div data-bourbes-deja={m.id}><Notice tone="warn" title="Bourbes déjà comptées">{`Les bourbes du marc n° ${(m.marc || {}).num || '?'} (${fmtL(m.marc.bourbesL)}) ont déjà été gardées ou envoyées depuis le carnet de pressoir : ne les comptez pas une seconde fois ici.`}</Notice></div>;
+  return <div data-bourbes-deja={m.id}><Notice tone="warn" title="Bourbes déjà comptées">{`Les bourbes du marc n° ${regNum(m) || '?'} (${fmtL(m.marc.bourbesL)}) ont déjà été gardées ou envoyées depuis le carnet de pressoir : ne les comptez pas une seconde fois ici.`}</Notice></div>;
 }
 // dépôt d'un dégorgement
 function DegDepot({ db, Rd, f, upd, lecture }) {
@@ -173,7 +173,7 @@ function LiesLotBloc({ lotId }) {
   const E = db.ops.filter((o) => distEstEnvoi(o) && ((R.pinfo || {})[o.portionId] || {}).lotId === lotId).sort(byDate);
   const J = childrenOf(db, lotId).filter((x) => x.type !== 'cuvee_tirage');
   return (<Sec title="Lies et bourbes : origine et devenir" className="mb-5"><div className="grid gap-3" data-lies-lot={lotId}>
-    <Tbl perso={false} rows={parOp} empty="Aucun apport enregistré." cols={[{ h: 'Date', r: (x) => fmtDate(x.date) }, { h: 'Récupérées par', r: (x) => (x.origine ? <span>{opNom(x.origine)}{x.origine.marc && x.origine.marc.num ? ` n° ${x.origine.marc.num}` : ''}</span> : '—') }, { h: 'Lots d’origine', r: (x) => <span className="flex flex-wrap gap-1">{x.lots.map((id) => <LotLink key={id} id={id} />)}</span> }, { h: 'Volume', cls: 'r', r: (x) => <span className="num">{fmtL(x.volL)}</span> }]} />
+    <Tbl perso={false} rows={parOp} empty="Aucun apport enregistré." cols={[{ h: 'Date', r: (x) => fmtDate(x.date) }, { h: 'Récupérées par', r: (x) => (x.origine ? <span>{opNom(x.origine)}{x.origine.marc && x.origine.marc.num ? ` n° ${regNum(x.origine)}` : ''}</span> : '—') }, { h: 'Lots d’origine', r: (x) => <span className="flex flex-wrap gap-1">{x.lots.map((id) => <LotLink key={id} id={id} />)}</span> }, { h: 'Volume', cls: 'r', r: (x) => <span className="num">{fmtL(x.volL)}</span> }]} />
     {J.length ? <div className="text-sm" data-lies-jus={J.length}><span>Jus filtré :</span> {J.map((x, i) => <span key={x.id}>{i ? ' · ' : ''}<LotLink id={x.id} /></span>)}</div> : null}
     {E.length ? <div className="grid gap-1 text-sm" data-lies-envois={E.length}>{E.map((o) => <div key={o.id} className="flex flex-wrap items-center gap-2"><span>{fmtDate(o.date)}</span><span className="num">{fmtL(o.volL)}</span><span translate="no">{o.destinataire || ''}{o.ref ? ` · ${o.ref}` : ''}</span><Btn size="sm" onClick={() => openBon(distBonCle(o))} data-lies-bon={o.id}>🖨 Bon</Btn></div>)}</div> : null}
     {C.map((x) => <LiesActions key={x.contenantId} contId={x.contenantId} portionId={x.portionId} volL={x.volL} />)}
