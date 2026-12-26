@@ -71,6 +71,8 @@ let fichierChiffre = null;
   await top().locator('.cloud-item', { hasText: 'Œnotrack' }).click(); await page.waitForTimeout(900);
   await top().locator('.sheet-f button', { hasText: 'Utiliser' }).click(); await page.waitForTimeout(2200);
   await allerSauvegarde(page);
+  // attente de l'état plutôt qu'une durée fixe (machine chargée) : l'arrêt doit venir, au plus tard en 15 s
+  await page.waitForFunction(() => { const e = document.querySelector('main [data-cloud]'); return e && e.getAttribute('data-cloud') !== 'synchro' && /mot de passe/.test((document.querySelector('[data-cloud-etat]') || {}).innerText || ''); }, null, { timeout: 15000 }).catch(() => {});
   ok('Drive chiffré, appareil sans la clé : arrêt « mot de passe », rien d’écrit sur le Drive', (await page.locator('main [data-cloud]').getAttribute('data-cloud')) === 'chiffre' && /mot de passe/.test(await txt(page.locator('[data-cloud-etat]'))) && L.enveloppeChiffree(S.msBase().contenu.toString('utf8')) && S.msBase().contenu.toString('utf8') === env, await page.locator('main [data-cloud]').getAttribute('data-cloud'));
   await page.locator('[data-cloud-mdp]').click(); await page.waitForTimeout(800);
   ok('… « 🔑 Saisir le mot de passe de chiffrement » : demande depuis l’en-tête du fichier du Drive', /Le fichier de votre Drive est chiffré/.test(await txt(top())));
