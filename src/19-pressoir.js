@@ -515,6 +515,8 @@ function bilanPressoir(db, annee, today) {
   if (journalAlteres(db).length) alertes.push({ niveau: 'bloquant', msg: `${journalAlteres(db).length} ligne(s) du journal du pressoir ne correspondent plus à leur empreinte : le fichier a été modifié hors d’Œnotrack.` });
   const toutes = peseesDe(db, annee); const pesees = toutes.filter((o) => !peseeRefusee(o)); const ref = toutes.filter(peseeRefusee); // 0.69.0-alpha.1 : refusées à part
   const nonValides = { pesees: p.registre ? pesees.filter((o) => !(o.pesee && o.pesee.valide)).length : 0, marcs: marcs.filter((o) => !(o.marc && o.marc.valide)).length };
+  // 0.204.0-alpha.1 (audit L5-16) : raisins reçus et jamais pressés, bien après la récolte (ils restent dans le stock de raisins des registres)
+  { const N = raisinsNonPresses(db, null, auj).filter((x) => yearOf(x.op.date) === annee && x.op.sousType !== 'vente_raisins'); if (N.length) alertes.push({ niveau: 'alerte', msg: `${fmt(sum(N, (x) => x.reste))} kg de raisins reçus et jamais pressés depuis plus de ${RAISINS_DELAI_J} jours (pesée(s) n° ${N.map((x) => regNum(x.op) || '?').join(', ')}) : enregistrez le marc, corrigez la pesée ou notez son refus.` }); }
   // relevés de réception : TAP moyen, pesées sous le minimum de richesse en sucre, pourriture acide
   const tap = tapPesees(db, pesees); const tapBas = p.tavpMin > 0 ? pesees.filter((o) => hasNum((o.pesee || {}).tap) && num(o.pesee.tap) < p.tavpMin) : [];
   if (tapBas.length) alertes.push({ niveau: 'alerte', msg: `${tapBas.length} pesée(s) sous le minimum de richesse en sucre (TAP inférieur à ${fmt(p.tavpMin, 1)} % vol.) : n° ${tapBas.map((o) => regNum(o) || '?').join(', ')}.` });
