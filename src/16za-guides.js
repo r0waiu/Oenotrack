@@ -250,7 +250,7 @@ const GUIDES = [
       { titre: 'Vers un professionnel d’un autre État de l’Union', texte: 'Des vins en droits acquittés vendus à un professionnel d’un autre État de l’Union européenne partent avec un DAES : « ＋ DAES », le n° d’accise du destinataire certifié, et votre n° d’expéditeur certifié dans les réglages de l’expéditeur. Le destinataire est le garant.', module: 'registres', sub: 'titres', cible: '[data-titre-nouveau="daes"] || [data-titres]' }, // 0.195.0-alpha.1
       { titre: 'Corriger les points signalés', texte: 'La fiche du titre liste ce que Gamma 2 refuserait : n° d’accise du destinataire, entrepôt de livraison, immatriculation, titre alcoométrique, code de l’appellation ou du cépage. Les codes proposés sont à vérifier.' },
       { titre: 'Déposer le fichier dans Gamma 2', texte: '« ⬇ Fichier pour Gamma 2 (JSON) » enregistre le fichier. Dans Gamma 2 : « Recherche de documents de circulation », puis « Intégration DTI+ ». Vous relisez le brouillon dans Gamma 2, puis vous le validez.' },
-      { titre: 'Noter le dépôt', texte: '« Marquer déposé… » garde le n° rendu par Gamma 2 et fige le titre. Préparé avant le départ, le titre propose ensuite « Enregistrer la sortie de cave » : la sortie est préremplie et reste reliée au titre.' },
+      { titre: 'Noter le dépôt', texte: '« Marquer déposé… » garde le n° rendu par Gamma 2 et fige le titre. Préparé avant le départ, le titre propose ensuite « Enregistrer la sortie de cave » : la sortie est préremplie et reste reliée au titre. Si la quantité ou la date de la saisie change après le dépôt, « ≠ saisie corrigée » le signale : corrigez la saisie, ou rectifiez le titre dans Gamma 2.' },
       { titre: 'Retrouver le n° et garder les pièces', texte: 'Le n° rendu par Gamma 2 s’affiche dans l’opération reliée et sur sa fiche d’enregistrement. La fiche du titre garde aussi ses pièces jointes : document rendu par Gamma 2, lettre de voiture, bon de livraison.' }, // 0.186.0-alpha.1
     ] },
   { id: 'declaration-recolte', theme: 'intrants', modules: ['registres'], si: (db) => docExpActif(db, 'declarationRecolte'), titre: 'Préparer la déclaration de récolte', resume: 'Lignes A à T de VENDANGES d’après vos pesées, valeurs corrigées, destinations, sites, dépôt noté, relevés pour vos vendeurs.', mots: 'déclaration récolte production vendanges douane superficie dra vci vsi rendement relevé vendeur apporteur cvi mandat lignes',
@@ -280,7 +280,7 @@ const GUIDES = [
     etapes: [
       { titre: 'Choisir la campagne', texte: 'Registres › Bilan par revendication : choisissez la campagne et les revendications à montrer.', module: 'registres', sub: 'bilanbio', cible: '[data-bilan-bio]' },
       { titre: 'Lire le compte', texte: 'Le compte part du stock d’ouverture et arrive au stock de clôture. Un vin déclassé ou assemblé dans un vin d’une autre revendication change de compte.', module: 'registres', sub: 'bilanbio', cible: '[data-bb-compte] || [data-bilan-bio]' },
-      { titre: 'Expliquer et remettre', texte: 'Écrivez votre explication des pertes ou d’un écart, puis imprimez le bilan ou exportez-le en tableur avec les fournisseurs et les destinataires.', module: 'registres', sub: 'bilanbio', cible: '[data-bb-imprimer] || [data-bilan-bio]' },
+      { titre: 'Expliquer et remettre', texte: 'Écrivez votre explication des pertes ou d’un écart, puis imprimez le bilan ou exportez-le en tableur avec les fournisseurs et les destinataires. Le dossier de contrôle bio contient aussi ce bilan.', module: 'registres', sub: 'bilanbio', cible: '[data-bb-imprimer] || [data-bilan-bio]' },
     ] },
   { id: 'declaration-production', theme: 'intrants', modules: ['registres'], si: (db) => docExpActif(db, 'declarationProduction'), titre: 'Préparer la déclaration de production', resume: 'Négociant vinificateur ou cave coopérative : une ligne par produit et par fournisseur ou apporteur, d’après vos pesées et vos entrées de moûts, à reporter dans VENDANGES.', mots: 'déclaration production négociant cave coopérative achat apport fournisseur apporteur vendanges douane sv11 sv12 rebêches lies sites vci vsi',
     etapes: [
@@ -701,10 +701,7 @@ const guideTheme = (id) => GUIDES_THEMES.find((t) => t.id === id) || { id, label
 // recherche sans accents ni casse, dans le texte d'origine et sa traduction (`t`, fonction de traduction de l'interface)
 // 0.198.0-alpha.1 (audit E-M11) : classés — mots dans le titre, puis dans les mots-clés et le résumé, puis dans le texte des étapes ;
 // `rangMax` 1 : titre et mots-clés seulement (recherche de l'en-tête)
-function guidesChercher(L, q, t, rangMax) {
-  const mots = norm(q || '').split(/\s+/).filter(Boolean); if (!mots.length) return L;
-  return L.map((g, i) => ({ g, i, k: rechercheRang([g.titre, [g.mots, g.resume], g.etapes.flatMap((e) => [e.titre, e.texte])], mots, t, false, rangMax) })).filter((x) => x.k >= 0).sort((a, b) => a.k - b.k || a.i - b.i).map((x) => x.g);
-}
+function guidesChercher(L, q, t, rangMax) { return norm(q || '').trim() ? guidesRecherche(L, q, t, rangMax) : L; } // 0.203.0-alpha.1 : mots simples, synonymes, pluriels et fautes légères (16zazj)
 // « Me montrer » : étapes qui ont une cible et un écran ouvrable → chapitres de la visite guidée (un chapitre par étape), à partir de `depuis`
 function guideParcours(g, depuis) {
   const d = Math.max(0, depuis || 0);

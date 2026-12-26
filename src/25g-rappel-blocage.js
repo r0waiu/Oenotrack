@@ -11,13 +11,15 @@
      une expédition ou un emploi saisi ensuite demande une confirmation avec son motif — jamais un refus — gardée avec la saisie :
      ops[].blocages, habillages[].blocages et habillages[].expeditions[].blocages = [{ id (du blocage), motif, par, le }].
    Une version antérieure garde ces champs et n'avertit pas. */
-const BLOC_KINDS = { lot: 'Lot de vin', fini: 'Lot fini', arrivage: 'Lot d’un fournisseur' };
+// 0.203.0-alpha.1 (audit L5-03) : « prep » = liqueur ou levain encore en stock (identifiant de la préparation) ; une version antérieure garde ce blocage sans l'afficher
+const BLOC_KINDS = { lot: 'Lot de vin', fini: 'Lot fini', arrivage: 'Lot d’un fournisseur', prep: 'Liqueur ou levain' };
 const BLOC_MOTIF_MAX = 300; const BLOC_MAX = 5000; const RAPPELS_MAX = 2000;
 const RAPPEL_TYPES = { exercice: 'Exercice de traçabilité', rappel: 'Rappel d’un lot' };
 const blocages = (db) => (Array.isArray(db && db.blocages) ? db.blocages.filter((b) => b && b.id && BLOC_KINDS[b.kind]) : []);
 const blocagesActifs = (db) => blocages(db).filter((b) => !b.leveLe);
 // l'élément lui-même : lot, lot fini ou arrivage
 function blocCible(db, kind, id) {
+  if (kind === 'prep') { const o = (db.ops || []).find((x) => x && x.type === 'preparation' && x.prepId === id); return o ? { id, code: o.code || '', ptype: o.ptype || '' } : null; }
   const L = kind === 'lot' ? db.lots : kind === 'fini' ? db.lotsFinis : kind === 'arrivage' ? db.arrivages : [];
   return (L || []).find((x) => x && x.id === id) || null;
 }
@@ -73,7 +75,7 @@ function blocEmploisOp(db, R, op) {
   if (op.type === 'transfert' && op.sousType === 'ouillage') P(op.portionId);
   if (op.type === 'casse' && op.sortie && /^(vente|prelevement)$/.test(op.sortie.nature || '')) { if (op.finiId) finis.add(op.finiId); else L(op.sourceLotId); }
   if (op.type === 'reprise' && op.remise) (op.remise.sources || []).forEach((s) => { if (s && s.kind === 'fini') finis.add(s.finiId); else if (s) L(s.lotId); });
-  return [...[...lots].map((id) => ({ kind: 'lot', id })), ...[...finis].map((id) => ({ kind: 'fini', id })), ...blocArrivagesOp(db, op).map((id) => ({ kind: 'arrivage', id }))];
+  return [...[...lots].map((id) => ({ kind: 'lot', id })), ...[...finis].map((id) => ({ kind: 'fini', id })), ...uniq((op.prepUses || []).map((u) => u && u.prepId).filter(Boolean)).map((id) => ({ kind: 'prep', id })), ...blocArrivagesOp(db, op).map((id) => ({ kind: 'arrivage', id }))];
 }
 // emplois nouveaux d'éléments bloqués entre deux états de la base, pas encore confirmés : [{ b, kind, id, nature ('emploi' | 'expedition'), ou ('op' | 'hab' | 'exp'), objet }]
 function blocUsagesNouveaux(avant, apres) {
@@ -125,6 +127,18 @@ function rappelTrace(db, R, d) {
   const finis = {}; if (f0) finis[f0.id] = { fini: f0, share: 1, apps: [], via: f0.sourceLotId, direct: true }; lots.forEach((r) => finisAval(db, r.lotId).forEach((f) => { if (!finis[f.id]) finis[f.id] = { fini: f, share: 1, apps: [], via: r.lotId, direct: false }; }));
   return { arrs: [], apps: [], lots, finis: Object.values(finis) };
 }
+/* 0.203.0-alpha.1 (audit L5-03) : liqueurs et levains encore en stock qui contiennent ce qui est rappelé — fondus ou nourris avec le lot du
+   fournisseur, faits avec un vin touché, ou faits avec une autre préparation touchée. Rend les préparations rejouées (R.preps). */
+const RAPPEL_PREP_MIN_L = 0.05;
+function rappelPreps(db, R, d, T) {
+  const O = (db.ops || []).filter((o) => o && o.prepId && (o.type === 'preparation' || o.type === 'alimentation') && R.preps && R.preps[o.prepId]); if (!O.length) return [];
+  const arr = d.type === 'intrant' ? new Set(T.arrs.map((x) => x.a.id)) : new Set(); const vins = new Set(T.lots.map((r) => r.lotId)); const touches = new Set();
+  const deVin = (o) => { const p = o.sourcePortionId && R.pinfo && R.pinfo[o.sourcePortionId]; return !!p && vins.has(p.lotId); };
+  const deLot = (o) => (o.lignes || []).some((l) => l && l.arrivageId && arr.has(l.arrivageId));
+  O.forEach((o) => { if (deLot(o) || deVin(o)) touches.add(o.prepId); });
+  for (let encore = true; encore;) { encore = false; O.forEach((o) => { if (!touches.has(o.prepId) && (o.prepUses || []).some((u) => u && touches.has(u.prepId))) { touches.add(o.prepId); encore = true; } }); }
+  return [...touches].map((id) => R.preps[id]).filter((p) => num(p.remaining) > RAPPEL_PREP_MIN_L).sort((a, b) => frCompareNum(a.code || '', b.code || ''));
+}
 // tout ce qu'il faut pour un rappel ; null si le départ est inconnu
 function rappelEtat(db, R, depart) {
   const d = rappelDepartDe(db, depart); if (!d) return null; const T = rappelTrace(db, R, d); const liv = regLivraisons(db, R, T); const par = new Map();
@@ -132,6 +146,7 @@ function rappelEtat(db, R, depart) {
   const clients = [...par.values()].sort((a, b) => (!a.tiers ? 1 : !b.tiers ? -1 : frCompareNum(a.tiers, b.tiers))); const restes = [];
   T.lots.forEach((r) => { if (r.vol > 0.5 || r.bottles > 0) restes.push({ kind: 'lot', id: r.lotId, nom: r.lot.code || '', designation: r.lot.designation || '', lieu: r.conts.map((c) => contName(db, c)).join(', '), volL: r.vol > 0.5 ? r.vol : null, nb: r.bottles || null, etat: r.vol > 0.5 ? 'En cuve' : 'Sur lattes' }); });
   T.finis.forEach((x) => { const nb = finiStock(db, x.fini.id); if (nb > 0) restes.push({ kind: 'fini', id: x.fini.id, nom: x.fini.code || '', designation: x.fini.designation || '', lieu: '', volL: null, nb, etat: 'Flacons finis' }); });
+  rappelPreps(db, R, d, T).forEach((p) => restes.push({ kind: 'prep', id: p.id, nom: p.code || '', designation: PREP_TYPES[p.ptype] || '', lieu: p.contenantId ? contName(db, p.contenantId) : '', volL: r2(num(p.remaining)), nb: null, etat: 'Liqueur ou levain en stock' }));
   T.arrs.forEach((x) => { if (x.reste > 0.005) restes.push({ kind: 'arrivage', id: x.a.id, nom: x.a.numLot || '—', designation: prodOf(db, x.a.produitId).nom || '', lieu: '', volL: null, nb: null, qte: r2(x.reste), unite: prodOf(db, x.a.produitId).unite || '', etat: 'Stock d’intrants' }); });
   restes.forEach((r) => { r.blocage = blocageDe(db, r.kind, r.id); });
   return { depart: d, titre: rappelTitre(db, d), T, livraisons: liv, clients, restes,

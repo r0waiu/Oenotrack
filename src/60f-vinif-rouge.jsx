@@ -52,13 +52,14 @@ function EncuvageForm({ editId, onClose, reprise }) {
   const couleurP = encuvageCouleur(db, R0, charges); const couleur = f.couleur || couleurP; // 0.203.0-alpha.1 : proposée d'après les cépages
   const ctxC = useMemo(() => codifCtxEncuvage(db, { ...f, couleur, charges }, old), [db, f, couleur, old]); // 0.62.0-alpha.1 : règle « vendange_cuve »
   const actDep = useActDependants(); // 0.58.0-alpha.2 : modification qui touche des opérations dépendantes → confirmation
+  const cuveSeule = useMemo(() => cuveVideSeule(db, R0), [db, R0]); const cuveOffice = useChoixSeul(f.contenantId, (v) => set('contenantId', v), cuveSeule, !old); // 0.203.0-alpha.1 (L6c-01)
   const enregistrer = () => actDep((d, o) => encuvageSave(d, { ...f, couleur, charges, rendements: rend }, editId, o), editId ? 'Encuvage modifié.' : 'Vendange mise en cuve.', !!editId);
   return (
     <Sheet wide title={editId ? 'Modifier l’encuvage' : 'Encuvage de la vendange'} sub="Vendange mise en cuve : volume estimé, recalé à l’écoulage et au pressurage des marcs." onClose={fermer}
       footer={<><FicheBrouillonBtn save={(d) => encuvageSave(d, { ...f, couleur, charges, rendements: rend }, editId, { forcer: true })} editId={editId} partiel={{ type: 'pressurage', sousType: 'encuvage', date: f.date, operateurs: f.operateurs }} /><Btn onClick={fermer}>Annuler</Btn><Btn kind="primary" onClick={async () => { if (!FP.verifier()) return; const r = await enregistrer(); if (r && r.ok) { onClose(); FP.ensuite(r); } }} data-encuvage-ok="">Valider</Btn></>}>
       <FormCfgCtx.Provider value={FP.cfgv}><div className="space-y-3" data-encuvage-form="">{FP.barre}{FP.debut}
         <G><CF k="date" label="Date"><DI value={f.date} onChange={(v) => set('date', v)} /></CF><CF k="heure" label="Heure"><TI value={f.heure} onChange={(v) => set('heure', v)} placeholder="hh:mm" /></CF>
-          <CF k="contenantId" label="Cuve de vendange"><SI value={f.contenantId} onChange={(v) => set('contenantId', v)} options={rougeOptsCuves(db)} aria-label="Cuve de vendange" /></CF></G>
+          <CF k="contenantId" label="Cuve de vendange"><SI value={f.contenantId} onChange={(v) => set('contenantId', v)} options={rougeOptsCuves(db)} aria-label="Cuve de vendange" /><ChoixSeulNote on={cuveOffice} texte="Seule cuve vide à cette date : choisie d’office, à changer si besoin." /></CF></G>
         <CF k="charges" group label="Pesées mises en cuve">
           {apports.length ? <div className="space-y-1" data-encuvage-apports="">{apports.map((r) => (<div key={r.id} className="flex flex-wrap items-center gap-2 text-sm">
             <Check checked={f.charges[r.id] != null} onChange={(v) => setF((x) => { const c = { ...x.charges }; if (v) c[r.id] = String(Math.round(r.kg - r.used)); else delete c[r.id]; return { ...x, charges: c }; })} label={`${fmtDate(r.date)} · ${apportCepageTexte(db, r)}${r.parcelleId ? ` · ${parcelleName(db, r.parcelleId)}` : ''} · ${fmt(r.kg - r.used)} kg disponibles`} />
@@ -90,15 +91,17 @@ function RougeSortieForm({ sousType, portionId, editId, onClose, reprise }) {
   const recale = p && v > 0 && (goutte ? v > p.vol + 0.05 : Math.abs(v - p.vol) > 0.05);
   const opts = [...V.map((x) => ({ value: x.portion.id, label: `${contName(db, x.portion.contenantId)} · ${x.lot.code} · ${fmtL(x.portion.vol)}` })), ...(f.portionId && !V.some((x) => x.portion.id === f.portionId) && p ? [{ value: f.portionId, label: `${contName(db, p.contenantId)} · ${fmtL(p.vol)}` }] : [])];
   const actDep = useActDependants(); // 0.58.0-alpha.2
+  const vendSeule = !portionId && V.length === 1 ? V[0].portion.id : ''; const vendOffice = useChoixSeul(f.portionId, (x) => set('portionId', x), vendSeule, !old && !portionId); // 0.203.0-alpha.1 (L6c-01)
+  const destSeule = useMemo(() => cuveVideSeule(db, R0, p ? p.contenantId : ''), [db, R0, p && p.contenantId]); const destOffice = useChoixSeul(f.destId, (x) => set('destId', x), destSeule, !old);
   const enregistrer = () => actDep((d, o) => (goutte ? ecoulageSave : presseMarcsSave)(d, { ...f, volL: v }, editId, o), goutte ? 'Écoulage enregistré : vin de goutte en cuve.' : 'Pressurage des marcs enregistré : vin de presse en cuve.');
   return (
     <Sheet title={goutte ? 'Écoulage (vin de goutte)' : 'Pressurage des marcs (vin de presse)'} sub={goutte ? 'Volume de goutte mesuré dans la cuve de destination.' : 'Volume de presse mesuré : la cuve de vendange est vidée.'} onClose={fermer}
       footer={<><FicheBrouillonBtn save={(d) => (goutte ? ecoulageSave : presseMarcsSave)(d, { ...f, volL: v }, editId, { forcer: true })} editId={editId} partiel={{ type: 'assemblage', sousType: goutte ? 'ecoulage' : 'pressurage_marcs', date: f.date, operateurs: f.operateurs }} /><Btn onClick={fermer}>Annuler</Btn><Btn kind="primary" onClick={async () => { if (!FP.verifier()) return; const r = await enregistrer(); if (r && r.ok) { onClose(); FP.ensuite(r); } }} data-rouge-ok="">Valider</Btn></>}>
       <FormCfgCtx.Provider value={FP.cfgv}><div className="space-y-3" data-rouge-sortie={sousType}>{FP.barre}{FP.debut}
         <G><CF k="date" label="Date"><DI value={f.date} onChange={(v2) => set('date', v2)} /></CF><CF k="heure" label="Heure"><TI value={f.heure} onChange={(v2) => set('heure', v2)} placeholder="hh:mm" /></CF></G>
-        <CF k="portionId" label="Cuve de vendange"><SI value={f.portionId} onChange={(v2) => set('portionId', v2)} options={opts} aria-label="Cuve de vendange" /></CF>
+        <CF k="portionId" label="Cuve de vendange"><SI value={f.portionId} onChange={(v2) => set('portionId', v2)} options={opts} aria-label="Cuve de vendange" /><ChoixSeulNote on={vendOffice} texte="Seule vendange en cuve : choisie d’office." /></CF>
         <G><CF k="volL" label={goutte ? 'Vin de goutte mesuré (hL)' : 'Vin de presse mesuré (hL)'}><NI value={f.volHL} onChange={(v2) => set('volHL', v2)} aria-label="Volume mesuré (hL)" /></CF>
-          <CF k="destId" label="Cuve de destination"><SI value={f.destId} onChange={(v2) => set('destId', v2)} options={rougeOptsCuves(db).filter((o) => !p || o.value !== p.contenantId)} aria-label="Cuve de destination" /></CF></G>
+          <CF k="destId" label="Cuve de destination"><SI value={f.destId} onChange={(v2) => set('destId', v2)} options={rougeOptsCuves(db).filter((o) => !p || o.value !== p.contenantId)} aria-label="Cuve de destination" /><ChoixSeulNote on={destOffice} texte="Seule cuve vide à cette date : choisie d’office, à changer si besoin." /></CF></G>
         {p && v > 0 ? <VinAttenduNotices Rd={R0} type="assemblage" f={{ date: f.date, sources: [{ portionId: f.portionId, volL: goutte ? v : p.vol }] }} /> : null}{/* 0.196.0-alpha.1 */}
         {recale ? <div data-rouge-recalage=""><Notice tone="info" title="Recalage de l’estimation"><span>{`Volume en cuve estimé ${fmtL(p.vol)}, mesuré ${fmtL(v)} : un jaugeage de recalage est enregistré avec l’opération (écart d’estimation, pas une perte).`}</span></Notice></div> : null}
         <G><CF k="code" label="Code du lot"><TI value={f.code} onChange={(v2) => set('code', v2)} /></CF><CF k="designation" label="Désignation"><TI value={f.designation} onChange={(v2) => set('designation', v2)} /></CF></G>

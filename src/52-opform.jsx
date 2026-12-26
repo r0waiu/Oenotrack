@@ -202,6 +202,7 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
   const [fracEd, setFracEd] = useState(false);
   const [ongletMout, setOngletMout] = useState(''); const [bulBusy, setBulBusy] = useState(''); const [bulGuides, setBulGuides] = useState([]); // entrée de moûts : onglet partenaire affiché, lecture d'un bulletin (0.34.0-alpha.1)
   const [tout, setTout] = useState(false); const [cfgEd, setCfgEd] = useState(false); // afficher les champs masqués ; éditeur du formulaire
+  useMontreMasques(fcfg, type, setTout);
   const fcEt = useMemo(() => fcEtat(fcfg, type, f, fcContexte(db, Rd, f)), [fcfg, type, f, Rd, db]); // 0.116.0-alpha.1 : champs conditionnels
   const cfgv = { cfg: fcfg, type, tout, etat: fcEt, plus: plusF, rempli: (k) => formulaireChampRempli(db, type, k, f) };
   const nMasques = champsStd(type).filter((c) => champEffectif(fcfg, type, c.k).vis === 'masque').length;

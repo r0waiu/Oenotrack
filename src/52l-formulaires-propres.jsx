@@ -12,6 +12,7 @@ function useFormPropre(catId, type, f, setF, old) {
   const niveau = structureNiveau(db, uid); // 0.201.0-alpha.1 : niveau « Essentiel » — champs peu utilisés rangés dans « Plus de champs »
   const cfg = useMemo(() => formulaireDe(db, catId, { niveau, type }), [db, catId, niveau, type]); const plus = useChampsPlus();
   const [tout, setTout] = useState(false); const [ed, setEd] = useState(false);
+  useMontreMasques(cfg, type, setTout);
   const etat = useMemo(() => fcEtat(cfg, type, f, fcContexte(db, getR(db, isoOK(f.date) ? f.date : undefined), f)), [cfg, type, f, db]); // 0.116.0-alpha.1 : champs conditionnels
   const cfgv = { cfg, type, tout, etat, plus, rempli: (k) => formulaireChampRempli(db, type, k, f) };
   const nMasques = champsStd(type).filter((c) => champEffectif(cfg, type, c.k).vis === 'masque').length;

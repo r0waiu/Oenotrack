@@ -1,6 +1,13 @@
 /* ============ FORMULAIRES D'OPÉRATION : champs réglables et champs personnalisés (0.16.0-alpha.1) ============
    Réglages : Paramètres › Opérations › Formulaire (moteur : 14-formulaires.js). */
 const FormCfgCtx = React.createContext(null); // { cfg, type, tout }
+// 0.203.0-alpha.1 (L6b-09) : la saisie est refusée à cause d'un champ masqué du formulaire → tous les champs sont affichés
+function useMontreMasques(cfg, type, setTout) {
+  useEffect(() => {
+    const voir = (e) => { const k = String((e && e.detail) || ''); if (k && champEffectif(cfg, type, k).vis === 'masque') setTout(true); };
+    window.addEventListener('oenotrack-champ-refuse', voir); return () => window.removeEventListener('oenotrack-champ-refuse', voir);
+  }, [cfg, type]); // eslint-disable-line react-hooks/exhaustive-deps
+}
 const CfReq = () => <span className="cf-req" title="Obligatoire" aria-label="obligatoire"> *</span>;
 // champ standard : affiché, replié (cliquer pour l'ouvrir) ou masqué ; libellé, aide et caractère obligatoire réglables
 // 0.48.0-alpha.1 : data-champ = k (erreur de validation affichée sous le champ) ; replieTel = nombre d'éléments d'une section facultative
