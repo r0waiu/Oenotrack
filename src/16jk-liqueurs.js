@@ -14,7 +14,7 @@ const LIQ_PTYPES = ['liqueur_tirage', 'liqueur_exp', 'liqueur_chaptal']; // 0.11
 const liqEstType = (t) => LIQ_PTYPES.includes(t);
 const LIQ_DENSITE_VIN = 0.992; // g/mL à 20 °C : vin de base (repère, à vérifier sur la fiche du vin)
 const LIQ_ECART_VOL_PCT = 2; // écart toléré entre le volume saisi et vin + sucre (ou le titre saisi et le titre recalculé)
-const LIQ_ECART_DENS_PCT = 1; // écart toléré entre la masse volumique mesurée et celle attendue
+const LIQ_ECART_DENS_PCT = 0.5; // 0.204.0-alpha.1 (audit L4-19) : 1 % laissait passer une erreur de titre de 30 g/L ; écart toléré entre la masse volumique mesurée et celle attendue
 const LIQ_RESTE_MIN_L = 0.05; // en dessous, la liqueur est épuisée et la cuve libre
 const LIQ_COULEUR = '#D9A441'; // couleur d'une liqueur sur le plan et les cartes
 const LIQ_TIRAGE_TAV_MAX = 1.5; // % vol : hausse du TAV total de la cuvée par la liqueur de tirage (règlement (UE) 2019/934, annexe II, A, 5)
@@ -28,6 +28,8 @@ function liqDensiteAttendue(titreGL, k, densVin) {
   const t = num(titreGL); const kk = hasNum(k) ? num(k) : SUCRE_VOL_PHYSIQUE_LKG; const dv = liqDensiteLire(densVin) || LIQ_DENSITE_VIN;
   if (!(t > 0) || t * kk >= 1000) return null; return (dv * (1000 - t * kk) + t) / 1000;
 }
+// titre (g/L) d'une liqueur d'après sa masse volumique (inverse de liqDensiteAttendue) — 0.204.0-alpha.1
+const liqTitreDeDensite = (d, k) => { const kk = hasNum(k) ? num(k) : SUCRE_VOL_PHYSIQUE_LKG; return Math.max(0, (num(d) - LIQ_DENSITE_VIN) * 1000 / (1 - LIQ_DENSITE_VIN * kk)); };
 // recette : à partir du titre et d'un volume, d'une masse de sucre ou d'un volume de vin → { volL, sucreKg, vinL, augmentationL, titreGL }
 const liqRecette = (e, titreGL, k) => liqueurFonte(e, titreGL, k);
 // fonte d'une préparation (op ou formulaire) : titre, sucre, vin ; volume préparé en litres
@@ -43,7 +45,7 @@ function liqControle(o, k) {
   if (vol > 0 && s > 0 && t > 0 && !mout) { const tr = s * 1000 / vol; if (Math.abs(tr - t) > t * LIQ_ECART_VOL_PCT / 100) out.push(`Titre recalculé ${fmt(tr, 0)} g/L (${fmt(s, 1)} kg dans ${fmtL(vol)}) différent du titre noté (${fmt(t, 0)} g/L).`); }
   if (vin != null && o && o.sourcePortionId && num(o.sourceVolL) > 0 && Math.abs(num(o.sourceVolL) - vin) > vin * LIQ_ECART_VOL_PCT / 100) out.push(`Vin prélevé ${fmtL(o.sourceVolL)} différent du vin de fonte calculé (${fmtL(vin)}).`);
   const d = liqDensiteLire(hasNum(fo.densite20) ? fo.densite20 : fo.densite); const da = t > 0 && !mout && !mcr ? liqDensiteAttendue(t, kk) : null;
-  if (d && da && Math.abs(d - da) > da * LIQ_ECART_DENS_PCT / 100) out.push(`Masse volumique mesurée ${fmt(d, 4)} g/mL, attendue ${fmt(da, 4)} g/mL pour ${fmt(t, 0)} g/L : écart de plus de ${LIQ_ECART_DENS_PCT} %.`);
+  if (d && da && Math.abs(d - da) > da * LIQ_ECART_DENS_PCT / 100) out.push(`Masse volumique mesurée ${fmt(d, 4)} g/mL, attendue ${fmt(da, 4)} g/mL pour ${fmt(t, 0)} g/L : elle correspond plutôt à ${fmt(liqTitreDeDensite(d, kk), 0)} g/L.`);
   return out;
 }
 

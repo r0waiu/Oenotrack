@@ -139,7 +139,7 @@ function CtxMenu({ m, onClose }) {
   const op = (type, preset) => go(() => openOp(type, preset));
   // raccourcis du catalogue (Paramètres › Opérations) puis, sur demande, toutes les opérations sur une portion, par groupe
   // 0.70.0-alpha.1 : opérations filtrées d'office sur la couleur du lot (communes toujours proposées) ; « Autres couleurs » les montre toutes
-  const coulLot = lot && OP_COULEURS_IDS.includes(lot.couleur) ? lot.couleur : '';
+  const coulLot = lot ? opCouleurMenuLot(db, R, lot.id) : ''; // 0.204.0-alpha.1 : vin orange en cuve, toutes les opérations
   // 0.95.0-alpha.2 : et sur la phase du lot (son stade : moût, fermentation, vin) — « Autres phases » les montre toutes
   const phaseLot = lot ? opPhaseLot(db, R, lot.id) : '';
   const pourLot = (x) => (toutesCoul || opPourCouleur(db, x, coulLot)) && (toutesPhases || opPourPhase(db, x, phaseLot));

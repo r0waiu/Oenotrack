@@ -53,7 +53,7 @@ function EnrichissementChamps({ db, Rd, f, upd, lecture }) {
         {ms === 'sucre' ? <div data-enrich-quantite="">{`Saccharose : ${fmt(calc.sucreKg, 1)} kg (${fmt(calc.parHL, 3)} kg/hL).`}</div> : null}
         {ms === 'directe' ? <div data-enrich-quantite="">{`Liqueur de moût à ${fmt(num(e.titre) || 600, 0)} g/L : prélever ${fmtL(calc.moutL)} de moût et y dissoudre ${fmt(calc.sucreKg, 1)} kg de saccharose (${fmtL(calc.liqueurL)} de liqueur), puis la réincorporer.`}</div> : null}
         {ms === 'liqueur' || ms === 'mcr' ? <div data-enrich-quantite="">{`${ms === 'mcr' ? 'MCR' : 'Liqueur'} à verser : ${fmtL(calc.liqueurL)} (${fmt(calc.parHL, 2)} L/hL).`}</div> : null}
-        <div data-enrich-volume-final="">{`Volume final : ${fmtL(calc.volFinalL)} (+ ${fmtL(calc.augmentationL)} par le sucre ou la liqueur).`}</div>
+        <div data-enrich-volume-final="">{ms === 'liqueur' ? `Volume final : ${fmtL(calc.volFinalL)}, liqueur comprise (${fmtL(calc.liqueurL)} versés, dont ${fmtL(calc.augmentationL)} qui comptent comme hausse de volume).` : `Volume final : ${fmtL(calc.volFinalL)} (+ ${fmtL(calc.augmentationL)} par le sucre ou la liqueur).`}</div>
         {lecture || qte == null ? (ms !== 'liqueur' && !pr ? <p className="help">Choisissez le produit pour reporter la quantité dans les intrants.</p> : null) : <div><Btn size="sm" onClick={reporter} data-enrich-reporter="">⤒ Reporter dans la saisie</Btn></div>}
       </div>}
     {alertes.length ? <div data-enrich-alertes={alertes.length}><Notice tone="warn" title="À vérifier"><ul className="list-disc pl-5">{alertes.map((a, i) => <li key={i}>{a}</li>)}</ul></Notice></div> : null}

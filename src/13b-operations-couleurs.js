@@ -40,7 +40,7 @@ function opLotsVises(R, s) {
 // alerte non bloquante : l'opération n'est pas prévue pour la couleur d'un des lots visés (null sinon)
 function opCouleurAlerte(db, R, catId, s) {
   const c = opCouleursDe(db, catId); if (!c.length) return null;
-  const hors = opLotsVises(R, s).map((id) => ({ id, coul: opCouleurLot(db, R, id) })).filter((x) => x.coul && !c.includes(x.coul));
+  const hors = opLotsVises(R, s).map((id) => ({ id, coul: opCouleurMenuLot(db, R, id) })).filter((x) => x.coul && !c.includes(x.coul));
   if (!hors.length) return null;
   const d = opDef(db, catId) || {}; const l = (R && R.lots && R.lots[hors[0].id]) || {};
   return { couleurs: c, lots: hors.map((x) => x.id), msg: `« ${d.label || catId} » (vins : ${c.map(opCouleurNom).join(' · ')}) ne correspond pas à la couleur du lot ${l.code || ''} (${opCouleurNom(hors[0].coul)}) : vérifiez l’opération choisie.` };

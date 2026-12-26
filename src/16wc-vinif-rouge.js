@@ -43,8 +43,7 @@ function encuvageEstimation(db, R, charges, rendements) {
 const ENCUVAGE_CEPAGES_CLAIRS = ['B', 'G', 'Rs'];
 function encuvageCouleur(db, R, charges) {
   const C = uniq((charges || []).flatMap((c) => { const r = c && num(c.kg) > 0 ? R.raisins[c.apportId] : null; return r ? apportCepages(r) : []; }).filter(Boolean));
-  const lettre = (id) => { const c = ((db.lists && db.lists.cepages) || []).find((x) => x && x.id === id); return cepageCouleurCdc(c ? c.label : id === 'chard' ? 'Chardonnay' : id); };
-  return C.length && C.every((id) => ENCUVAGE_CEPAGES_CLAIRS.includes(lettre(id))) && couleurDef(db, 'blanc') ? 'blanc' : 'rouge';
+  return C.length && C.every((id) => ENCUVAGE_CEPAGES_CLAIRS.includes(cepageLettre(db, id))) && couleurDef(db, 'blanc') ? 'blanc' : 'rouge';
 }
 // couleur corrigée à l'encuvage : les lots de goutte et de presse déjà tirés de cette cuve la suivent (seulement ceux qui avaient la même)
 function encuvageCouleurSuivre(db, lotId, avant, apres) {
@@ -133,4 +132,4 @@ function rougeBilan(db, R, encuvageId) {
   return { op: e, lotId: lotV, kg, estimeL: est, goutteL: goutte, presseL: presse, totalL: goutte + presse, ecartL: fini ? goutte + presse - est : null, rendementReel: fini && kg > 0 ? Math.round(((goutte + presse) / kg) * 1000) / 10 : null, pctPresse: goutte + presse > 0 ? Math.round((presse / (goutte + presse)) * 1000) / 10 : null, termine: fini, resteL: reste };
 }
 // le Pressoir montre l'encuvage si l'exploitation produit des rouges (ou des rosés), ou si un encuvage existe déjà
-const profilVeutRouge = (db) => { const t = (((db || {}).settings || {}).profilViticole || {}).types || []; return t.includes('rouge') || t.includes('rose') || (typeof champagneRoseActif === 'function' && champagneRoseActif(db)) || (db.ops || []).some(estEncuvage); }; // 0.63.0-alpha.1 : Champagne rosé
+const profilVeutRouge = (db) => { const t = (((db || {}).settings || {}).profilViticole || {}).types || []; return t.includes('rouge') || t.includes('rose') || (typeof champagneRoseActif === 'function' && champagneRoseActif(db)) || profilVeutMaceration(db, t) || vinOrangeAffiche(db) || (db.ops || []).some(estEncuvage); }; // 0.63.0-alpha.1 : Champagne rosé
