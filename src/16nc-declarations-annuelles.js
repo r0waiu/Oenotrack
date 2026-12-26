@@ -18,6 +18,8 @@ const DA_QUOI = [
   { id: 'stock', doc: 'stockJuillet', prefixe: 'STK', label: 'Déclaration de stock au 31 juillet', court: 'Stock au 31 juillet', pour: 'Douane ou interprofession', fichier: 'stock-31-juillet' },
   { id: 'cloture', doc: 'clotureAnnuelle', prefixe: 'CLO', label: 'Procès-verbal de clôture annuelle', court: 'Clôture annuelle', pour: 'À garder avec vos registres', fichier: 'cloture-annuelle' },
 ];
+// 0.204.0-alpha.1 (audit L5-18, L5-21) : ce que les volumes comptent ; une déclaration déposée garde ses mentions
+const daMentions = (db, d) => (d && d.statut === 'deposee' && d.instantane ? d.instantane.mentions || [] : drmMentions(db, d.fin));
 const daDef = (quoi) => DA_QUOI.find((x) => x.id === quoi) || null;
 const DA_TYPES = [{ id: 'recoltant', label: 'Récoltant' }, { id: 'cooperative', label: 'Cave coopérative' }, { id: 'negociant', label: 'Négociant' }];
 const DA_CLOTURE_VITICOLE = '07-31';
@@ -117,6 +119,8 @@ function daPertes(db, debut, fin, dateInv, prodDe) {
   // volume perdu au dégorgement : même calcul que la DRM (flacons vidés moins flacons remplis)
   (db.ops || []).forEach((o) => { if (!o || o.type !== 'degorgement' || !(o.date >= debut && o.date <= fin) || !(num(o.nb) > 0)) return; const t = Rv.tir[o.sourceLotId]; const Lf = o.format ? num((t && t.formatsL && t.formatsL[o.format]) || (tirageFormat(o.format) || {}).L) : 0;
     const av = num(o.nb) * (Lf && t ? drmVolFormat(Rv, t, o.format) : Lf || (t ? drmVolBouteille(Rv, t) : DRM_BOUTEILLE_L)); const ap = estTransvasage(o) && transvasageVolApres(o) > 0 ? transvasageVolApres(o) : num(o.nb) * num(o.volBouteilleL || Lf || DRM_BOUTEILLE_L); if (av - ap > 0.05) add(prodDe(o.sourceLotId), 'bouteilles', av - ap); });
+  // 0.204.0-alpha.1 (audit L6c-09) : pertes à la mise en flacons, comme dans la DRM
+  (db.ops || []).forEach((o) => { if (!estMise(o) || !(o.date >= debut && o.date <= fin) || !(num(o.nbBouteilles) > 0)) return; const p = drmPerteMise(o); if (p > 0.05) add(prodDe(o.lotId), 'conditionnement', p); });
   return { pertes, inv, nInv: saisies.size };
 }
 const _daCalculs = new WeakMap(); // base → { clé: calcul } (quelques exercices)
@@ -127,6 +131,7 @@ function daCalcul(db, debut, fin, dateInv) {
   (db.ops || []).forEach((o) => { if (!o || o.type !== 'tirage' || !(o.date >= debut && o.date <= fin)) return; const x = g(prodDe(o.lotId)); if (estMise(o)) x.mis += tirageVolFormats(tirageFormatsDe(o)); else x.tire += sum(o.sources || [], (s) => num(s && s.volL)); });
   // flacons finis sortis : ventes, dégustation et sorties saisies dans la DRM, ventes et prélèvements saisis au journal
   (db.drmSorties || []).forEach((y) => { const f = y && drmFinPeriode(db, y.periode); if (!f || f < debut || f > fin) return; g(y.produitId).sortis += (num(y.ventesFrance) + num(y.ventesFranceAnt) + num(y.definitives) + num(y.degustation)) * DRM_BOUTEILLE_L; });
+  drmCartonsComptes(db, debut, fin).forEach((y) => { g(prodDe(y.lotId)).sortis += y.volL; }); // 0.204.0-alpha.1 : cartons comptés dans la DRM
   R1.flows.forEach((f) => { if (f.kind === 'casse' && f.fini && f.L < 0 && f.date >= debut && f.date <= fin && ['vente', 'prelevement'].includes(f.nature || '')) g(prodDe(f.lotId)).sortis += Math.abs(f.L); });
   Object.values(R1.tir || {}).concat(Object.values(R0.tir || {})).forEach((t) => { if (t && t.nb > 0) g(prodDe(t.lotId)).tradi += 1; });
   const lignes = B.lignes.map((x) => {
@@ -233,7 +238,7 @@ function daDeclDeposer(db, id, s, uid, auj) {
   const le = isoValide(x.deposeLe) ? x.deposeLe : t; if (le > t) return fail('La date du dépôt ne peut pas être dans le futur.', { champ: 'deposeLe' }); if (d.fin > le) return fail(d.quoi === 'stock' ? 'Le 31 juillet n’est pas encore passé.' : 'L’exercice n’est pas encore clos.', { champ: 'deposeLe' });
   const L = daLignes(db, d); if (!L.length) return fail(d.quoi === 'stock' ? 'Aucun stock à cette date : rien à déclarer.' : 'Aucun produit pour cet exercice.'); if (d.quoi !== 'stock') { const v = L.find((y) => y.reel === null); if (v) return fail(`« ${v.libelle || 'Lots non rattachés'} » : indiquez le stock réel (0 si le compte est vide).`, { champ: `v:${v.k}:reel` }); }
   const dec = d.declarant && d.declarant.nom ? d.declarant : drDeclarant(db); if (!String(dec.nom || '').trim()) return fail('Indiquez le nom du déclarant (Paramètres › Société & opérateurs).', { champ: 'declarant' });
-  d.statut = 'deposee'; d.deposeLe = le; d.deposePar = uid || ''; d.reference = String(x.reference || '').trim().slice(0, 80); d.instantane = { lignes: clone(L), declarant: dec, reglage: daReglage(db), le: new Date().toISOString() }; daTouche(d, uid); return okr();
+  d.statut = 'deposee'; d.deposeLe = le; d.deposePar = uid || ''; d.reference = String(x.reference || '').trim().slice(0, 80); d.instantane = { lignes: clone(L), declarant: dec, reglage: daReglage(db), mentions: drmMentions(db, d.fin) /* 0.204.0-alpha.1 */, le: new Date().toISOString() }; daTouche(d, uid); return okr();
 }
 function daDeclRouvrir(db, id, motif, uid) {
   const d = daDeclDe(db, id); if (!d) return fail('Déclaration introuvable.'); if (d.statut !== 'deposee') return fail('Ce document n’est pas figé.'); const m = String(motif || '').trim(); if (!m) return fail('Indiquez le motif de la réouverture.', { champ: 'motif' });

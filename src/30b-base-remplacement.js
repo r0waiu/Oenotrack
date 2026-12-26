@@ -35,7 +35,7 @@ const baseVierge = (db) => !!(db && db.meta && db.meta.exemple) || baseSansDonne
    saisie — jamais un libellé d'origine changé d'une version à l'autre ni une trace de migration. */
 const BASE_LISTES_ANCIENNES = ['taille2', 'centrif']; // éléments d'origine des versions d'avant 0.47, jamais un réglage
 const BASE_REGLAGES_SETTINGS = ['drm', 'declarationTirage', 'pressoir', 'rendementsEncuvage', 'tirageProfil', 'contratsAchat', 'partenairesComptes', 'recolte', 'titres', 'liqueurs', 'suiviSeuils', 'degustation', 'structure', 'labos', 'referentiel', 'caisses', 'modulesOff', 'lotsCuveAuto', 'partenairesNum', 'qr', 'fermentation', 'couleursProduits', 'hygieneFermetures', 'travailFacon', 'exercice', 'experimental', 'personnalisation', 'nsf', 'carto'];
-const BASE_REGLAGES_COLLECTIONS = ['formulaires', 'modelesFiches', 'regles', 'plafonds', 'catalogues', 'drmProduits', 'drmRattachements', 'drmSorties', 'drmDeclarations', 'schemas', 'rapportsTrace', 'impressionsPlans', 'listesProduits'];
+const BASE_REGLAGES_COLLECTIONS = ['formulaires', 'modelesFiches', 'regles', 'plafonds', 'catalogues', 'drmProduits', 'drmRattachements', 'drmSorties', 'drmCartons', 'drmDeclarations', 'schemas', 'rapportsTrace', 'impressionsPlans', 'listesProduits'];
 function baseReglages(db) {
   if (!db || typeof db !== 'object' || (db.meta && db.meta.exemple)) return []; const out = []; const st = db.settings || {}; const neuve = normalizeDb(emptyDb());
   const plein = (x) => (Array.isArray(x) ? x.length > 0 : syncEstObj(x) ? Object.keys(x).some((k) => !['le', 'par', 'maj'].includes(k) && x[k] !== '' && x[k] !== null && x[k] !== undefined) : !!x);

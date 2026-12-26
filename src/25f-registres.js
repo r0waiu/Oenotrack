@@ -17,7 +17,7 @@ const REG_MENTION = 'Œnotrack prépare vos registres : il ne remplace pas une c
 const REG_EXP_ID = 'registresDouaniers';
 const REG_DOUANIERS = ['entrees_sorties', 'sorties', 'apports', 'enrichissement', 'transvasements', 'mises', 'stocks', 'bilan', 'bilan_liqueurs', 'reserve_champagne',
   // 0.189.0-alpha.1 : registres à présenter
-  'comptes_produits', 'manipulations', 'acidite', 'detention', 'cuvees_mousseux', 'conditionnement', 'coupages', 'sous_produits', 'travail_facon'];
+  'comptes_produits', 'manipulations', 'acidite', 'detention', 'cuvees_mousseux', 'conditionnement', 'coupages', 'sous_produits', 'travail_facon', 'vci' /* 0.204.0-alpha.1 */];
 const REG_MENTION_EXP = 'Document expérimental : à vérifier avant tout usage officiel.';
 const regExperimental = (id) => REG_DOUANIERS.includes(String(id || '').replace(/-.*$/, '')) && docExpEstExperimental(REG_EXP_ID);
 const regNomFichier = (id, nom) => (regExperimental(id) ? docExpNomFichier(REG_EXP_ID, nom) : nom);
@@ -58,9 +58,16 @@ const REG_DOC_RE = /^\s*(DAES?|DSA|DAA|MVV|BL|CMR|bon|facture)\b/i;
 const regDocRef = (ref, nature) => { const r = String(ref || '').trim(); const n = String(nature || '').trim(); if (!r) return n && !/^sans document$/i.test(n) ? n : n ? 'Sans document' : ''; if (REG_DOC_RE.test(r)) return r; return n && !/^sans document$/i.test(n) ? `${n} ${r}` : `Référence ${r}`; };
 function regTitre(t) { if (!t) return ''; const ty = (tmType(tmTypeDe(t)) || {}).label || String(t.type || '').toUpperCase(); return t.statut === 'depose' && t.reference ? `${ty} ${t.reference} (${t.numero})` : `${ty} ${t.numero} (brouillon)`; }
 const regChampDoc = (op) => { const c = (Array.isArray(op && op.champs) ? op.champs : []).find((x) => x && x.id === 'odocument'); return c ? champValeurTexte(c) : ''; };
+// 0.204.0-alpha.1 (audit L5-23) : n° de titre saisi à la main différent de celui du titre déposé → { saisi, titre } ; seul celui du titre s'imprime
+const REG_TITRE_RE = /^\s*(DAES?|DSA|DAA|MVV)\b/i;
+const regTitreDe = (db, x) => (x.op ? tmDeOp(db, x.op.id) : x.hab && (!x.exp || habExpeditions(x.hab).length < 2) ? tmDeHab(db, x.hab.id) : null);
+function regDocumentEcart(db, x) {
+  const t = regTitreDe(db, x); const ref = String(x.ref || '').trim(); if (!t || t.statut !== 'depose' || !t.reference || !ref) return null; const r = regDocRef(ref, x.nature || (x.op ? regChampDoc(x.op) : ''));
+  return REG_TITRE_RE.test(r) && ![t.numero, t.reference].filter(Boolean).some((n) => ref.includes(n)) ? { saisi: r, titre: regTitre(t), reference: t.reference } : null;
+}
 // x : { op, hab, exp (expédition), ref, nature } ; le titre de mouvement relié d'abord, puis la référence saisie
 function regDocument(db, x) {
-  const t = x.op ? tmDeOp(db, x.op.id) : x.hab && (!x.exp || habExpeditions(x.hab).length < 2) ? tmDeHab(db, x.hab.id) : null; const tt = regTitre(t);
+  const t = regTitreDe(db, x); const tt = regTitre(t); if (tt && regDocumentEcart(db, x)) return tt;
   const r = regDocRef(x.ref, x.nature || (x.op ? regChampDoc(x.op) : '')); const dit = t && (!String(x.ref || '').trim() || [t.numero, t.reference].filter(Boolean).some((n) => String(x.ref).includes(n)));
   return tt ? [tt, dit ? '' : r].filter(Boolean).join(' · ') : r;
 }
@@ -113,12 +120,14 @@ function regMouvements(db, R, ok) {
 const regVariation = (M, stock) => sum(M.filter((x) => x.stock === stock), (x) => x.nb);
 
 /* ---------- sorties de cave ---------- */
+// lot fait (surtout) de rebêches : un sous-produit, jamais du « vin en vrac » (0.204.0-alpha.1, audit L5-10)
+const regEstRebeche = (db, R, lotId) => { if (!lotId) return false; const f = drmFractionLot(db, R, lotId); return !!f && fracRole(db, f) === 'rebeche'; };
 // lignes { date, seq, op, nature, qui, lot, designation, cuve, site, volL, nb, flL, motif, tiers, ref, doc, notes }
 function regSorties(db, R, ok) {
   const out = []; const qui = (o) => operateursNoms(db, o.operateurs); const fluxDe = new Map(); (R.flows || []).forEach((f) => { if (f.kind === 'casse' && f.L < 0) fluxDe.set(f.opId, [...(fluxDe.get(f.opId) || []), f]); }); const lot = (id) => (R.lots || {})[id] || lotById(db, id) || {};
   const ajout = (o, x) => out.push({ id: `op:${o.id}:${out.length}`, type: o.type, sousType: o.sousType || '', lotId: '', finiId: '', date: o.date, seq: num(o.seq), op: regOpNom(o), nature: 'Vin en vrac', qui: qui(o), lot: '', designation: '', cuve: '', site: '', volL: null, nb: null, flL: null, motif: '', tiers: '', ref: '', doc: '', notes: o.notes || '', ...x });
   (db.ops || []).forEach((o) => { if (!o || !ok(o.date)) return;
-    if (o.type === 'sortie') { const pi = (R.pinfo || {})[o.portionId] || {}; const l = lot(pi.lotId); ajout(o, { lotId: pi.lotId || '', nature: lotEstLies(l) ? 'Lies, bourbes et dépôts' : 'Vin en vrac', lot: l.code || '', designation: l.designation || '', ...regConts(db, pi.contenantId ? [pi.contenantId] : []), volL: num(o.volL), motif: o.motif || '', tiers: regTiersOp(db, o), ref: o.ref || '', doc: regDocument(db, { op: o, ref: regRef(o) }) }); }
+    if (o.type === 'sortie') { const pi = (R.pinfo || {})[o.portionId] || {}; const l = lot(pi.lotId); ajout(o, { lotId: pi.lotId || '', nature: lotEstLies(l) ? 'Lies, bourbes et dépôts' : regEstRebeche(db, R, pi.lotId) ? 'Rebêches' : 'Vin en vrac', lot: l.code || '', designation: l.designation || '', ...regConts(db, pi.contenantId ? [pi.contenantId] : []), volL: num(o.volL), motif: o.motif || '', tiers: regTiersOp(db, o), ref: (regDocumentEcart(db, { op: o, ref: regRef(o) }) || {}).reference || o.ref || '', doc: regDocument(db, { op: o, ref: regRef(o) }) }); }
     if (o.type === 'casse') { const h = o.habId ? habDe(db, o.habId) : null; const f = o.finiId ? finiDe(db, o.finiId) : null; const l = lot(o.finiId ? (f || {}).sourceLotId : o.sourceLotId); const fl = (fluxDe.get(o.id) || [])[0]; if (!fl || !(num(fl.nb) > 0)) return;
       ajout(o, { lotId: (o.finiId ? (f || {}).sourceLotId : o.sourceLotId) || '', finiId: o.finiId || '', sortie: fl.nature || 'casse', nature: o.finiId ? (h ? (h.type === 'carton' ? 'Flacons en cartons' : 'Flacons habillés') : 'Flacons finis') : 'Flacons sur lattes', lot: l.code || '', designation: [h ? h.code : f ? f.code : '', (h || f || l).designation || ''].filter(Boolean).join(' · '), ...regPlace(db, o.finiId ? '' : o.dePlace), nb: num(fl.nb), flL: -fl.L, motif: [btSortieNom(fl.nature && fl.nature !== 'inventaire_plus' ? fl.nature : 'casse'), o.motif || ''].filter(Boolean).join(' : '), tiers: regTiersOp(db, o), ref: regRef(o), doc: regDocument(db, { op: o, ref: regRef(o) }) }); }
     if (o.type === 'degorgement') { const fl = (fluxDe.get(o.id) || []).find((x) => x.nature === 'ecart'); if (fl) { const l = lot(o.sourceLotId); ajout(o, { lotId: o.sourceLotId || '', sortie: 'ecart', nature: 'Flacons sur lattes', lot: l.code || '', designation: l.designation || '', ...regPlace(db, o.dePlace), nb: num(fl.nb), flL: -fl.L, motif: btSortieNom('ecart') }); } } });
@@ -141,18 +150,24 @@ const LIV_ENTETES = ['Date', 'Lot livré', 'Désignation', 'Destinataire', 'Docu
 // registres dont les volumes ne s'additionnent pas (même vin cité plusieurs fois, postes d'un bilan)
 const REG_SANS_TOTAL = ['operations', 'intrants', 'enrichissement', 'stades', 'suivis', 'bilan', 'bilan_liqueurs', 'operateurs', 'stocks', 'comptes_produits', 'manipulations', 'detention', 'cuvees_mousseux', 'coupages', 'acidite'];
 const REG_TOTAL_RE = /\((?:hL|L|kg)\)$|^Flacons$|^Cartons$/;
+// 0.204.0-alpha.1 (audit L5-15) : volumes additionnés au dixième de litre (hL à trois décimales), jamais au litre ligne par ligne
+const REG_HL3 = ['entrees_sorties', 'comptes_produits', 'sorties', 'sous_produits'];
+const regHL = (id, litres) => (REG_HL3.includes(id) ? r3(num(litres) / 100) : r2(num(litres) / 100));
+// pesée refusée ou annulée au registre des pesées : écrite, jamais comptée (audit L5-14)
+const REG_PESEE_NON_COMPTEE_RE = /(^|· )(refusée|annulée)\b/;
 const regTotalisable = (id, titre) => !REG_SANS_TOTAL.includes(id) && REG_TOTAL_RE.test(String(titre || ''));
 // → [{ label, cells }] : une cellule par colonne ('' sans total) ; entrées, sorties et solde pour « Entrées et sorties » ; [] sans colonne à additionner
 function regTotaux(id, titres, lignes) {
-  const T = titres || []; const L = lignes || []; const cols = T.map((h) => regTotalisable(id, h)); if (!cols.some(Boolean) || !L.length) return [];
-  const n = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : 0); const somme = (f) => T.map((h, j) => (cols[j] ? r2(sum(L, (r) => { const v = n(r[j]); return f && !f(v) ? 0 : v; })) : ''));
+  const T = titres || []; const L0 = lignes || []; const iSt = id === 'pesees' ? T.indexOf('Statut') : -1; const exclue = (r) => iSt >= 0 && REG_PESEE_NON_COMPTEE_RE.test(String(r[iSt] || '')); const L = iSt >= 0 ? L0.filter((r) => !exclue(r)) : L0; const cols = T.map((h) => regTotalisable(id, h)); if (!cols.some(Boolean) || !L0.length) return [];
+  const n = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : 0); const somme = (f, X) => T.map((h, j) => (cols[j] ? (REG_HL3.includes(id) ? r3 : r2)(sum(X || L, (r) => { const v = n(r[j]); return f && !f(v) ? 0 : v; })) : ''));
   if (id === 'entrees_sorties') return [{ label: 'Total des entrées', cells: somme((v) => v > 0) }, { label: 'Total des sorties', cells: somme((v) => v < 0) }, { label: 'Solde', cells: somme() }];
+  if (L.length < L0.length) return [{ label: 'Total', cells: somme() }, { label: 'Pesées refusées ou annulées, non comptées', cells: somme(null, L0.filter(exclue)) }];
   return [{ label: 'Total', cells: somme() }];
 }
 const REG_ANNEE_RE = /ann[ée]e|mill[ée]sime/i;
 // valeur d'une cellule telle qu'elle se lit et s'imprime (dates françaises, virgule décimale) ; les fichiers exportés gardent la valeur neutre
 function regCellule(v, titre) {
-  if (v == null || v === '') return ''; if (typeof v === 'number') return REG_ANNEE_RE.test(String(titre || '')) ? String(v) : fmt(v, Number.isInteger(v) ? 0 : 2);
+  if (v == null || v === '') return ''; if (typeof v === 'number') return REG_ANNEE_RE.test(String(titre || '')) ? String(v) : fmt(v, Number.isInteger(v) ? 0 : /\(hL\)$/.test(String(titre || '')) && Math.abs(v * 100 - Math.round(v * 100)) > 1e-6 ? 3 : 2);
   const s = String(v); if (isoOK(s) && s.length === 10) return fmtDate(s); return s.replace(/(^|\s)(\d{4}-\d{2}-\d{2})(?=$|[\s,;.)])/g, (m, a, d) => (isoOK(d) ? `${a}${fmtDate(d)}` : m));
 }
 const REG_DATE_FR_RE = /^\d{2}\/\d{2}\/\d{4}$/;
@@ -167,6 +182,13 @@ function regMentions(db, o) {
   if (String(e.adresse || '').trim()) L.push(['Adresse', String(e.adresse).replace(/\s*\n\s*/g, ', ').trim()]); if (id) L.push(['Identifiants', id]);
   L.push(['Registre', x.titre || '']); if (x.P) L.push(['Période', `${x.P.nom ? `campagne ${x.P.nom}, ` : ''}${regPeriodeTexte(x.P)}`]); if (x.asOf) L.push(['Situation au', fmtDate(x.asOf)]);
   L.push(['Site(s)', (db.sites || []).map((s) => s.nom).join(', ') || '—'], ['Édité le', fmtDate(x.aujourdhui || todayISO())]); return L;
+}
+
+/* ---------- n° de contrat d'achat de chaque livraison (0.204.0-alpha.1, audit L5-35) ---------- */
+// { `${opération}|${ligne du moût ou ''}`: « n° interprofessionnel (n° du contrat) » } ; rien sans contrat
+function regContrats(db, ok) {
+  const out = {}; if (!caContrats(db).length) return out; const A = uniq((db.ops || []).filter((o) => o && ['apport', 'entree_mout', 'reprise'].includes(o.type) && isoOK(o.date) && (!ok || ok(o.date))).map((o) => caCampagneDe(o.date)));
+  A.forEach((a) => { const T = caRattachement(db, a); T.contrats.forEach((c) => { const t = c.numeroInterpro ? `${c.numeroInterpro} (${c.numero})` : `${c.numero} (sans n° interprofessionnel)`; (T.par[c.id] || []).forEach((r) => { const k = `${r.opId}|${r.ligne === undefined ? '' : r.ligne}`; if (!(out[k] || '').includes(t)) out[k] = [out[k], t].filter(Boolean).join(' ; '); }); }); }); return out;
 }
 
 /* ---------- bilan matière d’une campagne (déplacé de 67-registres.jsx) ---------- */

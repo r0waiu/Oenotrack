@@ -23,11 +23,11 @@ function DrmMsg({ c }) {
 // 0.186.0-alpha.1 : contrôle avant envoi — points à vérifier avec le chemin vers la saisie, jamais bloquants
 function DrmPoints({ calc, onPeriode, onReglages }) {
   const { db, openOp } = useApp(); const P = useMemo(() => drmControlePlus(db, calc), [db, calc]); const [vus, setVus] = useState(null);
-  const ouvrir = (c, i) => { const l = c.lien; if (l.type === 'periode') onPeriode(l.cle); else if (l.type === 'reglages') onReglages(); else if (l.type === 'saisies') { const el = document.querySelector('[data-drm-saisies]'); if (el) el.scrollIntoView({ block: 'center' }); } else setVus(vus === i ? null : i); };
+  const ouvrir = (c, i) => { const l = c.lien; if (l.type === 'periode') onPeriode(l.cle); else if (l.type === 'reglages') onReglages(); else if (l.type === 'saisies') { const el = (l.cartons && document.querySelector('[data-drm-cartons]')) || document.querySelector('[data-drm-saisies]'); if (el) el.scrollIntoView({ block: 'center' }); } else setVus(vus === i ? null : i); };
   const LIB = { periode: 'Voir cette période', reglages: 'Ouvrir les réglages', saisies: 'Voir les saisies', ops: 'Voir les opérations' };
   if (!P.length) return <p className="help mb-3" data-drm-points="0">Contrôle avant envoi : aucun autre point à vérifier.</p>;
   return (<div className="mb-3"><Notice tone="warn" title="Contrôle avant envoi : points à vérifier"><p className="help mb-1">Ces points ne bloquent pas le dépôt : à vous de les vérifier.</p>
-    <ul className="ml-4 list-disc space-y-1" data-drm-points={P.length}>{P.map((c, i) => <li key={i} data-drm-point={c.k}><DrmMsg c={c} />{c.lien ? <button type="button" className="linkish ml-1" onClick={() => ouvrir(c, i)} aria-expanded={c.lien.type === 'ops' ? vus === i : undefined} data-drm-point-ouvrir={c.k}>{LIB[c.lien.type]}</button> : null}
+    <ul className="ml-4 list-disc space-y-1" data-drm-points={P.length}>{P.map((c, i) => <li key={i} data-drm-point={c.k}><DrmMsg c={c} />{c.lien ? <button type="button" className="linkish ml-1" onClick={() => ouvrir(c, i)} aria-expanded={c.lien.type === 'ops' ? vus === i : undefined} data-drm-point-ouvrir={c.k}>{c.lien.cartons ? 'Voir les cartons' : LIB[c.lien.type]}</button> : null}
       {vus === i && c.lien && c.lien.type === 'ops' ? <ul className="mt-1 space-y-1">{c.lien.ids.map((id) => (db.ops || []).find((o) => o && o.id === id)).filter(Boolean).map((o) => <li key={o.id}><button type="button" className="linkish text-left" onClick={() => openOp(o.type, null, o.id)} data-drm-point-op={o.id}><span className="num">{fmtDate(o.date)}</span>{' · '}<span translate="no">{opNom(o)}</span>{o.volL ? <span className="num">{` · ${fmt(num(o.volL) / 100, 2)} hL`}</span> : null}</button></li>)}</ul> : null}</li>)}</ul></Notice></div>);
 }
 // case de saisie (bouteilles) : enregistrée à la sortie du champ
@@ -36,6 +36,30 @@ function DrmCase({ valeur, onCommit, disabled, label }) {
   return <input className="inp num" style={{ width: 92 }} inputMode="numeric" value={v} disabled={disabled} aria-label={label} placeholder="0" onChange={(e) => setV(e.target.value.replace(/[^\d]/g, ''))} onBlur={() => { if (String(v || '') !== String(valeur || '')) onCommit(v); }} />;
 }
 
+// 0.204.0-alpha.1 (audit L5-01) : cartons expédiés pendant la période, régime à choisir pour chacun ; jamais ajoutés sans choix
+function DrmCartons({ calc, lect }) {
+  const { db, act, uid, confirm } = useApp(); const E = useMemo(() => drmCartonsEtat(db, calc.periode), [db, calc]); if (!E.lignes.length) return null; const nomP = (id) => { const x = calc.lignes.find((y) => y.produitId === id); return x && x.produit ? x.produit.libelle : ''; };
+  const poser = async (ids, regime, enPlus) => {
+    const essai = !enPlus && drmRegimeK(regime) ? drmCartonSet(clone(db), ids, regime, uid) : null;
+    if (essai && !essai.ok && essai.double) {
+      if (!(await confirm({ title: 'Des flacons sont déjà saisis à la main', body: <><p>{`${fmt(essai.nb)} bouteilles (équivalent 75 cl) sont déjà saisies à la main pour ce produit sur cette période.`}</p><p className="mt-2">Si ces cartons en font partie, annulez et choisissez « Déjà comptée dans mes saisies ». Sinon, ils s’ajoutent.</p></>, ok: 'Ce sont d’autres flacons : ajouter' }))) return;
+      act((d) => drmCartonSet(d, ids, regime, uid, { enPlus: true }), 'Régime enregistré.'); return;
+    }
+    act((d) => drmCartonSet(d, ids, regime, uid, { enPlus }), regime ? 'Régime enregistré.' : 'Régime retiré.');
+  };
+  const reste = E.lignes.filter((x) => !x.regime && !x.deposee).map((x) => x.id);
+  return (<Sec title="Flacons expédiés en cartons" className="mt-5"><div data-drm-cartons={E.lignes.length} data-drm-cartons-a-choisir={E.aChoisir}>
+    <p className="help mb-2">Chaque expédition de cartons est proposée ici : choisissez son régime, elle entre alors dans la DRM. Les rubriques sont à vérifier avec votre service des douanes.</p>
+    {E.aChoisir ? <div className="mb-2 flex flex-wrap items-center gap-2"><Chip tone="warn">{`${E.aChoisir} expédition(s) sans régime`}</Chip>{!lect && reste.length > 1 ? <><span className="text-sm">Toutes celles qui restent :</span>{DRM_REGIMES.slice(0, 2).map(([id, , ]) => <Btn key={id} size="sm" onClick={() => poser(reste, id)} data-drm-cartons-tout={id}>{id === 'acquittes' ? 'Droits acquittés' : 'Droits suspendus'}</Btn>)}</> : null}</div> : null}
+    <Tbl perso={false} rows={E.lignes} cols={[{ h: 'Date', r: (x) => fmtDate(x.date) }, { h: 'Carton', r: (x) => <><b translate="no">{x.h.code || ''}</b><span className="block text-xs text-ink2" translate="no">{[x.e.destinataire, x.titre || x.e.ref].filter(Boolean).join(' · ')}</span></> }, { h: 'Produit', r: (x) => (nomP(x.produitId) ? <span translate="no">{nomP(x.produitId)}</span> : <span>Non rattaché</span>) },
+      { h: 'Flacons', cls: 'r', r: (x) => <span className="num">{fmt(x.nb)}</span> }, { h: 'Volume (hL)', cls: 'r', r: (x) => <span className="num">{drmHlTexte(x.volL)}</span> },
+      { h: 'Régime', r: (x) => <span className="block min-w-60" data-drm-carton={x.id} data-drm-carton-regime={x.regime}><SI value={x.regime} onChange={(v) => poser([x.id], v)} plain disabled={lect || x.deposee} options={[{ value: '', label: 'À choisir' }, ...DRM_REGIMES.map(([value, label]) => ({ value, label }))]} aria-label={`Régime de l’expédition ${x.h.code || ''} du ${fmtDate(x.date)}`} />{x.deposee && !x.regime ? <span className="help block">DRM déposée : rouvrez-la pour choisir.</span> : null}</span> }]} />
+  </div></Sec>);
+}
+// ce que les volumes comptent (0.204.0-alpha.1 : flacons sur lattes, liqueurs, vendange en cuve)
+const DrmMentions = ({ db, date, M: M0 }) => { const M = M0 || drmMentions(db, date); return M.length ? <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-ink2" data-drm-mentions={M.length}>{M.map((m) => <li key={m}>{m}</li>)}</ul> : null; };
+// « dont… » : ce qui compose une rubrique
+const DrmDont = ({ L, sens, k, td }) => { const C = uniq(L.flatMap((x) => (x.det || []).filter((d) => d.sens === sens && d.k === k).map((d) => d.code))); return C.map((c) => { const de = (x) => (x.det || []).find((d) => d.sens === sens && d.k === k && d.code === c); const lab = de(L.find(de)).label; return <tr key={c} className="text-ink2" data-drm-dont={c}><td className="pl-6" style={td && td.g}><span>dont</span> <span>{lab}</span></td>{L.map((x) => { const d = de(x); return <td key={x.produitId || 'nr'} className="r num" style={td && td.d}>{d ? drmHlTexte(d.L) : ''}</td>; })}</tr>; }); };
 function DrmView() {
   const { db, act, toast, uid, confirm } = useApp(); const lect = useLectureSeule('registres'); const lectP = useLectureSeule('params');
   const reg = drmReglage(db); const [mode, setMode] = useState(reg.periodicite); const [cle, setCle] = useState(''); const [reglages, setReglages] = useState(false); const [imp, setImp] = useState(false);
@@ -82,16 +106,19 @@ function DrmView() {
             <thead><tr><th style={{ minWidth: 190 }}>Rubrique</th>{actifs.map((x) => <th key={x.produitId || 'nr'} className="r" style={{ minWidth: 120 }} data-drm-produit={x.produitId}>{x.produit ? <><span translate="no">{x.produit.libelle}</span><div className="text-xs font-normal normal-case text-ink2" translate="no">{drmCode(x.produit)}</div></> : <span>Non rattaché</span>}</th>)}</tr></thead>
             <tbody>
               <tr className="font-semibold" data-drm-ligne="s0"><td>Stock de début</td>{actifs.map((x) => <td key={x.produitId} className="r num">{drmHlTexte(x.s0)}</td>)}</tr>
-              {lignesE.map(([k, label]) => <tr key={k} data-drm-ligne={k}><td><span>+</span> <span>{label}</span></td>{actifs.map((x) => <td key={x.produitId} className="r num">{x.E[k] ? drmHlTexte(x.E[k]) : '—'}</td>)}</tr>)}
-              {lignesS.map(([k, label]) => <tr key={k} data-drm-ligne={k}><td><span>−</span> <span>{label}</span></td>{actifs.map((x) => <td key={x.produitId} className="r num">{x.S[k] ? drmHlTexte(x.S[k]) : '—'}</td>)}</tr>)}
+              {lignesE.map(([k, label]) => <Fragment key={k}><tr data-drm-ligne={k}><td><span>+</span> <span>{label}</span></td>{actifs.map((x) => <td key={x.produitId} className="r num">{x.E[k] ? drmHlTexte(x.E[k]) : '—'}</td>)}</tr><DrmDont L={actifs} sens="E" k={k} /></Fragment>)}
+              {lignesS.map(([k, label]) => <Fragment key={k}><tr data-drm-ligne={k}><td><span>−</span> <span>{label}</span></td>{actifs.map((x) => <td key={x.produitId} className="r num">{x.S[k] ? drmHlTexte(x.S[k]) : '—'}</td>)}</tr><DrmDont L={actifs} sens="S" k={k} /></Fragment>)}
               {actifs.some((x) => x.S.ventesFranceAnt) ? <tr data-drm-ligne="ventesFranceAnt"><td><span>−</span> <span>Ventes France sous CRD, année précédente</span></td>{actifs.map((x) => <td key={x.produitId} className="r num">{x.S.ventesFranceAnt ? drmHlTexte(x.S.ventesFranceAnt) : '—'}</td>)}</tr> : null}
+              <DrmDont L={actifs} sens="S" k="ventesFranceAnt" />
               <tr className="font-semibold" data-drm-ligne="s1"><td>Stock de fin</td>{actifs.map((x) => <td key={x.produitId} className={cx('r num', x.negatif && 'text-bad')}>{drmHlTexte(x.s1)}</td>)}</tr>
               {actifs.some((x) => x.f1 > 0.005 || x.f0 > 0.005) ? <tr className="text-ink2"><td><span>dont bouteilles finies (équivalent 75 cl)</span></td>{actifs.map((x) => <td key={x.produitId} className="r num"><span translate="no">{x.f1 ? drmBt(x.f1) : '—'}</span></td>)}</tr> : null}
             </tbody></table></div>)}
+        {actifs.length ? <DrmMentions db={db} date={calc.periode.d2} /> : null}
         {actifs.some((x) => x.obs.length) ? <div className="mt-2 text-sm"><b>Observations</b>{actifs.filter((x) => x.obs.length).map((x) => <div key={x.produitId}><span translate="no">{x.produit ? x.produit.libelle : ''}</span> : {x.obs.map((o, i) => <span key={i}>{i ? ' ; ' : ''}<span>{o}</span></span>)}</div>)}</div> : null}
       </Sec>
+      <DrmCartons calc={calc} lect={lect} />
       <Sec title="Bouteilles finies sorties du chai (équivalent 75 cl)" className="mt-5">
-        <p className="help mb-2">À saisir à chaque DRM. Les bouteilles dégorgées restent dans votre stock (droits suspendus) jusqu’à leur sortie : ventes en France sous capsules (CRD), expéditions export ou UE (DAE), dégustations. Un magnum compte pour 2.</p>
+        <p className="help mb-2">À saisir à chaque DRM, sauf les cartons dont le régime est choisi ci-dessus : ils sont déjà comptés. Les bouteilles dégorgées restent dans votre stock (droits suspendus) jusqu’à leur sortie : ventes en France sous capsules (CRD), expéditions export ou UE (DAE), dégustations. Un magnum compte pour 2.</p>
         {!saisissables.length ? <Empty>Aucun produit de vins mousseux : ajoutez-en un dans les réglages de la DRM.</Empty> : (
           <div className="tblwrap"><table className="tbl" data-drm-saisies="">
             <thead><tr><th style={{ minWidth: 200 }}>Produit</th><th className="r" style={{ whiteSpace: 'normal' }}>En stock au début</th>{DRM_SAISIES.map(([k, l]) => <th key={k} className="r" style={{ whiteSpace: 'normal' }}>{l}</th>)}{calc.periode.type === 'A' ? <th className="r" style={{ whiteSpace: 'normal' }}>Ventes France, année précédente</th> : null}<th>Observations</th></tr></thead>
@@ -139,7 +166,7 @@ function DrmObs({ valeur, onCommit, disabled }) {
 function DrmImpression({ calc, onClose }) {
   const { db } = useApp(); const ref = useRef(null); const r = drmReglage(db); const actifs = calc.lignes.filter((x) => x.actif && x.produit);
   const out = useReportOutput(ref, docExpNomFichier('drm', drmNomFichier(calc, 'x').replace(/\.x$/, '')), { orientation: actifs.length > 3 ? 'paysage' : 'portrait', numeros: true });
-  const th = { textAlign: 'right', fontSize: 11 }; const td = { textAlign: 'right', fontSize: 11 }; const tl = { fontSize: 11 };
+  const th = { textAlign: 'right', fontSize: 11 }; const td = { textAlign: 'right', fontSize: 11 }; const tl = { fontSize: 11 }; const dt = { g: { fontSize: 10, paddingLeft: 16 }, d: { textAlign: 'right', fontSize: 10 } };
   const ligne = (k, label, f, gras) => <tr key={k} style={gras ? { fontWeight: 700 } : undefined}><td style={tl}>{label}</td>{actifs.map((x) => <td key={x.produitId} style={td}>{f(x)}</td>)}</tr>;
   const plus = (l) => <><span>+</span> <span>{l}</span></>; const moins = (l) => <><span>−</span> <span>{l}</span></>;
   const ctl = [...drmControles(db, calc), ...drmControlePlus(db, calc)]; // 0.186.0-alpha.1
@@ -151,11 +178,13 @@ function DrmImpression({ calc, onClose }) {
         <table><thead><tr><th style={{ textAlign: 'left', fontSize: 11 }}>Rubrique</th>{actifs.map((x) => <th key={x.produitId} style={th}><span translate="no">{x.produit.libelle}</span><br /><span translate="no" style={{ fontWeight: 400 }}>{drmCode(x.produit)}{x.produit.codeCivc ? ` · CIVC ${x.produit.codeCivc}` : ''}</span></th>)}</tr></thead>
           <tbody>
             {ligne('s0', <span>Stock de début</span>, (x) => drmHlTexte(x.s0), true)}
-            {DRM_ENTREES.filter(([k]) => actifs.some((x) => x.E[k])).map(([k, label]) => ligne(k, plus(label), (x) => (x.E[k] ? drmHlTexte(x.E[k]) : '—')))}
-            {DRM_SORTIES.filter(([k]) => actifs.some((x) => x.S[k])).map(([k, label]) => ligne(k, moins(label), (x) => (x.S[k] ? drmHlTexte(x.S[k]) : '—')))}
+            {DRM_ENTREES.filter(([k]) => actifs.some((x) => x.E[k])).map(([k, label]) => ligne(k, plus(label), (x) => (x.E[k] ? drmHlTexte(x.E[k]) : '—'))).flatMap((l) => [l, <DrmDont key={`d${l.key}`} L={actifs} sens="E" k={l.key} td={dt} />])}
+            {DRM_SORTIES.filter(([k]) => actifs.some((x) => x.S[k])).map(([k, label]) => ligne(k, moins(label), (x) => (x.S[k] ? drmHlTexte(x.S[k]) : '—'))).flatMap((l) => [l, <DrmDont key={`d${l.key}`} L={actifs} sens="S" k={l.key} td={dt} />])}
             {actifs.some((x) => x.S.ventesFranceAnt) ? ligne('ant', moins('Ventes France sous CRD, année précédente'), (x) => (x.S.ventesFranceAnt ? drmHlTexte(x.S.ventesFranceAnt) : '—')) : null}
+            <DrmDont L={actifs} sens="S" k="ventesFranceAnt" td={dt} />
             {ligne('s1', <span>Stock de fin</span>, (x) => drmHlTexte(x.s1), true)}
           </tbody></table>
+        <DrmMentions db={db} date={calc.periode.d2} />
         {actifs.some((x) => x.obs.length) ? <div style={{ fontSize: 11, marginTop: 8 }}><b>Observations</b>{actifs.filter((x) => x.obs.length).map((x) => <div key={x.produitId}><span translate="no">{x.produit.libelle}</span> : {x.obs.map((o, i) => <span key={i}>{i ? ' ; ' : ''}<span>{o}</span></span>)}</div>)}</div> : null}
         {ctl.length ? <div style={{ fontSize: 10, marginTop: 8 }}><b>Contrôles</b><ul>{ctl.map((c, i) => <li key={i}><DrmMsg c={c} /></li>)}</ul></div> : null}
         <p className="muted" style={{ fontSize: 10, marginTop: 10 }}>{calc.declaration ? <span>{`Déposée le ${fmtDate(calc.declaration.deposeeLe)}.`}</span> : <span>Non déposée.</span>} <span>Chiffres calculés par Œnotrack d’après les opérations enregistrées : à vérifier avant leur report dans CIEL.</span></p>
