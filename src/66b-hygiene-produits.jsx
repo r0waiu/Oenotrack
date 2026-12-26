@@ -135,7 +135,7 @@ function FdsRevue({ lu, f, onAppliquer, onFermer }) {
   // remplacerait celle de la fiche, ou lue de deux façons dans le même document, se coche à la main
   const lecture = (k) => (r.conflits || []).some((c) => c.lecture && (c.k === k || (k === 'revendications' && c.k === 'bio')));
   const duDoc = ['fdsDate', 'fdsVersion', 'ftDate']; // date et version décrivent le document relu : elles suivent la nouvelle fiche
-  const [pris, setPris] = useState(() => lignes.filter(([k]) => !egal(k) && (fdsVide(f[k]) || duDoc.includes(k)) && !lecture(k) && !fdsAConfirmer(r, k)).map(([k]) => k));
+  const [pris, setPris] = useState(() => lignes.filter(([k]) => !egal(k) && (fdsVide(f[k]) || duDoc.includes(k)) && !lecture(k)).map(([k]) => k).filter((k) => !fdsAConfirmer(r, k)));
   return (
     <div className="rounded-md border border-line p-3" style={{ background: 'var(--surface2)' }} data-fds-revue="">
       <div className="mb-2 flex flex-wrap items-center gap-2"><b>Lu dans « {lu.fichier} »</b>{lu.ocr ? <Chip tone="warn">scan : lecture à vérifier</Chip> : null}{r.plusieurs ? <Chip tone="warn" title={FP_PLUSIEURS_TEXTE} data-fds-plusieurs="">plusieurs produits ?</Chip> : null}{(r.conflits || []).length ? <Chip tone="warn" data-fds-conflits={r.conflits.length}>{`${r.conflits.length} valeur(s) différente(s) entre les documents`}</Chip> : null}<span className="text-xs text-ink2">{lignes.length} information{lignes.length > 1 ? 's' : ''} trouvée{lignes.length > 1 ? 's' : ''}</span></div>

@@ -8,7 +8,7 @@
 function clPhrases(texte) {
   const L = String(texte || '').split('\n').map((x) => x.trim()).filter(Boolean); const R = [];
   L.forEach((l) => { const p = R.length - 1; if (p >= 0 && !/[.;:!?]$/.test(R[p]) && /^[a-zà-ÿ(]/.test(l) && !/^[a-z]\)/.test(l)) R[p] = `${R[p]} ${l}`; else R.push(l); });
-  return R.map((x) => lot3Plier(x.replace(/[✗✘❌🚫☒⛔]/gu, ' non ').replace(/[✓✔☑✅]/gu, ' oui ')).replace(/\bn\s?[°o]\.?\s?(?=\d)/g, '').replace(/\?\s*(non|no|oui|yes)\b/g, ' : $1').replace(/\s+/g, ' ').trim())
+  return R.map((x) => lot3Plier(x.replace(/[\u2717\u2718\u274C\u{1F6AB}\u2612\u26D4]/gu, ' non ').replace(/[\u2713\u2714\u2611\u2705]/gu, ' oui ')).replace(/\bn\s?[°o]\.?\s?(?=\d)/g, '').replace(/\?\s*(non|no|oui|yes)\b/g, ' : $1').replace(/\s+/g, ' ').trim())
     .flatMap((l) => l.split(/[.;!?](?:\s+|$)|\s+[—–-]\s+/)).map((x) => x.trim()).filter(Boolean);
 }
 const CL_ACCORD = 'utilis|autoris|conform|admi[st]|admis|compatib|agre[ea]|approuv|valid|permi|eligib|homolog|referenc|liste|listed|inscrit|reconnu|adapt|appropri|destine|recommand|prevu|possible|accept|allow|suitab|approv|complian|author|intended|recommend|usable|en accord|en conformite|apte';
@@ -86,7 +86,7 @@ const clRaisonForm = (k, v, deIa) => (deIa && clReglementaire(k) ? 'Lu par l’a
 // lecture = { champs: [clés], fichier, le } — gardée sur la fiche (iaAVerifier) ; une version antérieure garde le champ sans l'afficher
 function clMarquer(p, champs, fichier) {
   const L = uniq((champs || []).filter(clReglementaire)); if (!p || !L.length) return false; const a = p.iaAVerifier && Array.isArray(p.iaAVerifier.champs) ? p.iaAVerifier.champs : [];
-  p.iaAVerifier = { champs: uniq([...a, ...L]).slice(0, 40), fichier: String(fichier || '').slice(0, 120), le: todayISO() }; return true;
+  p.iaAVerifier = { champs: uniq([...a, ...L]).slice(0, 40), fichier: String(fichier || '').replace(/^Fiche : /, '').slice(0, 120), le: todayISO() }; return true;
 }
 const clMarqueNorm = (m) => (m && Array.isArray(m.champs) && m.champs.some((k) => typeof k === 'string' && k) ? { champs: uniq(m.champs.filter((k) => typeof k === 'string' && k)).slice(0, 40), fichier: String(m.fichier || '').slice(0, 120), le: String(m.le || '').slice(0, 10) } : null);
 const clTrace = (fichier) => ({ usage: 'completer', fichier: String(fichier || '').slice(0, 120), le: todayISO() });

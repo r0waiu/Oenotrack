@@ -130,7 +130,7 @@ function FichesDepot({ fichiers, cible, domaine, onClose, onFini }) { // 0.161.0
   };
   // 0.90.0-alpha.1 (audit M-M9) : une valeur lue de deux façons dans le même document (script / IA) n'est jamais cochée d'office
   // 0.203.0-alpha.1 (audit L3b-01, L3b-05) : ni un « oui » de conformité, ni une valeur réglementaire lue par l'IA seule (clCoche, 16db)
-  const coche = (r, x) => (r.choix[x.k] !== undefined ? r.choix[x.k] : clCoche(x)); const lusIa = (L) => L.filter((x) => x.src === 'ia').map((x) => x.k);
+  const coche = (r, x) => (r.choix[x.k] !== undefined ? r.choix[x.k] : x.complete && !(x.conflit && x.conflit.lecture) && clCoche(x)); const lusIa = (L) => L.filter((x) => x.src === 'ia').map((x) => x.k);
   const nInfos = (r) => propositions(r).filter((x) => coche(r, x)).length;
   const choisir = (k, champ, v) => maj(k, (r) => avecAction({ ...r, [champ]: v, manuel: champ === 'action' ? true : champ === 'cle' ? false : r.manuel, ...(champ === 'action' ? { raison: v === 'ignorer' ? '' : r.raison } : {}) }));
   // listes de produits : les candidats reconnus d'abord (avec leur score), puis tous les intrants et produits d'hygiène
