@@ -161,7 +161,7 @@ function regTotaux(id, titres, lignes) {
   const T = titres || []; const L0 = lignes || []; const iSt = id === 'pesees' ? T.indexOf('Statut') : -1; const exclue = (r) => iSt >= 0 && REG_PESEE_NON_COMPTEE_RE.test(String(r[iSt] || '')); const L = iSt >= 0 ? L0.filter((r) => !exclue(r)) : L0; const cols = T.map((h) => regTotalisable(id, h)); if (!cols.some(Boolean) || !L0.length) return [];
   const n = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : 0); const somme = (f, X) => T.map((h, j) => (cols[j] ? (REG_HL3.includes(id) ? r3 : r2)(sum(X || L, (r) => { const v = n(r[j]); return f && !f(v) ? 0 : v; })) : ''));
   if (id === 'entrees_sorties') return [{ label: 'Total des entrées', cells: somme((v) => v > 0) }, { label: 'Total des sorties', cells: somme((v) => v < 0) }, { label: 'Solde', cells: somme() }];
-  if (L.length < L0.length) return [{ label: 'Total', cells: somme() }, { label: 'Pesées refusées ou annulées, non comptées', cells: somme(null, L0.filter(exclue)) }];
+  if (L.length < L0.length) return [{ label: 'Total', cells: somme() }, { label: 'Refusées ou annulées', cells: somme(null, L0.filter(exclue)) }];
   return [{ label: 'Total', cells: somme() }];
 }
 const REG_ANNEE_RE = /ann[ée]e|mill[ée]sime/i;
