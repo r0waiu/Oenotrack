@@ -164,5 +164,5 @@ function pcMelangeInfo(db, R, type, s) {
   const entrant = nouveau && x.apporteurId && pcClient(pcPartenaire(db, x.apporteurId) || {}) ? x.apporteurId : '';
   if (Q.every((y) => y.q.slice().sort().join() === cle) && (!nouveau || entrant === cle)) return null; // tout est au même client
   const n = (pcPartenaire(db, a.q[0]) || {}).nom || ''; const code = ((R && R.lots && R.lots[a.id]) || {}).code || '';
-  return { lotId: a.id, partenaireId: a.q[0], nom: n, msg: `Le lot ${code} est au client « ${n} » : il va être mélangé avec du vin qui n’est pas à lui. Son compte ne change pas tout seul : voir Registres › Comptes des partenaires.` };
+  return { lotId: a.id, partenaireId: a.q[0], nom: n, msg: `Le lot ${code} est au client « ${n} » : il va être mélangé avec du vin qui n’est pas à lui. Son compte ne change pas tout seul : voir Registres › Vins de vos clients.` };
 }
