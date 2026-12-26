@@ -90,7 +90,7 @@ function codifTraceSaisie(db, stade, ctx, code, choix, ancien) {
 // encuvage d'une vendange rouge : s = { date, heure, charges [{ apportId, kg }], contenantId, millesime, qualifId, codifChoix }
 function codifCtxEncuvage(db, s, old) {
   const c = codifCtxPressurage(db, { date: s.date, heureDebut: s.heure || '', charges: s.charges, millesime: s.millesime, qualifId: s.qualifId, codifChoix: s.codifChoix }, old);
-  return { ...c, fractionId: 'vendange', comp: { ...c.comp, fractions: { vendange: 1 } }, couleur: 'rouge', contenantId: s.contenantId || '' };
+  return { ...c, fractionId: 'vendange', comp: { ...c.comp, fractions: { vendange: 1 } }, couleur: s.couleur || encuvageCouleur(db, getR(db, s.date), s.charges) /* 0.203.0-alpha.1 */, contenantId: s.contenantId || '' };
 }
 // écoulage (vin de goutte) ou pressurage des marcs (vin de presse) : s = { date, heure, portionId, destId, codifChoix }
 function codifCtxRougeSortie(db, R, s, sousType, old) {
