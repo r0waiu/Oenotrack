@@ -34,15 +34,21 @@ function listeOptionsDe(children) {
     out.push({ value: String(p.value != null ? p.value : label), label, disabled: !!p.disabled, group: group || p['data-group'] || '', sub: p['data-sub'] || '', donnee: p.translate === 'no', hidden: !!p.hidden });
   }); voir(children, ''); return out;
 }
-// valeur d'une liste native retenue par le navigateur (sans valeur connue : la première option, comme une liste native)
-const listeChoisie = (O, v) => O.find((o) => o.value === v) || O.find((o) => !o.disabled && !o.hidden) || null;
-function ListeSelect({ className, style, children, value, defaultValue, onChange, disabled, onKeyDown, ...rest }) {
+/* 0.203.0-alpha.1 (audit L6c-01) : une liste dont le formulaire ne connaît pas la valeur (vide, ou choix qui n'existe plus) affiche
+   « Choisir… », jamais la première option ; la liste native porte la même indication, donc choisir n'importe quelle option prévient
+   toujours le formulaire. Repère : data-liste-vide. Une liste sans valeur du tout (non reliée à un formulaire) garde la première option. */
+const LISTE_INDICATION = 'Choisir…';
+const listeChoisie = (O, v, reliee) => O.find((o) => o.value === v) || (reliee ? null : O.find((o) => !o.disabled && !o.hidden)) || null;
+function ListeSelect(props) {
+  const { className, style, children, value: valeurRecue, defaultValue, onChange, disabled, onKeyDown, ...rest } = props;
+  // « value » donné mais indéfini : le champ du formulaire est vide (React le prendrait pour une liste libre qui montre sa première option)
+  const reliee = 'value' in props; const value = reliee && valeurRecue == null ? '' : valeurRecue;
   const sel = useRef(null); const champ = useRef(null); const menu = useRef(null); const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
   const [open, setOpen] = useState(false); const [hi, setHi] = useState(-1); const [pos, setPos] = useState(null); const [cur, setCur] = useState(defaultValue != null ? String(defaultValue) : null);
   const [q, setQ] = useState(''); const [dehorsParent, setDehorsParent] = useState(false);
   const O = useMemo(() => listeOptionsDe(children), [children]);
-  const v = value !== undefined ? (value == null ? '' : String(value)) : (cur != null ? cur : (O[0] ? O[0].value : ''));
-  const choisie = listeChoisie(O, v); const tous = O.filter((o) => !o.hidden); const longue = tous.length > LISTE_LONGUE;
+  const v = reliee ? String(value) : (cur != null ? cur : (O[0] ? O[0].value : ''));
+  const choisie = listeChoisie(O, v, reliee); const vide = reliee && !choisie; const tous = O.filter((o) => !o.hidden); const longue = tous.length > LISTE_LONGUE;
   const vis = longue && open ? listeFiltrer(tous, q, (t) => traduireAffiche(t, LANGUE)) : tous;
   const chercher = (x) => { setQ(x); const L = listeFiltrer(tous, x, (t) => traduireAffiche(t, LANGUE)); setHi(x ? L.findIndex((o) => !o.disabled) : Math.max(0, L.findIndex((o) => o.value === (choisie && choisie.value)))); };
   // position du menu sous le champ (au-dessus s'il manque de place), en coordonnées de la fenêtre
@@ -55,7 +61,8 @@ function ListeSelect({ className, style, children, value, defaultValue, onChange
   // choix : la liste native reçoit la valeur et l'événement « change » (l'onChange d'origine est appelé tel quel)
   const choisir = (o) => {
     if (!o || o.disabled) return; const el = sel.current; fermer(); if (!el) return;
-    if (el.value !== o.value) { const set = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set; set.call(el, o.value); el.dispatchEvent(new Event('change', { bubbles: true })); }
+    // liste non reliée jamais touchée : l'option montrée n'a pas encore été transmise
+    if (el.value !== o.value || (!reliee && cur == null)) { const set = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set; set.call(el, o.value); el.dispatchEvent(new Event('change', { bubbles: true })); }
     try { el.focus({ preventScroll: true }); } catch (e) { /* champ retiré */ }
   };
   useEffect(() => {
@@ -87,15 +94,16 @@ function ListeSelect({ className, style, children, value, defaultValue, onChange
   const tailles = tous.length <= LISTE_TAILLE_MAX ? tous : [];
   const porter = (x) => (dehorsParent && typeof ReactDOM !== 'undefined' && ReactDOM.createPortal ? ReactDOM.createPortal(x, document.body) : x);
   return (
-    <span ref={champ} className={cx(className, 'liste-champ', open && 'ouvert', disabled && 'dis')} style={style} data-liste=""
+    <span ref={champ} className={cx(className, 'liste-champ', open && 'ouvert', disabled && 'dis')} style={style} data-liste="" data-liste-vide={vide ? '' : undefined}
       onClick={(e) => e.preventDefault() /* dans une étiquette <label>, le clic ouvrirait aussi la liste native */}
       onMouseDown={(e) => { if (menu.current && menu.current.contains(e.target)) return; e.preventDefault(); if (open) fermer(); else { ouvrir(); if (e.nativeEvent && e.nativeEvent.pointerType !== 'touch') { try { sel.current.focus({ preventScroll: true }); } catch (err) { /* */ } } } }}>
-      <select ref={sel} {...rest} className="liste-natif" value={value !== undefined ? v : undefined} defaultValue={value === undefined ? defaultValue : undefined} disabled={disabled}
+      <select ref={sel} {...rest} className="liste-natif" value={reliee ? v : undefined} defaultValue={reliee ? undefined : defaultValue} disabled={disabled}
         onChange={(e) => { setCur(e.target.value); if (onChange) onChange(e); }} onKeyDown={touche} aria-expanded={open} aria-controls={open ? `ls${uid}` : undefined}
-        aria-activedescendant={open && vis[hi] ? `ls${uid}-${hi}` : undefined}>{children}</select>
+        aria-activedescendant={open && vis[hi] ? `ls${uid}-${hi}` : undefined}>{vide ? <option value={v} hidden data-liste-indication="">{LISTE_INDICATION}</option> : null}{children}</select>
       <span className="liste-texte" aria-hidden="true">
         {tailles.map((o) => <span key={o.value} className="liste-taille" translate={o.donnee ? 'no' : undefined}>{o.label}</span>)}
-        <span className="liste-valeur" translate={choisie && choisie.donnee ? 'no' : undefined}>{choisie ? choisie.label : ''}</span>
+        {vide ? <span className="liste-taille">{LISTE_INDICATION}</span> : null}
+        <span className={cx('liste-valeur', vide && 'liste-indication')} translate={choisie && choisie.donnee ? 'no' : undefined}>{choisie ? choisie.label : LISTE_INDICATION}</span>
       </span>
       {choisie && choisie.sub ? <span className="liste-sub" aria-hidden="true">{choisie.sub}</span> : null}
       <span className="liste-chevron" aria-hidden="true" />

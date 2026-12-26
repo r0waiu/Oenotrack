@@ -240,7 +240,7 @@ function TitreSheet({ id, onClose }) {
   const out = useReportOutput(ref, docExpNomFichier('titresMouvement', `titre-de-mouvement-${t ? t.numero : ''}`), { orientation: 'paysage', numeros: true });
   const P = useMemo(() => (t ? tmVerifier(db, t, new Date().toISOString()) : []), [db, t]); const G0 = tmGraves(P);
   if (!t) return <Sheet title="Titre introuvable" onClose={onClose}><Empty>Ce titre de mouvement n’existe plus.</Empty></Sheet>;
-  const depose = t.statut === 'depose'; const ops = tmOps(db, t); const prop = depose || !lect ? tmSortiesProposees(db, R, t) : [];
+  const depose = t.statut === 'depose'; const ops = tmOps(db, t); const E = depose ? tmEcarts(db, t) : []; const prop = depose || !lect ? tmSortiesProposees(db, R, t) : [];
   const fichier = async () => { const r = tmFichier(db, t, new Date().toISOString()); if (!r.ok) { toast(r.msg, 'bad'); return; } const s = await saveFile(docExpNomFichier('titresMouvement', r.nom), r.texte, 'application/json'); if (s && s.ok) toast('Fichier enregistré : déposez-le dans Gamma 2, rubrique « Intégration DTI+ ».'); };
   const suppr = async () => { if (await confirm({ title: 'Supprimer ce titre de mouvement ?', ok: 'Supprimer', danger: true })) { const r = act((x) => tmDelete(x, id), 'Titre de mouvement supprimé.'); if (r && r.ok) onClose(); } };
   return (<Sheet wide title={`Titre de mouvement ${t.numero}`} sub={depose ? `${(tmType(tmTypeDe(t)) || {}).label} · déposé le ${fmtDate(t.deposeLe)} · ${t.reference}` : `${(tmType(tmTypeDe(t)) || {}).label} · brouillon`} onClose={onClose}
@@ -248,6 +248,7 @@ function TitreSheet({ id, onClose }) {
       <BoutonsSortie out={out} /><Btn onClick={onClose}>Fermer</Btn></>}>
     <DocExpBandeau id="titresMouvement" />
     <div className="space-y-3" data-titre={id} data-titre-statut={t.statut} data-titre-points={G0.length}>
+      {E.length ? <div data-titre-ecarts={E.length}><Notice tone="bad" title="Ce titre déposé ne correspond plus à la saisie"><TitreEcartListe E={E} /><p className="mt-1">Corrigez la saisie si elle est fausse ; sinon rectifiez le titre dans Gamma 2, puis rouvrez-le ici avec son motif. Rien n’est changé tout seul.</p></Notice></div> : null}
       {depose ? null : <div data-titre-controles={P.length}>{P.length ? <Notice tone={G0.length ? 'bad' : 'warn'} title={G0.length ? `${G0.length} point(s) à corriger avant de préparer le fichier` : 'Points à vérifier'}>
         <ul className="list-disc pl-5">{P.map((p, i) => <li key={i} data-titre-point={p.champ} data-titre-point-grave={p.grave ? 'oui' : 'non'}>{p.msg}</li>)}</ul></Notice>
         : <Notice tone="ok" title="Aucun point à corriger">Le fichier peut être préparé. Gamma 2 fera ses propres contrôles au dépôt (agréments, numéros d’accise, bureaux).</Notice>}</div>}
@@ -291,12 +292,20 @@ function TitreMenuOp({ op, fermer }) {
   const { db, openTitre } = useApp(); if (!docExpActif(db, 'titresMouvement') || !tmOpTitrable(op)) return null; const t = tmDeOp(db, op.id);
   return <MenuItem ic="🚚" onClick={() => { fermer(); openTitre(t ? { id: t.id } : { opIds: [op.id] }); }} aria-label={t ? `Titre de mouvement ${t.numero}` : 'Préparer le titre de mouvement'} data-titre-op-menu={op.id}>{t ? `Titre de mouvement ${t.numero}` : op.type === 'entree_mout' || op.type === 'apport' ? 'Préparer le titre d’enlèvement (MVV)' : 'Préparer le titre de mouvement'}</MenuItem>;
 }
+// 0.203.0-alpha.1 (audit L5-08) : saisie corrigée après le dépôt de son titre — dit sur la saisie, sur le titre et dans la liste ; jamais corrigé d'office
+function TitreEcartChip({ op }) {
+  const { db, openTitre } = useApp(); const E = tmEcartsOp(db, op); if (!E.length) return null; const t = tmTitreDeOp(db, op);
+  return <button type="button" className="rounded-full" onClick={(e) => { e.stopPropagation(); openTitre({ id: t.id }); }} title={E.map((x) => LANGUE === 'fr' ? x.msg : traduire(x.msg)).join(' ')} data-op-titre-ecart={op.id}><Chip tone="bad">≠ titre déposé</Chip></button>;
+}
+const TitreEcartListe = ({ E }) => <ul className="list-disc pl-5">{E.map((x) => <li key={`${x.k}-${x.id}`} data-titre-ecart={x.k}>{x.msg}</li>)}</ul>;
 // 0.186.0-alpha.1 : titre relié montré dans l'opération enregistrée (lu seulement : l'opération n'est jamais modifiée)
 function TitreOpNotice({ op, onClose }) {
   const { db, openTitre } = useApp(); if (!op || !docExpActif(db, 'titresMouvement')) return null; const t = tmTitreDeOp(db, op); if (!t) return null;
-  const depose = t.statut === 'depose' && t.reference;
-  return (<div className="mb-2 flex flex-wrap items-center gap-2 text-sm" data-op-titre={t.id}><span>🚚</span><span>Titre de mouvement</span> <b translate="no">{tmFicheTexte(db, op)}</b>
-    <Chip tone={depose ? 'ok' : 'warn'}>{depose ? 'déposé' : 'brouillon'}</Chip><Btn size="sm" kind="ghost" onClick={() => { onClose(); openTitre({ id: t.id }); }} data-op-titre-ouvrir="">Ouvrir le titre</Btn></div>);
+  const depose = t.statut === 'depose' && t.reference; const E = tmEcartsOp(db, op);
+  return (<>{E.length ? <div className="mb-2" data-op-titre-ecarts={E.length}><Notice tone="bad" title="Le titre déposé ne correspond plus à cette saisie"><TitreEcartListe E={E} /></Notice></div> : null}
+    {depose && !E.length ? <p className="help mb-2" data-op-titre-prevenir="">Titre déjà déposé : si vous changez la date ou la quantité, il faudra le rectifier dans Gamma 2.</p> : null}
+    <div className="mb-2 flex flex-wrap items-center gap-2 text-sm" data-op-titre={t.id}><span>🚚</span><span>Titre de mouvement</span> <b translate="no">{tmFicheTexte(db, op)}</b>
+    <Chip tone={depose ? 'ok' : 'warn'}>{depose ? 'déposé' : 'brouillon'}</Chip><Btn size="sm" kind="ghost" onClick={() => { onClose(); openTitre({ id: t.id }); }} data-op-titre-ouvrir="">Ouvrir le titre</Btn></div></>);
 }
 // bouton d'une mise en carton (Habillage & expédition)
 function TitreBoutonHab({ hab }) {
@@ -341,7 +350,7 @@ function TitresVue() {
       {L.length ? <Tbl rows={L} onRow={(t) => openTitre({ id: t.id })} rowProps={(t) => ({ 'data-titre-ligne': t.id })} cols={[{ h: 'N°', r: (t) => <span translate="no">{t.numero}</span> }, { h: 'Type', r: (t) => <Chip>{(tmType(tmTypeDe(t)) || {}).label}</Chip> },
         { h: 'Départ le', r: (t) => <span className="num whitespace-nowrap">{fmtDate(t.date)}</span> }, { h: 'Destinataire', r: (t) => <span translate="no">{tmDestinataireNom(db, t)}</span> },
         { h: 'Produits', r: (t) => <span className="text-sm" translate="no">{(t.articles || []).map((a) => a.code || tmProduitNom(t, a)).filter(Boolean).join(', ')}</span> }, { h: 'Quantité', cls: 'r', r: (t) => <span className="num">{tmQuantiteTexte(t)}</span> },
-        { h: 'État', r: (t) => (t.statut === 'depose' ? <Chip tone="ok">{`déposé · ${t.reference}`}</Chip> : <Chip tone="warn">brouillon</Chip>) }]} />
+        { h: 'État', r: (t) => (t.statut === 'depose' ? <span className="flex flex-wrap gap-1"><Chip tone="ok">{`déposé · ${t.reference}`}</Chip>{tmEcarts(db, t).length ? <span data-titre-ligne-ecart={t.id}><Chip tone="bad">≠ saisie corrigée</Chip></span> : null}</span> : <Chip tone="warn">brouillon</Chip>) }]} />
         : <VideAction titre="Aucun titre de mouvement" texte="Préparez un titre ici, ou depuis une sortie de cave, une entrée de moûts ou une mise en carton (menu « ⋯ » de l’opération)." />}
     </Sec>
     {regl ? <TitreReglagesSheet onClose={() => setRegl(false)} /> : null}

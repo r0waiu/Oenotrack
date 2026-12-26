@@ -10,6 +10,8 @@
    db.drmSorties [{ id: `${periode}|${produitId}`, periode, produitId, ventesFrance, ventesFranceAnt, definitives, degustation, autres,
      entrees, obs }] : bouteilles finies sorties (ou entrées) dans la période, saisies à la DRM, en bouteilles équivalent 75 cl.
    db.drmDeclarations [{ id: periode, periode, deposeeLe, par, produits: [{ produitId, libelle, s0, s1, E, S }] }] : DRM déposées.
+   db.drmHistorique [{ id, periode, deposeeLe, par, produits, rouvertLe, rouvertPar, motif }] (0.203.0-alpha.1, audit L5-07) : versions déposées
+     puis rouvertes, gardées telles qu'elles ont été déposées ; jamais modifiées ni effacées.
    settings.drm { accise, cvi, civc, periodicite: mensuelle | annuelle }. Période : « M:2026-10 » (mois) ou « A:<campagne> » (DRA). */
 const DRM_BOUTEILLE_L = 0.75;
 const DRM_NS = 'http://douane.finances.gouv.fr/app/ciel/dtiplus/v1';
@@ -289,7 +291,15 @@ function drmDeposer(db, key, uid) {
   db.drmDeclarations.push({ id: key, periode: key, deposeeLe: todayISO(), par: uid || '', produits: calc.lignes.filter((x) => x.produit && x.actif).map((x) => ({ produitId: x.produitId, libelle: x.produit.libelle, code: drmCode(x.produit), s0: r2v(x.s0), s1: r2v(x.s1), E: obj(x.E), S: obj(x.S) })) });
   return okr();
 }
-function drmRouvrir(db, key) { const n = (db.drmDeclarations || []).length; db.drmDeclarations = (db.drmDeclarations || []).filter((d) => d.periode !== key); return n === db.drmDeclarations.length ? fail('Cette DRM n’est pas déposée.') : okr(); }
+// 0.203.0-alpha.1 (audit L5-07) : motif exigé, version déposée gardée dans l'historique (comme les autres déclarations)
+function drmRouvrir(db, key, motif, uid, maintenant) {
+  const D = (db.drmDeclarations || []).filter((d) => d && d.periode === key); if (!D.length) return fail('Cette DRM n’est pas déposée.');
+  const m = String(motif || '').trim().slice(0, 300); if (!m) return fail('Indiquez le motif de la réouverture.', { champ: 'motif' });
+  if (!Array.isArray(db.drmHistorique)) db.drmHistorique = []; const le = maintenant || new Date().toISOString();
+  D.forEach((d) => db.drmHistorique.push({ ...clone(d), id: nid(db, 'drh'), rouvertLe: le, rouvertPar: uid || '', motif: m }));
+  db.drmDeclarations = db.drmDeclarations.filter((d) => !d || d.periode !== key); return okr({ n: D.length });
+}
+const drmVersions = (db, key) => (db.drmHistorique || []).filter((d) => d && d.periode === key).sort((a, b) => String(b.rouvertLe).localeCompare(String(a.rouvertLe)));
 
 /* ---------- fichier DTI+ (CIEL) et variante CIVC ; CSV ---------- */
 const drmHl = (L) => { const v = Math.round((L / 100) * 100000) / 100000; return Object.is(v, -0) ? '0' : String(v); };

@@ -57,7 +57,7 @@ function DrmView() {
     if (!(await confirm({ title: 'Marquer cette DRM comme déposée ?', body: 'Ses chiffres sont gardés tels quels : la DRM suivante doit repartir de ses stocks de fin, et une modification ultérieure d’une opération de la période sera signalée.', ok: 'Marquer comme déposée' }))) return;
     act((d) => drmDeposer(d, key, uid), 'DRM marquée comme déposée.');
   };
-  const rouvrir = async () => { if (!(await confirm({ title: 'Rouvrir cette DRM ?', body: 'Elle redevient modifiable (saisies des bouteilles) ; ses chiffres seront recalculés.', ok: 'Rouvrir', danger: true }))) return; act((d) => drmRouvrir(d, key), 'DRM rouverte.'); };
+  const [motif, setMotif] = useState(null); // 0.203.0-alpha.1 (audit L5-07) : réouverture motivée, version déposée gardée
   const saisir = (pid, k, v) => act((d) => drmSaisieSet(d, key, pid, { [k]: v }));
   const lignesS = DRM_SORTIES.filter(([k]) => actifs.some((x) => x.S[k])); const lignesE = DRM_ENTREES.filter(([k]) => actifs.some((x) => x.E[k]));
   return (
@@ -106,14 +106,29 @@ function DrmView() {
         <Btn kind="primary" onClick={() => telecharger(false)} data-drm-xml="" title="Fichier DTI+ à importer dans CIEL (douane)">⬇ XML douane (CIEL)</Btn>
         <Btn onClick={() => telecharger(true)} data-drm-xml-civc="" title="Le même fichier, avec vos codes produits CIVC, pour la plateforme du CIVC">⬇ XML CIVC</Btn>
         <span className="ml-auto" />
-        {lect ? null : depose ? <Btn kind="danger" onClick={rouvrir}>Rouvrir la déclaration</Btn> : <Btn kind="primary" onClick={deposer} disabled={bl.length > 0} title={bl.length ? 'À compléter avant le dépôt' : 'Figer les chiffres de cette DRM'} data-drm-deposer="">✓ Marquer comme déposée</Btn>}
+        {lect ? null : depose ? <Btn kind="danger" onClick={() => setMotif('')} data-drm-rouvrir="">Rouvrir la déclaration…</Btn> : <Btn kind="primary" onClick={deposer} disabled={bl.length > 0} title={bl.length ? 'À compléter avant le dépôt' : 'Figer les chiffres de cette DRM'} data-drm-deposer="">✓ Marquer comme déposée</Btn>}
       </div>
       <p className="help mt-2">Le format du fichier suit la documentation de la douane (DTI+, entrepositaires agréés viticoles). Vérifiez les chiffres dans CIEL avant de valider la déclaration : vous restez responsable de son contenu.</p>
+      <DrmVersions db={db} versions={drmVersions(db, key)} />
+      {motif !== null ? <FormSheet title="Rouvrir cette DRM ?" sub="Elle redevient modifiable (saisies des bouteilles) ; ses chiffres seront recalculés. La version déposée est gardée." onClose={() => setMotif(null)} onSave={() => { const r = act((d) => drmRouvrir(d, key, motif, uid), 'DRM rouverte.'); if (r && r.ok) setMotif(null); }}>
+        <Field label="Motif de la réouverture" champ="motif"><TA value={motif} onChange={setMotif} rows={2} aria-label="Motif de la réouverture" data-drm-motif="" /></Field>
+      </FormSheet> : null}
       <PcDrmVue d1={calc.periode.d1} d2={calc.periode.d2} />
       {reglages ? <DrmReglagesSheet lect={lectP} onClose={() => setReglages(false)} /> : null}
       {imp ? <DrmImpression calc={calc} onClose={() => setImp(false)} /> : null}
     </div>
   );
+}
+// versions déposées puis rouvertes, telles qu'elles ont été déposées (0.203.0-alpha.1)
+function DrmVersions({ db, versions }) {
+  const [vue, setVue] = useState(null); if (!versions.length) return null;
+  const nom = (k, sens) => ((sens === 'E' ? DRM_ENTREES : [...DRM_SORTIES, ['ventesFranceAnt', 'Ventes France sous CRD, année précédente']]).find((x) => x[0] === k) || [k, k])[1];
+  return (<Sec title={`Versions déposées puis rouvertes (${versions.length})`} className="mt-3"><ul className="space-y-1 text-sm" data-drm-versions={versions.length}>{versions.map((v) => <li key={v.id} data-drm-version={v.id}>
+    <span>{`Déposée le ${fmtDate(v.deposeeLe)}, rouverte le ${fmtDateHeure(v.rouvertLe)}`}</span>{v.rouvertPar ? <span translate="no">{` · ${utilisateurNom(db, v.rouvertPar)}`}</span> : null} — <span>Motif :</span> <span translate="no">{v.motif}</span>
+    <Btn size="sm" kind="ghost" className="ml-2" onClick={() => setVue(v)} data-drm-version-voir="">Voir les chiffres déposés</Btn></li>)}</ul>
+    {vue ? <Sheet title="Chiffres déposés" sub={drmPeriodeLabel(db, vue.periode)} onClose={() => setVue(null)} footer={<Btn kind="primary" onClick={() => setVue(null)}>Fermer</Btn>}><div data-drm-version-chiffres="">{(vue.produits || []).map((p) => <div key={p.produitId} className="card mb-2 p-3 text-sm"><b translate="no">{p.libelle}</b>
+      <RTable head={['Rubrique', 'Volume (hL)']} rows={[['Stock de début', drmHlTexte(p.s0)], ...Object.keys(p.E || {}).map((k) => [<><span>+</span> <span>{nom(k, 'E')}</span></>, drmHlTexte(p.E[k])]), ...Object.keys(p.S || {}).map((k) => [<><span>−</span> <span>{nom(k, 'S')}</span></>, drmHlTexte(p.S[k])]), ['Stock de fin', drmHlTexte(p.s1)]]} /></div>)}</div></Sheet> : null}
+  </Sec>);
 }
 function DrmObs({ valeur, onCommit, disabled }) {
   const [v, setV] = useState(valeur); useEffect(() => { setV(valeur); }, [valeur]);
