@@ -15,7 +15,7 @@ function QrAdresse({ q, className }) {
   const { db } = useApp(); const ici = qrBaseDefaut(); const E = qrAdresseEtat(q || qrReglages(db), ici); if (E.mode !== 'lien') return null;
   return (<div className={cx('no-print space-y-2', className)} data-qr-adresse={E.ailleurs ? 'ailleurs' : 'ici'}>
     <p className="text-sm"><span>Adresse écrite dans ces QR codes :</span> <code className="break-words" translate="no" data-qr-adresse-texte="">{E.adresse}</code></p>
-    {E.ailleurs ? <Notice tone="warn" title={ici ? 'Cette adresse n’est pas celle du site ouvert' : 'Vérifiez cette adresse avant d’imprimer'}>{ici ? <span className="block"><span>Site ouvert :</span> <code translate="no">{ici}</code></span> : null}<span className="block">Une étiquette collée reste des années, et son QR code mènera toujours à cette adresse. Si vous ne la reconnaissez pas, n’imprimez pas : un administrateur la corrige dans « ⚙ Réglages des QR codes » (Cuverie › Étiquettes QR).</span></Notice> : null}
+    {E.ailleurs ? <Notice tone="warn" title={ici ? 'Cette adresse n’est pas celle du site ouvert' : 'Vérifiez cette adresse avant d’imprimer'}>{ici ? <span className="block"><span>Site ouvert :</span> <code translate="no">{ici}</code></span> : null}<span className="block">Une étiquette collée reste des années, et son QR code mènera toujours à cette adresse. Si vous ne la reconnaissez pas, n’imprimez pas : un administrateur la corrige dans « ⚙ Réglages des QR codes » (étiquettes des cuves).</span></Notice> : null}
   </div>);
 }
 const ETIQ_KEY = 'oenotrack-etiquettes';
