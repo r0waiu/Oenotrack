@@ -31,12 +31,12 @@ function LpDetails({ T, l }) {
 const lpA = (T, nature) => T.champs.some((c) => c.nature === nature);
 // affiche murale ou vignette : le nom en grand, puis dangers et protections, puis les données choisies
 function LpCarte({ T, l, affiche }) {
-  const c = T.reglage.couleur; const C = l.cp || [];
+  const C = l.teintes; // 0.202.0-alpha.1 : fond et bandeau, chacun selon son critère
   const s = affiche ? 54 : 34; const e = affiche ? 46 : 30; const p = l.p; const danger = lpA(T, 'pictos') || lpA(T, 'mention');
   return (
-    <div className={cx('pdf-blk', affiche ? 'lp-affiche' : 'lp-vignette', p.mention === 'danger' && danger && 'danger')} style={cpStyle(C, c)} data-lp-produit={l.id}>
+    <div className={cx('pdf-blk', affiche ? 'lp-affiche' : 'lp-vignette', p.mention === 'danger' && danger && 'danger')} style={cpStyle(C)} data-lp-produit={l.id}>
       <div className="lp-tete"><div className="lp-nom" translate="no">{lpNom(p)}</div>{lpA(T, 'mention') ? <LpMention p={p} /> : null}</div>
-      <CpBandeau C={C} c={c} haut={affiche ? 14 : 9} />
+      <CpBandeau C={C} haut={affiche ? 14 : 9} />
       <div className="lp-corps"><div className="lp-gauche">
         {(lpA(T, 'pictos') && (p.pictos || []).length) || (lpA(T, 'epi') && (p.epi || []).length) ? <div className="lp-signaux">{lpA(T, 'pictos') ? <LpPictos p={p} size={s} /> : null}{lpA(T, 'epi') ? <LpEpi p={p} size={e} /> : null}</div> : null}
         {lpA(T, 'epi') && p.epiConditions ? <div className="lp-petit" translate="no" style={{ whiteSpace: 'pre-line' }}>{p.epiConditions}</div> : null}
@@ -47,17 +47,15 @@ function LpCarte({ T, l, affiche }) {
 }
 // un seul tableau : colonnes alignées, titres de rubrique sur toute la largeur (jamais seuls en bas d'une feuille : pdf-lie)
 function LpTableau({ T }) {
-  const c = T.reglage.couleur;
   return (<table className="lp-table"><thead><tr className="pdf-lie">{T.champs.map((c) => <th key={c.id} data-lp-col={c.id}>{c.label}</th>)}</tr></thead>
     <tbody>{T.groupes.map((g) => <React.Fragment key={g.cle}>{g.titre ? <tr className="lp-section pdf-lie" data-lp-groupe={g.cle}><td colSpan={T.champs.length} translate={g.donnee ? 'no' : undefined}>{g.titre}</td></tr> : null}
-      {g.lignes.map((l) => <tr key={l.id} data-lp-produit={l.id}>{T.champs.map((x) => <td key={x.id} style={cpStyle(l.cp, c)}>{x.id === 'nom' ? <><b translate="no">{lpNom(l.p)}</b><CpBandeau C={l.cp} c={c} /></> : <LpDonnee c={x} l={l} dom={T.domaine} />}</td>)}</tr>)}</React.Fragment>)}</tbody></table>);
+      {g.lignes.map((l) => <tr key={l.id} data-lp-produit={l.id}>{T.champs.map((x) => <td key={x.id} style={cpStyle(l.teintes)}>{x.id === 'nom' ? <><b translate="no">{lpNom(l.p)}</b><CpBandeau C={l.teintes} /></> : <LpDonnee c={x} l={l} dom={T.domaine} />}</td>)}</tr>)}</React.Fragment>)}</tbody></table>);
 }
 function LpRubriques({ T }) {
-  const c = T.reglage.couleur;
   return T.groupes.map((g) => (<div key={g.cle}><LpTitreGroupe g={g} />
-    {g.lignes.map((l) => (<div key={l.id} className={cx('lp-ligne pdf-blk', cpStyle(l.cp, c) && 'fond')} style={cpStyle(l.cp, c)} data-lp-produit={l.id}>
+    {g.lignes.map((l) => (<div key={l.id} className={cx('lp-ligne pdf-blk', cpStyle(l.teintes) && 'fond')} style={cpStyle(l.teintes)} data-lp-produit={l.id}>
       <div className="lp-ligne-h"><b translate="no">{lpNom(l.p)}</b>{lpA(T, 'mention') ? <LpMention p={l.p} /> : null}{lpA(T, 'pictos') ? <LpPictos p={l.p} size={22} /> : null}{lpA(T, 'epi') ? <LpEpi p={l.p} size={20} /> : null}</div>
-      <CpBandeau C={l.cp} c={c} />
+      <CpBandeau C={l.teintes} />
       <LpDetails T={T} l={l} />{lpA(T, 'epi') && l.p.epiConditions ? <div className="lp-petit" translate="no">{l.p.epiConditions}</div> : null}{lpA(T, 'qr') ? <LpQr dom={T.domaine} p={l.p} /> : null}</div>))}</div>));
 }
 function LpRapport({ T, noir }) {
@@ -65,7 +63,7 @@ function LpRapport({ T, noir }) {
   return (<div data-lp-liste={r.forme} data-lp-n={T.n}>
     <ReportHead title={<span translate={r.titre.trim() ? 'no' : undefined}>{lpTitre(T.domaine, r)}</span>} sub={`${T.n} produit(s)`} aucunLogo={!r.logo} noir={noir} />
     {r.consignes.trim() ? <div className="lp-consignes pdf-blk" translate="no" data-lp-consignes="">{r.consignes.trim()}</div> : null}
-    <CpLegende L={T.legende} c={r.couleur} />
+    <CpLegende L={T.legendes} c={r.couleur} />
     {!T.n ? <p className="muted">Aucun produit retenu : changez les filtres ou cochez des produits.</p>
       : r.forme === 'tableau' ? <LpTableau T={T} /> : r.forme === 'rubriques' ? <LpRubriques T={T} />
         : T.groupes.map((g) => (<div key={g.cle}><LpTitreGroupe g={g} /><div className={r.forme === 'affiche' ? 'lp-affiches' : 'lp-vignettes'} style={r.forme === 'vignettes' ? { gridTemplateColumns: `repeat(${r.colonnes}, minmax(0, 1fr))` } : undefined}>{g.lignes.map((l) => <LpCarte key={l.id} T={T} l={l} affiche={r.forme === 'affiche'} />)}</div></div>))}
@@ -132,7 +130,7 @@ function ListeProduitsSheet({ dom, filtres, onClose }) {
   const [planche, setPlanche] = useState(false);
   const excel = async () => { const X = table();
     // 0.182.0-alpha.1 : couleurs de la liste gardées dans le fichier (fond de la ligne, ou de la seule colonne du nom)
-    if (r.couleur.param && X.fonds.some(Boolean)) { const F = [{ nom: traduire('Liste'), titres: X.headers, lignes: X.rows, fonds: X.fonds, ...(X.bandeau ? { colonne: X.colNom } : {}) }, ...(X.legende ? [{ nom: traduire('Couleurs'), titres: [traduire(X.legende.titre)], lignes: X.legende.valeurs.map((v) => [traduire(v.label)]), fonds: X.legende.valeurs.map((v) => (X.bandeau ? v.couleur : cpFond(v.couleur))) }] : []), { nom: traduire('Informations'), titres: [traduire('Information'), traduire('Valeur')], lignes: lpInfos(dom, r, X.n).map(([a, b]) => [traduire(a), b]) }]; const x = await saveFile(`${fichier}.xlsx`, xlsxCouleurs(F), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); if (x.ok) toast('Fichier Excel enregistré, avec ses couleurs.'); else if (!x.declined) toast(failMsg(x), 'bad'); return undefined; }
+    if (r.couleur.param && (X.fonds.some(Boolean) || (X.bandes || []).some(Boolean))) { const F = [{ nom: traduire('Liste'), titres: X.headers, lignes: X.rows, fonds: X.fonds, ...(X.bandeau ? { colonne: X.colNom } : {}), ...(X.bandes ? { bandes: X.bandes, colonneBande: X.colNom } : {}) }, ...X.legendes.map((g) => ({ nom: traduire(X.legendes.length > 1 ? (g.role === 'bandeau' ? 'Couleurs du bandeau' : 'Couleurs du fond') : 'Couleurs'), titres: [traduire(g.titre)], lignes: g.valeurs.map((v) => [traduire(v.label)]), fonds: g.valeurs.map((v) => (g.role === 'bandeau' ? v.couleur : cpFond(v.couleur))) })), { nom: traduire('Informations'), titres: [traduire('Information'), traduire('Valeur')], lignes: lpInfos(dom, r, X.n).map(([a, b]) => [traduire(a), b]) }]; const x = await saveFile(`${fichier}.xlsx`, xlsxCouleurs(F), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); if (x.ok) toast('Fichier Excel enregistré, avec ses couleurs.'); else if (!x.declined) toast(failMsg(x), 'bad'); return undefined; }
     return exportWorkbook([{ id: 'liste', title: traduire('Liste'), headers: X.headers, rows: X.rows }, { id: 'infos', title: traduire('Informations'), headers: [traduire('Information'), traduire('Valeur')], rows: lpInfos(dom, r, X.n).map(([a, b]) => [traduire(a), b]) }], `${fichier}.xlsx`, toast); };
   const maj = () => act((d) => lpModeleSave(d, dom, { nom: cour.nom, reglage: r }, cour.id, uid), 'Modèle mis à jour.');
   const suppr = async () => { if (!(await confirm({ title: `Supprimer le modèle « ${cour.nom} » ?`, body: 'Il est retiré pour toute l’équipe. Vos produits ne changent pas.', ok: 'Supprimer', danger: true }))) return; const x = act((d) => lpModeleDelete(d, cour.id), 'Modèle supprimé.'); if (x && x.ok) choisir(M[0]); };

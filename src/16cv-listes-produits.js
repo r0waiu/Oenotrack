@@ -58,7 +58,7 @@ function lpReglageNorm(dom, x) {
     filtres: { lieu: txt(f.lieu, 80), nature: txt(f.nature, 80), famille: txt(f.famille, 40), fournisseur: txt(f.fournisseur, 120), rev: txt(f.rev, 80), stock: !!f.stock, inactifs: !!f.inactifs },
     ids: Array.isArray(o.ids) ? ids(o.ids) : null, exclus: ids(o.exclus), colonnes: LP_COLONNES.includes(Number(o.colonnes)) ? Number(o.colonnes) : d.colonnes,
     titre: txt(o.titre, LP_TITRE_MAX), consignes: txt(o.consignes, LP_CONSIGNES_MAX), urgence: txt(o.urgence, LP_URGENCE_MAX), reference: txt(o.reference, LP_PIED_MAX), version: txt(o.version, LP_PIED_MAX),
-    logo: o.logo !== false, miseEnPage: impReglageNorm(o.miseEnPage), couleur: cpReglageNorm(D, o.couleur), // 0.168.0-alpha.1 : couleurs des produits (16cw)
+    logo: o.logo !== false, miseEnPage: impReglageNorm(o.miseEnPage), couleur: cpReglageNorm(D, o.couleur, o[CP_COPIE]), // 0.168.0-alpha.1 : couleurs des produits (16cw) ; 0.202.0-alpha.1 : second critère relu de sa copie
     planche: o.planche && typeof o.planche === 'object' ? { ...etiqPersoNorm(o.planche), contour: !!o.planche.contour } : null, // 0.182.0-alpha.1 : gabarit de la planche d'étiquettes
   };
 }
@@ -107,7 +107,8 @@ function lpModeleSave(db, dom, s, id, uid, maintenant) {
   const r = lpReglageNorm(D, s.reglage); const le = maintenant || new Date().toISOString();
   // données inconnues ici (version plus récente) : gardées en fin de liste
   const inconnus = av && Array.isArray(av.champs) ? av.champs.filter((c) => typeof c === 'string' && !lpChampDef(D, c)) : [];
-  const item = { domaine: D, nom, ...r, champs: [...r.champs, ...inconnus], maj: le, majPar: uid || '' };
+  // 0.202.0-alpha.1 : second critère de couleur aussi gardé à côté (une version antérieure ne réécrit que le réglage principal)
+  const item = { domaine: D, nom, ...r, ...cpCopieChamp(r.couleur, av), champs: [...r.champs, ...inconnus], maj: le, majPar: uid || '' };
   if (av) { Object.assign(av, item); return okr({ id: av.id }); }
   const n = nid(db, 'lp'); db.listesProduits.push({ id: n, ...item, par: uid || '', le }); return okr({ id: n });
 }
@@ -182,8 +183,8 @@ const LP_GROUPES_DONNEES = ['materiel', 'fournisseur', 'fabricant'];
 // contenu de la liste : { champs, groupes [{ cle, titre, donnee, lignes [{ id, p, v }] }], n (produits différents) }
 function lpListe(db, dom, reglage, today) {
   const D = lpDomaine(dom); const r = lpReglageNorm(D, reglage); const auj = today || todayISO(); const P = lpFiltres(db, D, r).filter((p) => lpCoche(r, p.id)); const G = new Map();
-  P.forEach((p) => { const v = lpValeurs(db, D, p, auj); lpGroupesDe(db, D, r.groupe, p, v).forEach(([cle, titre, rang]) => { if (!G.has(cle)) G.set(cle, { cle, titre, rang, donnee: LP_GROUPES_DONNEES.includes(r.groupe) && cle !== '~', lignes: [] }); G.get(cle).lignes.push({ id: p.id, p, v, cp: cpDe(db, D, p, r.couleur, r.groupe === 'lieux' ? cle : '') }); }); });
-  return { domaine: D, reglage: r, champs: r.champs.map((c) => lpChampDef(D, c)), groupes: [...G.values()].sort((a, b) => a.rang - b.rang || String(a.titre).localeCompare(String(b.titre), 'fr')), n: P.length, legende: cpLegende(db, D, [...G.values()].flatMap((g) => g.lignes.map((l) => l.cp)), r.couleur) };
+  P.forEach((p) => { const v = lpValeurs(db, D, p, auj); lpGroupesDe(db, D, r.groupe, p, v).forEach(([cle, titre, rang]) => { if (!G.has(cle)) G.set(cle, { cle, titre, rang, donnee: LP_GROUPES_DONNEES.includes(r.groupe) && cle !== '~', lignes: [] }); G.get(cle).lignes.push({ id: p.id, p, v, cp: cpDe(db, D, p, r.couleur, r.groupe === 'lieux' ? cle : ''), teintes: cpTeintes(db, D, p, r.couleur, r.groupe === 'lieux' ? cle : '') }); }); });
+  return { domaine: D, reglage: r, champs: r.champs.map((c) => lpChampDef(D, c)), groupes: [...G.values()].sort((a, b) => a.rang - b.rang || String(a.titre).localeCompare(String(b.titre), 'fr')), n: P.length, legende: cpLegende(db, D, [...G.values()].flatMap((g) => g.lignes.map((l) => l.cp)), r.couleur), legendes: cpLegendes(db, D, [...G.values()].flatMap((g) => g.lignes.map((l) => l.teintes)), r.couleur) /* 0.202.0-alpha.1 : une légende par critère */ };
 }
 const LP_TITRES = { hygiene: 'Produits d’hygiène', maintenance: 'Produits de maintenance et consommables', intrants: 'Intrants' };
 const lpTitre = (dom, r) => String((r && r.titre) || '').trim() || LP_TITRES[lpDomaine(dom)];
@@ -192,7 +193,7 @@ const lpTitre = (dom, r) => String((r && r.titre) || '').trim() || LP_TITRES[lpD
 function lpTable(db, dom, reglage, today) {
   const T = lpListe(db, dom, reglage, today); const C = T.champs.filter((c) => c.nature !== 'qr'); const g = T.reglage.groupe; const gl = g ? (LP_GROUPES[T.domaine].find((x) => x[0] === g) || ['', ''])[1] : '';
   const avecG = !!g && !(g === 'mention' ? C.some((c) => c.id === 'mention') : g !== 'lieux' && g !== 'materiel' && C.some((c) => c.id === g));
-  return { titre: lpTitre(T.domaine, T.reglage), n: T.n, headers: [...(avecG ? [`Rubrique : ${gl}`] : []), ...C.map((c) => c.label)], rows: T.groupes.flatMap((x) => x.lignes.map((l) => [...(avecG ? [x.titre] : []), ...C.map((c) => l.v[c.id] == null ? '' : l.v[c.id])])), fonds: T.groupes.flatMap((x) => x.lignes.map((l) => (l.cp && l.cp.length ? (T.reglage.couleur.etendue === 'fond' ? cpFond(l.cp[0].couleur) : l.cp[0].couleur) : ''))), bandeau: T.reglage.couleur.etendue === 'bandeau', colNom: (avecG ? 1 : 0) + C.findIndex((c) => c.id === 'nom'), legende: T.legende, natures: [...(avecG ? [T.groupes.some((x) => x.donnee) ? 'd' : ''] : []), ...C.map((c) => c.nature)] };
+  return { titre: lpTitre(T.domaine, T.reglage), n: T.n, headers: [...(avecG ? [`Rubrique : ${gl}`] : []), ...C.map((c) => c.label)], rows: T.groupes.flatMap((x) => x.lignes.map((l) => [...(avecG ? [x.titre] : []), ...C.map((c) => l.v[c.id] == null ? '' : l.v[c.id])])), fonds: T.groupes.flatMap((x) => x.lignes.map((l) => (l.cp && l.cp.length ? (T.reglage.couleur.etendue === 'fond' ? cpFond(l.cp[0].couleur) : l.cp[0].couleur) : ''))), bandeau: T.reglage.couleur.etendue === 'bandeau', bandes: T.reglage.couleur.bandeau ? T.groupes.flatMap((x) => x.lignes.map((l) => (l.teintes.bandeau.length ? l.teintes.bandeau[0].couleur : ''))) : null /* 0.202.0-alpha.1 : couleur du bandeau dans la colonne du nom, sur le fond de la ligne */, legendes: T.legendes, colNom: (avecG ? 1 : 0) + C.findIndex((c) => c.id === 'nom'), legende: T.legende, natures: [...(avecG ? [T.groupes.some((x) => x.donnee) ? 'd' : ''] : []), ...C.map((c) => c.nature)] };
 }
 // feuille « Informations » du tableur : ce qui entoure la liste sur le papier
 function lpInfos(dom, reglage, n, today) {
