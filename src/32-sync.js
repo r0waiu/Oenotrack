@@ -476,9 +476,9 @@ function syncCroiseSupprime(c, k, l, r) {
 }
 // éléments remis exprès après une suppression déjà transmise (« Annuler », point de restauration) : meta.remis = { 'collection|id': { le } } —
 // sans cette note, un autre appareil qui a appris la suppression la referait. avant : versions d'où vient db
-function syncRemisDe(db, avant, le) {
+function syncRemisDe(db, avant, le, recue) { // recue : version reçue — ses propres marques ne disent rien (une version d'avant 0.87 garde la marque et l'élément)
   const out = {}; const r0 = syncMarquesNorm((db.meta || {}).remis); Object.keys(r0).forEach((k) => { out[k] = { le: r0[k].le }; });
-  const marques = syncMarquesReunir((db.meta || {}).supprimes, ...(avant || []).map((a) => ((a && a.meta) || {}).supprimes)); const cles = Object.keys(marques); if (!cles.length) return out;
+  const marques = syncMarquesReunir(recue ? null : (db.meta || {}).supprimes, ...(avant || []).map((a) => ((a && a.meta) || {}).supprimes)); const cles = Object.keys(marques); if (!cles.length) return out;
   const presents = syncElementsPar(db); cles.forEach((k) => { if (presents.has(k) && !(out[k] && out[k].le >= marques[k].le)) out[k] = { le }; }); return out;
 }
 function syncFusion(B, L, R, opts) {
@@ -495,7 +495,7 @@ function syncFusion(B, L, R, opts) {
   const incertaine = !!B && !!opts.incertaine; const ctx = { st, gagnant, now, incertaine, retenus: 0, croise: B ? syncCroisePreparer(opts.croisees, L, R) : null, marquesR: incertaine ? syncMarquesNorm((R.meta || {}).supprimes) : {}, ecartL: num(opts.ecartL), ecartR: num(opts.ecartR), conflit: (cle, id, garde, autre, cote, nature, champs) => conflits.push({ cle, id, libelle: syncLibelle(cle, garde || autre), garde: cote, nature, autre: autre === undefined ? null : autre, ...(champs && champs.length ? { champs: champs.slice(0, 20) } : {}),
     leGarde: syncDateElement(garde) || leBase(cote), leAutre: syncDateElement(autre) || leBase(cote === 'drive' ? 'appareil' : 'drive') }) };
   // 0.203.0-alpha.1 : éléments remis exprès d'un côté, que l'autre ne le savait pas encore remis
-  { const isoN = new Date(now).toISOString(); const avantL = [B, opts.baseLocale, ...((opts.croisees || {}).ici || []), ...((opts.croisees || {}).bases || [])].filter(Boolean); ctx.remisL = syncRemisDe(L, avantL, isoN); ctx.remisR = syncRemisDe(R, B ? [B] : [], isoN);
+  { const isoN = new Date(now).toISOString(); const avantL = [B, opts.baseLocale, ...((opts.croisees || {}).ici || []), ...((opts.croisees || {}).bases || [])].filter(Boolean); ctx.remisL = syncRemisDe(L, avantL, isoN); ctx.remisR = syncRemisDe(R, B ? [B] : [], isoN, true);
     const mL = syncMarquesNorm((L.meta || {}).supprimes); const mR = syncMarquesNorm((R.meta || {}).supprimes);
     const plus = (a, b, m, k) => !!a[k] && !(b[k] && b[k].le >= a[k].le) && !(m[k] && m[k].le >= a[k].le); ctx.remisLa = (k) => plus(ctx.remisR, ctx.remisL, mL, k); ctx.remisIci = (k) => plus(ctx.remisL, ctx.remisR, mR, k); }
   const out = {};
