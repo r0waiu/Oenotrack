@@ -71,13 +71,13 @@ function revendicationsAppliquer(db, pid, choix, o = {}) {
   let n = 0; if (!choix || typeof choix !== 'object') return 0;
   qualifList(db).forEach((q) => {
     const v = choix[q.id]; if (typeof v !== 'boolean') return; const r = ruleFor(db, pid, q.id);
+    if (r && !!r.autorise === v && !o.source && r.ia && r.aVerifier) return; // 0.203.0-alpha.1 : lu par l'IA — la marque reste jusqu'à « ✓ Vérifié »
     if (r && !!r.autorise === v && !o.source && !(r.aVerifier && !o.aVerifier)) return; // même choix : confirmé par l'utilisateur (vérifié)
     const patch = { autorise: v, aVerifier: !!o.aVerifier, ...(o.aVerifier ? {} : { verifiePar: o.uid || '', verifieLe: todayISO() }) }; if (o.source) patch.source = o.source;
-    regleSet(db, pid, q.id, patch); n += 1;
+    regleSet(db, pid, q.id, patch); n += 1; if (o.source) { const r2 = ruleFor(db, pid, q.id); if (o.ia) r2.ia = clTrace(o.source); else delete r2.ia; }
   });
   return n;
 }
-const REV_NEG = /(:\s*non\b|\bnon\s*$|non[ -](utilisable|autorise|conforme|admis|compatible|certifie|agree|approuve|valide)|interdite?s?|pas (utilisable|autorise|admis|conforme|compatible)|ne (peut|doit|convient) pas|n'est pas (utilisable|autorise|admis|conforme|compatible|certifie)|not (allowed|suitable|permitted|approved|compliant|authori[sz]ed)|\bexclue?s?\b|proscrite?s?)/;
 const REV_POS = /(utilisable|autorisee?s?|conformes?|compatibles?|certifiee?s?|admise?s?|approuvee?s?|agreee?s?|allowed|suitable|approved|compliant|permitted|authori[sz]ed|convient|adaptee?s?|utilisation en|usage en|\boui\b|\byes\b|cahier des charges|\blabel\b|\bmention\b|\blogo\b|certification)/;
 // 0.58.0-alpha.2 : « œnologie », « production », « usage », « utilisation », « viticulture » biologique(s)
 const REV_BIO = /(agriculture biologique|(?:vinification|oenologie|production|usage|utilisation|viticulture) biologiques?|vins? biologiques?|produits? biologiques?|\bbio\b|2018\/848|203\/2012|889\/2008|\borganic\b|ecocert|\bnop\b|\bab\b)/;
@@ -85,9 +85,7 @@ const REV_BIO = /(agriculture biologique|(?:vinification|oenologie|production|us
 // 0.58.0-alpha.2 : jugé phrase par phrase (et de part et d'autre d'un tiret), seulement dans celles qui citent le label : la négation d'une
 // autre phrase (« Ne convient pas aux vins rouges ») ne touche plus la revendication
 function revendicationsDetecter(db, texte) {
-  const L = String(texte || '').split('\n').map((x) => lot3Plier(x).replace(/\s+/g, ' ').trim()).filter(Boolean)
-    .flatMap((l) => l.split(/[.;!?](?:\s+|$)|\s+[—–-]\s+/)).map((x) => x.trim()).filter(Boolean); const out = {};
-  const juger = (re) => { let pos = false; let neg = false; L.forEach((l) => { if (!re.test(l)) return; if (REV_NEG.test(l)) neg = true; else if (REV_POS.test(l)) pos = true; }); return neg ? 'non' : pos ? 'oui' : ''; };
+  const L = clPhrases(texte); const out = {}; const juger = (re) => clJuger(L, re, REV_POS); // 0.203.0-alpha.1 : lecture commune (16db), la négation d'abord
   qualifList(db).forEach((q) => {
     if (q.id === 'conv') return; let re = null;
     if (q.id === 'bio') re = REV_BIO;
@@ -110,7 +108,9 @@ function ficheDetections(db, texte) {
 }
 const DETECTION_CLES = (k) => k === 'allergenesListe' || /^rev:/.test(k) || k === 'contactAlimentaire';
 // propositions de la revue d'un dépôt pour ces détections (cochées quand elles complètent la fiche sans changer un choix vérifié)
-function detectionPropositions(db, cible, p, V) {
+// srcs (0.203.0-alpha.1) : { clé: 'ia' } = valeur lue par l'assistant IA seul
+function detectionPropositions(db, cible, p, V, srcs) {
+  const src = (k) => ((srcs || {})[k] === 'ia' ? 'ia' : 'script');
   if (!cible || !p || !V) return []; const out = [];
   if (cible.type === 'produit') {
     if (V.allergenesListe) {
@@ -121,19 +121,19 @@ function detectionPropositions(db, cible, p, V) {
     if (p.categorie !== 'sec') Object.keys(V).filter((k) => /^rev:/.test(k)).forEach((k) => {
       const qid = k.slice(4); const q = qualifDef(db, qid); if (!q) return; const v = V[k] === 'oui'; const r = ruleFor(db, p.id, qid);
       if (r && !!r.autorise === v) return; const verifiee = !!(r && r.aVerifier === false && r.verifieLe);
-      out.push({ k, lab: `Utilisable en ${qualifAffiche(q)}`, v: V[k], aff: v ? 'Oui' : 'Non', src: 'script', actuel: r ? (r.autorise ? 'Oui' : 'Non') : '', complete: !verifiee });
+      out.push({ k, lab: `Utilisable en ${qualifAffiche(q)}`, v: V[k], aff: v ? 'Oui' : 'Non', src: src(k), actuel: r ? (r.autorise ? 'Oui' : 'Non') : '', complete: !verifiee });
     });
   }
-  if (cible.type === 'produitMaintenance' && V.contactAlimentaire && p.contactAlimentaire !== V.contactAlimentaire) out.push({ k: 'contactAlimentaire', lab: 'Apte au contact alimentaire', v: V.contactAlimentaire, aff: V.contactAlimentaire === 'oui' ? 'Oui' : 'Non', src: 'script', actuel: p.contactAlimentaire ? (p.contactAlimentaire === 'oui' ? 'Oui' : 'Non') : '', complete: !p.contactAlimentaire });
+  if (cible.type === 'produitMaintenance' && V.contactAlimentaire && p.contactAlimentaire !== V.contactAlimentaire) out.push({ k: 'contactAlimentaire', lab: 'Apte au contact alimentaire', v: V.contactAlimentaire, aff: V.contactAlimentaire === 'oui' ? 'Oui' : 'Non', src: src('contactAlimentaire'), actuel: p.contactAlimentaire ? (p.contactAlimentaire === 'oui' ? 'Oui' : 'Non') : '', complete: !p.contactAlimentaire });
   return out;
 }
-function detectionAppliquer(db, cible, p, k, v) {
+function detectionAppliquer(db, cible, p, k, v, ia) {
   if (k === 'allergenesListe') {
     if (v === 'aucun') { if (allergenesDe(p).length) return 0; p.allergenesAucun = true; return 1; }
     const nv = String(v || '').split('|').filter((x) => allergeneDef(x)); const cur = allergenesDe(p); const L = uniq([...cur, ...nv]); if (L.length === cur.length) return 0;
     p.allergenesListe = ALLERGENES.map((a) => a[0]).filter((x) => L.includes(x)); p.allergenesAucun = false; return 1;
   }
-  if (/^rev:/.test(k) && cible.type === 'produit') return revendicationsAppliquer(db, p.id, { [k.slice(4)]: v === 'oui' }, { aVerifier: true, source: 'lu dans une FT / FDS déposée' });
+  if (/^rev:/.test(k) && cible.type === 'produit') return revendicationsAppliquer(db, p.id, { [k.slice(4)]: v === 'oui' }, { aVerifier: true, source: 'lu dans une FT / FDS déposée', ia: !!ia });
   if (k === 'contactAlimentaire' && cible.type === 'produitMaintenance') { if (!['oui', 'non'].includes(v) || p.contactAlimentaire === v) return 0; p.contactAlimentaire = v; return 1; }
   return 0;
 }

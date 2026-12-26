@@ -28,7 +28,7 @@ CHAMPS_STD.mise = [CH_DATE, CH_HEURE, ['chantierId', 'Chantier de mise'], ['code
   ['gaz', 'Inertage (gaz)', { bare: true }], ['controles', 'Contrôles en ligne', { bare: true }], ['fournitures', 'Fournitures de la mise', { bare: true }], CH_EQUIPS_R, CH_NOTES];
 CHAMPS_STD.mutage = [CH_DATE, CH_HEURE, ['portionId', 'Cuve à muter', { ess: true }], ['produitId', 'Alcool de mutage (intrant)', { ess: true }], ['arrivageId', 'Lot fournisseur', { ess: true }],
   ['titre', 'Titre de l’alcool (% vol)', { def: 'nombre' }], ['tav', 'TAV acquis du vin (% vol)'], ['sucres', 'Sucres du vin (g/L)'], ['alcoolL', 'Calcul (TAV visé ou alcool ajouté)', { ess: true, bare: true }], CH_NOTES];
-CHAMPS_STD.encuvage = [CH_DATE, CH_HEURE, ['contenantId', 'Cuve de vendange', { ess: true }], ['charges', 'Pesées mises en cuve', { ess: true, bare: true }], ['rendements', 'Rendement d’encuvage', { bare: true, noObl: true }],
+CHAMPS_STD.encuvage = [CH_DATE, CH_HEURE, ['contenantId', 'Cuve de vendange', { ess: true }], ['charges', 'Pesées mises en cuve', { ess: true, bare: true }], ['couleur', 'Couleur du vin', { ess: true }] /* 0.203.0-alpha.1 */, ['rendements', 'Rendement d’encuvage', { bare: true, noObl: true }],
   ['code', 'Code du lot de vendange', { ess: true }], ['designation', 'Désignation', { def: 'texte' }], CH_NOTES];
 CHAMPS_STD.rouge_sortie = [CH_DATE, CH_HEURE, ['portionId', 'Cuve de vendange', { ess: true }], ['volL', 'Volume mesuré (hL)', { ess: true }], ['destId', 'Cuve de destination', { ess: true }],
   ['code', 'Code du lot', { ess: true }], ['designation', 'Désignation', { def: 'texte' }], CH_NOTES];

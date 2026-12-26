@@ -78,6 +78,7 @@ function hygNettoyer(s) {
     // 0.162.0-alpha.1 : lieux d'emploi ([] = partout ; absent = gardé)
     ...(Array.isArray(s.lieux) ? { lieux: uniq(s.lieux.filter((x) => typeof x === 'string' && x)) } : {}),
     ...(s.suiviStock !== undefined ? { suiviStock: !!s.suiviStock } : {}), ...(s.seuil !== undefined ? { seuil: hasNum(s.seuil) && num(s.seuil) >= 0 ? r3(s.seuil) : null } : {}), // 0.172.0-alpha.1 : stock (16qe ; absent = gardé)
+    ...(clMarqueNorm(s.iaAVerifier) ? { iaAVerifier: clMarqueNorm(s.iaAVerifier) } : {}), // 0.203.0-alpha.1 : lu par l'IA, à vérifier (absent = gardé)
     ...(s.lien !== undefined ? { lien: lienNorm(s.lien) } : {}), // 0.161.0-alpha.1 : page du produit chez son fournisseur (absent = gardé)
     ...(s.fdsNonRequise !== undefined ? { fdsNonRequise: !!s.fdsNonRequise } : {}), // 0.83.0-alpha.1 : eau… (absent = gardé)
   };

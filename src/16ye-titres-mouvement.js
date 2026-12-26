@@ -390,7 +390,7 @@ function tmDeposer(db, id, s, uid, maintenant) {
   const le = isoValide(s && s.deposeLe) ? s.deposeLe : todayISO(); if (le > todayISO()) return fail('La date du dépôt ne peut pas être dans le futur.', { champ: 'deposeLe' });
   const ref = tmTxt(s && s.reference, 40); if (!ref) return fail('Indiquez le n° de référence rendu par Gamma 2.', { champ: 'reference' });
   const G = tmGraves(tmVerifier(db, t)); if (G.length) return fail(`Ce titre a encore ${G.length} point(s) à corriger : ${G[0].msg}`, { champ: G[0].champ });
-  t.statut = 'depose'; t.deposeLe = le; t.deposePar = uid || ''; t.reference = ref; t.instantane = { objet: tmObjet(db, t, maintenant), le: maintenant || new Date().toISOString() };
+  t.statut = 'depose'; t.deposeLe = le; t.deposePar = uid || ''; t.reference = ref; t.instantane = { objet: tmObjet(db, t, maintenant), le: maintenant || new Date().toISOString(), ops: tmOpsAuDepot(db, t) };
   return okr();
 }
 function tmRouvrir(db, id, motif, uid, maintenant) {
@@ -399,6 +399,57 @@ function tmRouvrir(db, id, motif, uid, maintenant) {
   t.historique = [...(Array.isArray(t.historique) ? t.historique : []), { deposeLe: t.deposeLe, reference: t.reference || '', instantane: t.instantane || null, rouvertLe: maintenant || new Date().toISOString(), motif: m, par: uid || '' }];
   t.statut = 'brouillon'; delete t.deposeLe; delete t.instantane; delete t.reference; delete t.deposePar; return okr();
 }
+
+// ----- titre déposé confronté au journal (0.203.0-alpha.1, audit L5-08) -----
+// quantité d'une opération reliée : { q, u: 'L' | 'kg' | 'flacons' } ; ex = expédition visée d'une mise en carton
+function tmOpQuantite(op) {
+  if (!op) return null; if (op.type === 'apport') return { q: num(op.kg), u: 'kg' }; if (op.type === 'casse') return { q: num(op.nb), u: 'flacons' };
+  if (op.type === 'entree_mout') return { q: r2(sum(typeof moutLots === 'function' ? moutLots(op) : [], (l) => num(l.vol))), u: 'L' }; return { q: r2(num(op.volL)), u: 'L' };
+}
+const tmQteTexte = (x) => (x.u === 'kg' ? `${fmt(x.q, 0)} kg` : x.u === 'flacons' ? `${fmt(x.q, 0)} flacons` : `${fmt(x.q / 100, 2)} hL`);
+// expédition d'une mise en carton citée par un titre : celle du jour du dépôt (exId), sinon la dernière
+function tmHabEtat(db, habId, exId) {
+  const h = (db.habillages || []).find((x) => x && x.id === habId); if (!h) return null; const L = Array.isArray(h.expeditions) && h.expeditions.length ? habExpeditions(h) : []; if (!L.length) return exId ? null : { date: h.date || '', q: num(h.nb), u: 'flacons', exId: '' };
+  const e = exId ? L.find((x) => x.id === exId) : L[L.length - 1]; return e ? { date: e.date || '', q: num(e.nb), u: 'flacons', exId: e.id || '' } : null;
+}
+// ce que disaient les saisies reliées le jour du dépôt : [{ id, kind: 'op' | 'hab', date, q, u, exId? }]
+function tmOpsAuDepot(db, t) {
+  const H = uniq((t.articles || []).map((a) => a && a.habId).filter(Boolean)).map((id) => { const e = tmHabEtat(db, id); return e ? { id, kind: 'hab', ...e } : null; }).filter(Boolean);
+  return [...tmOps(db, t).map((o) => ({ id: o.id, kind: 'op', date: o.date || '', ...tmOpQuantite(o) })), ...H];
+}
+const tmQteEgale = (a, b) => Math.abs(num(a) - num(b)) <= 0.5;
+/* écarts d'un titre déposé avec les saisies reliées, corrigées ensuite : [{ k: quantite | date | absente, id, kind, msg }] ; rien n'est modifié.
+   Saisie connue au dépôt : comparée à ce qu'elle disait ce jour-là. Titre déposé sans ce relevé (version antérieure) ou sortie saisie après
+   le dépôt : comparée à la quantité du produit qui porte la même opération ou le même lot, et à la date de départ. */
+function tmEcarts(db, t) {
+  if (!t || t.statut !== 'depose') return []; const out = []; const add = (k, id, kind, msg) => out.push({ k, id, kind, msg }); const S = Array.isArray((t.instantane || {}).ops) ? t.instantane.ops.filter((x) => x && x.id) : []; const vus = new Set();
+  const comparer = (s, now) => {
+    if (now.date !== s.date) add('date', s.id, s.kind, `Saisie datée du ${fmtDate(now.date)} : elle était datée du ${fmtDate(s.date)} au dépôt du titre.`);
+    if (now.u !== s.u || !tmQteEgale(now.q, s.q)) add('quantite', s.id, s.kind, `Saisie du ${fmtDate(now.date)} : ${tmQteTexte(now)} aujourd’hui, ${tmQteTexte(s)} au dépôt du titre.`);
+  };
+  S.forEach((s) => {
+    vus.add(s.id); let now = null; if (s.kind === 'hab') now = tmHabEtat(db, s.id, s.exId || ''); else { const o = (db.ops || []).find((x) => x && x.id === s.id); if (o) now = { date: o.date || '', ...tmOpQuantite(o) }; }
+    if (!now) add('absente', s.id, s.kind || 'op', `La saisie du ${fmtDate(s.date)} (${tmQteTexte(s)}) reliée à ce titre n’existe plus.`); else comparer(s, now);
+  });
+  const reste = tmOps(db, t).filter((o) => !vus.has(o.id) && (o.type === 'sortie' || o.type === 'entree_mout')); if (!reste.length) return out;
+  const R = getR(db); const par = new Map(); const tL = (a) => (t.type === 'mvv' ? num(a.volumeHL) * 100 : num(a.quantiteL));
+  reste.forEach((o) => { const lots = o.type === 'entree_mout' ? [] : [tmLotDeOp(db, R, o)]; const A = (t.articles || []).filter((a) => a && (a.opId ? a.opId === o.id : lots.includes(a.lotId)) && tL(a) > 0); if (!A.length) return; const cle = A.map((a) => a.id).join('|'); const g = par.get(cle) || { A, ops: [] }; g.ops.push(o); par.set(cle, g); });
+  par.forEach((g) => {
+    const q = sum(g.ops, (o) => tmOpQuantite(o).q); const v = sum(g.A, tL); const o = g.ops[g.ops.length - 1];
+    if (!tmQteEgale(q, v)) add('quantite', o.id, 'op', `Saisie du ${fmtDate(o.date)} : ${tmQteTexte({ q, u: 'L' })} aujourd’hui, ${tmQteTexte({ q: v, u: 'L' })} sur le titre déposé.`);
+    if (o.date !== t.date && g.ops.length === 1) add('date', o.id, 'op', `Saisie datée du ${fmtDate(o.date)} : le titre déposé part le ${fmtDate(t.date)}.`);
+  });
+  return out;
+}
+// titres déposés en écart, gardés par base (journal, DRM, dossiers) ; du, au : seulement les saisies ou le départ de la période
+const TM_ECARTS_CACHE = new WeakMap();
+function tmTitresEnEcart(db, du, au) {
+  if (typeof docExpActif !== 'function' || !docExpActif(db, 'titresMouvement')) return []; let L = TM_ECARTS_CACHE.get(db);
+  if (!L || L.titres !== db.titresMouvement || L.ops !== db.ops) { L = { titres: db.titresMouvement, ops: db.ops, L: tmTitres(db).filter((t) => t.statut === 'depose').map((t) => ({ t, ecarts: tmEcarts(db, t) })).filter((x) => x.ecarts.length) }; TM_ECARTS_CACHE.set(db, L); }
+  const dans = (d) => isoOK(d) && d >= du && d <= au; if (!du) return L.L;
+  return L.L.filter((x) => dans(x.t.date) || x.ecarts.some((e) => dans(((db.ops || []).find((o) => o && o.id === e.id) || {}).date)));
+}
+const tmEcartsOp = (db, op) => { const t = tmTitreDeOp(db, op); return t ? tmEcarts(db, t).filter((e) => e.id === op.id) : []; };
 
 // ----- préremplissage depuis la cave -----
 const TM_MASSE_VOL = { mout: 1.075, vin: 0.994 }; // kg par litre, valeurs proposées (à corriger d'après la pesée)

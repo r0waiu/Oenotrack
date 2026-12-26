@@ -47,10 +47,16 @@ function FicheInfos({ r, props: P, coche, onCoche, ia, suite }) {
       {P.length ? <ul className="mt-1 space-y-1">{P.map((x) => (
         <li key={x.k}><label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1 h-4 w-4" style={{ accentColor: 'var(--accent)' }} checked={coche(x)} onChange={(e) => onCoche(x, e.target.checked)} data-info={x.k} />
           <span className="min-w-0"><span className="text-xs text-ink2">{x.src === 'ia' ? <span title="Lu par l’assistant IA : à vérifier">🤖 </span> : null}{x.lab}{x.actuel ? (x.ajout ? ' (ajouté à la liste)' : ' (remplace la valeur actuelle)') : ''}{x.fichier && r.multi ? ` — ${x.fichier}` : ''}</span>{x.aff ? <span className="block whitespace-pre-line break-words">{x.aff}</span> : <span className="block break-words" translate="no">{x.v}</span>}
-            {x.conflit ? <span className="block text-xs text-warn" data-fiche-conflit={x.k} data-fiche-conflit-lecture={x.conflit.lecture ? '' : undefined}>⚠ {fpConflitTexte(x.conflit)}</span> : null}</span></label></li>))}</ul>
+            {x.conflit ? <span className="block text-xs text-warn" data-fiche-conflit={x.k} data-fiche-conflit-lecture={x.conflit.lecture ? '' : undefined}>⚠ {fpConflitTexte(x.conflit)}</span> : null}{clRaison(x) ? <span className="block text-xs text-warn" data-fiche-a-confirmer={x.k}>{clRaison(x)}</span> : null}</span></label></li>))}</ul>
         : r.iaInfos !== 'enCours' ? <div className="help">Rien de nouveau pour la fiche.</div> : null}
     </div>
   );
+}
+
+// marque « lu par l'IA, à vérifier » d'une fiche de produit, avec les informations concernées (0.203.0-alpha.1, audit L3b-05)
+function ClMarque({ type, p, module }) {
+  const { db, act, uid } = useApp(); const lect = useLectureSeule(module); const L = clChamps(db, type, p); if (!L.length) return null;
+  return <span className="inline-flex flex-wrap items-center gap-2" data-ia-a-verifier={p.id}><Chip tone="warn" title={(p.iaAVerifier || {}).fichier || ''}>🤖 lu par l’IA, à vérifier</Chip><span className="text-sm">{L.map((k, i) => <span key={k}>{i ? ', ' : ''}<span>{clChampNom(db, k)}</span></span>)}</span>{lect ? null : <Btn size="sm" onClick={() => act((d) => clVerifie(d, type, p.id, uid), 'Informations vérifiées.')} data-ia-verifie={p.id}>✓ Vérifié</Btn>}</span>;
 }
 
 /* ---------- revue du dépôt : un fichier par carte (type, produit reconnu, date de révision, action) ---------- */
@@ -111,18 +117,20 @@ function FichesDepot({ fichiers, cible, domaine, onClose, onFini }) { // 0.161.0
   const cibleInfos = (r) => (r.cle === 'nouveau' ? { type: fpCibleType(r.domaine) } : ficheCibleDeCle(r.cle));
   const tete = (r, L) => { const g = groupeDe(r); return joints(L || rows).find((x) => groupeDe(x) === g) || null; };
   const reunionDe = (r, L) => { const g = groupeDe(r); return fpReunir(joints(L || rows).filter((x) => groupeDe(x) === g).map((x) => { const F = fpFusion(x.infosScript, x.iaVals); return { genre: x.genre, date: x.date, fichier: x.file.name, vals: F.vals, src: F.src, ecarts: F.ecarts }; })); };
-  const detectionsDe = (r, L, R) => { const g = groupeDe(r); const D = {}; joints(L || rows).filter((x) => groupeDe(x) === g).forEach((x) => Object.assign(D, x.detections || {}));
-    if (R && R.vals.bio) { fpQualifsBio(dbR.current).forEach((q) => { if (!D[`rev:${q}`]) D[`rev:${q}`] = R.vals.bio; }); }
+  const detectionsDe = (r, L, R) => { const g = groupeDe(r); const D = {}; const srcs = {}; const deIa = (k) => R && (R.src[k] || {}).origine === 'ia'; // srcs : clés lues par l'IA seule (0.203.0-alpha.1) joints(L || rows).filter((x) => groupeDe(x) === g).forEach((x) => Object.assign(D, x.detections || {}));
+    if (R && R.vals.bio) { fpQualifsBio(dbR.current).forEach((q) => { if (!D[`rev:${q}`]) { D[`rev:${q}`] = R.vals.bio; if (deIa('bio')) srcs[`rev:${q}`] = 'ia'; } }); }
     if (R && Array.isArray(R.vals.allergenesListe) && R.vals.allergenesListe.length && (!D.allergenesListe || D.allergenesListe === 'aucun')) D.allergenesListe = R.vals.allergenesListe.join('|');
-    if (R && typeof R.vals.contactAlimentaire === 'boolean' && !D.contactAlimentaire) D.contactAlimentaire = R.vals.contactAlimentaire ? 'oui' : 'non'; return D; };
+    if (R && typeof R.vals.contactAlimentaire === 'boolean' && !D.contactAlimentaire) { D.contactAlimentaire = R.vals.contactAlimentaire ? 'oui' : 'non'; if (deIa('contactAlimentaire')) srcs.contactAlimentaire = 'ia'; } return { D, srcs }; };
   const propositions = (r, base, L) => {
     const t = tete(r, L); if (!t || t.k !== r.k) return []; const c = cibleInfos(r); if (!c || !c.type) return [];
     const R = reunionDe(r, L); const P = fpPropositions(base || db, c, R, r.cle === 'nouveau');
     if (r.cle === 'nouveau' || c.type !== 'produit') return P;
-    return [...P, ...detectionPropositions(base || db, c, ficheObjDe(base || db, c), detectionsDe(r, L, R)).filter((x) => !P.some((y) => y.k === x.k))];
+    const { D, srcs } = detectionsDe(r, L, R);
+    return [...P, ...detectionPropositions(base || db, c, ficheObjDe(base || db, c), D, srcs).filter((x) => !P.some((y) => y.k === x.k))];
   };
   // 0.90.0-alpha.1 (audit M-M9) : une valeur lue de deux façons dans le même document (script / IA) n'est jamais cochée d'office
-  const coche = (r, x) => (r.choix[x.k] !== undefined ? r.choix[x.k] : x.complete && !(x.conflit && x.conflit.lecture));
+  // 0.203.0-alpha.1 (audit L3b-01, L3b-05) : ni un « oui » de conformité, ni une valeur réglementaire lue par l'IA seule (clCoche, 16db)
+  const coche = (r, x) => (r.choix[x.k] !== undefined ? r.choix[x.k] : x.complete && !(x.conflit && x.conflit.lecture) && clCoche(x)); const lusIa = (L) => L.filter((x) => x.src === 'ia').map((x) => x.k);
   const nInfos = (r) => propositions(r).filter((x) => coche(r, x)).length;
   const choisir = (k, champ, v) => maj(k, (r) => avecAction({ ...r, [champ]: v, manuel: champ === 'action' ? true : champ === 'cle' ? false : r.manuel, ...(champ === 'action' ? { raison: v === 'ignorer' ? '' : r.raison } : {}) }));
   // listes de produits : les candidats reconnus d'abord (avec leur score), puis tous les intrants et produits d'hygiène
@@ -159,8 +167,8 @@ function FichesDepot({ fichiers, cible, domaine, onClose, onFini }) { // 0.161.0
       const crees = {}; const B = { joints: 0, remplaces: 0, archives: 0, crees: 0, ignores: 0 };
       for (const { r, meta } of pieces) {
         let c = ficheCibleDeCle(r.cle);
-        if (r.cle === 'nouveau') { const key = groupeDe(r); if (!crees[key]) { const t = tete(r, rowsR.current) || r; const vals = Object.fromEntries(propositions(t, d, rowsR.current).filter((x) => coche(t, x)).map((x) => [x.k, x.v]));
-          const x = fpProduitCreer(d, t.domaine || 'oenologique', { nom: nomProduitCasse(String(t.nom || r.nom || '').trim()), fabricant: t.lu && t.lu.fabricant, categorie: t.categorie }, vals, { source: `Fiche : ${t.file.name}` }); if (!x.ok) return x;
+        if (r.cle === 'nouveau') { const key = groupeDe(r); if (!crees[key]) { const t = tete(r, rowsR.current) || r; const PR = propositions(t, d, rowsR.current).filter((x) => coche(t, x)); const vals = Object.fromEntries(PR.map((x) => [x.k, x.v]));
+          const x = fpProduitCreer(d, t.domaine || 'oenologique', { nom: nomProduitCasse(String(t.nom || r.nom || '').trim()), fabricant: t.lu && t.lu.fabricant, categorie: t.categorie }, vals, { source: `Fiche : ${t.file.name}`, ia: lusIa(PR) }); if (!x.ok) return x;
           crees[key] = { type: x.type, id: x.id }; if (!x.existant) B.crees += 1; } c = crees[key]; }
         const fic = { nom: meta.nom, taille: meta.taille }; const action = r.manuel ? r.action : ficheActionDefaut(d, c, r.genre, r.date, fic).action; // recalculée au fil du dépôt
         if (action === 'ignorer') { ignores.push(meta.id); B.ignores += 1; continue; }
@@ -174,8 +182,8 @@ function FichesDepot({ fichiers, cible, domaine, onClose, onFini }) { // 0.161.0
         if (r.etat !== 'pret' || !r.cle || r.cle === 'nouveau') continue; const c = ficheCibleDeCle(r.cle); if (!c) continue; // un produit créé a déjà reçu ses informations
         const L = propositions(r, d, rowsR.current).filter((x) => coche(r, x)); if (!L.length) continue;
         const det = L.filter((x) => DETECTION_CLES(x.k)); const fp = L.filter((x) => !DETECTION_CLES(x.k));
-        if (det.length) B.infos += produitInfosAppliquer(d, c, Object.fromEntries(det.map((x) => [x.k, x.v])));
-        if (fp.length) B.infos += fpAppliquer(d, c, Object.fromEntries(fp.map((x) => [x.k, x.v])), { source: `Fiche : ${r.file.name}` });
+        if (det.length) B.infos += produitInfosAppliquer(d, c, Object.fromEntries(det.map((x) => [x.k, x.v])), { ia: lusIa(det), source: `Fiche : ${r.file.name}` });
+        if (fp.length) B.infos += fpAppliquer(d, c, Object.fromEntries(fp.map((x) => [x.k, x.v])), { source: `Fiche : ${r.file.name}`, ia: lusIa(fp) });
       }
       bilan = B; return okr(B);
     });

@@ -1,7 +1,7 @@
 /* Œnotrack 0.186.0-alpha.1 — contrôle de la DRM avant envoi : points à vérifier en plus de drmControles (16n), jamais bloquants, chacun
    avec le chemin vers la saisie à revoir. Rien dans la base.
      drmControlePlus(db, calc) → [{ k, niveau: 'alerte', msg, nom?, texte?, lien? }] ; k = precedente | manquante | modifiees | negatifDebut |
-       sansDestinataire | nonClassees | lots | expedies | avantRien ;
+       sansDestinataire | nonClassees | titres | lots | expedies | avantRien ;
        lien = { type: 'periode', cle } | { type: 'reglages' } | { type: 'saisies' } | { type: 'ops', ids } ;
      drmMoisManquants(db, per) → { manquants [clés], derniere (déclaration déposée la plus récente avant la période) }.
    nom (libellé d'un produit, codes de lots) est une donnée jamais traduite ; texte est la suite de la phrase. */
@@ -39,6 +39,8 @@ function drmControlePlus(db, calc) {
   const inc = S.filter(drmSortieInconnue); if (inc.length) add('nonClassees', `${inc.length} sortie(s) de cave d’une opération de votre catalogue, comptée(s) en sorties définitives : ${fmtL(sum(inc, (o) => num(o.volL)))}. Vérifiez leur rubrique.`, { lien: ids(inc) });
   const sd = S.filter((o) => !inc.includes(o) && ['', 'sortie', 'distillerie'].includes(o.sousType || '') && !String(o.destinataire || '').trim() && !String(o.ref || '').trim() && !/perte|destruction|casse/.test(norm(o.motif || '')));
   if (sd.length) add('sansDestinataire', `${sd.length} sortie(s) de cave sans destinataire ni n° de document, comptée(s) en sorties définitives : ${fmtL(sum(sd, (o) => num(o.volL)))}.`, { lien: ids(sd) });
+  // 0.203.0-alpha.1 (audit L5-08) : titres de mouvement déposés dont la saisie a changé ensuite
+  if (typeof tmTitresEnEcart === 'function') tmTitresEnEcart(db, per.d1, per.d2).forEach((x) => { const nom = [(tmType(tmTypeDe(x.t)) || {}).label, x.t.numero].filter(Boolean).join(' '); const L = ops.filter((o) => x.ecarts.some((e) => e.id === o.id)); add('titres', `${nom} : ${x.ecarts[0].msg}`, { nom, texte: x.ecarts[0].msg, ...(L.length ? { lien: ids(L) } : {}) }); });
   // lots en stock sans produit
   if (calc.nonRattache > 0.005) {
     const P = drmProduitsDe(db); const R = getR(db, per.d2); const cache = {}; const V = {}; Object.values(R.portions || {}).forEach((p) => { if (p.vol > 0.5) V[p.lotId] = 1; }); Object.values(R.tir || {}).forEach((t) => { if (t.nb > 0) V[t.lotId] = 1; });

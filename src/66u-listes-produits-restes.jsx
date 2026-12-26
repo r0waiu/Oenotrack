@@ -25,6 +25,7 @@ function LpPlancheSheet({ T, r, set, fichier, onClose }) {
         <Field label="Commencer à l’étiquette n°"><ListeSelect className="inp" style={{ width: 'auto' }} value={Math.min(debut, P.parPage)} onChange={(e) => setDebut(num(e.target.value))} aria-label="Première étiquette de la planche">{Array.from({ length: P.parPage }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}</ListeSelect></Field></div>
       {nT ? <span className="block" data-lp-planche-trop={nT}><Notice tone="warn" title={`${nT} étiquette(s) trop petite(s) pour tout contenir`}>Retirez des données de la liste, ou choisissez une étiquette plus grande.</Notice></span> : null}</div>
     <div className="etq-scroll"><div ref={ref} className="report etiquettes lp" data-format="etiq-a4">{pages.map((pg, i) => <div key={i} className="etq-page etq-page-perso" style={page}>{pg.map((id, k) => (id && L[id] ? <LpEtiquette key={k} T={T} l={L[id]} P={P} contour={g.contour} onTrop={(x, v) => setTrop((t) => (!!t[x] === v ? t : { ...t, [x]: v }))} /> : <div key={k} className={cx('etq etq-vide', g.contour && 'etq-contour')} />))}</div>)}</div></div>
+    {lpA(T, 'qr') ? <QrAdresse className="mt-3" /> : null}
   </Sheet>);
 }
 /* ---------- couleurs des produits sur les listes à l'écran ---------- */

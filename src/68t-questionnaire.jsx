@@ -25,7 +25,7 @@ function QuestionChamp({ q, v, set, err, r }) {
   if (q.type === 'groupe') { const o = v && typeof v === 'object' ? v : {}; return (<div className="grid max-w-xl gap-2" data-perso-groupe={q.id}>{persoAdminChamps(r).map((c) => <Field key={c.id} label={c.label} help={c.aide}><TI value={o[c.id] || ''} onChange={(x) => set({ ...o, [c.id]: x })} aria-label={c.label} data-perso-champ={c.id} /></Field>)}</div>); }
   if (q.type === 'choix') return <div className="grid gap-2" role="radiogroup" aria-label={q.texte}>{opts.map((o) => <label key={o.id} className={cx('perso-choix', v === o.id && 'perso-choix-on')}><input type="radio" name={q.id} checked={v === o.id} onChange={() => set(o.id)} /> <span>{o.label}</span></label>)}</div>;
   if (q.type === 'multi') { const L = Array.isArray(v) ? v : []; return <div className="grid gap-2" aria-label={q.texte}>{opts.map((o) => <label key={o.id} className={cx('perso-choix', L.includes(o.id) && 'perso-choix-on')}><input type="checkbox" checked={L.includes(o.id)} onChange={(e) => set(e.target.checked ? uniq([...L, o.id]) : L.filter((x) => x !== o.id))} /> <span>{o.label}</span></label>)}</div>; }
-  if (q.type === 'oui_non') return <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={q.texte}>{[[true, 'Oui'], [false, 'Non']].map(([b, l]) => <label key={l} className={cx('perso-choix', v === b && 'perso-choix-on')}><input type="radio" name={q.id} checked={v === b} onChange={() => set(b)} /> <span>{l}</span></label>)}</div>;
+  if (q.type === 'oui_non') return <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={q.texte}>{[...(q.auto ? [[null, q.auto]] : []), [true, 'Oui'], [false, 'Non']].map(([b, l]) => { const on = b === null ? v == null || v === '' : v === b; return <label key={l} className={cx('perso-choix', on && 'perso-choix-on')}><input type="radio" name={q.id} checked={on} onChange={() => set(b)} /> <span>{l}</span></label>; })}</div>;
   if (q.type === 'liste') return <TA value={v || ''} onChange={set} rows={5} placeholder="ex. Julien Morel" aria-label={q.texte} />;
   if (q.type === 'nombre') return <NI value={v ?? ''} onChange={set} aria-label={q.texte} style={{ maxWidth: 160 }} />;
   if (q.type === 'date') return <DI value={v || ''} onChange={set} aria-label={q.texte} style={{ maxWidth: 200 }} />;
@@ -88,21 +88,21 @@ function Questionnaire({ premiere, onClose, onVisite }) {
   const suivant = () => { const m = persoValider(q, rep[q.id], rep); if (m) { setErr(m); return; } setErr(''); setI(i + 1); };
   const appliquer = async () => {
     const v = persoValiderTout(mode, rep, ctxQ); if (!v.ok) { const k = Object.keys(v.erreurs)[0]; setI(Math.max(0, Q.findIndex((x) => x.id === k))); setErr(v.erreurs[k]); return; }
-    if (busy) return; setBusy(true);
+    if (busy) return; setBusy(true); let nb = 0; // 0.203.0-alpha.1 : réglages vraiment changés
     try {
-      if (plan.baseVide) { const nd = normalizeDb(emptyDb()); syncConfig(nd); const r = persoAppliquer(nd, plan, uid); if (!r.ok) { toast(r.msg, 'bad'); return; } if (nExtras) { const e = iaParcoursAppliquer(nd, extras, { par: uid }); if (!e.ok) { toast(e.msg, 'bad'); return; } } persoMemoriser(nd, mode, rep, uid); if (!app.replaceDb(nd, null, 'Configuration guidée : base vide')) return; }
-      else { const r = act((d) => { const x = persoAppliquer(d, plan, uid); if (!x.ok) return x; if (nExtras) { const e = iaParcoursAppliquer(d, extras, { par: uid }); if (!e.ok) return e; } return persoMemoriser(d, mode, rep, uid); }); if (!r || !r.ok) return; }
+      if (plan.baseVide) { const nd = normalizeDb(emptyDb()); syncConfig(nd); const r = persoAppliquer(nd, plan, uid); if (!r.ok) { toast(r.msg, 'bad'); return; } nb = r.n; if (nExtras) { const e = iaParcoursAppliquer(nd, extras, { par: uid }); if (!e.ok) { toast(e.msg, 'bad'); return; } } persoMemoriser(nd, mode, rep, uid); if (!app.replaceDb(nd, null, 'Configuration guidée : base vide')) return; }
+      else { const r = act((d) => { const x = persoAppliquer(d, plan, uid); if (!x.ok) return x; nb = x.n; if (nExtras) { const e = iaParcoursAppliquer(d, extras, { par: uid }); if (!e.ok) return e; } return persoMemoriser(d, mode, rep, uid); }); if (!r || !r.ok) return; }
       let code = '';
       if (rep.acces === 'equipe' && rep.compte && !securiteActive(db)) {
         const c = rep.compte; const h = await mdpEmpreinte(c.mdp); code = codeSecoursNouveau(); const hs = await mdpEmpreinte(codeSecoursNorm(code));
-        const r = act((d) => { const r1 = securiteActiver(d, { identifiant: c.identifiant, nom: c.nom, mdp: h, secours: hs }); if (r1.ok) { if (plan.verrouMin != null) securiteRegler(d, { verrouMin: plan.verrouMin }); auditAjouter(d, [{ uid: r1.id, action: 'securite', resume: 'Identifiants activés (configuration guidée)' }]); } return r1; }, null, { systeme: true });
-        if (r && r.ok) { dernierIdentEcrire(String(c.identifiant).trim()); connecter(r.id, false, { rester: true }); } else code = '';
+        const r = act((d) => { const r1 = securiteActiver(d, { identifiant: c.identifiant, nom: c.nom, mdp: h, secours: hs }); if (r1.ok) { if (plan.verrouMin != null && plan.verrouMin !== securiteReglages(d).verrouMin) securiteRegler(d, { verrouMin: plan.verrouMin }); auditAjouter(d, [{ uid: r1.id, action: 'securite', resume: 'Identifiants activés (configuration guidée)' }]); } return r1; }, null, { systeme: true });
+        if (r && r.ok) { nb += 1; dernierIdentEcrire(String(c.identifiant).trim()); connecter(r.id, false, { rester: true }); } else code = '';
       }
-      setFin({ n: plan.changements.length + nExtras, code });
+      setFin({ n: nb + nExtras, code });
     } finally { setBusy(false); }
   };
   if (fin) return (<Sheet title="Œnotrack est configuré" onClose={onClose} footer={<><Btn onClick={onClose}>Plus tard</Btn><Btn kind="primary" onClick={() => { onClose(); onVisite(); }} data-perso-visite="">❓ Lancer la visite guidée</Btn></>}>
-    <div data-perso-fin=""><p>{`${fmt(fin.n)} réglage(s) appliqué(s). Vous les retrouvez et les modifiez dans Paramètres ; le questionnaire peut être relancé à tout moment.`}</p>
+    <div data-perso-fin={fin.n}><p>{fin.n ? `${fmt(fin.n)} réglage(s) appliqué(s). Vous les retrouvez et les modifiez dans Paramètres ; le questionnaire peut être relancé à tout moment.` : 'Vos réponses correspondent déjà aux réglages en place : rien n’a changé.'}</p>
       {fin.code ? <div className="mt-3"><Notice tone="warn" title="Code de secours de l’administrateur">Notez ce code et gardez-le en lieu sûr : il permet de reprendre la main si le mot de passe est perdu. Il ne sera plus affiché.</Notice><CodeSecoursBloc code={fin.code} /></div> : null}
       <p className="mt-3 text-sm text-ink2">La visite guidée montre les principaux onglets et boutons de l’écran (moins d’une minute).</p></div>
   </Sheet>);
@@ -161,7 +161,8 @@ function visitePlacer(r, W, h, vw, vh) {
   if (r.y >= h + 2 * m) return { top: r.y - h - m, left: cx0, cote: 'dessus' };
   if (!tel && vw - (r.x + r.w) >= W + 2 * m) return { top: haut, left: r.x + r.w + m, cote: 'droite' };
   if (!tel && r.x >= W + 2 * m) return { top: haut, left: r.x - W - m, cote: 'gauche' };
-  if (tel) return { feuille: true, cote: 'feuille' };
+  // 0.203.0-alpha.1 (L6b-05) : la feuille va du côté où elle cache le moins la cible (en haut quand la cible est dans le bas de l'écran)
+  if (tel) { const hf = Math.min(h, vh * 0.45); const cache = (a, b) => Math.max(0, Math.min(b, r.y + r.h) - Math.max(a, r.y)); return cache(0, hf) < cache(vh - hf, vh) ? { feuille: true, enHaut: true, cote: 'feuille' } : { feuille: true, cote: 'feuille' }; }
   return { top: vh - h - m, left: vw - W - m, cote: 'coin' };
 }
 // 0.56.0-alpha.1 : `parcours` (chapitres déjà choisis : un guide « Comment faire ? » montré à l'écran) lance la visite sans sommaire ;
@@ -184,7 +185,7 @@ function VisiteGuidee({ onClose, parcours, onFin }) {
   const ch = file ? file[pos.c] : null; const et = ch ? ch.etapes[pos.e] : null;
   const total = file ? sum(file, (c) => c.etapes.length) : 0; const rangE = file ? sum(file.slice(0, pos.c), (c) => c.etapes.length) + pos.e + 1 : 0;
   const nTout = sum(chapitres, (c) => c.etapes.length);
-  const deplacer = (dir) => { setPret(false); setPos((p) => { const F = file || []; let c = p.c; let e = p.e + dir;
+  const deplacer = (dir) => { setPret(false); setHB(0); /* 0.203.0-alpha.1 : hauteur mesurée à chaque étape (celle du sommaire envoyait toute la visite en bas du téléphone) */ setPos((p) => { const F = file || []; let c = p.c; let e = p.e + dir;
     if (e >= ((F[c] || {}).etapes || []).length) { c += 1; e = 0; } else if (e < 0) { c -= 1; e = c >= 0 ? F[c].etapes.length - 1 : 0; }
     if (c >= F.length) { if (parcours && onFin) { setTimeout(onFin, 0); return p; } setFin(true); return p; } if (c < 0) return { c: 0, e: 0, dir: 1 }; return { c, e, dir }; }); };
   const mesurer = () => { let el = elRef.current; if ((!el || !document.body.contains(el)) && cibleRef.current) { el = visiteCible(cibleRef.current); elRef.current = el; } /* cible remplacée par un nouveau rendu : retrouvée */
@@ -210,7 +211,7 @@ function VisiteGuidee({ onClose, parcours, onFin }) {
   useEffect(() => { if (!pret) return undefined; const h = setInterval(mesurer, 350); return () => clearInterval(h); }, [pret]); /* la page peut encore bouger après la mesure (images, polices) */
   React.useLayoutEffect(() => { const b = bulleRef.current; if (!b || b.classList.contains('visite-feuille')) return; const h = Math.ceil(b.offsetHeight); if (h && Math.abs(h - hB) > 1) setHB(h); }); // hauteur réelle de la bulle (0.56.0-alpha.1 : jamais celle de la feuille basse, plus large, qui faisait osciller le placement)
   useEffect(() => { const k = (ev) => { if (ev.key === 'Escape') onClose(); else if (file && !fin && pret && ev.key === 'ArrowRight') deplacer(1); else if (file && !fin && pret && ev.key === 'ArrowLeft') deplacer(-1); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }); // eslint-disable-line react-hooks/exhaustive-deps
-  const lancer = (L) => { setFin(false); setR(null); elRef.current = null; setPos({ c: 0, e: 0, dir: 1 }); setFile(L); };
+  const lancer = (L) => { setHB(0); setFin(false); setR(null); elRef.current = null; setPos({ c: 0, e: 0, dir: 1 }); setFile(L); };
   const sommaire = () => { setFile(null); setFin(false); setR(null); };
   const vw = typeof window !== 'undefined' ? window.innerWidth : 800; const vh = typeof window !== 'undefined' ? window.innerHeight : 800;
   if (!file || fin) {
@@ -235,9 +236,9 @@ function VisiteGuidee({ onClose, parcours, onFin }) {
   const dernier = pos.c === file.length - 1 && pos.e === ch.etapes.length - 1;
   return ReactDOM.createPortal(<div className="visite" data-visite={rangE} data-visite-chap={ch.id} role="dialog" aria-modal="true" aria-label="Visite guidée">
     {pret && halo ? <div className="visite-cible" style={halo} /> : <div className="visite-voile" />}
-    {pret ? <div ref={bulleRef} className={cx('visite-bulle card', P.feuille && 'visite-feuille')} style={P.feuille ? undefined : { top: P.top, left: P.left, width: W }} data-visite-cote={P.cote}>
+    {pret ? <div ref={bulleRef} className={cx('visite-bulle card', P.feuille && 'visite-feuille', P.enHaut && 'visite-feuille-haut')} style={P.feuille ? undefined : { top: P.top, left: P.left, width: W }} data-visite-cote={P.cote}>
       <div className="text-xs text-ink2"><span>{ch.titre}</span>{` · étape ${rangE} / ${total}`}</div>
-      <div className="font-semibold">{et.titre}</div><p className="text-sm">{et.texte}</p>
+      <div className="font-semibold">{et.titre}</div><p className="text-sm">{et.texteTel && vw <= 900 ? et.texteTel : et.texte}</p>
       <div className="mt-2 flex flex-wrap gap-2"><Btn size="sm" kind="ghost" onClick={onClose} data-visite-passer="">Passer</Btn>{parcours ? (onFin ? <Btn size="sm" kind="ghost" onClick={onFin} data-visite-retour-guide="">Revenir au guide</Btn> : null) : <Btn size="sm" kind="ghost" onClick={sommaire} data-visite-retour="">Sommaire</Btn>}<span className="ml-auto" />{rangE > 1 ? <Btn size="sm" onClick={() => deplacer(-1)}>← Précédent</Btn> : null}<Btn size="sm" kind="primary" onClick={() => deplacer(1)} data-visite-suivant="">{dernier ? 'Terminer' : 'Suivant →'}</Btn></div>
     </div> : null}
   </div>, document.body);

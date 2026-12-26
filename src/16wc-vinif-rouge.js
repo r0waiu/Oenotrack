@@ -38,7 +38,22 @@ function encuvageEstimation(db, R, charges, rendements) {
     Object.keys(rp).forEach((cp) => { const rd = num((rendements || {})[cp]) > 0 ? num(rendements[cp]) : rougeRendement(db, cp); vol += (rp[cp] * rd) / 100; parCep[cp] = rd; }); });
   return { kg, volL: Math.round(vol * 10) / 10, rendements: parCep };
 }
-// s : { date, heure, charges [{ apportId, kg }], contenantId, rendements { cepageId: L/100 kg }, code, designation, millesime, qualifId, operateurs, notes }
+// 0.203.0-alpha.1 (audit L6c-07, L4-14) : couleur du vin d'après les cépages mis en cuve — raisins blancs, gris ou roses seulement → blanc (vin
+// orange compris), sinon rouge ; proposée, toujours modifiable (rosé de macération). Avant : « rouge » pour tout encuvage.
+const ENCUVAGE_CEPAGES_CLAIRS = ['B', 'G', 'Rs'];
+function encuvageCouleur(db, R, charges) {
+  const C = uniq((charges || []).flatMap((c) => { const r = c && num(c.kg) > 0 ? R.raisins[c.apportId] : null; return r ? apportCepages(r) : []; }).filter(Boolean));
+  const lettre = (id) => { const c = ((db.lists && db.lists.cepages) || []).find((x) => x && x.id === id); return cepageCouleurCdc(c ? c.label : id === 'chard' ? 'Chardonnay' : id); };
+  return C.length && C.every((id) => ENCUVAGE_CEPAGES_CLAIRS.includes(lettre(id))) && couleurDef(db, 'blanc') ? 'blanc' : 'rouge';
+}
+// couleur corrigée à l'encuvage : les lots de goutte et de presse déjà tirés de cette cuve la suivent (seulement ceux qui avaient la même)
+function encuvageCouleurSuivre(db, lotId, avant, apres) {
+  let n = 0; if (!lotId || !avant || avant === apres) return n;
+  (db.ops || []).forEach((o) => { if (!(estEcoulage(o) || estPresseMarcs(o)) || o.couleur !== avant || !(o.sources || []).some((x) => x.lotId === lotId)) return;
+    o.couleur = apres; const l = (db.lots || []).find((x) => x && x.id === o.lotId && x.opId === o.id); if (l && l.couleur === avant) l.couleur = apres; n += 1; });
+  return n;
+}
+// s : { date, heure, charges [{ apportId, kg }], contenantId, couleur, rendements { cepageId: L/100 kg }, code, designation, millesime, qualifId, operateurs, notes }
 function encuvageSpec(db, R, s) {
   if (!isoOK(s.date)) return { error: 'Date invalide.', champ: 'date' };
   const C = (s.charges || []).filter((c) => c && c.apportId && num(c.kg) > 0); if (!C.length) return { error: 'Choisissez les pesées (apports) et les kilos mis en cuve.', champ: 'charges' };
@@ -47,8 +62,9 @@ function encuvageSpec(db, R, s) {
   const code = String(s.code || '').trim(); if (!code) return { error: 'Indiquez le code du lot de vendange.', champ: 'code' };
   for (const k of Object.keys(s.rendements || {})) { const v = num(s.rendements[k]); if (!(v >= 30 && v <= 95)) return { error: 'Rendement d’encuvage entre 30 et 95 L pour 100 kg.', champ: 'rendements' }; }
   const est = encuvageEstimation(db, R, C, s.rendements); if (!(est.volL > 0)) return { error: 'Volume estimé nul.', champ: 'charges' };
+  if (s.couleur && !couleurDef(db, s.couleur)) return { error: 'Choisissez la couleur du vin.', champ: 'couleur' };
   const qs = C.map((c) => (R.raisins[c.apportId] || {}).qualifId).filter(Boolean);
-  const spec = { type: 'pressurage', sousType: 'encuvage', date: s.date, heure: s.heure || '', charges: C.map((c) => ({ apportId: c.apportId, kg: num(c.kg) })), couleur: 'rouge', stade: s.stade || '',
+  const spec = { type: 'pressurage', sousType: 'encuvage', date: s.date, heure: s.heure || '', charges: C.map((c) => ({ apportId: c.apportId, kg: num(c.kg) })), couleur: s.couleur || encuvageCouleur(db, R, C), stade: s.stade || '',
     parentSpec: { code: `${code}-M`, designation: `${String(s.designation || code).trim()} – marc`, millesime: s.millesime || String(s.date).slice(0, 4), qualifId: s.qualifId || (qs.length ? minQualif(qs) : 'conv') },
     fractions: [{ fractionId: 'vendange', contenantId: s.contenantId, volL: est.volL, code }], encuvage: { rendements: est.rendements, kg: est.kg, volEstimeL: est.volL },
     operateurs: Array.isArray(s.operateurs) ? s.operateurs : [], notes: String(s.notes || '').slice(0, 1000) };
@@ -58,11 +74,13 @@ function encuvageSpec(db, R, s) {
 function encuvageSave(db, s, editId, opts) {
   const old = editId ? (db.ops || []).find((o) => o.id === editId) : null; if (editId && !estEncuvage(old)) return fail('Encuvage introuvable.');
   const R0 = isoOK(s.date) ? replayAvant(db, { date: s.date, seq: opSeqPour(db, s, old) }, old ? [editId] : []) : replay(old ? { ...db, ops: db.ops.filter((o) => o.id !== editId) } : db); // 0.58.0-alpha.2 : état juste avant l'encuvage
+  s = { ...s, couleur: s.couleur || (old && old.couleur) || '' }; // 0.203.0-alpha.1 : saisie sans couleur = couleur d'avant, sinon d'après les cépages
   const x = encuvageSpec(db, R0, s); if (x.error) return fail(x.error, { champ: x.champ });
   if (rougeCodePris(db, 'vendange_cuve', s.date, x.spec.fractions[0].code, old ? [old.parentLotId, ...(old.fractions || []).map((f) => f.lotId)] : [])) return fail(`Le code de lot « ${x.spec.fractions[0].code} » existe déjà.`, { champ: 'code' }); // 0.62.0-alpha.1 : unicité de la règle « vendange_cuve »
   { const of = old && (old.fractions || [])[0]; const k = codifTraceSaisie(db, 'vendange_cuve', codifCtxEncuvage(db, s, old), x.spec.fractions[0].code, s.codifChoix, of ? (db.lots || []).find((l) => l && l.id === of.lotId) : null); if (k) x.spec.fractions[0].codif = k; }
   formPropreSpec(db, x.spec, 'encuvage', 'encuvage', s, old); // 0.115.0-alpha.1 : champs personnalisés
-  rougeFractionsAssurer(db); return opSave(db, x.spec, editId, opts);
+  rougeFractionsAssurer(db); const avant = old ? old.couleur : ''; const lotV = old ? ((old.fractions || [])[0] || {}).lotId : '';
+  const r = opSave(db, x.spec, editId, opts); if (r.ok && old) { const n = encuvageCouleurSuivre(db, lotV, avant, x.spec.couleur); if (n) r.couleurSuivie = n; } return r;
 }
 // vendanges en cuve (portions des lots de fraction « vendange » encore pleines)
 function vendangesEnCuve(db, R) {

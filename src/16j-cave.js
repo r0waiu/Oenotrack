@@ -229,6 +229,22 @@ function enrichSimuler(db, p) {
 const QR_PREFIXE = 'OENOTRACK:CUVE:'; // code seul (sans adresse) : lu par le scanner d'Œnotrack
 const qrReglages = (db) => { const s = ((db && db.settings) || {}).qr || {}; return { mode: s.mode === 'code' ? 'code' : 'lien', base: String(s.base || '').trim() }; };
 const qrBaseValide = (s) => { try { const u = new URL(String(s || '').trim()); return (u.protocol === 'https:' || (u.protocol === 'http:' && /^(localhost|127\.0\.0\.1)$/.test(u.hostname))) && !/(^|\.)(claude\.ai|claudeusercontent\.com)$/.test(u.hostname); } catch (e) { return false; } };
+// 0.203.0-alpha.1 (audit L3a-08, L1-02, L3b-03) : adresse écrite dans les QR codes, à montrer partout où l'on imprime des étiquettes ;
+// ailleurs = elle n'est pas celle du site ouvert (ici ; page ouverte hors d'un site : seule l'adresse officielle est reconnue)
+const qrAdresseCle = (s) => { try { const u = new URL(String(s || '').trim()); return `${u.origin}${u.pathname}`.replace(/index\.html$/, '').replace(/\/+$/, '').toLowerCase(); } catch (e) { return ''; } };
+function qrAdresseEtat(q, ici) {
+  if (!q || q.mode !== 'lien') return { mode: 'code', adresse: '', ailleurs: false };
+  const adresse = q.base || ici || ''; if (!qrBaseValide(adresse)) return { mode: 'code', adresse: '', ailleurs: false };
+  const cle = qrAdresseCle(adresse); let hote = ''; try { hote = new URL(adresse).hostname; } catch (e) { hote = ''; }
+  return { mode: 'lien', adresse: adresse.replace(/#.*$/, ''), ailleurs: ici ? cle !== qrAdresseCle(ici) : !siteOfficielIci(hote) };
+}
+const qrAdresseTexte = (qr) => { const q = qrReglages({ settings: { qr } }); return q.mode === 'code' ? 'aucune (code seul)' : q.base ? q.base.slice(0, 110) : 'celle du site ouvert'; };
+// réglage commun : { mode: lien | code, base } ; l'ancienne et la nouvelle adresse vont au journal des accès (gardeDroits)
+function qrReglageSet(db, s) {
+  const mode = s && s.mode === 'code' ? 'code' : 'lien'; const base = String((s && s.base) || '').trim();
+  if (mode === 'lien' && base && !qrBaseValide(base)) return fail('Adresse https:// de votre Œnotrack en ligne attendue.', { champ: 'base' });
+  db.settings = db.settings || {}; db.settings.qr = { ...(db.settings.qr || {}), mode, base }; return okr();
+}
 const lienCuve = (base, id) => `${String(base || '').trim().replace(/#.*$/, '')}#cuve=${encodeURIComponent(id)}`;
 function lienCuveLire(hash, search) {
   const h = String(hash || '').replace(/^#/, ''); const m = /(?:^|&)cuve=([^&]+)/.exec(h) || /(?:^|[?&])cuve=([^&#]+)/.exec(String(search || ''));
@@ -282,7 +298,15 @@ function etiqPersoMise(o) {
 /* ---------- rappel de sauvegarde (données gardées seulement sur cet appareil) ---------- */
 // → { montrer, jours (depuis la dernière sauvegarde), jamais }
 // (jamais sauvegardée : compté depuis la création de la base)
-function rappelSauvegardeEtat({ derniere, depuis, jours, lie, vide, aujourdhui, reporte }) {
+// 0.203.0-alpha.1 (audit L2-03) : un dossier relié ne suffit plus — synchronisation en pause, ou en échec avec des saisies à envoyer
+// (synchroPanne), et dernière réussite il y a plus de RAPPEL_SYNCHRO_JOURS jours : le rappel revient, s'il n'y a pas eu de sauvegarde depuis
+const RAPPEL_SYNCHRO_JOURS = 3;
+function rappelSauvegardeEtat({ derniere, depuis, jours, lie, vide, aujourdhui, reporte, synchroPanne, synchroLe }) {
+  if (lie && synchroPanne && !vide) {
+    const s = String(synchroLe || '').slice(0, 10); const ref0 = [derniere, isoOK(s) ? s : ''].filter(Boolean).map((x) => String(x).slice(0, 10)).sort().pop() || depuis || null; const n0 = ref0 ? joursEntre(ref0, aujourdhui) : null;
+    if (reporte && String(reporte) >= String(aujourdhui)) return { montrer: false, jours: n0, jamais: false, synchro: true };
+    return { montrer: n0 !== null && n0 > RAPPEL_SYNCHRO_JOURS, jours: n0, jamais: false, synchro: true };
+  }
   if (lie || vide) return { montrer: false };
   const J = hasNum(jours) && num(jours) > 0 ? num(jours) : 7; const ref = derniere || depuis || null; const n = ref ? joursEntre(ref, aujourdhui) : null;
   if (reporte && String(reporte) >= String(aujourdhui)) return { montrer: false, jours: n, jamais: !derniere };

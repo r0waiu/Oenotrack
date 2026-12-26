@@ -115,17 +115,22 @@ function ChantiersSec({ onForm }) {
     {ouv ? <ChantierSheet id={ouv} onClose={() => setOuv(null)} onForm={onForm} /> : null}
   </Sec>);
 }
+// densités de la mixtion, saisies de la même façon dans la cuve de mixtion et dans le tirage (0.203.0-alpha.1, audit L4-08)
+function MixtionDensites({ f, upd }) {
+  const aide = (v) => { const d = densiteLire(v); return !d.ok ? densiteRefus(v) : d.converti ? `Lu ${fmt(d.valeur, 4)}` : ''; };
+  return (<><Field label="Densité du vin de base" champ="densBase" help={aide(f.densBase)}><NI value={f.densBase ?? ''} onChange={(v) => upd({ densBase: v })} placeholder="ex. 0,9918 ou 991,8" aria-label="Densité du vin de base" /></Field>
+    <Field label="Densité de la mixtion" champ="densMix" help={aide(f.densMix)}><NI value={f.densMix ?? ''} onChange={(v) => upd({ densMix: v })} placeholder="ex. 1,0010 ou 1001" aria-label="Densité de la mixtion" /></Field></>);
+}
 // cuve de mixtion : levain et liqueur versés, point de tirage de la cuvée, densités et correction de liqueur
 function MixtionBox({ db, Rd, f, upd }) {
   const p = tirageProfil(db); const vin = sum(f.sources || [], (s) => s.volL); const prep = sum(f.prepUses || [], (u) => u.volL);
   const titreUtil = ((f.prepUses || []).map((u) => (Rd.preps || {})[u.prepId]).find((x) => x && x.ptype === 'liqueur_tirage' && x.titreGL) || {}).titreGL || null; // 0.109.0-alpha.1 : titre de la liqueur réellement versée
-  const k = hasNum(f.densBase) && hasNum(f.densMix) && hasNum(f.pointGL) ? tirageCorrection({ densInit: num(f.densBase) * (num(f.densBase) < 10 ? 1000 : 1), densLue: num(f.densMix) * (num(f.densMix) < 10 ? 1000 : 1), pointGL: num(f.pointGL), volL: vin + prep, titreGL: titreUtil }, p) : null;
+  const k = hasNum(f.densBase) && hasNum(f.densMix) && hasNum(f.pointGL) ? tirageCorrection({ densInit: num(f.densBase), densLue: num(f.densMix), pointGL: num(f.pointGL), volL: vin + prep, titreGL: titreUtil }, p) : null;
   return (<div className="rounded-md border border-line p-3 grid gap-3" data-mixtion="">
     <CF k="prepUses" group label="Liqueur de tirage et levain versés"><PrepUsesEditor db={db} Rd={Rd} uses={f.prepUses || []} onChange={(v) => upd({ prepUses: v })} types={['liqueur_tirage', 'levain']} /></CF>
     <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(170px,1fr))' }}>
       <Field label="Point de tirage de la cuvée (g/L)"><NI value={f.pointGL ?? ''} onChange={(v) => upd({ pointGL: v })} placeholder="ex. 24" aria-label="Point de tirage de la mixtion" /></Field>
-      <Field label="Densité du vin de base"><NI value={f.densBase ?? ''} onChange={(v) => upd({ densBase: v })} placeholder="ex. 993" aria-label="Densité du vin de base" /></Field>
-      <Field label="Densité de la mixtion"><NI value={f.densMix ?? ''} onChange={(v) => upd({ densMix: v })} placeholder="ex. 1002,6" aria-label="Densité de la mixtion" /></Field>
+      <MixtionDensites f={f} upd={upd} />
     </div>
     <p className="text-sm" data-mixtion-volume=""><span>{`Mixtion : ${fmtL(vin + prep)} (vin ${fmtL(vin)}, préparations ${fmtL(prep)}).`}</span> {k ? <span>{k.manqueGL > 0.05 ? (k.liqueurL > 0.05 ? `Densité visée ${fmt(k.densTheo, 1)} : il manque ${fmt(k.manqueGL, 1)} g/L, ajouter ${fmt(k.liqueurL, 1)} L de liqueur.` : `Densité visée ${fmt(k.densTheo, 1)} : il manque ${fmt(k.manqueGL, 1)} g/L.`) : k.excesGL > 0.05 ? `Densité visée ${fmt(k.densTheo, 1)} : ${fmt(k.excesGL, 1)} g/L de trop.` : `Densité visée ${fmt(k.densTheo, 1)} atteinte.`}</span> : null}</p>
     <p className="help">Une correction de liqueur se saisit ensuite comme ajout sur la cuve (préparation versée), avec le contrôle de densité.</p>

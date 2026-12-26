@@ -32,6 +32,8 @@ async function essai(pret) {
   await page.locator('[data-fournisseur="google"] button.btn').click(); await page.waitForTimeout(2500);
   if (pret) {
     ok('« Se connecter » : page de Google (accès hors ligne, accord redemandé, code + PKCE, accès réduit)', R.auth && R.auth.access_type === 'offline' && R.auth.prompt === 'consent' && R.auth.response_type === 'code' && R.auth.code_challenge_method === 'S256' && /drive\.file$/.test(R.auth.scope), JSON.stringify(R.auth));
+    // l'application entière est rechargée au retour de Google : attente de l'état, pas d'une durée (machine chargée)
+    { const t0 = Date.now(); while (/code=/.test(page.url()) && Date.now() - t0 < 15000) await page.waitForTimeout(200); console.log(`  retour en ${Date.now() - t0} ms`); }
     ok('retour sur Œnotrack : code échangé par le relais (vérificateur PKCE, adresse de retour), adresse nettoyée', R.code.length === 1 && R.code[0].code === 'g-code' && R.code[0].code_verifier && R.code[0].redirect_uri === 'https://app.test/' && !/code=/.test(page.url()), page.url());
   } else ok('relais sans secret : fenêtre de Google comme avant (aucune page de Google)', !R.auth && R.code.length === 0);
   await top().locator('input[aria-label="Nom du nouveau dossier"]').fill('Œnotrack – Domaine'); await top().locator('button', { hasText: 'Créer ici' }).click(); await page.waitForTimeout(700);

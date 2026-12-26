@@ -77,6 +77,7 @@ function pressoirParamsSet(db, patch) {
   }
   if (patch.rebechesPct) { const r = { ...(s.rebechesPct || {}) }; for (const a of Object.keys(patch.rebechesPct)) { const x = patch.rebechesPct[a]; if (!/^\d{4}$/.test(a)) continue; if (x === '' || x === null) delete r[a]; else if (!hasNum(x) || num(x) < 0 || num(x) > 10) return fail('Taux de rebêches : entre 0 et 10 %.'); else r[a] = num(x); } s.rebechesPct = r; }
   if (patch.dates) { const d = { ...(s.dates || {}) }; for (const a of Object.keys(patch.dates)) { if (!/^\d{4}$/.test(a)) continue; const x = { ...(d[a] || {}), ...patch.dates[a] }; Object.keys(x).forEach((k) => { if (!x[k]) delete x[k]; else if (!isoOK(x[k])) delete x[k]; }); if (Object.keys(x).length) d[a] = x; else delete d[a]; } s.dates = d; }
+  if (patch.quais !== undefined) { if (patch.quais === 'toujours') s.quais = 'toujours'; else delete s.quais; } // 0.203.0-alpha.1 : lettre du quai dans les numéros
   ['registre', 'chargementPlein'].forEach((k) => { if (typeof patch[k] === 'boolean') s[k] = patch[k]; });
   db.settings.pressoir = s; return okr();
 }
@@ -143,7 +144,7 @@ const sha256Hex = (s) => Array.from(sha256(new TextEncoder().encode(String(s))))
 const journalEmpreinte = (j) => { const { h, ...x } = j; return sha256Hex(JSON.stringify(x)).slice(0, 32); };
 function journalAjouter(db, e) {
   if (!Array.isArray(db.journalPressoir)) db.journalPressoir = [];
-  const x = { id: nid(db, 'jp'), quand: e.quand || new Date().toISOString(), objet: e.objet, opId: e.opId, num: e.num || null, annee: e.annee || null, action: e.action, motif: String(e.motif || '').trim(), par: e.par || '', avant: e.avant === undefined ? null : e.avant, apres: e.apres === undefined ? null : e.apres };
+  const x = { id: nid(db, 'jp'), quand: e.quand || new Date().toISOString(), objet: e.objet, opId: e.opId, num: e.num || null, ...(typeof e.numero === 'string' && e.numero ? { numero: e.numero } : {}) /* 0.203.0-alpha.1 : « A-12 » */, annee: e.annee || null, action: e.action, motif: String(e.motif || '').trim(), par: e.par || '', avant: e.avant === undefined ? null : e.avant, apres: e.apres === undefined ? null : e.apres };
   x.h = journalEmpreinte(x); db.journalPressoir.push(x); return x;
 }
 // lignes du journal dont le contenu ne correspond plus à leur empreinte (modifiées hors de l'application)
@@ -157,9 +158,9 @@ function registreEcarts(db) {
 }
 // n° en double (saisies faites en même temps sur deux appareils, puis réunies par la synchronisation)
 function registreDoublons(db, objet, annee) {
-  const t = objet === 'pesee' ? 'apport' : 'pressurage'; const m = {};
-  (db.ops || []).forEach((o) => { if (o.type === t && o[objet] && num(o[objet].num) > 0 && yearOf(o.date) === annee) (m[o[objet].num] || (m[o[objet].num] = [])).push(o); });
-  return Object.keys(m).filter((k) => m[k].length > 1).map((k) => ({ num: num(k), ops: m[k] }));
+  const t = objet === 'pesee' ? 'apport' : 'pressurage'; const m = new Map(); // 0.203.0-alpha.1 : « A-12 » et « B-12 » ne sont pas en double
+  (db.ops || []).forEach((o) => { if (o.type === t && o[objet] && num(o[objet].num) > 0 && yearOf(o.date) === annee) { const n = regNum(o); const k = String(n); if (m.has(k)) m.get(k).ops.push(o); else m.set(k, { num: typeof n === 'string' ? n : num(n), ops: [o] }); } });
+  return [...m.values()].filter((x) => x.ops.length > 1);
 }
 // appelé par opSave : numéros, marques de saisie, motif obligatoire et journal pour les pesées et marcs validés
 // opts : { motif, par, maintenant (ISO, saisie depuis l'onglet Pressoir), apercu (aperçu du formulaire : rien d'obligatoire) }
@@ -174,8 +175,10 @@ function registreAvantEnregistrer(db, old, op, opts) {
   if (!op[objet] && !old && p.registre) op[objet] = {}; // profil réglementaire : toute nouvelle pesée, tout nouveau marc entre au registre
   if (!op[objet]) return okr();
   const x = op[objet]; const annee = yearOf(op.date);
-  if (!(num(x.num) > 0) || (old && yearOf(old.date) !== annee)) x.num = numeroSuivant(db, objet, annee);
-  else if (numerosPris(db, objet, annee, op.id).includes(num(x.num))) x.num = numeroSuivant(db, objet, annee); // n° déjà pris (copie d'un autre appareil)
+  // 0.203.0-alpha.1 (audit L2-08) : un numéro déjà donné ne change plus quand la saisie est corrigée, même s'il est en double (il est
+  // signalé au Journal : « Nouveau n° », avec son motif) ; seule une saisie nouvelle, sans numéro ou passée à une autre vendange en reçoit un
+  if (!(num(x.num) > 0) || (old && yearOf(old.date) !== annee)) regNumPoser(db, x, objet, annee);
+  else if (!(old && old[objet] && num(old[objet].num) > 0) && numerosPris(db, objet, annee, op.id).includes(num(x.num))) regNumPoser(db, x, objet, annee); // copie d'un autre appareil
   if (!old && opts.maintenant && !x.saisiLe) x.saisiLe = opts.maintenant;
   // pesée : poids net changé directement (formulaire des opérations) → brut et tare retirés (ils ne correspondent plus)
   if (objet === 'pesee' && hasNum(x.brutKg) && hasNum(x.tareKg) && Math.abs(r2(num(x.brutKg) - num(x.tareKg)) - num(op.kg)) > 0.01) { delete x.brutKg; delete x.tareKg; }
@@ -185,8 +188,8 @@ function registreAvantEnregistrer(db, old, op, opts) {
     x.valide = old[objet].valide; // la validation ne se retire pas
     const a = resumeRegistre(old); const b = resumeRegistre(op);
     if (JSON.stringify(a) !== JSON.stringify(b) && !opts.apercu) {
-      if (!String(opts.motif || '').trim()) return fail(`${objet === 'pesee' ? 'Pesée' : 'Marc'} n° ${old[objet].num} validé${objet === 'pesee' ? 'e' : ''} : indiquez le motif de la correction (elle est gardée au journal du pressoir).`, { champ: 'motif' });
-      journalAjouter(db, { quand: opts.maintenant, objet, opId: op.id, num: x.num, annee, action: 'correction', motif: opts.motif, par: opts.par, avant: a, apres: b });
+      if (!String(opts.motif || '').trim()) return fail(`${objet === 'pesee' ? 'Pesée' : 'Marc'} n° ${regNum(old)} validé${objet === 'pesee' ? 'e' : ''} : indiquez le motif de la correction (elle est gardée au journal du pressoir).`, { champ: 'motif' });
+      journalAjouter(db, { quand: opts.maintenant, objet, opId: op.id, num: x.num, numero: regNum(op), annee, action: 'correction', motif: opts.motif, par: opts.par, avant: a, apres: b });
     }
   }
   return okr();
@@ -196,8 +199,8 @@ function registreAvantSupprimer(db, op, opts) {
   opts = opts || {};
   if (!(estPesee(op) || estMarc(op))) return okr();
   const objet = op.type === 'apport' ? 'pesee' : 'marc'; const x = op[objet];
-  if (x.valide && !String(opts.motif || '').trim()) return fail(`${objet === 'pesee' ? 'Pesée' : 'Marc'} n° ${x.num} validé${objet === 'pesee' ? 'e' : ''} : annulez-l${objet === 'pesee' ? 'a' : 'e'} depuis l’onglet Pressoir, avec le motif de l’annulation (gardé au journal).`);
-  if (num(x.num) > 0) journalAjouter(db, { quand: opts.maintenant, objet, opId: op.id, num: x.num, annee: yearOf(op.date), action: 'annulation', motif: opts.motif || 'Saisie non validée supprimée', par: opts.par, avant: resumeRegistre(op) });
+  if (x.valide && !String(opts.motif || '').trim()) return fail(`${objet === 'pesee' ? 'Pesée' : 'Marc'} n° ${regNum(op)} validé${objet === 'pesee' ? 'e' : ''} : annulez-l${objet === 'pesee' ? 'a' : 'e'} depuis l’onglet Pressoir, avec le motif de l’annulation (gardé au journal).`);
+  if (num(x.num) > 0) journalAjouter(db, { quand: opts.maintenant, objet, opId: op.id, num: x.num, numero: regNum(op), annee: yearOf(op.date), action: 'annulation', motif: opts.motif || 'Saisie non validée supprimée', par: opts.par, avant: resumeRegistre(op) });
   return okr();
 }
 
@@ -285,17 +288,17 @@ function peseeSave(db, f, id, ctx) {
   { const e = marcsPoser(spec, f, old); if (e) return e; } // 0.199.0-alpha.1 : marcs de raisin sortis
   ['champs', 'jauges', 'sousType'].forEach((k) => { if (old && old[k] !== undefined && spec[k] === undefined) spec[k] = old[k]; });
   const s = opSave(db, spec, id || null, { motif: ctx.motif, par: ctx.par, maintenant: ctx.maintenant || new Date().toISOString(), ...(ctx.forcer ? { forcer: true } : {}) }); if (!s.ok) return s; // 0.58.0-alpha.2 : dépendances confirmées
-  if (ctx.valider !== false && !s.op.pesee.valide) { s.op.pesee.valide = { le: ctx.maintenant || new Date().toISOString(), par: ctx.par || '' }; journalAjouter(db, { quand: s.op.pesee.valide.le, objet: 'pesee', opId: s.op.id, num: s.op.pesee.num, annee: yearOf(s.op.date), action: 'validation', par: ctx.par, apres: resumeRegistre(s.op) }); }
+  if (ctx.valider !== false && !s.op.pesee.valide) { s.op.pesee.valide = { le: ctx.maintenant || new Date().toISOString(), par: ctx.par || '' }; journalAjouter(db, { quand: s.op.pesee.valide.le, objet: 'pesee', opId: s.op.id, num: s.op.pesee.num, numero: regNum(s.op), annee: yearOf(s.op.date), action: 'validation', par: ctx.par, apres: resumeRegistre(s.op) }); }
   return okr({ op: s.op });
 }
 function peseeValider(db, id, ctx) {
   ctx = ctx || {}; const op = db.ops.find((o) => o.id === id); if (!op || op.type !== 'apport') return fail('Pesée introuvable.');
   if (estVenteRaisins(op)) return fail('Une vente de raisins ne s’inscrit pas au registre des pesées.'); // 0.200.0-alpha.1
-  if (!op.pesee) { op.pesee = { num: numeroSuivant(db, 'pesee', yearOf(op.date)) }; }
+  if (!op.pesee) { const x = {}; regNumPoser(db, x, 'pesee', yearOf(op.date)); op.pesee = x; }
   if (op.pesee.valide) return fail('Pesée déjà validée.');
   if (!heureOK(op.pesee.heure)) return fail('Indiquez d’abord l’heure de la pesée (Modifier).');
   op.pesee.valide = { le: ctx.maintenant || new Date().toISOString(), par: ctx.par || '' };
-  journalAjouter(db, { quand: op.pesee.valide.le, objet: 'pesee', opId: op.id, num: op.pesee.num, annee: yearOf(op.date), action: 'validation', par: ctx.par, apres: resumeRegistre(op) });
+  journalAjouter(db, { quand: op.pesee.valide.le, objet: 'pesee', opId: op.id, num: op.pesee.num, numero: regNum(op), annee: yearOf(op.date), action: 'validation', par: ctx.par, apres: resumeRegistre(op) });
   return okr({ op });
 }
 // onglet Pressoir actif (0.25.0-alpha.2) : dans Opérations, la pesée de vendange et le pressurage s'ouvrent dans ses formulaires
@@ -351,8 +354,8 @@ function marcSpec(db, f, old) {
   const charges = (f.charges || []).filter((c) => c.apportId && num(c.kg) > 0).map((c) => ({ apportId: c.apportId, kg: r2(num(c.kg)) }));
   if (!charges.length) return fail('Affectez au moins une pesée au marc (poids chargé).');
   if (new Set(charges.map((c) => c.apportId)).size !== charges.length) return fail('Une même pesée apparaît deux fois dans le marc.');
-  for (const c of charges) { const a = db.ops.find((x) => x.id === c.apportId); if (a && yearOf(a.date) !== yearOf(f.date)) return fail(`La pesée n° ${(a.pesee || {}).num || '?'} est de la vendange ${yearOf(a.date)} : un marc ne presse que des raisins de la même vendange.`); }
-  for (const c of charges) { const reste = peseeReste(db, c.apportId, old ? old.id : null); if (c.kg > reste + 0.5) { const a = db.ops.find((x) => x.id === c.apportId); return fail(`Pesée ${a && a.pesee ? `n° ${a.pesee.num}` : ''} : ${fmt(c.kg)} kg chargés pour ${fmt(Math.max(0, reste))} kg restants.`); } }
+  for (const c of charges) { const a = db.ops.find((x) => x.id === c.apportId); if (a && yearOf(a.date) !== yearOf(f.date)) return fail(`La pesée n° ${regNum(a) || '?'} est de la vendange ${yearOf(a.date)} : un marc ne presse que des raisins de la même vendange.`); }
+  for (const c of charges) { const reste = peseeReste(db, c.apportId, old ? old.id : null); if (c.kg > reste + 0.5) { const a = db.ops.find((x) => x.id === c.apportId); return fail(`Pesée ${a && a.pesee ? `n° ${regNum(a)}` : ''} : ${fmt(c.kg)} kg chargés pour ${fmt(Math.max(0, reste))} kg restants.`); } }
   const code = String(f.code || '').trim(); if (!code) return fail('Indiquez le code du lot du marc (pressée).');
   const fractions = Object.keys(f.frac || {}).map((fid) => ({ fid, x: f.frac[fid] || {} })).filter(({ x }) => num(x.volL) > 0).map(({ fid, x }) => { const fr = fracDef(db, fid) || { id: fid, suffix: fid }; return { fractionId: fid, volL: r2(num(x.volL)), contenantId: x.contenantId || '', code: String(x.code || '').trim() || (typeof marcFractionCode === 'function' ? marcFractionCode(db, f, fid, code, old) : `${code}-${fr.suffix}`) }; }); // 0.62.0-alpha.1 : règle « fraction »
   if (fractions.some((x) => !x.contenantId)) return fail('Choisissez la cuve de chaque fraction renseignée.');
@@ -445,11 +448,11 @@ function pressoirPlafondBloquant(db, op, p) {
 }
 function marcValider(db, id, ctx) {
   ctx = ctx || {}; const op = db.ops.find((o) => o.id === id); if (!op || op.type !== 'pressurage') return fail('Marc introuvable.');
-  if (!op.marc) op.marc = { num: numeroSuivant(db, 'marc', yearOf(op.date)) };
+  if (!op.marc) { const x = {}; regNumPoser(db, x, 'marc', yearOf(op.date)); op.marc = x; }
   if (op.marc.valide) return fail('Marc déjà validé.');
-  const b = marcControles(db, op).filter((c) => c.niveau === 'bloquant'); if (b.length) return fail(`Marc n° ${op.marc.num} : ${b.map((c) => c.msg).join(' ')}`);
+  const b = marcControles(db, op).filter((c) => c.niveau === 'bloquant'); if (b.length) return fail(`Marc n° ${regNum(op)} : ${b.map((c) => c.msg).join(' ')}`);
   op.marc.valide = { le: ctx.maintenant || new Date().toISOString(), par: ctx.par || '' }; op.marc.enCours = false;
-  journalAjouter(db, { quand: op.marc.valide.le, objet: 'marc', opId: op.id, num: op.marc.num, annee: yearOf(op.date), action: 'validation', par: ctx.par, apres: resumeRegistre(op) });
+  journalAjouter(db, { quand: op.marc.valide.le, objet: 'marc', opId: op.id, num: op.marc.num, numero: regNum(op), annee: yearOf(op.date), action: 'validation', par: ctx.par, apres: resumeRegistre(op) });
   return okr({ op });
 }
 // nouveau n° (doublon après synchronisation) : le suivant de l'année, avec le motif, gardé au journal
@@ -457,9 +460,9 @@ function registreRenumeroter(db, id, ctx) {
   ctx = ctx || {}; const op = db.ops.find((o) => o.id === id); const objet = op && (op.type === 'apport' ? 'pesee' : op.type === 'pressurage' ? 'marc' : '');
   if (!objet || !op[objet]) return fail('Saisie introuvable.');
   const motif = String(ctx.motif || '').trim() || 'Numéro en double après synchronisation';
-  const avant = resumeRegistre(op); const n = numeroSuivant(db, objet, yearOf(op.date)); op[objet].num = n;
-  journalAjouter(db, { quand: ctx.maintenant, objet, opId: op.id, num: n, annee: yearOf(op.date), action: 'correction', motif, par: ctx.par, avant, apres: resumeRegistre(op) });
-  return okr({ num: n });
+  const avant = resumeRegistre(op); const de = regNum(op); regNumPoser(db, op[objet], objet, yearOf(op.date)); const n = regNum(op);
+  journalAjouter(db, { quand: ctx.maintenant, objet, opId: op.id, num: op[objet].num, numero: n, annee: yearOf(op.date), action: 'correction', motif: `${motif} : n° ${de || '—'} devient n° ${n}`, par: ctx.par, avant, apres: resumeRegistre(op) });
+  return okr({ num: n, de });
 }
 function registreAnnuler(db, id, ctx) {
   ctx = ctx || {}; const op = db.ops.find((o) => o.id === id); if (!op) return fail('Saisie introuvable.');
@@ -468,7 +471,7 @@ function registreAnnuler(db, id, ctx) {
 }
 
 /* ---------- campagne : registre, carnet, relevés, bilan ---------- */
-const parNumero = (a, b, k) => (num((a[k] || {}).num) - num((b[k] || {}).num)) || (a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
+const parNumero = (a, b) => regNumCompare(a, b) || (a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
 const peseesDe = (db, annee) => (db.ops || []).filter((o) => o.type === 'apport' && yearOf(o.date) === annee && !estVenteRaisins(o)).sort((a, b) => parNumero(a, b, 'pesee'));
 const marcsDe = (db, annee) => (db.ops || []).filter((o) => o.type === 'pressurage' && o.sousType !== 'encuvage' && yearOf(o.date) === annee).sort((a, b) => parNumero(a, b, 'marc'));
 const annulesDe = (db, objet, annee) => (db.journalPressoir || []).filter((j) => j.objet === objet && j.action === 'annulation' && num(j.annee) === annee);
@@ -480,7 +483,7 @@ function releveApporteurs(db, annee) {
     const kg = marcKg(op); if (!(kg > 0)) return; const v = marcVolumes(db, op); const aps = marcApporteurs(db, op);
     Object.keys(aps).forEach((ap) => { const s = aps[ap] / kg; const t = T[ap] || (T[ap] = { apporteurId: ap, kg: 0, cuvee: 0, taille: 0, rebeche: 0, total: 0, marcs: [] });
       t.kg += aps[ap]; t.cuvee += v.cuvee * s; t.taille += v.taille * s; t.rebeche += v.rebeche * s; t.total += v.total * s;
-      t.marcs.push({ opId: op.id, num: (op.marc || {}).num || null, date: op.date, kg: aps[ap], part: s, cuvee: v.cuvee * s, taille: v.taille * s, rebeche: v.rebeche * s }); });
+      t.marcs.push({ opId: op.id, num: regNum(op) || null, date: op.date, kg: aps[ap], part: s, cuvee: v.cuvee * s, taille: v.taille * s, rebeche: v.rebeche * s }); });
   });
   const pes = peseesDe(db, annee).filter((o) => !peseeRefusee(o)); const tapDe = (ap) => { const m = tapPesees(db, pes.filter((o) => (o.apporteurId || '') === (ap || ''))); return m ? m.tap : null; };
   return Object.values(T).map((t) => ({ ...t, kg: r2(t.kg), cuvee: r2(t.cuvee), taille: r2(t.taille), rebeche: r2(t.rebeche), total: r2(t.total), tap: tapDe(t.apporteurId) }));
@@ -514,7 +517,7 @@ function bilanPressoir(db, annee, today) {
   const nonValides = { pesees: p.registre ? pesees.filter((o) => !(o.pesee && o.pesee.valide)).length : 0, marcs: marcs.filter((o) => !(o.marc && o.marc.valide)).length };
   // relevés de réception : TAP moyen, pesées sous le minimum de richesse en sucre, pourriture acide
   const tap = tapPesees(db, pesees); const tapBas = p.tavpMin > 0 ? pesees.filter((o) => hasNum((o.pesee || {}).tap) && num(o.pesee.tap) < p.tavpMin) : [];
-  if (tapBas.length) alertes.push({ niveau: 'alerte', msg: `${tapBas.length} pesée(s) sous le minimum de richesse en sucre (TAP inférieur à ${fmt(p.tavpMin, 1)} % vol.) : n° ${tapBas.map((o) => o.pesee.num || '?').join(', ')}.` });
+  if (tapBas.length) alertes.push({ niveau: 'alerte', msg: `${tapBas.length} pesée(s) sous le minimum de richesse en sucre (TAP inférieur à ${fmt(p.tavpMin, 1)} % vol.) : n° ${tapBas.map((o) => regNum(o) || '?').join(', ')}.` });
   const pa = pesees.filter((o) => hasNum((o.pesee || {}).pourritureAcide) && num(o.pesee.pourritureAcide) > 0);
   const pourriture = pa.length ? { nb: pa.length, kg: r2(sum(pa, (o) => o.kg)), moyenne: Math.round((sum(pa, (o) => num(o.kg) * num(o.pesee.pourritureAcide)) / Math.max(1, sum(pa, (o) => o.kg))) * 10) / 10 } : null;
   return { annee, params: p, pressoirs, jours: jours.length, nbMarcs: marcs.length, nbPesees: pesees.length, kgPeses: r2(sum(pesees, (o) => o.kg)), refusees: { nb: ref.length, kg: r2(sum(ref, (o) => o.kg)) }, kgPresses: r2(v.kg), volumes: { aoc: r2(v.aoc), rebeche: r2(v.rebeche), total: r2(v.total), bourbes: r2(v.bourbes) }, tauxRebeches: taux, limiteRebeches: lr, limiteBourbes: lb, alertes, nonValides, tap, tapBas: tapBas.length, pourriture };
@@ -527,12 +530,12 @@ const csvLignes = (rows) => rows.map((r) => r.map(csvCellule).join(';')).join('\
 function registrePeseesLignes(db, annee) {
   const perso = formulaireDe(db, 'pesee').perso; const persoVal = (o, d) => { const c = (Array.isArray(o.champs) ? o.champs : []).find((x) => x && x.id === d.id); return c ? (typeof c.valeur === 'number' ? c.valeur : champValeurTexte(c)) : ''; };
   const rows = [['N°', 'Date', 'Heure', 'Apporteur', 'Commune de l’apporteur', 'Cru (village)', 'Parcelle', 'Cépage', 'Revendication', 'Mention / lieu-dit', 'Poids brut (kg)', 'Tare (kg)', 'Poids net (kg)', 'Caisses', 'État sanitaire', 'Pourriture acide (%)', 'TAP (% vol.)', 'Pourriture grise — Botrytis (%)', 'Oïdium (%)', 'Heure de cueillette', 'Balance', 'Marc(s)', 'Statut', ...perso.map((d) => (d.unite && CP_NUM.includes(d.type) ? `${d.label} (${d.unite})` : d.label))]];
-  const marcsDeLaPesee = (id) => marcsDe(db, annee).filter((m) => (m.charges || []).some((c) => c.apportId === id)).map((m) => (m.marc || {}).num || '?').join(' ');
+  const marcsDeLaPesee = (id) => marcsDe(db, annee).filter((m) => (m.charges || []).some((c) => c.apportId === id)).map((m) => regNum(m) || '?').join(' ');
   peseesDe(db, annee).forEach((o) => { const p = o.pesee || {}; const ap = (db.apporteurs || []).find((a) => a.id === o.apporteurId);
-    rows.push([p.num || '', fmtDate(o.date), p.heure || '', o.apporteurId ? apporteurName(db, o.apporteurId) : 'Exploitation', ap ? ap.commune || '' : '', o.cruId ? cruName(db, o.cruId) : '', o.parcelleId ? parcelleName(db, o.parcelleId) : '', apportCepageTexte(db, o), qLabel(o.qualifId), p.mention || '', hasNum(p.brutKg) ? num(p.brutKg) : '', hasNum(p.tareKg) ? num(p.tareKg) : '', num(o.kg), p.caisses || '', p.etat ? (ETATS_SANITAIRES.find((e) => e.id === p.etat) || {}).label : '', hasNum(p.pourritureAcide) ? num(p.pourritureAcide) : '', hasNum(p.tap) ? num(p.tap) : '', hasNum(p.botrytis) ? num(p.botrytis) : '', hasNum(p.oidium) ? num(p.oidium) : '', p.heureCueillette || '', p.balanceId ? lbl(db, 'equipements', p.balanceId) : '', marcsDeLaPesee(o.id), `${p.valide ? 'validée' : 'à valider'}${peseeRefusee(o) ? ` · refusée : ${peseeRefusTexte(o)}` : ''}${peseeLuTexte(p) ? ` · ${peseeLuTexte(p)}` : ''}`, ...perso.map((d) => persoVal(o, d))]); });
+    rows.push([regNum(o) || '', fmtDate(o.date), p.heure || '', o.apporteurId ? apporteurName(db, o.apporteurId) : 'Exploitation', ap ? ap.commune || '' : '', o.cruId ? cruName(db, o.cruId) : '', o.parcelleId ? parcelleName(db, o.parcelleId) : '', apportCepageTexte(db, o), qLabel(o.qualifId), p.mention || '', hasNum(p.brutKg) ? num(p.brutKg) : '', hasNum(p.tareKg) ? num(p.tareKg) : '', num(o.kg), p.caisses || '', p.etat ? (ETATS_SANITAIRES.find((e) => e.id === p.etat) || {}).label : '', hasNum(p.pourritureAcide) ? num(p.pourritureAcide) : '', hasNum(p.tap) ? num(p.tap) : '', hasNum(p.botrytis) ? num(p.botrytis) : '', hasNum(p.oidium) ? num(p.oidium) : '', p.heureCueillette || '', p.balanceId ? lbl(db, 'equipements', p.balanceId) : '', marcsDeLaPesee(o.id), `${p.valide ? 'validée' : 'à valider'}${peseeRefusee(o) ? ` · refusée : ${peseeRefusTexte(o)}` : ''}${peseeLuTexte(p) ? ` · ${peseeLuTexte(p)}` : ''}`, ...perso.map((d) => persoVal(o, d))]); });
   // ligne d'une pesée annulée : n°, date, heure, poids net, statut ; autres colonnes vides (autant que l'en-tête)
   const iNet = rows[0].indexOf('Poids net (kg)'); const iSt = rows[0].indexOf('Statut');
-  annulesDe(db, 'pesee', annee).forEach((j) => { const r = rows[0].map(() => ''); r[0] = j.num; r[1] = j.avant ? fmtDate(j.avant.date) : ''; r[2] = j.avant ? j.avant.heure || '' : ''; r[iNet] = j.avant ? j.avant.kg : ''; r[iSt] = `annulée le ${fmtDate(String(j.quand).slice(0, 10))} : ${j.motif}`; rows.push(r); });
+  annulesDe(db, 'pesee', annee).forEach((j) => { const r = rows[0].map(() => ''); r[0] = regNumJournal(j); r[1] = j.avant ? fmtDate(j.avant.date) : ''; r[2] = j.avant ? j.avant.heure || '' : ''; r[iNet] = j.avant ? j.avant.kg : ''; r[iSt] = `annulée le ${fmtDate(String(j.quand).slice(0, 10))} : ${j.motif}`; rows.push(r); });
   return rows;
 }
 const registrePeseesCsv = (db, annee) => csvLignes(registrePeseesLignes(db, annee));
@@ -543,9 +546,9 @@ function carnetPressoirLignes(db, annee) {
   const rows = [['N° de marc', 'Date', 'Heure de début', 'Heure de fin', 'Pressoir', 'Poids (kg)', 'Poids par cépage', 'Apporteur(s)', 'Origine / revendications particulières', ...fr.map((f) => `${f.label} (hL)`), 'Total moûts (hL)', 'TAV en puissance (% vol.)', 'Bourbes (hL)', 'Cuves', 'Statut', ...persoC.map((d) => (d.unite && CP_NUM.includes(d.type) ? `${d.label} (${d.unite})` : d.label))]];
   marcsDe(db, annee).forEach((o) => { const m = o.marc || {}; const ce = marcCepages(db, o); const aps = marcApporteurs(db, o);
     const orig = uniq((o.charges || []).map((c) => db.ops.find((x) => x.id === c.apportId)).filter(Boolean).map((a) => [a.cruId ? cruName(db, a.cruId) : '', (a.pesee || {}).mention || ''].filter(Boolean).join(' ')).filter(Boolean)).join(' | ');
-    rows.push([m.num || '', fmtDate(o.date), m.heureDebut || '', m.heureFin || '', lbl(db, 'equipements', o.equipementId), marcKg(o), Object.keys(ce).map((k) => `${lbl(db, 'cepages', k)} ${fmt(ce[k])} kg`).join(' ; '), Object.keys(aps).map((k) => (k ? apporteurName(db, k) : 'Exploitation')).join(' ; '), orig,
+    rows.push([regNum(o) || '', fmtDate(o.date), m.heureDebut || '', m.heureFin || '', lbl(db, 'equipements', o.equipementId), marcKg(o), Object.keys(ce).map((k) => `${lbl(db, 'cepages', k)} ${fmt(ce[k])} kg`).join(' ; '), Object.keys(aps).map((k) => (k ? apporteurName(db, k) : 'Exploitation')).join(' ; '), orig,
       ...fr.map((f) => sum((o.fractions || []).filter((x) => x.fractionId === f.id), (x) => x.volL) / 100), marcVolumes(db, o).total / 100, hasNum(m.tavp) ? num(m.tavp) : '', hasNum(m.bourbesL) ? num(m.bourbesL) / 100 : '', uniq((o.fractions || []).map((x) => (x.contenantId ? ((db.contenants || []).find((c) => c.id === x.contenantId) || {}).nom || '' : ''))).filter(Boolean).join(' ; '), m.valide ? 'validé' : m.enCours ? 'en cours' : 'à valider', ...persoC.map((d) => valC(o, d))]); });
-  annulesDe(db, 'marc', annee).forEach((j) => rows.push([j.num, j.avant ? fmtDate(j.avant.date) : '', j.avant ? j.avant.heureDebut || '' : '', '', '', '', '', '', '', ...fr.map(() => ''), '', '', '', '', `annulé le ${fmtDate(String(j.quand).slice(0, 10))} : ${j.motif}`, ...persoC.map(() => '')]));
+  annulesDe(db, 'marc', annee).forEach((j) => rows.push([regNumJournal(j), j.avant ? fmtDate(j.avant.date) : '', j.avant ? j.avant.heureDebut || '' : '', '', '', '', '', '', '', ...fr.map(() => ''), '', '', '', '', `annulé le ${fmtDate(String(j.quand).slice(0, 10))} : ${j.motif}`, ...persoC.map(() => '')]));
   return rows;
 }
 const carnetPressoirCsv = (db, annee) => csvLignes(carnetPressoirLignes(db, annee));

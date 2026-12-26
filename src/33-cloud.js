@@ -14,7 +14,7 @@
 //   remplacerHistorique(dossier, nom, texte, ref)
 // Erreurs normalisées : { auth: true } (reconnexion), { reseau: true } (hors ligne), { conflit: true }.
 const CLOUD_BASE = 'oenotrack-base.json';
-const cloudErreur = (er) => (er && (er.auth || er.reseau || er.conflit || er.introuvable) ? er : { autre: true, message: (er && er.message) || String(er) });
+const cloudErreur = (er) => (er && (er.auth || er.reseau || er.conflit || er.introuvable || er.plein) ? er : { autre: true, message: (er && er.message) || String(er) });
 const docNomDistant = (d) => { const m = /\.[a-z0-9]{1,6}$/i.exec((d && d.nom) || ''); return `${d.id}${m ? m[0].toLowerCase() : ''}`; };
 const docIdDistant = (nom) => String(nom || '').split('.')[0];
 
@@ -63,9 +63,11 @@ async function cloudDocsDesarmes(f, dossier, e, h, docsR, res) {
 }
 async function cloudSynchroniser(f, dossier, e, h, opts) {
   opts = opts || {}; const res = { recu: null, adopte: false, envoye: false, docsRecus: 0, docsEnvoyes: 0, essais: 0, premier: false, quarantaine: null, docsRefuses: [], docsGardes: {}, clairEcrase: false, docsAutreCle: [], rechiffres: 0, rechiffreAbsents: 0, clairDocs: 0, clairHistorique: 0, clairEchecs: 0 };
-  let souchePosee = false;
+  let souchePosee = false; let conflitsEcriture = 0; let reprises = 0; const autres = []; // 0.203.0-alpha.1 : versions recouvertes par notre envoi, à réunir
   e.docsDistants = e.docsDistants || {}; e.lignee = e.lignee || []; e.docsRefuses = e.docsRefuses || {};
-  for (let essai = 0; essai < 4; essai += 1) {
+  // 0.203.0-alpha.1 (audit L2-01) : contrôle du dernier envoi resté en attente (réseau coupé, page fermée)
+  if (e.averifier && !opts.remplacer) autres.push(...(await cloudEnvoiControler(f, dossier, e)).textes);
+  for (let essai = 0; essai < 8 && conflitsEcriture < 4; essai += 1) {
     res.essais = essai + 1;
     // 1. recevoir
     let info = await f.infoBase(dossier);
@@ -85,19 +87,17 @@ async function cloudSynchroniser(f, dossier, e, h, opts) {
         }
       }
       if (!souchePosee) { h.appliquer(baseDossierRemplace(h.lireLocale(), { maintenant: h.maintenant(), appareil: (h.appareil && h.appareil.nom) || '', uid: h.uid || '', dossier: (dossier && dossier.nom) || '' })); souchePosee = true; }
-      e.rev = info ? info.rev : null; e.syncId = null; e.lignee = []; e.fil = ''; e.empreinteDistante = ''; res.remplace = true;
+      e.rev = info ? info.rev : null; e.syncId = null; e.lignee = []; e.fil = ''; e.empreinteDistante = ''; cloudSuiviOublier(e); res.remplace = true;
     } else if (info && info.rev !== e.rev) {
       const r = await f.lireBase(dossier);
       let lu = null; // 0.58.0-alpha.2 : fichier en clair refusé (chiffrement de l'équipe actif) ; remplacé seulement sur demande (ecraserClair)
       if (r) { try { lu = await h.lire(r.texte); } catch (er) { if (er && er.clair && opts.ecraserClair) { e.rev = r.rev; res.clairEcrase = true; } else throw er; } }
       if (r && lu) {
         const { db: R, sync } = lu; const idR = (sync && sync.id) || `r${hash36(String(r.rev))}`;
-        const chaine = [idR, ...((sync && sync.ancetres) || [])].filter((x, i, a) => x && a.indexOf(x) === i);
-        let base = null; for (const id of chaine) { base = await h.snapLire(id); if (base) break; }
-        // 0.103.0-alpha.2 : même fil (le fichier du dossier n'a jamais été réécrit sans être lu) → la dernière version vue par cet appareil
-        // est une version commune, même quand elle est sortie de la liste des 20 derniers ancêtres (autre appareil très actif entre-temps ;
-        // avant : réunion « sans version commune », conflits en masse au journal)
-        if (!base && e.syncId && e.fil && sync && sync.fil && sync.fil === e.fil) { try { base = await h.snapLire(e.syncId); } catch (er) { base = null; } if (base) res.fil = true; }
+        const chaine = cloudChaine(idR, sync);
+        // 0.103.0-alpha.2 : même fil (sync.fil === e.fil) → la dernière version vue sert de version commune, même sortie de la liste des ancêtres ;
+        // 0.203.0-alpha.1 (audit L2-01) : seulement si c'est prouvé (33h) — « incertaine » : rien n'est retiré sans marque de suppression
+        const com = await cloudBaseCommune(h, e, sync, chaine); const base = com.base; if (com.fil) res.fil = true; if (com.incertaine) res.incertaine = true; if (com.fourche) res.fourche = true;
         if (h.interrompu && h.interrompu()) { res.interrompu = true; return res; } // mis en pause entre-temps (base restaurée…)
         const L = h.lireLocale();
         // 0.82.0-alpha.1 : premier contact (dossier relié ou synchronisation reprise : aucun syncId) d'un appareil vierge (jeu d'exemple, même
@@ -108,26 +108,24 @@ async function cloudSynchroniser(f, dossier, e, h, opts) {
         // 0.126.0-alpha.2 (choix validé « jamais réunir ») : le dossier porte le jeu d'exemple et pas cet appareil — rien n'est reçu, repris
         // ni réuni, quels que soient le choix fait et la version commune ; la personne remplace le contenu du dossier ou en choisit un autre
         if (syncExempleDossier(L, R)) { res.attente = { motif: 'exempleDossier', par: (sync && sync.appareilNom) || '' }; return res; }
-        if (!e.syncId && (h.vide(L) || opts.adopter)) { if (h.pointRetour) { try { await h.pointRetour(L, 'Avant reprise des données du dossier'); } catch (er) { /* reprise quand même */ } } const A = normalizeDb(clone(R)); h.appliquer(h.adopter ? h.adopter(L, A) : securiteRestaurer(L, A, { admin: false })); res.adopte = true; }
+        // 0.203.0-alpha.1 : le fichier du dossier est une version déjà contenue dans la nôtre (ancienne version remise à la main) : rien à recevoir
+        const ancienne = !!e.syncId && idR !== e.syncId && !opts.adopter && (e.lignee || []).includes(idR); const mien = e.syncId; const maLignee = e.lignee;
+        // 0.203.0-alpha.1 (audit L1-01) : appareil sans donnée de cave mais déjà réglé (société, sites, listes, comptes…) — la personne choisit
+        const vierge = h.vide(L); const regle = !e.syncId && vierge && !opts.adopter ? baseReglages(L) : [];
+        if (regle.length && !opts.reunir) { res.attente = { motif: 'regle', quoi: regle, par: (sync && sync.appareilNom) || '' }; return res; }
+        if (ancienne) res.ancienne = true;
+        else if (!e.syncId && ((vierge && !regle.length) || opts.adopter)) { if (h.pointRetour) { try { await h.pointRetour(L, 'Avant reprise des données du dossier'); } catch (er) { /* reprise quand même */ } } const A = normalizeDb(clone(R)); h.appliquer(h.adopter ? h.adopter(L, A) : securiteRestaurer(L, A, { admin: false })); res.adopte = true; cloudSuiviOublier(e); }
         else {
           // 0.103.0-alpha.2 : dossier remplacé depuis un autre appareil (remise à zéro, import) ou jeu d'exemple sur cet appareil — jamais
           // réunis d'office : rien n'est reçu ni envoyé, la personne choisit (reprendre les données du dossier, ou réunir exprès)
           { const att = syncRemplacementInfo({ L, R, base, syncId: e.syncId, reunir: opts.reunir, adopter: opts.adopter }); if (att) { res.attente = { ...att, par: (sync && sync.appareilNom) || '' }; return res; } }
-          // 0.69.0-alpha.1 : base vide ou amputée d'un côté → fusion sans base commune (aucune suppression transmise)
-          const protege = base ? syncBaseProtegee(base, L, R) : null; if (protege) res.protege = protege;
-          // 0.87.0-alpha.1 (audit F-C2) : sans version commune, le dernier instantané de cet appareil dit ce qui y a été supprimé depuis
-          if (!base && h.pointRetour) { try { await h.pointRetour(L, 'Avant réunion sans version commune avec le dossier'); } catch (er) { /* réunion quand même */ } }
-          let baseLocale = null; if (!base && e.syncId) { try { baseLocale = await h.snapLire(e.syncId); } catch (er) { baseLocale = null; } }
-          const fu = syncFusion(protege ? null : base, L, R, { maintenant: h.maintenant(), baseLocale: protege ? null : baseLocale }); res.recu = fu; res.premier = !base;
-          if (!fu.identique) {
-            const nd = normalizeDb(clone(fu.db));
-            res.quarantaine = syncQuarantaine(base, L, nd, R, { le: h.maintenant(), source: `${(sync && sync.appareilNom) || 'autre appareil'} · ${CLOUD_BASE}` });
-            if (fu.conflits.length) { const b = syncConflitsBorner([...fu.conflits.map((c) => ({ ...c, date: h.maintenant(), fichier: CLOUD_BASE, appareil: (sync && sync.appareilNom) || '', ici: (h.appareil && h.appareil.nom) || '' })), ...((nd.meta && nd.meta.syncConflits) || [])]); nd.meta.syncConflits = b.garde; if (b.debord.length && h.conflitsArchiver) { try { await h.conflitsArchiver(b.debord); } catch (er) { /* journal gardé tel quel */ } } }
-            h.appliquer(nd);
-          }
+          if (!(await cloudReunir(h, e, res, { R, sync, idR, com, chaine }))) { res.interrompu = true; return res; }
         }
-        await h.snapEcrire(idR, R);
-        e.rev = r.rev; e.syncId = idR; e.lignee = chaine.slice(0, 20); e.empreinteDistante = syncEmpreinte(R); e.fil = (sync && sync.fil) || '';
+        if (!ancienne) {
+          e.lignee = res.adopte ? cloudUniques(chaine) : cloudUniques([idR, mien, ...chaine, ...(maLignee || [])]); e.syncId = idR;
+          await h.snapEcrire(idR, R, cloudSnapsGardes(e, idR)); cloudChaineNoter(e, idR, chaine); cloudSolideSuivre(e, chaine, h.maintenant());
+        }
+        e.rev = r.rev; e.empreinteDistante = syncEmpreinte(R); e.fil = (sync && sync.fil) || '';
         e.ecritPar = (sync && sync.appareilNom) || ''; e.ecritLe = (sync && sync.ecritLe) || '';
         // documents cités par la base et absents de cet appareil
         const D = h.lireLocale().docs || []; const manquants = [];
@@ -144,6 +142,12 @@ async function cloudSynchroniser(f, dossier, e, h, opts) {
         }
       }
     } else if (!info) { e.rev = null; } // dossier vide (ou fichier supprimé) : on (ré)écrit tout
+    else if (e.syncId) cloudSolideSuivre(e, [e.syncId, ...(e.lignee || [])], h.maintenant()); // 0.203.0-alpha.1 : notre version est toujours celle du dossier
+    // 0.203.0-alpha.1 (audit L2-01, L2-12) : versions recouvertes par notre envoi et fichiers en double réunis avant d'envoyer
+    if (!opts.remplacer) {
+      if (autres.length) await cloudAutresReunir(h, e, res, autres.splice(0).map((texte) => ({ texte })));
+      await cloudDoubles(f, dossier, e, h, res, info, essai === 0 && !!info && info.rev === e.rev && !res.recu);
+    }
     // 1 bis. 0.124.0-alpha.1 : documents du dossier rechiffrés après un changement du mot de passe de l'équipe (33f) — tout appareil qui a la
     // nouvelle clé renvoie, depuis sa copie, les documents qui restent (fichier « <id>.chiffre » réécrit à la même place) ; notés par lots
     if (h.cleActuelle && !(h.interrompu && h.interrompu())) {
@@ -193,22 +197,30 @@ async function cloudSynchroniser(f, dossier, e, h, opts) {
       const b = await h.docLire(d.id); if (!b) continue;
       e.docsDistants[d.id] = await f.ecrireDoc(dossier, nom, h.docEnvoi ? await h.docEnvoi(b) : b); res.docsEnvoyes += 1; // chiffré si le chiffrement est actif
     }
-    const id = h.nouvelId(); const anc = [e.syncId, ...e.lignee].filter((x, i, a) => x && a.indexOf(x) === i).slice(0, 20);
+    const id = h.nouvelId(); const histoire = cloudUniques([e.syncId, ...e.lignee]); const anc = histoire.slice(0, 20); // 0.203.0-alpha.1 : histoire plus longue à côté des vingt ancêtres (lus par les versions antérieures)
     // 0.103.0-alpha.2 : fil du fichier — repris de la version lue ; nouveau quand le fichier est écrit sans version lue (dossier vide,
     // fichier supprimé) ou quand la version lue n'en avait pas (écrite par une version antérieure)
     const fil = (info && e.fil) || `f${id}`;
-    const sync = { id, ancetres: anc, fil, appareil: h.appareil.tag, appareilNom: h.appareil.nom, ecritLe: h.maintenant(), documentsSepares: true };
+    const sync = { id, ancetres: anc, fil, appareil: h.appareil.tag, appareilNom: h.appareil.nom, ecritLe: cloudServiceMaintenant(h), documentsSepares: true, ...(histoire.length > 20 ? { histoire } : {}), ...(cloudEcartDe(h) ? { ecart: cloudEcartDe(h) } : {}), ...(cloudModifService(L2, e, h) ? { modifService: cloudModifService(L2, e, h) } : {}) };
     const texte = await h.construire(S2, sync, L2); // chiffré si le chiffrement est actif (0.29.0-alpha.1) — d'après le réglage de cet appareil
     if (h.interrompu && h.interrompu()) { res.interrompu = true; return res; }
     try {
-      const w = await f.ecrireBase(dossier, texte, e.rev || null);
-      await h.snapEcrire(id, normalizeDb(clone(S2)));
-      e.rev = w.rev; e.syncId = id; e.lignee = anc; e.fil = fil; e.empreinteDistante = syncEmpreinte(S2); e.ecritPar = h.appareil.nom; e.ecritLe = sync.ecritLe; res.envoye = true;
+      // 0.203.0-alpha.1 (audit L2-01) : instantané écrit avant l'envoi — l'envoi peut aboutir sans que la réponse revienne (réseau coupé, page fermée)
+      await h.snapEcrire(id, normalizeDb(clone(S2)), cloudSnapsGardes(e, id)); cloudChaineNoter(e, id, [id, ...histoire]);
+      // et sa version notée dans notre histoire, gardée aussitôt sur l'appareil (h.suivre) ; oubliée si le service a refusé l'écriture
+      const ligneeAvant = e.lignee; e.lignee = cloudUniques([id, ...e.lignee]); if (h.suivre) h.suivre(e);
+      let w = null; try { w = await f.ecrireBase(dossier, texte, e.rev || null); } catch (er) { if (er && er.conflit) e.lignee = ligneeAvant; if (er && er.plein) await cloudHistoriqueElaguer(f, dossier, e, h, res); throw er; }
+      e.rev = w.rev; e.syncId = id; e.lignee = histoire; e.fil = fil; e.empreinteDistante = syncEmpreinte(S2); e.ecritPar = h.appareil.nom; e.ecritLe = sync.ecritLe; res.envoye = true;
       const jour = h.aujourdhui();
-      if (f.ecrireHistorique && e.historiqueJour !== jour) { try { await f.ecrireHistorique(dossier, `oenotrack-base-${jour}.json`, texte); e.historiqueJour = jour; } catch (er) { /* l'historique ne bloque pas la synchronisation */ } }
-      return res;
+      if (f.ecrireHistorique && e.historiqueJour !== jour) { try { await f.ecrireHistorique(dossier, `oenotrack-base-${jour}.json`, texte); e.historiqueJour = jour; await cloudHistoriqueElaguer(f, dossier, e, h, res); /* 0.203.0-alpha.1 (audit L2-04) */ } catch (er) { /* l'historique ne bloque pas la synchronisation */ } }
+      // 0.203.0-alpha.1 (audit L2-01) : un autre envoi est passé au même moment ? relire, réunir et renvoyer (trois fois au plus de suite)
+      const v = await cloudEnvoiVerifier(f, dossier, e, h, w); if (!v.relire && !v.textes.length) return res;
+      if (opts.remplacer) opts = { ...opts, remplacer: false };
+      if (h.interrompu && h.interrompu()) { res.interrompu = true; return res; }
+      if (reprises >= 3) { await cloudAutresReunir(h, e, res, v.textes.map((x) => ({ texte: x }))); return res; }
+      reprises += 1; res.reprises = reprises; autres.push(...v.textes); continue;
     } catch (er) {
-      if (er && er.conflit) { e.rev = '__a_relire__'; continue; } // écrit ailleurs entre-temps : relire, réunir, réécrire
+      if (er && er.conflit) { conflitsEcriture += 1; e.rev = CLOUD_A_RELIRE; continue; } // écrit ailleurs entre-temps : relire, réunir, réécrire
       throw er;
     }
   }

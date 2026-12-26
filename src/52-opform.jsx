@@ -202,6 +202,7 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
   const [fracEd, setFracEd] = useState(false);
   const [ongletMout, setOngletMout] = useState(''); const [bulBusy, setBulBusy] = useState(''); const [bulGuides, setBulGuides] = useState([]); // entrée de moûts : onglet partenaire affiché, lecture d'un bulletin (0.34.0-alpha.1)
   const [tout, setTout] = useState(false); const [cfgEd, setCfgEd] = useState(false); // afficher les champs masqués ; éditeur du formulaire
+  useMontreMasques(fcfg, type, setTout);
   const fcEt = useMemo(() => fcEtat(fcfg, type, f, fcContexte(db, Rd, f)), [fcfg, type, f, Rd, db]); // 0.116.0-alpha.1 : champs conditionnels
   const cfgv = { cfg: fcfg, type, tout, etat: fcEt, plus: plusF, rempli: (k) => formulaireChampRempli(db, type, k, f) };
   const nMasques = champsStd(type).filter((c) => champEffectif(fcfg, type, c.k).vis === 'masque').length;
@@ -359,7 +360,7 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
   const mixed = (srcs, preps) => { const qs = uniq([...srcs.map((s) => lotQ(s.portionId)), ...(preps || []).map((u) => (Rd.preps[u.prepId] || {}).qualif)].filter(Boolean)); return qs.length > 1 ? qs : null; };
 
   /* ----- pressurage : apports pressés ----- */
-  const peseeNo = (id) => { const a = db.ops.find((o) => o.id === id); return a && a.pesee && a.pesee.num ? `Pesée n° ${a.pesee.num}${a.pesee.heure ? ` (${a.pesee.heure})` : ''} · ` : ''; }; // registre des pesées (onglet Pressoir)
+  const peseeNo = (id) => { const a = db.ops.find((o) => o.id === id); return a && a.pesee && a.pesee.num ? `Pesée n° ${regNum(a)}${a.pesee.heure ? ` (${a.pesee.heure})` : ''} · ` : ''; }; // registre des pesées (onglet Pressoir)
   const apOpts = (cur) => Object.values(Rd.raisins).filter((r) => r.kg - r.used > 0.5 || r.id === cur).map((r) => ({ value: r.id, label: `${peseeNo(r.id)}${fmtDate(r.date)} · ${apportCepageTexte(db, r)} · ${r.cruId ? cruName(db, r.cruId) : 'cru ?'}${r.apporteurId ? ` · ${apporteurName(db, r.apporteurId)}` : ''} · ${qDef(r.qualifId).court} · reste ${fmt(r.kg - r.used)} kg` }));
   const setCharges = (charges) => { const qs = charges.map((c) => (Rd.raisins[c.apportId] || {}).qualifId).filter(Boolean); const first = Rd.raisins[(charges[0] || {}).apportId]; setF((x) => ({ ...x, charges, qualifId: qs.length ? minQualif(qs) : x.qualifId, designation: x.designation || (first ? `${apportCepageTexte(db, first)} ${yearOf(x.date)} – pressée` : '') })); };
   const totKg = sum(f.charges || [], (c) => c.kg); const totVol = type === 'pressurage' ? sum(Object.values(f.frac || {}), (x) => x.volL) : 0;
@@ -370,7 +371,7 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
   const body = () => {
     switch (type) {
       case 'apport': return (<>
-        {old && old.pesee && old.pesee.num ? <Notice tone="info" title={`Registre des pesées : pesée n° ${old.pesee.num}${old.pesee.valide ? ', validée' : ''}`}>Brut, tare, caisses, état sanitaire et ticket de pesée : onglet Pressoir › Pesées.</Notice> : null}
+        {old && old.pesee && old.pesee.num ? <Notice tone="info" title={`Registre des pesées : pesée n° ${regNum(old)}${old.pesee.valide ? ', validée' : ''}`}>Brut, tare, caisses, état sanitaire et ticket de pesée : onglet Pressoir › Pesées.</Notice> : null}
         <G><CF k="date" label="Date"><DI value={f.date} onChange={(v) => upd({ date: v })} /></CF><CF k="cepageId" label="Cépage"><CepagePeseeSelect f={f} upd={upd} options={opts(db, 'cepages')} parcelle={(db.parcelles || []).find((x) => x && x.id === f.parcelleId)} aria-label="Cépage" /></CF></G>
         {pressoirParams(db).registre || (old && old.pesee) ? <div style={{ maxWidth: 220 }}><Field label="Heure de la pesée (registre)"><input className="inp num" type="time" value={f.heurePesee || ''} onChange={(e) => upd({ heurePesee: e.target.value })} aria-label="Heure de la pesée" /></Field></div> : null}
         <G><CF k="kg" label="Poids reçu (kg)"><NI value={f.kg} unite={'kg'} onChange={(v) => upd({ kg: v })} placeholder="ex. 4000" /></CF><CF k="qualifId" label="Revendication du raisin"><SI value={f.qualifId} onChange={(v) => upd({ qualifId: v })} options={qualifOptions(db, f.qualifId)} /></CF></G>
@@ -525,7 +526,7 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
         </>);
       }
       case 'pressurage': return (<>
-        {old && old.marc && old.marc.num ? <Notice tone="info" title={`Carnet de pressoir : marc n° ${old.marc.num}${old.marc.valide ? ', validé' : old.marc.enCours ? ', en cours' : ''}`}>TAV en puissance, bourbes, contrôles et validation : onglet Pressoir › Pressurages.</Notice> : pressoirParams(db).registre ? <Notice tone="info">Ce pressurage entre au carnet de pressoir : complétez-le et validez-le dans l’onglet Pressoir (TAV en puissance, bourbes, contrôles).</Notice> : null}
+        {old && old.marc && old.marc.num ? <Notice tone="info" title={`Carnet de pressoir : marc n° ${regNum(old)}${old.marc.valide ? ', validé' : old.marc.enCours ? ', en cours' : ''}`}>TAV en puissance, bourbes, contrôles et validation : onglet Pressoir › Pressurages.</Notice> : pressoirParams(db).registre ? <Notice tone="info">Ce pressurage entre au carnet de pressoir : complétez-le et validez-le dans l’onglet Pressoir (TAV en puissance, bourbes, contrôles).</Notice> : null}
         <G n={3}><CF k="date" label="Date"><DI value={f.date} onChange={(v) => upd({ date: v })} /></CF><Field label="Heure du début (carnet)"><input className="inp num" type="time" value={f.heureDebut || ''} onChange={(e) => upd({ heureDebut: e.target.value })} aria-label="Heure du début du pressurage" /></Field><CF k="equipementId" label="Pressoir"><SI value={f.equipementId} onChange={(v) => upd({ equipementId: v })} options={equipOptionsLibres(db, opts(db, 'equipements'), f.date)} /><EquipNonLibereNotice ids={[f.equipementId]} date={f.date} /></CF></G>
         <CF k="charges" group label="Pesées pressées">
           <div className="space-y-2">{f.charges.map((c, i) => (
@@ -668,7 +669,7 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
         {f.ptype === 'levain' ? <CF k="prepUses" group label="Liqueur de tirage utilisée"><PrepUsesEditor db={db} Rd={Rd} uses={f.prepUses || []} onChange={(v) => upd({ prepUses: v })} types={['liqueur_tirage']} /></CF> : null}
         <CF k="lignes" group label={liqEstType(f.ptype) ? 'Autres ingrédients (acide citrique, MCR, SO₂…)' : 'Ingrédients (sucre, MCR, levures, SO₂…)'}><LignesEditor {...lignesProps} qualif={f.qualifId} vol={num(f.volL)} cats={['oeno', 'aux']} hideDose /></CF>
       </>);
-      case 'tirage': { const q = sourcesQ(f.sources, f.prepUses), mx = mixed(f.sources, f.prepUses); const sucre = hasNum(f.densBase) && hasNum(f.densMix) ? (num(f.densMix) - num(f.densBase)) * 1000 * coefSucre(db) : null;
+      case 'tirage': { const q = sourcesQ(f.sources, f.prepUses), mx = mixed(f.sources, f.prepUses); const sucre = mixtionDensites(db, f.densBase, f.densMix).sucreGL;
         const presta = f.mode === TIRAGE_MODE_PRESTA; /* 0.200.0-alpha.1 */ const pompe = f.mode === 'pompe'; const F0 = (f.formats || []).filter((x) => num(x.nb) > 0).map((x) => ({ ...x, L: (tirageFormat(x.format) || {}).L || 0.75 }));
         const srcs = (f.sources || []).filter((s) => s.portionId && num(s.volL) > 0).map((s) => ({ ...s, lotId: (Rd.portions[s.portionId] || {}).lotId, volL: num(s.volL) })); const bil = F0.length ? tirageBilan(db, Rd, { sources: srcs, prepUses: cleanPrepUses(f.prepUses), formats: F0, ...(presta ? { prestation: { nom: '?', liqueurL: num(f.prestaLiqueurL) } } : {}) }) : null;
         const mixDispo = Object.values(Rd.portions).filter((p) => p.vol > 0.5 && lotEstMixtion(db, Rd, p.lotId)); return (<>
@@ -691,10 +692,10 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
         <FournituresTirageBox db={db} Rd={Rd} f={f} upd={upd} F0={F0} />
         <ConsoChamps f={f} upd={upd} genre="tirage" sauf={old && old.id} />
         <CF k="lignes" group label="Autres intrants (adjuvants, matières sèches non suivies comme fournitures) avec n° de lot" replieTel={(f.lignes || []).filter((l) => l.produitId).length}><LignesEditor {...lignesProps} qualif={q} vol={tirageVolFormats(F0)} /></CF></TiragePlus>
-        {presta ? null : <CF k="densites" label="Densités et sucre de la mixtion" bare><G n={3}><Field label="Densité vin de base seul"><NI value={f.densBase} onChange={(v) => upd({ densBase: v })} placeholder="ex. 0,9918" /></Field><Field label="Densité mixtion"><NI value={f.densMix} onChange={(v) => upd({ densMix: v })} placeholder="ex. 1,0010" /></Field><Group label="Sucre de la mixtion"><div className="num pt-2 text-lg font-semibold">{sucre != null ? `${fmt(sucre, 1)} g/L` : '—'}</div><div className="help"><span>{`(mixtion − base) × 1000 × ${fmt(coefSucre(db), 2)} g/L par point de densité.`}</span>{hasNum(f.pointGL) && sucre != null ? <span>{` Point de tirage ${fmt(num(f.pointGL), 1)} g/L (écart ${fmt(sucre - num(f.pointGL), 1)}).`}</span> : null}</div></Group></G></CF>}
+        {presta ? null : <CF k="densites" label="Densités et sucre de la mixtion" bare><G n={3}><MixtionDensites f={f} upd={upd} /><Group label="Sucre de la mixtion"><div className="num pt-2 text-lg font-semibold">{sucre != null ? `${fmt(sucre, 1)} g/L` : '—'}</div><div className="help"><span>{`(mixtion − base) × 1000 × ${fmt(coefSucre(db), 2)} g/L par point de densité.`}</span>{hasNum(f.pointGL) && sucre != null ? <span>{` Point de tirage ${fmt(num(f.pointGL), 1)} g/L (écart ${fmt(sucre - num(f.pointGL), 1)}).`}</span> : null}</div></Group></G></CF>}
         <G n={3}><CF k="code" label="Code du lot de tirage"><TI value={f.code} onChange={(v) => upd({ code: v })} /></CF><CF k="designation" label="Désignation"><TI value={f.designation} onChange={(v) => upd({ designation: v })} /></CF><CF k="millesime" label="Millésime"><TI value={f.millesime} onChange={(v) => upd({ millesime: v })} placeholder={String(yearOf(f.date))} /></CF></G>
         <MillesimeRevendiqueCase value={typeof f.millesimeRevendique === 'boolean' ? f.millesimeRevendique : !!(old && effMillesimeRevendique(db, Rd, old.lotId))} onChange={(v) => upd({ millesimeRevendique: v })} />{/* 0.58.0-alpha.2 */}
-        <EffTirageNotice lotIds={srcs.map((x) => x.lotId)} date={f.date} />
+        <EffTirageNotice lotIds={srcs.map((x) => x.lotId)} date={f.date} mode={f.mode} />
         <CodifCode db={db} Rd={Rd} type={type} f={f} upd={upd} old={old} />
         <CF k="equipementIds" label="Équipements utilisés" bare compte={(f.equipementIds || []).length}><Eq db={db} catId={cat.id} date={f.date} value={f.equipementIds} onChange={(v) => upd({ equipementIds: v })} /></CF>{/* 0.115.0-alpha.1 : replié par défaut */}
       </>); }

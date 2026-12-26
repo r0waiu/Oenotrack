@@ -18,7 +18,7 @@ const codifParentLot = (db, Rd, lotId, old) => {
 function codifCtxPressurage(db, f, old) {
   const comp = { cepages: {}, crus: {}, qualifs: {}, apporteurs: {}, echelles: {} }; const add = (m, k, v) => { if (k) m[k] = (m[k] || 0) + v; };
   (f.charges || []).forEach((c) => { const a = (db.ops || []).find((o) => o.id === c.apportId); if (!a || !(num(c.kg) > 0)) return; { const rp = apportRepartition(a, c.kg); Object.keys(rp).forEach((k) => add(comp.cepages, k, rp[k])); /* 0.71.0-alpha.1 : complantation à parts égales */ } add(comp.crus, a.cruId, num(c.kg)); add(comp.qualifs, a.qualifId || 'conv', num(c.kg)); add(comp.apporteurs, a.apporteurId, num(c.kg)); add(comp.echelles, cruEchelle(db, a.cruId) || 'inconnu', num(c.kg)); });
-  const marc = old && old.marc && old.marc.num ? old.marc.num : (typeof numeroSuivant === 'function' ? numeroSuivant(db, 'marc', yearOf(f.date)) : '');
+  const marc = old && old.marc && old.marc.num ? regNum(old) : regNumProchain(db, 'marc', yearOf(f.date)).texte;
   return { date: f.date, heure: f.heureDebut || '', comp, qualif: f.qualifId || 'conv', millesimes: { [String(f.millesime || yearOf(f.date))]: 1 }, marc, choix: f.codifChoix || {}, exclure: codifPropres(old) };
 }
 // contexte du code principal d'une opération
@@ -90,7 +90,7 @@ function codifTraceSaisie(db, stade, ctx, code, choix, ancien) {
 // encuvage d'une vendange rouge : s = { date, heure, charges [{ apportId, kg }], contenantId, millesime, qualifId, codifChoix }
 function codifCtxEncuvage(db, s, old) {
   const c = codifCtxPressurage(db, { date: s.date, heureDebut: s.heure || '', charges: s.charges, millesime: s.millesime, qualifId: s.qualifId, codifChoix: s.codifChoix }, old);
-  return { ...c, fractionId: 'vendange', comp: { ...c.comp, fractions: { vendange: 1 } }, couleur: 'rouge', contenantId: s.contenantId || '' };
+  return { ...c, fractionId: 'vendange', comp: { ...c.comp, fractions: { vendange: 1 } }, couleur: s.couleur || encuvageCouleur(db, getR(db, s.date), s.charges) /* 0.203.0-alpha.1 */, contenantId: s.contenantId || '' };
 }
 // écoulage (vin de goutte) ou pressurage des marcs (vin de presse) : s = { date, heure, portionId, destId, codifChoix }
 function codifCtxRougeSortie(db, R, s, sousType, old) {

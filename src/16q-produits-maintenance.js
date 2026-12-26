@@ -44,7 +44,7 @@ function maintProduitSave(db, s, id) {
   if (s.seuil != null && String(s.seuil).trim() !== '' && !(hasNum(s.seuil) && num(s.seuil) >= 0)) return fail('Stock minimal : valeur positive ou nulle.');
   const x = { nom, fournisseur: t('fournisseur', 120), fabricant: t('fabricant', 120), reference: t('reference', 60), usage: t('usage', 300), contactAlimentaire: ON_VAL(s.contactAlimentaire), caveVinif: ON_VAL(s.caveVinif),
     composition: t('composition', 600), stockage: t('stockage', 1000), unite: PMAINT_UNITES.includes(s.unite) ? s.unite : 'u', suiviStock: !!s.suiviStock, seuil: hasNum(s.seuil) && String(s.seuil).trim() !== '' ? num(s.seuil) : null,
-    champs, fdsNonRequise: !!s.fdsNonRequise, actif: s.actif !== false, notes: t('notes', 1000), modifLe: todayISO(), ...maintProduitPlus(s) /* 0.159.0-alpha.1 : nature, classe alimentaire, sécurité, revendications… */ };
+    champs, fdsNonRequise: !!s.fdsNonRequise, actif: s.actif !== false, notes: t('notes', 1000), modifLe: todayISO(), ...(clMarqueNorm(s.iaAVerifier) ? { iaAVerifier: clMarqueNorm(s.iaAVerifier) } : {}), ...maintProduitPlus(s) /* 0.159.0-alpha.1 : nature, classe alimentaire, sécurité, revendications… */ };
   const nsf = maintNsfSpec(db, s, id ? maintProdDef(db, id) : null); if (nsf.msg) return fail(nsf.msg, { champ: nsf.champ }); Object.assign(x, nsf.o); // 0.163.0-alpha.1 : certificat NSF, famille, matériel
   if (x.nature && typeof hygListesAssurer === 'function') hygListesAssurer(db, { maintNatures: [x.nature] });
   if (!Array.isArray(db.produitsMaintenance)) db.produitsMaintenance = [];
@@ -169,6 +169,8 @@ function maintContactDetecter(texte) {
     if (!/(contact alimentaire|contact avec (les )?(denrees|aliments)|food contact|food grade|nsf ?h1|nsf ?h2|nsf ?3h|1935\/2004|qualite alimentaire|alimentarite)/.test(l)) return;
     if (/(nsf ?h2|non (agree|homologue|autorise|adapte|apte)|pas (de )?contact|ne (doit|peut) pas|interdit|not (suitable|approved|for food))/.test(l)) neg = true; else pos = true;
   });
+  // 0.203.0-alpha.1 (audit L3b-01) : « n'est pas apte au contact alimentaire », « impropre au contact… » : même lecture des refus que le bio (16db)
+  if (!neg && pos) neg = clPhrases(texte).some((l) => CL_CONTACT.test(l) && CL_CONTACT_NEG.test(l) && !CL_CONTACT_SAUF.test(l));
   return neg ? 'non' : pos ? 'oui' : '';
 }
 

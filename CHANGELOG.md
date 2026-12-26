@@ -2,6 +2,35 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.203.0-alpha.1 — 26/12/2026
+
+- Lecture des fiches techniques : « non autorisé en bio », « interdit », « sauf » ne sont plus lus comme un oui. Une autorisation (bio, Demeter, contact alimentaire) n’est plus jamais cochée d’avance. Une dose maximale lue par l’IA seule non plus. La fiche garde la mention « lu par l’IA, à vérifier » jusqu’à votre vérification.
+- Mutage : le TAV du vin est demandé, ou repris de la dernière analyse avec sa date. Tirage : l’alcool gagné est mieux calculé (24 g/L donnent 1,50 % vol, et non 1,43), et les densités de la mixtion se saisissent en 0,9918 ou en 991,8.
+- Rappels plus justes : un fût sous voile n’est plus réclamé à l’ouillage, et une méthode ancestrale est contrôlée au dégorgement avec sa propre durée, pas celle de la seconde fermentation.
+- Déclaration de récolte : les moûts vendus ne sont plus comptés deux fois dans la récolte totale. Registre des cuvées de mousseux : les vins de la cuvée sont ramenés au volume réellement tiré.
+- Encuvage : la couleur du vin est proposée d’après les cépages et se change. Un vin orange reste un blanc, avec le bon plafond de SO₂. Une saignée donne un lot rosé, avec son propre n°.
+- Synchronisation : quand deux appareils envoient en même temps leurs saisies (Google Drive, dossier partagé), plus aucune n’est perdue. Chaque envoi est contrôlé, et les deux versions sont réunies.
+- Synchronisation : les suppressions sont retenues trois ans, les réglages changés sur deux appareils (DRM, pressoir, déclarations…) sont réunis un par un, et une horloge fausse est signalée.
+- Synchronisation arrêtée : un bandeau le dit sur tous les écrans, avec la cause (espace plein, réseau, erreur) et « Réessayer ». Après trois jours, le rappel de sauvegarde revient.
+- Sauvegarde & Drive : « Revenir à une copie du dossier… » reprend une copie quotidienne gardée dans votre dossier. Les copies trop anciennes sont retirées pour ne pas remplir votre espace.
+- Relier un dossier : un appareil déjà réglé (société, sites, listes, comptes…) n’est plus remplacé sans question. Vous choisissez : reprendre les données du dossier, ou réunir les deux.
+- Une saisie validée est gardée même si le navigateur s’arrête d’un coup (téléphone qui ferme l’application, batterie vide, coupure de courant) : elle est écrite aussitôt sur le disque de l’appareil. Avant, les dernières saisies pouvaient disparaître.
+- Quand plusieurs appareils pèsent, chacun a sa lettre et sa suite de numéros : A-12, B-12, même sans réseau (Vendanges › ⚙ Réglages). Avec un seul appareil, rien ne change. Corriger une pesée ne change plus jamais son numéro.
+- La sauvegarde complète fonctionne aussi avec beaucoup de documents joints. À l’import, Œnotrack dit si le fichier a été abîmé, avant de remplacer quoi que ce soit.
+- Après une sauvegarde, Œnotrack vous demande si le fichier est bien enregistré, et rappelle quand il n’est pas chiffré. Si des données abîmées sont réparées à l’ouverture, un bandeau le dit.
+- Réseau faible ou site en panne : Œnotrack s’ouvre tout de suite, depuis la copie gardée sur l’appareil. Cette copie n’est remplacée que par une vraie version d’Œnotrack, contrôlée avant d’être gardée. La nouvelle version se prépare derrière et s’installe au démarrage, jamais pendant que vous travaillez.
+- Première visite et nouvelles versions : la page n’est plus téléchargée deux fois.
+- Étiquettes QR : l’adresse écrite dans les QR codes est montrée sous la planche, avec un avertissement si ce n’est pas celle du site ouvert. Changée depuis un autre appareil, elle attend votre accord (celui d’un administrateur quand les identifiants sont activés), et le journal des accès garde l’ancienne et la nouvelle.
+- Pages chiffrées remises à un auditeur ou à un partenaire : préparées depuis le site officiel, elles gardent maintenant la règle qui leur interdit tout échange avec Internet une fois ouvertes.
+- Confidentialité : le programme de connexion de Google n’est chargé que lorsque vous vous connectez, l’aide de la dictée dit où part le son, et chaque texte légal porte la date de sa dernière modification.
+- Listes de choix : une liste vide affiche « Choisir… » et non plus une cuve que vous n’avez pas choisie. Avec une seule cuve vide, elle est choisie d’office : l’encuvage s’enregistre du premier coup.
+- DRM et titres de mouvement : rouvrir une DRM déposée demande un motif et garde la version déposée. Un titre déposé qui ne correspond plus à la saisie corrigée est signalé.
+- Rappel d’un lot et contrôle bio : les liqueurs et levains encore en stock sont dans « ce qui reste » ; le dossier bio contient le bilan des entrées, des sorties et du stock.
+- Aide : la recherche des guides comprend les mots de tous les jours et les petites fautes. Quatre guides de plus, dont « Restaurer une sauvegarde » et « Mot de passe oublié ». Au téléphone, la visite ne cache plus ce qu’elle montre.
+- Réglages : « Basique » et « Avancé » donnent le même résultat. Un champ indispensable ne peut plus être masqué, et « Ma journée » dit quand des rappels sont coupés.
+- Google Drive : l’accès réduit et l’accès étendu sont expliqués là où on relie le dossier et dans Sauvegarde & Drive — pourquoi l’accès est réduit au départ, quand l’étendre, et comment passer les écrans de Google, dont l’avertissement « Google n’a pas validé cette appli ». Un guide « Relier Google Drive : accès réduit ou étendu » reprend le tout.
+- Connexion à Google Drive : se déconnecter sur un appareil ne déconnecte plus les autres, et un refus passager (wifi d’un hôtel, filtre du réseau) ne fait plus perdre la connexion permanente. Fermer l’application n’a jamais déconnecté : c’est maintenant écrit.
+
 ## 0.202.0-alpha.1 — 26/12/2026
 
 - Fiches à imprimer : le fond des cases et le bandeau sous le nom ont chacun leur couleur. Dans « 🎨 Couleurs des produits », deux lignes remplacent « Couleur selon » et « Étendue de la couleur » : « Fond des cases selon » et « Bandeau sous le nom selon » — par exemple le fond selon la nature du produit et le bandeau selon le danger.

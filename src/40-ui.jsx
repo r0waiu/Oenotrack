@@ -174,6 +174,7 @@ function ficheChampTrouver(root, champ) {
 // le moteur, qui répondrait « Indiquez le volume » alors que la personne en a tapé un
 function ficheErreur(r) {
   if (r && typeof r === 'object' && r.ok === false && nombresRefusMontrer()) r = fail(NOMBRE_REFUS_ENREGISTRER);
+  if (r && typeof r === 'object' && r.ok === false && r.champ && typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('oenotrack-champ-refuse', { detail: r.champ })); // 0.203.0-alpha.1 : champ masqué refusé = montré (useMontreMasques, 52a)
   const s = SHEETS[SHEETS.length - 1]; if (s && s.erreur && r && typeof r === 'object') s.erreur(r.ok === false ? r : null); return r;
 }
 // act de l'application, avec l'erreur affichée sous le champ de la fiche ouverte (le message habituel reste)
@@ -328,7 +329,7 @@ async function saveFileFaire(filename, data, mime) {
   try { // navigateur ordinaire (page enregistrée hors claude.ai) : lien de téléchargement classique
     const blob = data instanceof Blob ? data : new Blob([data], { type: mime || 'application/octet-stream' });
     const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
-    return { ok: true };
+    return { ok: true, lien: true }; // 0.203.0-alpha.1 : le navigateur ne dit pas si le fichier est bien arrivé
   } catch (e) { return { ok: false, error: e }; }
 }
 const failMsg = (r) => { const c = r && r.error && r.error.code; return r && r.unavailable ? 'Téléchargement indisponible dans cette vue : ouvrez la page directement dans claude.ai.' : c === 'rate_limited' ? 'Une demande de téléchargement est déjà ouverte : répondez-y, puis réessayez.' : c === 'too_large' ? 'Fichier trop volumineux pour être enregistré ici.' : c === 'unavailable' || c === 'not_granted' ? 'Téléchargement indisponible dans cette vue : ouvrez la page directement dans claude.ai.' : 'Impossible de créer le fichier.'; };

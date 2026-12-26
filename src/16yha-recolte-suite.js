@@ -2,6 +2,7 @@
      drVinif(db, R, a) → { [produit « appellation|couleur »]: { liesL, enrichL, alcoolL, moutApteL } } (jamais gardé) :
        liesL     lies et bourbes soutirées (fractions des pressurages, pertes « lies » et « bourbes » des soutirages) → ligne Q proposée ;
        enrichL   hausse de volume des enrichissements → ligne P (« enrichissement compris », notice de la douane) ;
+       sortiL    sorties de cave en vrac (0.203.0-alpha.1) : seulement comparées aux moûts vendus de la ligne H ;
        alcoolL, moutApteL   mutages : alcool ajouté (ligne P2) et moût muté (ligne P1), seulement pour une appellation de
                  vins doux naturels ou de vins de liqueur (un ratafia est signalé, jamais compté dans la colonne de l'AOC) ;
      part de chaque lot qui vient de votre récolte : pesées pressées au prorata des kilos, moûts reçus, assemblages (drLotParts).
@@ -31,13 +32,14 @@ function drLotParts(db, R, a) {
   return de;
 }
 function drVinif(db, R, a) {
-  const out = {}; const part = drLotParts(db, R, a); const fin = drVinifFin(a); const deb = `${num(a)}-08-01`; const vide = () => ({ liesL: 0, enrichL: 0, alcoolL: 0, moutApteL: 0 });
+  const out = {}; const part = drLotParts(db, R, a); const fin = drVinifFin(a); const deb = `${num(a)}-08-01`; const vide = () => ({ liesL: 0, enrichL: 0, alcoolL: 0, moutApteL: 0, sortiL: 0 });
   const add = (lotId, k, L) => { if (!lotId || !(L > 0)) return; const p = part(lotId); Object.keys(p).forEach((c) => { const x = out[c] || (out[c] = vide()); x[k] += L * p[c]; }); };
   const ops = {}; (db.ops || []).forEach((o) => { if (o && isoOK(o.date) && o.date >= deb && o.date <= fin) ops[o.id] = o; });
   const recs = drReceptions(db, R, a).filter((r) => r.propre && r.kind === 'pesee'); const pp = dpPartsPesees(db); recs.forEach((r) => { const L = (pp[r.opId] || {}).liesL || 0; if (L > 0) { const x = out[r.cle] || (out[r.cle] = vide()); x.liesL += L; } });
   (R.flows || []).forEach((f) => { if (f && f.kind === 'perte' && (f.typeId === 'lies' || f.typeId === 'bourbes') && ops[f.opId]) add(f.lotId, 'liesL', -num(f.L)); });
   Object.values(ops).forEach((o) => {
     const lotId = (R.pinfo[o.portionId] || {}).lotId || ((R.apps || []).find((x) => x.opId === o.id) || {}).lotId;
+    if (o.type === 'sortie' && lotId) add(lotId, 'sortiL', num(o.volL)); // 0.203.0-alpha.1 : ce qui est sorti de la cave en vrac, comparé aux moûts vendus (ligne H)
     if (o.enrichissement && typeof o.enrichissement === 'object') { const e = o.enrichissement; const v0 = num(e.volL); const vf = enrichVolFinal(db, o, v0); add(lotId, 'enrichL', num(e.augmentationL) > 0 ? num(e.augmentationL) : vf > v0 && v0 > 0 ? vf - v0 : 0); }
     if (o.mutage && typeof o.mutage === 'object') { add(lotId, 'alcoolL', num(o.mutage.alcoolL)); add(lotId, 'moutApteL', num(o.mutage.volAvantL)); }
   });

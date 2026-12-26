@@ -9,6 +9,15 @@ function QrImage({ texte, titre, className }) {
   const svg = useMemo(() => { try { return qrSvg(texte, { niveau: 'Q', titre }); } catch (e) { return ''; } }, [texte, titre]);
   return svg ? <span className={cx('qr', className)} translate="no" data-qr={texte} dangerouslySetInnerHTML={{ __html: svg }} /> : <span className={cx('qr qr-ko', className)}>QR ?</span>;
 }
+// 0.203.0-alpha.1 (audit L3a-08) : adresse écrite dans les QR codes, sous la planche et dans son réglage (q = réglage, saisi ou enregistré) ;
+// avertissement quand ce n'est pas celle du site ouvert
+function QrAdresse({ q, className }) {
+  const { db } = useApp(); const ici = qrBaseDefaut(); const E = qrAdresseEtat(q || qrReglages(db), ici); if (E.mode !== 'lien') return null;
+  return (<div className={cx('no-print space-y-2', className)} data-qr-adresse={E.ailleurs ? 'ailleurs' : 'ici'}>
+    <p className="text-sm"><span>Adresse écrite dans ces QR codes :</span> <code className="break-words" translate="no" data-qr-adresse-texte="">{E.adresse}</code></p>
+    {E.ailleurs ? <Notice tone="warn" title={ici ? 'Cette adresse n’est pas celle du site ouvert' : 'Vérifiez cette adresse avant d’imprimer'}>{ici ? <span className="block"><span>Site ouvert :</span> <code translate="no">{ici}</code></span> : null}<span className="block">Une étiquette collée reste des années, et son QR code mènera toujours à cette adresse. Si vous ne la reconnaissez pas, n’imprimez pas : un administrateur la corrige dans « ⚙ Réglages des QR codes » (étiquettes des cuves).</span></Notice> : null}
+  </div>);
+}
 const ETIQ_KEY = 'oenotrack-etiquettes';
 const mmTxt = (x) => num(x).toLocaleString('fr-FR', { maximumFractionDigits: 2 });
 // gabarit d'une planche A4 : modèle courant ou dimensions (étiquettes QR, 0.182.0-alpha.1 : aussi les vignettes des produits)
@@ -52,7 +61,7 @@ function EtiquettesSheet({ contIds, lieux, onClose }) {
         <div className="etq-pied">{lien ? (c.lieu ? 'Scannez : fiche du lieu' : 'Scannez : fiche de la cuve') : 'Scanner Œnotrack'}</div></div>
     </div>);
   const pages = []; if (o.format !== 'a6') { const vides = Math.max(0, Math.min(parPage - 1, num(o.debut) - 1)); const cases = [...Array(vides).fill(null), ...conts]; for (let i = 0; i < cases.length; i += parPage) pages.push(cases.slice(i, i + parPage)); } else conts.forEach((c) => pages.push([c]));
-  const enregistrer = () => { const r = act((d) => { d.settings.qr = { ...(d.settings.qr || {}), mode, base: base.trim() }; return okr(); }, 'Réglages des QR codes enregistrés (pour toute l’équipe).'); if (r && r.ok) setReg(false); };
+  const enregistrer = () => { const r = act((d) => qrReglageSet(d, { mode, base }), 'Réglages des QR codes enregistrés (pour toute l’équipe).'); if (r && r.ok) setReg(false); };
   return (
     <Sheet wide title={lieux ? 'Étiquettes QR des lieux' : 'Étiquettes QR'} sub={lieux ? `${conts.length} lieu(x)` : `${conts.length} contenant(s)`} onClose={onClose} footer={<><Btn onClick={() => setReg(!reg)} className="mr-auto">⚙ Réglages des QR codes</Btn><BoutonsSortie out={out} html={false} /></>}>
       <div className="no-print mb-4 space-y-3">
@@ -72,6 +81,7 @@ function EtiquettesSheet({ contIds, lieux, onClose }) {
             <Btn size="sm" kind={mode === 'code' ? 'primary' : undefined} aria-pressed={mode === 'code'} onClick={() => setMode('code')}>Code seul (scanner d’Œnotrack)</Btn>
           </div>
           {mode === 'lien' ? <Field label="Adresse d’Œnotrack en ligne" help={base && !qrBaseValide(base) ? 'Adresse https:// de votre Œnotrack en ligne attendue.' : 'Celle où votre équipe ouvre Œnotrack (paquet « Œnotrack en ligne »).'}><div className="flex flex-wrap gap-2"><TI value={base} onChange={setBase} placeholder="https://cave.exemple.fr/oenotrack/" />{defaut && base !== defaut ? <Btn size="sm" onClick={() => setBase(defaut)}>Adresse de cette page</Btn> : null}</div></Field> : null}
+          <QrAdresse q={{ mode, base: base.trim() }} />
           <div className="flex flex-wrap items-center gap-2"><Btn kind="primary" size="sm" disabled={!peut || (mode === 'lien' && !!base && !qrBaseValide(base))} onClick={enregistrer}>Enregistrer pour toute l’équipe</Btn>{!peut ? <span className="help">Réglage commun : droit de modifier les paramètres nécessaire.</span> : null}</div>
           <p className="help">Changer l’adresse plus tard : réimprimez les étiquettes ; le mode « code » ne dépend d’aucune adresse.</p>
         </div> : null}
@@ -79,6 +89,7 @@ function EtiquettesSheet({ contIds, lieux, onClose }) {
       <div className="etq-scroll"><div ref={ref} className="report etiquettes" data-format={o.format}>
         {pages.map((pg, i) => <div key={i} className={cx('etq-page', o.format === 'a6' ? 'etq-page-a6' : perso ? 'etq-page-perso' : 'etq-page-a4')} style={pageStyle}>{pg.map((c, k) => (c ? etiq(c) : <div key={`v${k}`} className={cx('etq', perso ? 'etq-perso' : 'etq-a4', 'etq-vide', o.contour && 'etq-contour')} />))}</div>)}
       </div></div>
+      <QrAdresse className="mt-3" />
     </Sheet>
   );
 }

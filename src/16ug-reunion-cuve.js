@@ -15,6 +15,7 @@ const REUNION_CODE_MAX = 40;
 function reunionNorm(r) {
   if (!r || typeof r !== 'object') return null; const out = {};
   if (r.defaut === 'reunir') out.defaut = 'reunir';
+  if (r.sousLot === true) out.sousLot = true; // 0.203.0-alpha.1 : saignée saisie depuis cette version, sous-lot rosé proposé d'office
   const C = {}; Object.keys(r.cuves && typeof r.cuves === 'object' ? r.cuves : {}).forEach((cid) => {
     const e = r.cuves[cid]; if (!cid || !e || typeof e !== 'object' || typeof e.reunir !== 'boolean') return;
     const code = String(e.code || '').trim().slice(0, REUNION_CODE_MAX); C[cid] = { reunir: e.reunir, ...(e.reunir && code ? { code } : {}) };
@@ -27,7 +28,7 @@ const reunionCodeSaisi = (op, cid) => { const e = reunionEntree(op, cid); return
 // le mélange (ou le sous-lot) de cette cuve est-il voulu ?
 function reunionVoulue(db, op, p, actif, anciens) {
   const e = reunionEntree(op, p.cid); if (e && typeof e.reunir === 'boolean') return e.reunir;
-  if (p.mode === 'sous_lot') return false; // un sous-lot se demande toujours
+  if (p.mode === 'sous_lot') return saigneeSousLot(op); // un sous-lot se demande toujours, sauf pour une saignée (0.203.0-alpha.1)
   if (actif === undefined) actif = cuveAutoActif(db);
   if (actif) return true;
   if ((anciens || cuveAutoDe(db, op.id)).some((a) => a.destId === p.cid)) return true; // mélange déjà fait : il suit son opération
@@ -38,7 +39,7 @@ function reunionVoulue(db, op, p, actif, anciens) {
 function reunionDeForm(f, old) {
   f = f || {}; const avant = f.reunion !== undefined ? f.reunion : old ? (old.reunion || null) : { defaut: 'reunir' };
   const cuves = { ...((avant && avant.cuves) || {}), ...(f.reunionCuves || {}) };
-  return reunionNorm({ defaut: avant && avant.defaut, cuves });
+  return reunionNorm({ defaut: avant && avant.defaut, sousLot: old ? !!(avant && avant.sousLot) : f.sousType === 'saignee', cuves });
 }
 // propositions pour l'aperçu du formulaire : une ligne par cuve où un lot peut être réuni ou un sous-lot créé
 // [{ cid, mode, code (proposé), codeSaisi, voulu, sources [{ lotId, vol }], phase, minoritePct, reprisCode }]
@@ -50,7 +51,7 @@ function reunionCandidats(db, op) {
   const lotCode = (id) => ((db.lots || []).find((l) => l && l.id === id) || {}).code || '';
   return tous.map((p0) => { const v = voulus.find((x) => x.cid === p0.cid); const p = v || p0;
     if (p.mode === 'cuve' && !v && !actif) return null; // lot de cuve aussitôt d'un pressurage : seulement avec le réglage
-    return { cid: p.cid, mode: p.mode, code: p.code, codeSaisi: reunionCodeSaisi(op, p.cid), voulu: !!v, phase: p.phase, minoritePct: p.minoritePct,
+    return { cid: p.cid, mode: p.mode, code: p.code, codeSaisi: reunionCodeSaisi(op, p.cid), voulu: !!v, phase: p.phase, minoritePct: p.minoritePct, ...(p.couleur ? { couleur: p.couleur } : {}),
       reprisCode: p.reprisLotId ? lotCode(p.reprisLotId) : '', sources: (p.sources || []).map((s) => ({ lotId: s.lotId, vol: Math.round(num(s.vol) * 100) / 100 })) };
   }).filter(Boolean);
 }
@@ -75,7 +76,7 @@ function reunionCodesControle(db, spec, old) {
 // texte d'une proposition (formulaire)
 function reunionTexte(db, c) {
   const n = (id) => ((db.lots || []).find((l) => l && l.id === id) || {}).code || '';
-  if (c.mode === 'sous_lot') return `Sous-lot de ${n((c.sources[0] || {}).lotId)}.`;
+  if (c.mode === 'sous_lot') return `Sous-lot de ${n((c.sources[0] || {}).lotId)}${c.couleur ? `, ${couleurLabel(db, c.couleur).toLowerCase()}` : ''}.`;
   if (c.mode === 'cuve') return 'Lot de cuve créé aussitôt (pressurage).';
   if (c.mode === 'garde') return `Mélange de ${c.sources.map((s) => n(s.lotId)).join(' + ')} : même n° que le lot de cuve (${c.code}).`;
   return `Mélange de ${c.sources.map((s) => n(s.lotId)).join(' + ')}.`;

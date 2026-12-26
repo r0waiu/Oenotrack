@@ -1,6 +1,6 @@
 /* ============ JEU DE DONNÉES D'EXEMPLE (généré avec les mêmes fonctions que l'interface) ============ */
 // le jeu d'exemple a toujours les mêmes identifiants (sans marque d'appareil) : chargé sur deux appareils, il se synchronise sans doublon
-function sampleDb() { const s = NID_SUFFIXE; NID_SUFFIXE = ''; try { return sampleDb0(); } finally { NID_SUFFIXE = s; } }
+function sampleDb() { const s = NID_SUFFIXE; NID_SUFFIXE = ''; const q = quaiAppareil(); quaiAppareilPoser(null); try { return sampleDb0(); } finally { NID_SUFFIXE = s; quaiAppareilPoser(q); } }
 function sampleDb0() {
   const db = emptyDb('2026-2027');
   db.campagnes = [

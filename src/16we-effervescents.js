@@ -55,8 +55,8 @@ function effRecolteLot(db, R, lotId) {
   return ans.length ? Math.max(...ans) : null;
 }
 // contrôle de la date de tirage (alerte seulement) : lots de vin de base (ou lot de tirage), date du tirage
-function effTirageControle(db, R, lotIds, date) {
-  const ids = (lotIds || []).filter(Boolean); const apps = effAppellationsLots(db, R, ids).filter((a) => a.tirageDes); const recolte = ids.map((id) => effRecolteLot(db, R, id)).filter((x) => x);
+function effTirageControle(db, R, lotIds, date, mode) { // mode : mode du tirage (0.203.0-alpha.1 : la méthode ancestrale a ses propres dates)
+  const ids = (lotIds || []).filter(Boolean); const apps = effAppellationsLots(db, R, ids, mode).filter((a) => a.tirageDes); const recolte = ids.map((id) => effRecolteLot(db, R, id)).filter((x) => x);
   if (!apps.length || !recolte.length || !isoOK(date)) return { limite: '', alertes: [], appellations: apps };
   const an = Math.max(...recolte); let limite = ''; let app = null;
   apps.forEach((a) => { const d = `${an + (a.tirageDes.suivante ? 1 : 0)}-${String(a.tirageDes.mois).padStart(2, '0')}-${String(a.tirageDes.jour).padStart(2, '0')}`; if (d > limite) { limite = d; app = a; } });
@@ -66,7 +66,7 @@ function effTirageControle(db, R, lotIds, date) {
 // lot de tirage (fiche du lot) : vins de base d'après ses sources, date de son tirage
 function effTirageControleLot(db, R, lotId) {
   const op = (db.ops || []).find((o) => o && o.type === 'tirage' && o.lotId === lotId && !(typeof estMise === 'function' && estMise(o))); if (!op) return null;
-  const src = uniq((op.sources || []).map((x) => x.lotId).filter(Boolean)); return effTirageControle(db, R, src.length ? src : [lotId], op.date);
+  const src = uniq((op.sources || []).map((x) => x.lotId).filter(Boolean)); return effTirageControle(db, R, src.length ? src : [lotId], op.date, op.mode || 'mixtion');
 }
 // millésime revendiqué (case explicite, 0.58.0-alpha.2) : lot fini, sinon lot de tirage, sinon cuvée prévue de son tirage ; à défaut
 // (bases d'avant) : millésime de quatre chiffres ET « millésim » dans la désignation
@@ -80,6 +80,10 @@ function effMillesimeRevendique(db, R, lotId, fini) {
 }
 // mises en carton (expéditions) d'un lot fini, habillages intermédiaires compris
 const effCartonsDuFini = (db, finiId) => (db.habillages || []).filter((h) => h && h.type === 'carton' && isoOK(h.date) && typeof habillageFini === 'function' && (habillageFini(db, h) || {}).id === finiId);
+// 0.203.0-alpha.1 (audit L6c-02) : bloc du cahier d'après la méthode du tirage — ancestrale → « a », sinon seconde fermentation « e » ;
+// tirage inconnu (vins de base, flacons reçus) : les deux, le plus exigeant ; méthode absente du cahier : tous ses blocs effervescents
+const effModeTirage = (db, lotId) => { const op = (db.ops || []).find((o) => o && o.type === 'tirage' && o.lotId === lotId && !(typeof estMise === 'function' && estMise(o))); return op ? op.mode || 'mixtion' : ''; };
+function effBlocsMode(B, mode) { if (!mode) return B; const M = B.filter((b) => b.k === (mode === 'ancestrale' ? 'a' : 'e')); return M.length ? M : B; }
 const EFF_CATS = ['e', 'a']; // blocs effervescents (seconde fermentation) et méthode ancestrale des cahiers (16og)
 // appellations effervescentes d'un lot (lotAppellations) avec leurs durées
 // 0.58.0-alpha.2 : lot sans appellation sur ses parcelles → à défaut, l'appellation effervescente unique de la liste de l'exploitation
@@ -91,13 +95,14 @@ function effAppellationsDefaut(db, couleur) {
   if (typeof champenois === 'function' && champenois(db)) { const c = L.find((x) => x.cdc.id === 'champagne:champagne'); return [c ? { appId: c.appId, label: c.label, part: 1, deduite: true } : { appId: '', refId: 'champagne:champagne', label: 'Champagne', part: 1, deduite: true }]; }
   return [];
 }
-function effAppellations(db, R, lotId) {
+function effAppellations(db, R, lotId, mode0) {
+  const mode = mode0 !== undefined && mode0 !== null ? mode0 : effModeTirage(db, lotId);
   const lot = (R && R.lots && R.lots[lotId]) || lotById(db, lotId); if (!lot || typeof lotAppellations !== 'function') return [];
   let A = []; try { A = R && R.lots && R.lots[lotId] ? lotAppellations(db, R, lotId).filter((x) => x.appId) : []; } catch (e) { A = []; }
   if (!A.length) A = effAppellationsDefaut(db, lot.couleur);
   return A.map((x) => {
     const cdc = x.refId ? (typeof cdcDe === 'function' ? cdcDe(x.refId) : null) : typeof cdcDeListe === 'function' ? cdcDeListe(db, x.appId) : null; if (!cdc) return null;
-    const B = cdcBlocs(cdc, { couleur: lot.couleur || '' }).filter((b) => EFF_CATS.includes(b.k)); if (!B.length) return null;
+    const B = effBlocsMode(cdcBlocs(cdc, { couleur: lot.couleur || '' }).filter((b) => EFF_CATS.includes(b.k)), mode); if (!B.length) return null;
     const mx = (L) => { const v = L.filter((n) => n !== null && n !== undefined); return v.length ? Math.max(...v) : null; };
     const ap = (db.lists.appellations || []).find((a) => a.id === x.appId) || {}; const nom = x.label || ap.label || '';
     return { appId: x.appId || x.refId, label: nom, part: x.part, ...(x.deduite ? { deduite: true } : {}), tirageDes: cdcTirageDes(B), cremant: /^cr[ée]mant\b/i.test(nom), champagne: /^champagne$/i.test(String(nom).trim()),
@@ -131,4 +136,4 @@ function effMentionsFiltrer(apps, mentions) {
   return uniq([...cr.map((a) => a.label), ...sans]);
 }
 // appellations effervescentes de plusieurs lots (vins de base d'une cuvée)
-function effAppellationsLots(db, R, lotIds) { const out = {}; (lotIds || []).forEach((id) => effAppellations(db, R, id).forEach((a) => { out[a.appId] = out[a.appId] || a; })); return Object.values(out); }
+function effAppellationsLots(db, R, lotIds, mode) { const out = {}; (lotIds || []).forEach((id) => effAppellations(db, R, id, mode).forEach((a) => { out[a.appId] = out[a.appId] || a; })); return Object.values(out); }

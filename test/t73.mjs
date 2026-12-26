@@ -32,7 +32,7 @@ const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
   const ocr = await page.evaluate(async () => { try { const c = document.createElement('canvas'); c.width = 420; c.height = 120; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 420, 120); g.fillStyle = '#000'; g.font = '48px Arial'; g.fillText('125 4380', 30, 80); const p = await ocrCanvas(c, 1, 1); return JSON.stringify(p).slice(0, 400); } catch (e) { return `erreur ${e && e.message}`; } });
   ok('reconnaissance de caractères (Tesseract : moteur, « worker » et langue du site)', /125/.test(ocr) && /4380/.test(ocr), ocr);
   const brut = await page.evaluate(() => localStorage.getItem('oenotrack-db-v2') || '');
-  ok('coffre de l’appareil : base chiffrée dans le navigateur', /"oenotrack-coffre"/.test(brut) && Object.keys(JSON.parse(brut)).sort().join() === ['appVersion', 'coffre', 'donnees', 'format', 'formatVersion', 'iv', 'nom'].join(), brut.slice(0, 120));
+  ok('coffre de l’appareil : base chiffrée dans le navigateur', /"oenotrack-coffre"/.test(brut) && Object.keys(JSON.parse(brut)).sort().join() === ['appVersion', 'coffre', 'donnees', 'format', 'formatVersion', 'iv', 'nom', 'rang'].join(), brut.slice(0, 120));
   // hors connexion
   await page.waitForTimeout(1500); await ctx.setOffline(true);
   await page.reload(); await page.waitForTimeout(2500);

@@ -81,6 +81,8 @@ function useDictee(onTexte) {
   };
   return { dispo: !!R0, ecoute, basculer };
 }
+// 0.203.0-alpha.1 (audit L7-08) : où part le son d'une dictée, dit à côté du micro (avant : seulement au survol, invisible au toucher)
+const DicteeAide = () => <p className="help mt-1" data-dictee-aide="">🎤 Dictée : votre navigateur peut envoyer le son à son éditeur (Google pour Chrome, Microsoft pour Edge, Apple pour Safari) pour le changer en texte. Œnotrack ne garde pas le son.</p>;
 // encadré du formulaire prérempli par l'IA (52-opform, nouvelle opération ou opération à réaliser ouverte avec la trace « ia »)
 function IaPrerempliNotice({ ia }) {
   const x = (ia && IA_PREREMPLI[ia.le]) || {};
@@ -124,6 +126,7 @@ function IaSaisieChamp({ opIds, onOuvrir, disabled, contId }) {
         {dictee.dispo ? <Btn kind={dictee.ecoute ? 'primary' : undefined} onClick={dictee.basculer} disabled={disabled || !!raison} aria-pressed={dictee.ecoute} aria-label={dictee.ecoute ? 'Arrêter la dictée' : 'Dicter l’opération'} title="Dictée par la reconnaissance vocale du navigateur (selon le navigateur, le son peut être traité par son éditeur)" data-ia-dictee="">{dictee.ecoute ? '⏹' : '🎤'}</Btn> : null}
         <IaBouton usage="saisie" busy={busy} disabled={disabled || !phrase.trim()} onClick={lancer} data-ia-saisie-ok="">Préremplir</IaBouton>
       </div>
+      {dictee.dispo && !disabled && !raison ? <DicteeAide /> : null}
       {res ? <div className="mt-2" data-ia-saisie-choix="">
         <Notice tone="info" title={res.lu.choix.length ? 'Plusieurs opérations possibles : choisissez' : 'Opération non reconnue'}>
           {res.lu.question ? <div translate="no">{res.lu.question}</div> : null}
@@ -283,11 +286,12 @@ function TabOps() {
   const carteOpMorceaux = (r) => ({ Date: <span className="num">{fmtDate(r.op.date)}{opHeureTexte(r.op) ? ` ${opHeureTexte(r.op)}` : ''}</span>, Volume: r.vol != null ? fmtL(r.vol) : null, Lots: r.lots && r.lots.length ? lotsOf(r) : null, Contenants: r.conts.length ? contsOf(r) : null,
     'Détail': <><OpResume db={db} R={R} op={r.op} />{r.op.notes && !r.op.repli ? <div className="text-xs text-ink2">{r.op.notes}</div> : null}</>,
     'Opérateur(s)': operateursValides(db, r.op.operateurs).length || r.op.saisiPar ? <><OperateursChips ids={r.op.operateurs} />{r.op.saisiPar ? <div className="text-xs text-ink2">saisie : {utilisateurNom(db, r.op.saisiPar)}</div> : null}</> : null,
-    'Contrôle': r.warns.length ? <OpWarns r={r} open={!!openW[r.id]} setOpen={(v) => setOpenW((s) => ({ ...s, [r.id]: v }))} /> : null });
+    'Contrôle': <><TitreEcartChip op={r.op} />{r.warns.length ? <OpWarns r={r} open={!!openW[r.id]} setOpen={(v) => setOpenW((s) => ({ ...s, [r.id]: v }))} /> : null}</> });
   const carteOp = (r, gid) => (carteOrdre ? <div key={r.id} className={cx('card p-3', gid && 'journal-carte-membre')} data-groupe-membre={gid || undefined}><div className="flex flex-wrap items-center gap-2"><Chip tone={OP_TONE[r.op.type]}>{opNom(r.op)}</Chip>{gid ? null : <GroupeChip x={r.op} />}<LieeChip op={r.op} /><DepassementChip op={r.op} /><SchemaChip x={r.op} /><IaTrace ia={r.op.ia} /></div>{carteOrdonnee(carteOpMorceaux(r))}<div className="journal-carte-pied mt-2 flex justify-end">{acts(r)}</div></div>
     : <div key={r.id} className={cx('card p-3', gid && 'journal-carte-membre')} data-groupe-membre={gid || undefined}><div className="flex flex-wrap items-center gap-2"><Chip tone={OP_TONE[r.op.type]}>{opNom(r.op)}</Chip>{gid ? null : <GroupeChip x={r.op} />}<LieeChip op={r.op} /><DepassementChip op={r.op} /><SchemaChip x={r.op} /><IaTrace ia={r.op.ia} />{vj('Date') ? <span className="num text-sm" data-carte-col="Date">{fmtDate(r.op.date)}{opHeureTexte(r.op) ? ` ${opHeureTexte(r.op)}` : ''}</span> : null}{r.vol != null && vj('Volume') ? <span className="num ml-auto text-sm" data-carte-col="Volume">{fmtL(r.vol)}</span> : null}</div>
             {vj('Détail') ? <div className="mt-1 text-sm" data-carte-col="Détail"><OpResume db={db} R={R} op={r.op} />{r.op.notes && !r.op.repli ? <div className="text-xs text-ink2">{r.op.notes}</div> : null}</div> : null}{vj('Lots') || vj('Contenants') ? <div className="mt-1 flex flex-wrap gap-x-3 text-sm">{vj('Lots') ? <span data-carte-col="Lots">{lotsOf(r)}</span> : null}{vj('Contenants') ? <span data-carte-col="Contenants">{contsOf(r)}</span> : null}</div> : null}
             {r.op.saisiPar && vj('Opérateur(s)') ? <div className="mt-1 text-xs text-ink2">saisie : {utilisateurNom(db, r.op.saisiPar)}{r.op.modifiePar ? ` · corrigée par ${utilisateurNom(db, r.op.modifiePar)}` : ''}</div> : null}
+            {vj('Contrôle') ? <TitreEcartChip op={r.op} /> : null}
             {r.warns.length && vj('Contrôle') ? <div className="mt-2" data-carte-col="Contrôle"><OpWarns r={r} open={!!openW[r.id]} setOpen={(v) => setOpenW((s) => ({ ...s, [r.id]: v }))} /></div> : null}
             <div className="journal-carte-pied mt-2 flex flex-wrap items-center gap-2">{vj('Opérateur(s)') && operateursValides(db, r.op.operateurs).length ? <OperateursChips ids={r.op.operateurs} /> : null}<div className="ml-auto">{acts(r)}</div></div></div>);
   const groupeInfos = (e) => { const t = journalGroupeTotaux(e.rows); const x0 = e.rows[0].op; const lib = groupeLibelle(db, x0) || opNom(x0); const date = t.dateMin === t.dateMax ? fmtDate(t.dateMin) : `${fmtDate(t.dateMin)} → ${fmtDate(t.dateMax)}`; return { t, x0, lib, date }; };

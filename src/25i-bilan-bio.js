@@ -72,8 +72,10 @@ const bbRendements = (Q) => ({ litres100kg: Q && Q.presseKg > 0 ? Math.round(Q.p
 const bbVariation = (a, b) => (a !== null && b !== null && b > 0 ? Math.round((a - b) / b * 1000) / 10 : null);
 const bbRevendications = (db) => qualifList(db).map((x) => ({ id: x.id, label: qualifAffiche(x), bio: qualifEstBio(x) }));
 // bilan d'une campagne : une fiche par revendication qui a reçu, élaboré, gardé ou vendu quelque chose
+// 0.203.0-alpha.1 (audit L5-12) : ou d'une période { debut, fin } (dossier du certificateur) ; l'explication est celle de la campagne qui commence ce jour-là
 function bilanBio(db, campagneId) {
-  const c = bbCampagnes(db).find((x) => x.id === campagneId) || bbCampagnes(db)[0]; if (!c) return null; const X = bbComptes(db, c); const pr = bbPrecedente(db, c); const Y = pr ? bbComptes(db, pr) : null; const conv = 'conv'; const liste = (o) => Object.values(o).map((e) => ({ ...e, kg: Math.round(e.kg), L: bbL(e.L) })).sort((a, b) => b.L - a.L || b.kg - a.kg);
+  const per = campagneId && typeof campagneId === 'object' ? campagneId : null;
+  const c = per ? { nom: '', ...per, id: per.id || (bbCampagnes(db).find((x) => x.debut === per.debut) || {}).id || '' } : bbCampagnes(db).find((x) => x.id === campagneId) || bbCampagnes(db)[0]; if (!c) return null; const X = bbComptes(db, c); const pr = bbPrecedente(db, c); const Y = pr ? bbComptes(db, pr) : null; const conv = 'conv'; const liste = (o) => Object.values(o).map((e) => ({ ...e, kg: Math.round(e.kg), L: bbL(e.L) })).sort((a, b) => b.L - a.L || b.kg - a.kg);
   const lignes = Object.keys(X).map((id) => {
     const Q = X[id]; const def = bbRevendications(db).find((x) => x.id === id) || { id, label: qLabel(id), bio: false }; const tot = (o) => o.cuves + o.lattes + o.finis; const S = (o) => Object.values(o).reduce((a, b) => a + num(b), 0);
     const pertes = BB_ETAPES.filter(([k]) => Q.pertes[k] > 0.05).map(([k, label]) => ({ id: k, label, L: bbL(Q.pertes[k]) })); const recuL = Q.recu.moutL + Q.recu.vinL + Q.recu.flaconsL; const entrees = recuL + Q.elabore + S(Q.depuis) + Math.max(0, Q.preparations) + Math.max(0, Q.recalages) + Q.excedents; const sorties = Q.vendu.L + S(Q.autresSorties) + S(Q.pertes) + S(Q.vers) + Math.max(0, -Q.preparations) + Math.max(0, -Q.recalages);
@@ -89,6 +91,19 @@ function bbCompte(x) {
   const L = [['Stock d’ouverture', x.ouverture.total, 'stock']]; const p = (l, v, s) => { if (Math.abs(v) > 0.05) L.push([l, v, s || (v > 0 ? 'plus' : 'moins')]); };
   p('Vin et moût élaborés (pressurages)', x.elaboreL); p('Moûts reçus', x.recu.moutL); p('Vins reçus', x.recu.vinL); p('Flacons reçus', x.recu.flaconsL); x.depuis.forEach((d) => p(`Venu d’une autre revendication : ${d.label}`, d.L)); p('Préparations ajoutées ou prélevées', x.preparationsL); p('Recalages tracés (encuvage, mutage)', x.recalagesL); p('Excédents constatés', x.excedentsL);
   p('Vendu', -x.vendu.L); x.autresSorties.forEach((d) => p(d.label, -d.L)); x.pertes.forEach((d) => p(`Pertes : ${d.label}`, -d.L)); x.vers.forEach((d) => p(`Passé dans une autre revendication : ${d.label}`, -d.L)); L.push(['Stock calculé', x.calculeL, 'stock'], ['Stock de clôture', x.cloture.total, 'stock'], ['Écart non expliqué', x.ecartL, 'ecart']); return L;
+}
+// tableaux du bilan pour un dossier remis (certificateur bio, Demeter) : résumé de toutes les revendications, puis le compte de chaque revendication bio
+function bbTables(db, debut, fin) {
+  const B = isoOK(debut) && isoOK(fin) && debut <= fin ? bilanBio(db, { debut, fin }) : null; const L = B ? B.lignes : []; const h = (l) => Math.round(num(l)) / 100; const bio = L.filter((x) => x.bio);
+  const plus = (x) => sum(bbCompte(x).filter((y) => y[2] === 'plus'), (y) => y[1]); const moins = (x) => -sum(bbCompte(x).filter((y) => y[2] === 'moins'), (y) => y[1]); const rend = (r) => (r.litres100kg === null ? '' : r.litres100kg);
+  return [{ titre: 'Entrées, sorties et stock par revendication', titres: ['Revendication', 'Raisins reçus (kg)', 'Stock d’ouverture (hL)', 'Entrées (hL)', 'Sorties et pertes (hL)', 'Stock de clôture (hL)', 'Écart non expliqué (hL)', 'Rendement (L/100 kg)', 'Année précédente (L/100 kg)'], vide: 'Aucun mouvement sur la période.',
+    lignes: L.map((x) => [x.label, x.recu.kg || '', h(x.ouverture.total), h(plus(x)), h(moins(x)), h(x.cloture.total), h(x.ecartL), rend(x.rendement), rend(x.rendement.prec)]) },
+  ...(L.length && !bio.length ? [{ titre: 'Revendications bio', titres: ['Revendication', 'Poste', 'Volume (hL)'], lignes: [], vide: 'Aucun raisin ni vin bio sur la période.' }] : []),
+  ...bio.flatMap((x) => [{ titre: `Compte détaillé : ${x.label}`, titres: ['Poste', 'Volume (hL)'], lignes: bbCompte(x).map((y) => [y[0], h(y[1])]) },
+    ...(x.recu.tiers.length ? [{ titre: `Reçu de : ${x.label}`, titres: ['Fournisseur ou apporteur', 'Raisins (kg)', 'Volume (hL)', 'Documents'], lignes: x.recu.tiers.map((t) => [t.nom || 'Votre récolte ou non indiqué', t.kg || '', t.L ? h(t.L) : '', t.refs.join(' ; ')]) }] : []),
+    ...(x.vendu.tiers.length ? [{ titre: `Vendu à : ${x.label}`, titres: ['Destinataire', 'Volume (hL)', 'Flacons', 'Documents'], lignes: x.vendu.tiers.map((t) => [bbTiersNom(t), h(t.L), t.nb || '', t.refs.join(' ; ')]) }] : []),
+    ...(x.declasses.length ? [{ titre: `Déclassements : ${x.label}`, titres: ['Date', 'Lot', 'Vers', 'Volume (hL)', 'Motif'], lignes: x.declasses.map((d) => [d.date, d.lot, qLabel(d.vers), h(d.volL), d.motif]) }] : []),
+    ...(x.note ? [{ titre: `Explication : ${x.label}`, titres: ['Explication de l’exploitation'], lignes: [[x.note]] }] : [])])];
 }
 // phrases qui expliquent la différence entre ce qui est entré et ce qui reste ou a été vendu
 function bbExplications(x) {

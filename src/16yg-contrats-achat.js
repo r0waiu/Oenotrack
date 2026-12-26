@@ -202,7 +202,7 @@ function caReceptions(db, a) {
     if (!o || !isoOK(o.date) || (a && caCampagneDe(o.date) !== a)) return;
     if (o.type === 'apport' && o.sousType !== 'encuvage') {
       if (!o.apporteurId || peseeRefusee(o)) return; const p = parc(o.parcelleId); const ps = o.pesee || {};
-      out.push({ opId: o.id, kind: 'pesee', produit: 'raisins', date: o.date, campagne: caCampagneDe(o.date), partenaireId: o.apporteurId, kg: num(o.kg), qte: num(o.kg), unite: 'kg', num: ps.num || null,
+      out.push({ opId: o.id, kind: 'pesee', produit: 'raisins', date: o.date, campagne: caCampagneDe(o.date), partenaireId: o.apporteurId, kg: num(o.kg), qte: num(o.kg), unite: 'kg', num: regNum(o) || null,
         cepageIds: uniq([o.cepageId, ...(Array.isArray(o.complantation) ? o.complantation : [])].filter(Boolean)), cruIds: o.cruId ? [o.cruId] : [], parcelleId: o.parcelleId || '',
         appellationId: ps.appellationId || (p && p.appellationId) || '', couleur: '', qualif: o.qualifId || '', millesime: '', tap: hasNum(ps.tap) ? num(ps.tap) : null, etat: ps.etat || '', ref: o.ref || '' });
     } else if (o.type === 'entree_mout') {
@@ -418,7 +418,7 @@ function caNumeroAssocieSuivant(db) { const n = (db.apporteurs || []).map((a) =>
 function caReleveApports(db, pid, a) {
   const L = caReceptions(db, a).filter((r) => r.partenaireId === pid);
   const refus = (db.ops || []).filter((o) => o && o.type === 'apport' && o.apporteurId === pid && peseeRefusee(o) && caCampagneDe(o.date) === a)
-    .map((o) => ({ opId: o.id, date: o.date, num: (o.pesee || {}).num || null, kg: num(o.kg), cepageIds: o.cepageId ? [o.cepageId] : [], cruIds: o.cruId ? [o.cruId] : [], motif: peseeRefusTexte(o) }));
+    .map((o) => ({ opId: o.id, date: o.date, num: regNum(o) || null, kg: num(o.kg), cepageIds: o.cepageId ? [o.cepageId] : [], cruIds: o.cruId ? [o.cruId] : [], motif: peseeRefusTexte(o) }));
   const pes = L.filter((r) => r.kind === 'pesee'); const kg = caRond(sum(pes, (r) => r.kg)); const tapN = pes.filter((r) => r.tap != null);
   const tap = tapN.length ? Math.round((sum(tapN, (r) => r.tap * r.kg) / Math.max(1, sum(tapN, (r) => r.kg))) * 100) / 100 : null;
   const tot = (k) => { const m = {}; pes.forEach((r) => (r[k].length ? r[k] : ['']).forEach((id) => { m[id] = (m[id] || 0) + r.kg / Math.max(1, r[k].length); })); return Object.entries(m).map(([id, q]) => ({ id, kg: caRond(q) })).sort((x, y) => y.kg - x.kg); };

@@ -18,7 +18,7 @@ const tmDocs = (db, id) => (db.docs || []).filter((d) => d && d.cible && d.cible
 function tmDocsRetirer(db, id) { if (tmDocs(db, id).length) db.docs = (db.docs || []).filter((d) => !(d && d.cible && d.cible.type === 'titre' && d.cible.id === id)); }
 // ----- raisins -----
 const tmPeseeTitrable = (op) => !!op && op.type === 'apport' && op.sousType !== 'encuvage' && !!op.apporteurId && num(op.kg) > 0 && !(typeof peseeRefusee === 'function' && peseeRefusee(op));
-const tmPeseesSansTitre = (db, depuis) => (db.ops || []).filter((o) => tmPeseeTitrable(o) && (!depuis || o.date >= depuis) && !tmDeOp(db, o.id) && !drEstPropre(db, o.apporteurId)).sort((a, b) => (a.date === b.date ? num((b.pesee || {}).num) - num((a.pesee || {}).num) : a.date < b.date ? 1 : -1));
+const tmPeseesSansTitre = (db, depuis) => (db.ops || []).filter((o) => tmPeseeTitrable(o) && (!depuis || o.date >= depuis) && !tmDeOp(db, o.id) && !drEstPropre(db, o.apporteurId)).sort((a, b) => (a.date === b.date ? regNumCompare(b, a) : a.date < b.date ? 1 : -1));
 function tmPeseeInfos(db, R, o) {
   const p = o.pesee || {}; const par = (db.parcelles || []).find((x) => x && x.id === o.parcelleId); const appId = p.appellationId || (par && par.appellationId) || drAppDuCru(db, o.cruId || (par && par.cruId));
   const app = ((db.lists && db.lists.appellations) || []).find((x) => x && x.id === appId) || null; const signe = String((app && app.ref && app.ref.signe) || '').toUpperCase(); const cep = ((db.lists && db.lists.cepages) || []).find((x) => x && x.id === o.cepageId) || null;

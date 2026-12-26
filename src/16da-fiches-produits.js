@@ -15,6 +15,7 @@ const FP_DOMAINES = [['oenologique', 'Produit œnologique (intrant)', 'produit']
 const fpCibleType = (d) => (FP_DOMAINES.find((x) => x[0] === d) || FP_DOMAINES[0])[2];
 const fpDomaineDeType = (t) => (FP_DOMAINES.find((x) => x[2] === t) || FP_DOMAINES[0])[0];
 const FP_BIO = [['oui', 'Oui'], ['non', 'Non']];
+const FP_BIO_OUI = /(?:utilisable|autorise|conforme|certifie|approuve|valide|allowed|approved|suitable|permitted|compliant|authori[sz]ed)[^.\n]{0,60}(?:agriculture biologique|(?:vinification|oenologie|production|usage|utilisation|viticulture) biologique|\bbio\b|2018\/848|\becocert\b|\bnop\b|\borganic\b)|(?:agriculture biologique|\bbio\b|\borganic\b)[^.\n]{0,40}: ?(?:oui|yes)\b/;
 // champs lus : [clé, libellé, nature, rubrique (emploi : la FT d'abord ; securite : la FDS d'abord ; identite : le plus récent), longueur]
 const FP_CHAMPS = [
   ['nom', 'Nom du produit', 'texte', 'identite', 120], ['fabricant', 'Fabricant', 'texte', 'identite', 120],
@@ -179,8 +180,8 @@ function fpLire(texte, o = {}) {
   if (!v.fabricant) pose('fabricant', fpSocieteDe(lignes));
   if (!v.fabricant) pose('fabricant', fpFournisseurConnu(T)); // 0.84.0-alpha.1
   const ca = typeof maintContactDetecter === 'function' ? maintContactDetecter(T) : ''; if (ca === 'oui') pose('contactAlimentaire', true); else if (ca === 'non') pose('contactAlimentaire', false);
-  if (/(?:utilisable|autorise|conforme|certifie|approuve|valide)[^.\n]{0,60}(?:agriculture biologique|\bbio\b|2018\/848|\becocert\b|nop\b)|intrant (?:utilisable|autorise) en (?:agriculture )?bio/.test(plier(T))) pose('bio', 'oui');
-  else if (/non (?:utilisable|autorise|conforme) en (?:agriculture )?bio/.test(plier(T))) pose('bio', 'non');
+  // 0.203.0-alpha.1 (audit L3b-01) : « non utilisable en bio » était lu « oui » — la négation est jugée d'abord, phrase par phrase (16db)
+  { const P = clPhrases(T); const b = clJuger(P, REV_BIO, REV_POS); if (b === 'non' || (b === 'oui' && P.some((x) => FP_BIO_OUI.test(x)))) pose('bio', b); }
   const A = typeof allergenesDetecter === 'function' ? allergenesDetecter(T) : { presents: [] }; if (A.presents && A.presents.length) pose('allergenesListe', A.presents);
   const dom = o.domaine || fpDomaineDevine(T, v.nom);
   if (dom === 'oenologique' || !dom) {
@@ -284,7 +285,7 @@ function iaLireFicheProduit(o) {
   if (o.unite && !out.unite) { const u = String(o.unite).trim().toLowerCase(); out.unite = u === 'ml' ? 'mL' : u === 'l' ? 'L' : u === 'g' || u === 'kg' || u === 'u' ? u : undefined; if (!out.unite) delete out.unite; }
   t('conditionnement', 200); t('usage', 300); t('doseEmploi', 300); t('modeEmploi', 2000); t('temperature', 60); t('contact', 60); t('conservation', 300);
   if (o.doseMax && typeof o.doseMax === 'object' && hasNum(o.doseMax.valeur) && num(o.doseMax.valeur) > 0) { const u = plier(String(o.doseMax.unite || '')).replace(/\s/g, ''); const un = /^(?:g|mg|kg)\/(?:hl|l)$/.test(u) ? 'g/hL' : /^(?:ml|cl|l)\/(?:hl|l)$/.test(u) ? 'mL/hL' : '';
-    if (un) { const fac = ({ 'mg/l': 0.1, 'g/l': 100, 'kg/hl': 1000, 'cl/hl': 10, 'l/hl': 1000, 'ml/l': 100 })[u] || 1; out.doseMax = { valeur: Math.round(num(o.doseMax.valeur) * fac * 1000) / 1000, unite: un, texte: iaTexte(o.doseMax.texte, 160) || '' }; } }
+    if (un) { const fac = ({ 'mg/l': 0.1, 'g/l': 100, 'kg/hl': 1000, 'cl/hl': 10, 'l/hl': 1000, 'ml/l': 100 })[u] || 1; out.doseMax = { valeur: Math.round(num(o.doseMax.valeur) * fac * 1000) / 1000, unite: un, texte: iaTexte(o.doseMax.texte, 160) || '' }; if (!clDoseOk(out.doseMax)) delete out.doseMax; /* 0.203.0-alpha.1 (L3b-05) : dose impossible jamais reprise */ } }
   ['concMin', 'concMax'].forEach((k) => { const v = o[k]; if (!iaNul(v) && hasNum(String(v).replace(',', '.')) && num(String(v).replace(',', '.')) >= 0) out[k] = num(String(v).replace(',', '.')); });
   if (!iaNul(o.concUnite)) { const u = plier(String(o.concUnite)).replace(/\s/g, ''); const x = HYG_CONC.find((y) => plier(y[0]) === u) || (/^%|pourcent|v\/v|p\/p|m\/m/.test(u) ? ['%'] : null); if (x) out.concUnite = x[0]; else { delete out.concMin; delete out.concMax; } } // unité non reconnue : pas de concentration supposée en %
   parmi('rincage', ['oui', 'non']); parmi('bio', ['oui', 'non']); if (typeof o.contactAlimentaire === 'boolean') out.contactAlimentaire = o.contactAlimentaire;
@@ -304,15 +305,17 @@ function iaLireFicheProduit(o) {
 // script + IA d'un même document, au cas par cas : src = { clé: 'script' | 'ia' }
 // 0.90.0-alpha.1 (audit M-M9) : pour un nombre ou un choix (FP_ECART_SCRIPT_IA), deux lectures différentes du même document sont un écart
 // signalé — ecarts = [{ k, script, ia }] ; la valeur de l'IA reste retenue, mais elle n'est jamais cochée d'office (fpReunir : conflit « lecture »)
-const FP_ECART_SCRIPT_IA = ['doseMax', 'concMin', 'concMax', 'concUnite', 'mention', 'forme', 'famille', 'type', 'unite'];
+const FP_ECART_SCRIPT_IA = ['doseMax', 'concMin', 'concMax', 'concUnite', 'mention', 'forme', 'famille', 'type', 'unite', 'bio', 'contactAlimentaire']; // 0.203.0-alpha.1 : bio et contact alimentaire
 const fpEgalChamp = (k, a, b) => (k === 'doseMax' ? !!a && !!b && Math.abs(num(a.valeur) - num(b.valeur)) < 1e-9 && String(a.unite || '') === String(b.unite || '')
   : k === 'concMin' || k === 'concMax' ? Math.abs(num(a) - num(b)) < 1e-9 : fpEgal(a, b));
 function fpFusion(script, ia) {
   const vals = {}; const src = {}; const ecarts = []; const S = script || {}; const I = ia || {};
   uniq([...Object.keys(S), ...Object.keys(I)]).forEach((k) => {
     const s = S[k]; const i = I[k]; const scriptDabord = FP_SCRIPT_D_ABORD.includes(k);
-    const [v, o] = fpVide(i) ? [s, 'script'] : fpVide(s) ? [i, 'ia'] : scriptDabord ? [s, 'script'] : [i, 'ia'];
-    if (!fpVide(v)) { vals[k] = v; src[k] = o; }
+    // conformité lue de deux façons : le refus est retenu (0.203.0-alpha.1)
+    const refus = (k === 'bio' || k === 'contactAlimentaire') && !fpVide(s) && !fpVide(i) && !clEstOui(k, s);
+    const [v, o] = refus ? [s, 'script'] : fpVide(i) ? [s, 'script'] : fpVide(s) ? [i, 'ia'] : scriptDabord ? [s, 'script'] : [i, 'ia'];
+    if (!fpVide(v)) { vals[k] = v; src[k] = o === 'ia' && !fpVide(s) && clReglementaire(k) && fpEgalChamp(k, s, i) ? 'script' : o; } // valeur réglementaire lue pareil par les deux : pas « l'IA seule »
     if (!fpVide(s) && !fpVide(i) && !scriptDabord && FP_ECART_SCRIPT_IA.includes(k) && !fpEgalChamp(k, s, i)) ecarts.push({ k, script: s, ia: i });
   });
   return { vals, src, ecarts };
@@ -410,18 +413,18 @@ function fpVersSpec(db, type, vals) {
   return s;
 }
 // dose maximale lue → règles du produit (revendications où il est autorisé sans dose maximale), « à vérifier »
-function fpDoseMaxAppliquer(db, produitId, dm, source) {
-  const p = (db.produits || []).find((x) => x.id === produitId); if (!p || !dm || !hasNum(dm.valeur) || doseUnit(p.unite) !== dm.unite) return 0; let n = 0;
-  (db.regles || []).filter((r) => r.produitId === produitId && r.autorise && !hasNum(r.doseMax)).forEach((r) => { r.doseMax = num(dm.valeur); r.aVerifier = true; r.source = String(source || 'Fiche du fournisseur').slice(0, 120); n += 1; });
+function fpDoseMaxAppliquer(db, produitId, dm, source, ia) {
+  const p = (db.produits || []).find((x) => x.id === produitId); if (!p || !dm || !hasNum(dm.valeur) || !clDoseOk(dm) || doseUnit(p.unite) !== dm.unite) return 0; let n = 0;
+  (db.regles || []).filter((r) => r.produitId === produitId && r.autorise && !hasNum(r.doseMax)).forEach((r) => { r.doseMax = num(dm.valeur); r.aVerifier = true; r.source = String(source || 'Fiche du fournisseur').slice(0, 120); if (ia) r.ia = clTrace(source); n += 1; });
   return n;
 }
 // informations cochées → fiche existante (le formulaire de l'hygiène les reprend lui-même) ; renvoie le nombre d'informations reprises
 function fpAppliquer(db, cible, vals, o = {}) {
   if (!cible || !vals) return 0; const p = typeof ficheObjDe === 'function' ? ficheObjDe(db, cible) : null; if (!p) return 0; let n = 0;
-  const type = cible.type; const spec = fpVersSpec(db, type, vals);
+  const type = cible.type; const spec = fpVersSpec(db, type, vals); const deIa = (k) => (o.ia || []).includes(k); // o.ia : clés lues par l'IA seule (0.203.0-alpha.1)
   Object.keys(vals).forEach((k) => {
-    if (k === 'doseMax') { if (type === 'produit') n += fpDoseMaxAppliquer(db, p.id, vals[k], o.source) ? 1 : 0; return; }
-    if (k === 'bio') { if (type === 'produit' && vals.bio && typeof revendicationsAppliquer === 'function') { const b = fpQualifsBio(db); if (b.length) { const rv = {}; b.forEach((q) => { rv[q] = vals.bio === 'oui'; }); revendicationsAppliquer(db, p.id, rv, { uid: o.uid, source: o.source || 'Fiche du fournisseur', aVerifier: true }); n += 1; } } else if ((type === 'produitHygiene' || type === 'produitMaintenance') && spec.revendications) { p.revendications = uniq([...(p.revendications || []), ...spec.revendications]); n += 1; } return; }
+    if (k === 'doseMax') { if (type === 'produit') n += fpDoseMaxAppliquer(db, p.id, vals[k], o.source, deIa(k)) ? 1 : 0; return; }
+    if (k === 'bio') { if (type === 'produit' && vals.bio && typeof revendicationsAppliquer === 'function') { const b = fpQualifsBio(db); if (b.length) { const rv = {}; b.forEach((q) => { rv[q] = vals.bio === 'oui'; }); revendicationsAppliquer(db, p.id, rv, { uid: o.uid, source: o.source || 'Fiche du fournisseur', aVerifier: true, ia: deIa(k) }); n += 1; } } else if ((type === 'produitHygiene' || type === 'produitMaintenance') && spec.revendications) { p.revendications = uniq([...(p.revendications || []), ...spec.revendications]); n += 1; } return; }
     if (k === 'famille') { if (type === 'produit' && spec.famille) { p.famille = spec.famille; n += 1; } return; }
     if (k === 'contactAlimentaire') { if (type === 'produitMaintenance') p.contactAlimentaire = vals[k] ? 'oui' : 'non'; else if (type === 'produitHygiene') p.contactAlimentaire = !!vals[k]; else return; n += 1; return; }
     if (k === 'allergenesListe') { if (type === 'produit' && Array.isArray(vals[k])) { p.allergenesListe = ALLERGENES.map((a) => a[0]).filter((x) => uniq([...(p.allergenesListe || []), ...vals[k]]).includes(x)); p.allergenesAucun = false; n += 1; } return; }
@@ -433,6 +436,7 @@ function fpAppliquer(db, cible, vals, o = {}) {
     p[k] = Array.isArray(v) ? [...v] : v; n += 1;
     if (k === 'classeAlim') p.contactAlimentaire = maintClasseContact(v); // 0.159.0-alpha.1 : la classe donne l'aptitude au contact
   });
+  if (n && o.ia) clMarquer(p, Object.keys(vals).filter((k) => deIa(k) && !fpVide(vals[k])), o.source);
   if (n && type !== 'produit') p.modifLe = todayISO();
   return n;
 }
@@ -487,8 +491,9 @@ function fpProduitCreer(db, domaine, s0, vals, o = {}) {
   if (type === 'produit') {
     const fab = spec.fabricant || (s0 && s0.fabricant) || ''; const fo = fab ? (db.fournisseurs || []).find((f) => norm(f.nom).trim() && (norm(fab).includes(norm(f.nom).trim()) || norm(f.nom).includes(norm(fab).trim()))) : null;
     r = produitSave(db, { categorie: (s0 && s0.categorie) || spec.categorie || 'oeno', fournisseurId: fo ? fo.id : '', actif: true, ...spec, nom });
-    if (r.ok) { if (V.doseMax) fpDoseMaxAppliquer(db, r.id, V.doseMax, o.source); if (V.bio) fpAppliquer(db, { type, id: r.id }, { bio: V.bio }, o); }
+    if (r.ok) { if (V.doseMax) fpDoseMaxAppliquer(db, r.id, V.doseMax, o.source, (o.ia || []).includes('doseMax')); if (V.bio) fpAppliquer(db, { type, id: r.id }, { bio: V.bio }, o); }
   } else if (type === 'produitHygiene') r = hygProduitSave(db, spec);
   else r = maintProduitSave(db, spec);
+  if (r && r.ok && (o.ia || []).length) clMarquer(ficheObjDe(db, { type, id: r.id }), o.ia.filter((k) => !fpVide(V[k])), o.source); // 0.203.0-alpha.1 (L3b-05)
   return r && r.ok ? okr({ id: r.id, type }) : r;
 }

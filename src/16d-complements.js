@@ -109,12 +109,13 @@ function infosPropositions(db, cible, infos) {
   const p = ficheObjDe(db, cible);
   const V = (infos && infos.vals) || {};
   return [...infosDe(cible ? cible.type : 'produit').filter(([k]) => V[k]).map(([k, lab]) => { const act = String((p && p[k]) || '').trim(); return { k, lab, v: V[k], src: (infos.src || {})[k] || 'script', actuel: act, complete: !act }; }).filter((x) => norm(x.actuel) !== norm(x.v)),
-    ...detectionPropositions(db, cible, p, V)]; // allergènes, revendications, contact alimentaire (0.36.0-alpha.1)
+    ...detectionPropositions(db, cible, p, V, (infos && infos.src) || {})]; // allergènes, revendications, contact alimentaire (0.36.0-alpha.1)
 }
-function produitInfosAppliquer(db, cible, vals) {
+function produitInfosAppliquer(db, cible, vals, o = {}) { // o.ia : clés lues par l'IA seule, o.source : fichier (0.203.0-alpha.1)
   if (!cible || !vals) return 0; const L = infosDe(cible.type); const p = ficheObjDe(db, cible); if (!p) return 0;
   let n = 0; L.forEach(([k, , max]) => { const v = vals[k]; if (v == null) return; const t = String(v).trim().slice(0, max); if (t && t !== p[k]) { p[k] = t; n += 1; } });
-  Object.keys(vals).filter((k) => DETECTION_CLES(k)).forEach((k) => { n += detectionAppliquer(db, cible, p, k, vals[k]); });
+  Object.keys(vals).filter((k) => DETECTION_CLES(k)).forEach((k) => { n += detectionAppliquer(db, cible, p, k, vals[k], (o.ia || []).includes(k)); });
+  if (n && (o.ia || []).length) clMarquer(p, o.ia.filter((k) => vals[k] != null), o.source);
   if (n && (cible.type === 'produitHygiene' || cible.type === 'produitMaintenance')) p.modifLe = todayISO();
   return n;
 }

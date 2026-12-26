@@ -5,7 +5,7 @@ const pMaintenant = () => new Date().toISOString();
 const kgTxt = (x) => `${fmt(x)} kg`;
 const etatLabel = (id) => (ETATS_SANITAIRES.find((e) => e.id === id) || {}).label || '';
 const peseeOrigine = (db, o) => [o.cruId ? cruName(db, o.cruId) : '', o.parcelleId ? parcelleName(db, o.parcelleId) : '', (o.pesee || {}).mention || ''].filter(Boolean).join(' · ');
-const peseeLibelle = (db, o, reste) => `${o.pesee && o.pesee.num ? `n° ${o.pesee.num}` : 'sans n°'} · ${fmtDate(o.date)}${o.pesee && o.pesee.heure ? ` ${o.pesee.heure}` : ''} · ${apportCepageTexte(db, o)} · ${o.apporteurId ? apporteurName(db, o.apporteurId) : 'exploitation'}${o.cruId ? ` · ${cruName(db, o.cruId)} (${cruEchUn(db, o.cruId)})` : ''}${reste != null ? ` · reste ${kgTxt(reste)}` : ''}`;
+const peseeLibelle = (db, o, reste) => `${o.pesee && o.pesee.num ? `n° ${regNum(o)}` : 'sans n°'} · ${fmtDate(o.date)}${o.pesee && o.pesee.heure ? ` ${o.pesee.heure}` : ''} · ${apportCepageTexte(db, o)} · ${o.apporteurId ? apporteurName(db, o.apporteurId) : 'exploitation'}${o.cruId ? ` · ${cruName(db, o.cruId)} (${cruEchUn(db, o.cruId)})` : ''}${reste != null ? ` · reste ${kgTxt(reste)}` : ''}`;
 // échelle des crus d'un cru (0.27.0-alpha.2) : son classement (Grand Cru, 1er Cru, Autre cru…), jamais de pourcentage
 const echUn = (id) => { const e = eDef(id); return e ? e.un : 'Non classé'; };
 const cruEchUn = (db, cruId) => (cruId ? echUn(cruEchelle(db, cruId)) : '');
@@ -124,7 +124,7 @@ function PeseeForm({ id, onClose, onTicket, reprise, preset }) { // preset (0.20
     onClose(); if (!id && onTicket && prefs.ticket) onTicket(r.op.id);
   };
   const enSuite = !o && !lecture;
-  const num0 = p0.num || numeroSuivant(db, 'pesee', yearOf(f.date));
+  const num0 = p0.num ? regNum(o) : regNumProchain(db, 'pesee', yearOf(f.date)).texte;
   const btChamps = <><Field label="Poids brut (kg)" champ="brutKg"><NI value={f.brutKg} unite={'kg'} onChange={(v) => setF((x) => ({ ...x, brutKg: v, ...(x.lu ? { lu: peseeLuSans(x.lu, 'brut') } : {}) }))} placeholder="ex. 4 300" aria-label="Poids brut" data-brut="" /></Field>
     <Field label="Tare (kg)" champ="tareKg"><NI value={f.tareKg} unite={'kg'} onChange={(v) => setF((x) => ({ ...x, tareKg: v, ...(x.lu ? { lu: peseeLuSans(x.lu, 'tare') } : {}) }))} placeholder="caisses, palettes" aria-label="Tare" data-tare="" /></Field></>;
   const champBalance = <CF k="balanceId" label="Balance / bascule">{bal.length ? <SI value={f.balanceId} onChange={(v) => set('balanceId', v)} placeholder="Choisir…" options={bal.map((b) => ({ value: b.id, label: `${b.nom}${b.valideJusquau ? ` (vignette au ${fmtDate(b.valideJusquau)})` : ''}` }))} /> : <div className="help pt-2">Ajoutez la bascule dans Pressoir › Réglages.</div>}</CF>;
@@ -136,7 +136,7 @@ function PeseeForm({ id, onClose, onTicket, reprise, preset }) { // preset (0.20
   const parcs = (db.parcelles || []); const apChoisi = (v) => setF((x) => { const pc = parcs.find((y) => y && y.id === x.parcelleId); const autre = pc && pc.apporteurId && v && pc.apporteurId !== v; // parcelle d'un autre apporteur : retirée
     return { ...x, apporteurId: v, ...(autre ? { parcelleId: '' } : {}), ...(v && (!x.cruId || autre) && apporteurCruAuto(db, v) ? { cruId: apporteurCruAuto(db, v) } : {}) }; });
   return (<>
-    <FormSheet readOnly={lecture} title={o ? `Pesée n° ${p0.num || '—'}` : 'Nouvelle pesée'} sub={o ? `${fmtDate(o.date)}${p0.heure ? ` · ${p0.heure}` : ''} — registre des pesées ${yearOf(o.date)}` : `Registre des pesées ${yearOf(f.date)} : n° ${num0}`} onClose={fermer} onSave={() => save(false)} saveLabel={o ? 'Enregistrer' : f.valider ? 'Peser et valider' : 'Enregistrer'} wide
+    <FormSheet readOnly={lecture} title={o ? `Pesée n° ${regNum(o) || '—'}` : 'Nouvelle pesée'} sub={o ? `${fmtDate(o.date)}${p0.heure ? ` · ${p0.heure}` : ''} — registre des pesées ${yearOf(o.date)}` : `Registre des pesées ${yearOf(f.date)} : n° ${num0}`} onClose={fermer} onSave={() => save(false)} saveLabel={o ? 'Enregistrer' : f.valider ? 'Peser et valider' : 'Enregistrer'} wide
       secondary={enSuite ? <Btn kind="primary" onClick={() => save(true)} title="Enregistre la pesée et prépare la suivante, sans fermer le formulaire (Ctrl + Entrée)" data-peser-suivante="">✓ Peser et suivante</Btn> : null}>
       <div className="space-y-4" ref={corps} onKeyDownCapture={enSuite ? (e) => quaiClavier(e, () => { const b = corps.current && corps.current.closest('.sheet') && corps.current.closest('.sheet').querySelector('[data-peser-suivante]'); if (b) b.click(); }) : undefined}>
       {suite.der ? <QuaiDerniere der={suite.der} n={suite.n} onTicket={(i) => setDessus({ ticket: i })} onModifier={(i) => setDessus({ modif: i })} /> : null}
@@ -221,8 +221,7 @@ function PeseeOpForm({ id, onClose }) {
    Ce qui est livré (cépage, cru et son échelle, parcelle, caisses, poids), les relevés de qualité et le cumul de la campagne de cet
    apporteur. Le bon de pressoir, lui, suit un marc (raisins chargés, moûts obtenus et leurs cuves). */
 function peseeCumul(db, o, pesees) { // pesées de la même origine (apporteur ou exploitation) dans l'année, jusqu'à celle-ci comprise
-  const n0 = num((o.pesee || {}).num);
-  const L = (pesees || peseesDe(db, yearOf(o.date))).filter((x) => (x.apporteurId || '') === (o.apporteurId || '') && (x.id === o.id || (n0 > 0 && num((x.pesee || {}).num) > 0 ? num(x.pesee.num) < n0 : x.date < o.date)));
+  const L = (pesees || peseesDe(db, yearOf(o.date))).filter((x) => (x.apporteurId || '') === (o.apporteurId || '') && (x.id === o.id || regAvant(x, o)));
   const par = (k) => { const m = {}; L.forEach((x) => { const c = k(x); m[c] = (m[c] || 0) + num(x.kg); }); return m; };
   return { n: L.length, kg: sum(L, (x) => x.kg), caisses: sum(L, (x) => num((x.pesee || {}).caisses)), cepages: (() => { const m = {}; L.forEach((x) => { const rp = apportRepartition(x, x.kg); if (!Object.keys(rp).length) m[''] = (m[''] || 0) + num(x.kg); Object.keys(rp).forEach((c) => { m[c] = (m[c] || 0) + rp[c]; }); }); return m; })(), echelles: par((x) => (x.cruId ? cruEchelle(db, x.cruId) || '' : '')) };
 }
@@ -258,7 +257,7 @@ function TicketCorps({ o, pesees }) {
     vu('ref', o.ref) && [L('ref', 'N° de bon'), o.ref || '—'], vu('operateurs', (o.operateurs || []).length ? 1 : '') && [L('operateurs', 'Pesée faite par'), operateursNoms(db, o.operateurs) || '—']].filter(Boolean);
   return (<>
         <BonTete siteId={peseeSiteDe(db, o)} droite={<><div className="bon-camp">{`Vendanges ${an}`}</div><div className="bon-lbl">{o.apporteurId ? 'Apporteur' : 'Origine des raisins'}</div><b>{ap ? ap.nom : 'Raisins de l’exploitation'}</b>{ap && ap.commune ? <div>{ap.commune}</div> : null}{ap && ap.ident ? <div className="muted">{ap.ident}</div> : null}</>} />
-        <h1>{`Ticket de pesée n° ${p.num || '—'}`}</h1>
+        <h1>{`Ticket de pesée n° ${regNum(o) || '—'}`}</h1>
         <p className="bon-ligne">{`Pesée du ${fmtDate(o.date)} à ${p.heure || '—'}`}</p>
         <table data-bon-livraison=""><thead><tr>{cols.map(([h]) => <th key={h}>{h}</th>)}</tr></thead><tbody><tr>{cols.map(([h, v]) => <td key={h}>{v}</td>)}</tr></tbody></table>
         {qualite.length ? <><h3>Critères de qualité et relevés</h3><table><tbody>{qualite.map(([k, v]) => <tr key={k}><th style={{ width: '42%' }}>{k}</th><td>{v}</td></tr>)}</tbody></table></> : null}
@@ -270,16 +269,16 @@ function TicketCorps({ o, pesees }) {
         <p className="bon-ligne">{`Cépages livrés : ${kgListe(C.cepages, (k) => lbl(db, 'cepages', k))}`}</p>
         {Object.keys(C.echelles).some(Boolean) ? <p className="bon-ligne" data-bon-echelles="">{`${ECH.nom} : ${kgListe(C.echelles, echUn)}`}</p> : null}
         {o.notes ? <><h3>Observations</h3><p style={{ whiteSpace: 'pre-line' }}>{o.notes}</p></> : null}
-        <p className="muted" style={{ fontSize: 11, marginTop: 10 }}><span>{p.valide ? `Pesée inscrite au registre des pesées sous le n° ${p.num}, validée le ${fmtDateHeure(p.valide.le)}.` : 'Pesée non encore validée au registre.'}</span>{champenois(db) ? <span>{' Registre tenu selon le cahier des charges de l’AOC Champagne (chapitre II).'}</span> : null}</p>
+        <p className="muted" style={{ fontSize: 11, marginTop: 10 }}><span>{p.valide ? `Pesée inscrite au registre des pesées sous le n° ${regNum(o)}, validée le ${fmtDateHeure(p.valide.le)}.` : 'Pesée non encore validée au registre.'}</span>{champenois(db) ? <span>{' Registre tenu selon le cahier des charges de l’AOC Champagne (chapitre II).'}</span> : null}</p>
         <BonSignatures a="Signature de l’apporteur" b="Signature du centre de pressurage" />
   </>);
 }
 function BonPesee({ id, onClose }) {
   const { db } = useApp(); const ref = useRef(null); const o = db.ops.find((x) => x.id === id); const p = (o && o.pesee) || {}; const ids = useMemo(() => [id], [id]);
-  const out = useTicketsSortie(useReportOutput(ref, `bon-pesee-${o ? yearOf(o.date) : ''}-${p.num || ''}`), ids); // 0.200.0-alpha.1 : ticket imprimé noté
+  const out = useTicketsSortie(useReportOutput(ref, `bon-pesee-${o ? yearOf(o.date) : ''}-${regNum(o) || ''}`), ids); // 0.200.0-alpha.1 : ticket imprimé noté
   if (!o) return null;
   return (
-    <Sheet wide title={`Ticket de pesée n° ${p.num || '—'}`} sub="À remettre à l’apporteur" onClose={onClose}
+    <Sheet wide title={`Ticket de pesée n° ${regNum(o) || '—'}`} sub="À remettre à l’apporteur" onClose={onClose}
       footer={<><Btn onClick={onClose} className="mr-auto">Fermer</Btn><BoutonsSortie out={out} /></>}>
       <div ref={ref} className="report bon" data-ticket="" data-bon-pesee=""><TicketCorps o={o} /></div>
     </Sheet>
@@ -289,7 +288,7 @@ function BonPesee({ id, onClose }) {
 /* ---------- bon de pressoir (0.27.0-alpha.2) : un marc — raisins chargés et leur origine, moûts obtenus, cuves et contrôles ---------- */
 function BonPressoir({ id, onClose }) {
   const { db } = useApp(); const ref = useRef(null); const o = db.ops.find((x) => x.id === id); const m = (o && o.marc) || {};
-  const out = useReportOutput(ref, `bon-pressoir-${o ? yearOf(o.date) : ''}-${m.num || ''}`);
+  const out = useReportOutput(ref, `bon-pressoir-${o ? yearOf(o.date) : ''}-${regNum(o) || ''}`);
   if (!o) return null;
   const P = pressoirParams(db); const pr = pressoirDe(db, o.equipementId); const totKg = marcKg(o); const v = marcVolumes(db, o); const ctl = marcControles(db, o);
   const ch = (o.charges || []).map((c) => ({ c, a: db.ops.find((x) => x.id === c.apportId) })).filter((x) => x.a);
@@ -299,11 +298,11 @@ function BonPressoir({ id, onClose }) {
   const fr = (o.fractions || []).filter((x) => num(x.volL) > 0); const plafond = P.ratioKg > 0 && P.ratioL > 0 && totKg > 0 ? (totKg * P.ratioL) / P.ratioKg : 0;
   const lotFr = (x) => x.code || (x.lotId ? lotCode(db, null, x.lotId) : '') || '—';
   return (
-    <Sheet wide title={`Bon de pressoir — marc n° ${m.num || '—'}`} sub={`Carnet de pressoir ${yearOf(o.date)}`} onClose={onClose}
+    <Sheet wide title={`Bon de pressoir — marc n° ${regNum(o) || '—'}`} sub={`Carnet de pressoir ${yearOf(o.date)}`} onClose={onClose}
       footer={<><Btn onClick={onClose} className="mr-auto">Fermer</Btn><BoutonsSortie out={out} /></>}>
       <div ref={ref} className="report bon" data-bon-pressoir="">
         <BonTete siteId={marcSiteDe(db, o)} droite={<><div className="bon-camp">{`Vendanges ${yearOf(o.date)}`}</div><div className="bon-lbl">Pressée</div><b>{(o.parentSpec || {}).code || '—'}</b>{(o.parentSpec || {}).designation ? <div>{o.parentSpec.designation}</div> : null}</>} />
-        <h1>{`Bon de pressoir — marc n° ${m.num || '—'}`}</h1>
+        <h1>{`Bon de pressoir — marc n° ${regNum(o) || '—'}`}</h1>
         <p className="bon-ligne">{m.heureDebut && m.heureFin ? `Pressurage du ${fmtDate(o.date)}, de ${m.heureDebut} à ${m.heureFin}` : m.heureDebut ? `Pressurage du ${fmtDate(o.date)}, à partir de ${m.heureDebut}` : `Pressurage du ${fmtDate(o.date)}`}</p>
         <table><tbody>
           <tr><th style={{ width: '32%' }}>Pressoir</th><td>{pr ? `${pr.nom}${pr.capaciteKg && capaciteDeLibelle(pr.nom) !== num(pr.capaciteKg) ? ` — ${kgTxt(pr.capaciteKg)}` : ''}` : lbl(db, 'equipements', o.equipementId)}</td></tr>
@@ -312,7 +311,7 @@ function BonPressoir({ id, onClose }) {
         </tbody></table>
         <h3>Raisins chargés</h3>
         <table data-bon-charges=""><thead><tr><th>Pesée</th><th>Apporteur</th><th>Cru (village)</th><th>{ECH.nom}</th><th>Cépage</th><th>Revendication</th><th>Poids chargé</th></tr></thead>
-          <tbody>{ch.map(({ c, a }) => <tr key={c.apportId}><td>{`n° ${(a.pesee || {}).num || '—'}`}</td><td>{a.apporteurId ? apporteurName(db, a.apporteurId) : 'Exploitation'}</td><td>{a.cruId ? cruName(db, a.cruId) : '—'}</td><td>{a.cruId ? cruEchUn(db, a.cruId) : '—'}</td><td>{apportCepageTexte(db, a)}</td><td>{qLabel(a.qualifId)}</td><td>{kgTxt(c.kg)}</td></tr>)}
+          <tbody>{ch.map(({ c, a }) => <tr key={c.apportId}><td>{`n° ${regNum(a) || '—'}`}</td><td>{a.apporteurId ? apporteurName(db, a.apporteurId) : 'Exploitation'}</td><td>{a.cruId ? cruName(db, a.cruId) : '—'}</td><td>{a.cruId ? cruEchUn(db, a.cruId) : '—'}</td><td>{apportCepageTexte(db, a)}</td><td>{qLabel(a.qualifId)}</td><td>{kgTxt(c.kg)}</td></tr>)}
             <tr><th colSpan={6}>Total chargé</th><td><b>{kgTxt(totKg)}</b></td></tr></tbody></table>
         <p className="bon-ligne">{`Cépages : ${pcListe(marcCepages(db, o), (k) => lbl(db, 'cepages', k))}`}</p>
         {Object.keys(parEch).some(Boolean) ? <p className="bon-ligne" data-bon-echelles="">{`${ECH.nom} : ${pcListe(parEch, echUn)}`}</p> : null}
@@ -331,7 +330,7 @@ function BonPressoir({ id, onClose }) {
         <h3>Contrôles</h3>
         {ctl.length ? <ul style={{ paddingLeft: 18, listStyle: 'disc', fontSize: 12 }}>{ctl.map((c, i) => <li key={i}>{c.msg}</li>)}</ul> : <p className="bon-ligne">Conforme.</p>}
         {o.notes ? <><h3>Observations</h3><p style={{ whiteSpace: 'pre-line' }}>{o.notes}</p></> : null}
-        <p className="muted" style={{ fontSize: 11, marginTop: 10 }}>{m.valide ? `Marc inscrit au carnet de pressoir sous le n° ${m.num}, validé le ${fmtDateHeure(m.valide.le)}.` : 'Marc non encore validé au carnet de pressoir.'}</p>
+        <p className="muted" style={{ fontSize: 11, marginTop: 10 }}>{m.valide ? `Marc inscrit au carnet de pressoir sous le n° ${regNum(o)}, validé le ${fmtDateHeure(m.valide.le)}.` : 'Marc non encore validé au carnet de pressoir.'}</p>
         <BonSignatures a="Signature du responsable du pressurage" b="Signature de l’apporteur (pressurage à façon)" />
       </div>
     </Sheet>
@@ -365,11 +364,11 @@ function PeseesView({ annee }) {
   const sit = useSites(); // 0.201.0-alpha.1 : droits limités à un site — pesées des sites masqués non montrées
   const L0 = useMemo(() => peseesDe(db, annee).filter((o) => sit.vu('pesee', o)).reverse(), [db, annee, sit]); const L = useMemo(() => peseesFiltrer(db, L0, { siteId: site }), [L0, site]); // eslint-disable-line react-hooks/exhaustive-deps
   const S = quaiSites(db); const aps = useMemo(() => uniq(L0.map((o) => o.apporteurId || '_expl')), [L0]); const imprimes = useMemo(() => ticketsImprimesDe(db), [db.ticketsImprimes]); const auj = todayISO();
-  const texte = (o) => `${apporteurName(db, o.apporteurId)} ${o.apporteurId ? partenaireNumsTexte(apporteurDe(db, o.apporteurId)) : ''} ${peseeOrigine(db, o)} ${cruEchUn(db, o.cruId)} ${apportCepageTexte(db, o)} ${(o.pesee || {}).num || ''}`;
+  const texte = (o) => `${apporteurName(db, o.apporteurId)} ${o.apporteurId ? partenaireNumsTexte(apporteurDe(db, o.apporteurId)) : ''} ${peseeOrigine(db, o)} ${cruEchUn(db, o.cruId)} ${apportCepageTexte(db, o)} ${regNum(o) || ''}`;
   const rows = useMemo(() => peseesFiltrer(db, L, { q, jour, apporteurId: ap, texte }), [L, q, jour, ap]); // eslint-disable-line react-hooks/exhaustive-deps
   const resteDe = useMemo(() => quaiRestes(db), [db]); const reste = (o) => resteDe(o.id); const duJour = L.filter((o) => o.date === auj);
   const aValider = L.filter((o) => !(o.pesee && o.pesee.valide)).length; const duJourKg = sum(duJour.filter((o) => !peseeRefusee(o)), (o) => o.kg); const P = pressoirParams(db);
-  const valider = (o) => act((d) => peseeValider(d, o.id, { par: uid, maintenant: pMaintenant() }), `Pesée n° ${(o.pesee || {}).num || ''} validée.`);
+  const valider = (o) => act((d) => peseeValider(d, o.id, { par: uid, maintenant: pMaintenant() }), `Pesée n° ${regNum(o) || ''} validée.`);
   const annuler = (motif) => { const o = annul; setAnnul(null); if (motif) act((d) => registreAnnuler(d, o.id, { motif, par: uid, maintenant: pMaintenant() }), 'Pesée annulée : gardée au journal du pressoir.'); };
   const jours = uniq(L.map((o) => o.date));
   const fcfg = formulaireDe(db, 'pesee'); const colVue = (k) => champEffectif(fcfg, 'pesee', k).vis !== 'masque' || L.some((o) => hasNum((o.pesee || {})[k]));
@@ -395,7 +394,7 @@ function PeseesView({ annee }) {
         {choix ? <TicketsBarre choix={choix} setChoix={setChoix} vues={rows} toutes={L} imprimes={imprimes} apporteurId={ap} onVoir={() => setLot([...choix])} onClose={() => setChoix(null)} /> : null}
         {!L0.length ? <PressoirVide data="pesees" titre={`Aucune pesée en ${annee}`} texte="Enregistrez une pesée à l’arrivée de chaque chargement de raisins : elle alimente le registre des pesées, le ticket de pesée et le carnet de pressoir." action="＋ Enregistrer la première pesée" onAction={droits.ecrit && !camp.figee ? () => setForm({}) : null} /> : null}
         {L0.length ? <Tbl rows={rows} page={PESEES_PAGE} plus="pesees" dates={(o) => o.date} periodeLocale={pressoirPeriode(L.map((o) => o.date), annee)} empty="Aucune pesée pour ces critères." cols={[
-          { h: 'N°', r: (o) => <span className="inline-flex flex-wrap items-center gap-1">{choix && o.pesee ? <input type="checkbox" className="h-4 w-4" style={{ accentColor: 'var(--accent)' }} checked={choix.has(o.id)} onChange={(e) => { const n = new Set(choix); if (e.target.checked) n.add(o.id); else n.delete(o.id); setChoix(n); }} aria-label={`Ticket de la pesée n° ${o.pesee.num || ''}`} data-ticket-choisir={o.id} /> : null}<b className="num" data-num-pesee="">{(o.pesee || {}).num || '—'}</b>{o.ia ? <IaTrace ia={o.ia} /> : null}{peseeRefusee(o) ? <Chip tone="bad" title={peseeRefusTexte(o)} data-pesee-refusee="">refusée</Chip> : null}</span> },
+          { h: 'N°', r: (o) => <span className="inline-flex flex-wrap items-center gap-1">{choix && o.pesee ? <input type="checkbox" className="h-4 w-4" style={{ accentColor: 'var(--accent)' }} checked={choix.has(o.id)} onChange={(e) => { const n = new Set(choix); if (e.target.checked) n.add(o.id); else n.delete(o.id); setChoix(n); }} aria-label={`Ticket de la pesée n° ${regNum(o) || ''}`} data-ticket-choisir={o.id} /> : null}<b className="num" data-num-pesee="">{regNum(o) || '—'}</b>{o.ia ? <IaTrace ia={o.ia} /> : null}{peseeRefusee(o) ? <Chip tone="bad" title={peseeRefusTexte(o)} data-pesee-refusee="">refusée</Chip> : null}</span> },
           { h: 'Date', r: (o) => <span className="num whitespace-nowrap">{fmtDate(o.date)} {(o.pesee || {}).heure || ''}</span> },
           { h: 'Apporteur', r: (o) => (o.apporteurId ? apporteurName(db, o.apporteurId) : <span className="text-ink2">exploitation</span>) },
           { h: 'Origine', cls: 'hm', r: (o) => { const reste0 = [o.parcelleId ? parcelleName(db, o.parcelleId) : '', (o.pesee || {}).mention || ''].filter(Boolean).join(' · '); return <span className="text-sm">{o.cruId ? <span className="inline-flex flex-wrap items-center gap-1">{cruName(db, o.cruId)}<EchelleCru cruId={o.cruId} /></span> : null}{reste0 ? <span className="block">{reste0}</span> : null}{!o.cruId && !reste0 ? '—' : null}</span>; } },
@@ -404,7 +403,7 @@ function PeseesView({ annee }) {
           ...colsReleves,
           { h: 'Reste', cls: 'r', r: (o) => { const x = reste(o); return <span className={cx('num whitespace-nowrap', x > 0.5 ? 'text-warn' : 'text-ink2')}>{x > 0.5 ? kgTxt(x) : 'pressée'}</span>; } },
           { h: 'Statut', r: (o) => <span className="inline-flex flex-col items-start gap-0.5">{statutChip(o.pesee, 'pesee')}{imprimes.has(o.id) ? <span className="text-xs text-ink2" data-ticket-imprime={o.id}>{`ticket imprimé le ${fmtDate(String(imprimes.get(o.id)).slice(0, 10))}`}</span> : null}</span> },
-          { h: '', r: (o) => <div className="flex flex-wrap gap-1">{droits.ecrit && !camp.figee && reste(o) > 0.5 && !isLocked(db, o.date) ? <Btn size="sm" kind="primary" onClick={() => setMarc({ date: o.date, charges: [{ apportId: o.id, kg: reste(o) }] })} title="Charger un marc avec le reste de cette pesée (pressurage)" data-presser={(o.pesee || {}).num || ''}>Presser</Btn> : null}<Btn size="sm" onClick={() => setTicket(o.id)} title="Ticket de pesée à remettre à l’apporteur" data-bon-pesee-btn="">Ticket de pesée</Btn><Btn size="sm" onClick={() => setForm({ id: o.id })}>{droits.ecrit && !isLocked(db, o.date) ? 'Modifier' : 'Voir'}</Btn>
+          { h: '', r: (o) => <div className="flex flex-wrap gap-1">{droits.ecrit && !camp.figee && reste(o) > 0.5 && !isLocked(db, o.date) ? <Btn size="sm" kind="primary" onClick={() => setMarc({ date: o.date, charges: [{ apportId: o.id, kg: reste(o) }] })} title="Charger un marc avec le reste de cette pesée (pressurage)" data-presser={regNum(o) || ''}>Presser</Btn> : null}<Btn size="sm" onClick={() => setTicket(o.id)} title="Ticket de pesée à remettre à l’apporteur" data-bon-pesee-btn="">Ticket de pesée</Btn><Btn size="sm" onClick={() => setForm({ id: o.id })}>{droits.ecrit && !isLocked(db, o.date) ? 'Modifier' : 'Voir'}</Btn>
             {droits.ecrit && !(o.pesee && o.pesee.valide) && !isLocked(db, o.date) ? <Btn size="sm" kind="primary" onClick={() => valider(o)}>Valider</Btn> : null}
             {droits.annuler && !isLocked(db, o.date) && reste(o) >= num(o.kg) - 0.5 ? <Btn size="sm" kind="danger" onClick={() => setAnnul(o)}>Annuler</Btn> : null}</div> }]} /> : null}
         <p className="help mt-2">Chaque pesée reçoit un n° continu dans l’année ; une pesée annulée garde son n° (journal). « Presser » charge un marc avec le reste de la pesée ; les pesées sont aussi proposées dans chaque pressurage (onglet Pressurages).</p>
@@ -414,7 +413,7 @@ function PeseesView({ annee }) {
       {ticket ? <BonPesee id={ticket} onClose={() => setTicket(null)} /> : null}
       {lot ? <TicketsSheet ids={lot} onClose={() => setLot(null)} /> : null}
       {marc ? <MarcForm preset={marc} onClose={() => setMarc(null)} /> : null}
-      {annul ? <MotifSheet title={`Annuler la pesée n° ${(annul.pesee || {}).num || ''} ?`} body="La pesée est retirée du registre ; son n° n’est jamais réattribué et une copie est gardée au journal du pressoir." ok="Annuler la pesée" danger onClose={annuler} /> : null}
+      {annul ? <MotifSheet title={`Annuler la pesée n° ${regNum(annul) || ''} ?`} body="La pesée est retirée du registre ; son n° n’est jamais réattribué et une copie est gardée au journal du pressoir." ok="Annuler la pesée" danger onClose={annuler} /> : null}
     </div>
   );
 }
@@ -435,7 +434,7 @@ function MarcForm({ id, onClose, preset, reprise }) {
   const FP = useFormPropre('pressurage', 'marc', f, setF, o); // 0.179.0-alpha.1 : formulaire du carnet personnalisable (réglages communs avec « Pressurage »)
   const pr = PR.find((x) => x.id === f.equipementId);
   const resteDe = useMemo(() => quaiRestes(db, id), [db, id]); // 0.200.0-alpha.1 : lu une fois, plus une lecture de toutes les opérations par pesée
-  const dispo = db.ops.filter((x) => x.type === 'apport' && x.date <= f.date && yearOf(x.date) === yearOf(f.date) && (resteDe(x.id) > 0.5 || f.charges.some((c) => c.apportId === x.id))).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : num((b.pesee || {}).num) - num((a.pesee || {}).num)));
+  const dispo = db.ops.filter((x) => x.type === 'apport' && x.date <= f.date && yearOf(x.date) === yearOf(f.date) && (resteDe(x.id) > 0.5 || f.charges.some((c) => c.apportId === x.id))).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : regNumCompare(b, a)));
   const setCh = (charges) => setF((x) => { const first = db.ops.find((y) => y.id === (charges[0] || {}).apportId); return { ...x, charges, designation: x.designation || (first ? `${apportCepageTexte(db, first)} ${yearOf(x.date)} – marc` : '') }; });
   const totKg = sum(f.charges, (c) => c.kg);
   // chargement : pesées du jour non pressées, jusqu'à la capacité du pressoir
@@ -457,7 +456,7 @@ function MarcForm({ id, onClose, preset, reprise }) {
   const bloquants = apercu.ctl.filter((c) => c.niveau === 'bloquant'); const alertes = apercu.ctl.filter((c) => c.niveau === 'alerte');
   const fr = (fid, patch) => setF((x) => ({ ...x, frac: { ...x.frac, [fid]: { ...x.frac[fid], ...patch } } }));
   return (
-    <FormSheet readOnly={lecture} wide title={o ? `Marc n° ${m0.num || '—'}${o.parentSpec ? ` — ${o.parentSpec.code}` : ''}` : 'Charger un marc'} sub={`Carnet de pressoir ${yearOf(f.date)}${o ? '' : ` : marc n° ${numeroSuivant(db, 'marc', yearOf(f.date))}`}`} onClose={fermer}
+    <FormSheet readOnly={lecture} wide title={o ? `Marc n° ${regNum(o) || '—'}${o.parentSpec ? ` — ${o.parentSpec.code}` : ''}` : 'Charger un marc'} sub={`Carnet de pressoir ${yearOf(f.date)}${o ? '' : ` : marc n° ${regNumProchain(db, 'marc', yearOf(f.date)).texte}`}`} onClose={fermer}
       onSave={() => save(false)} saveLabel={o ? 'Enregistrer' : 'Charger le marc'}
       secondary={!lecture && !valide ? <Btn kind="primary" onClick={() => save(true)} disabled={!!apercu.err || bloquants.length > 0} title={bloquants.length ? bloquants.map((c) => c.msg).join(' ') : 'Enregistrer et valider le marc'} data-valider-marc="">Enregistrer et valider</Btn> : null}>
       {valide ? <Notice tone="info" title={`Marc validé le ${fmtDateHeure(m0.valide.le)}`}>Une correction reste possible : elle est gardée au journal du pressoir avec son motif.</Notice> : !o ? <Notice tone="info">Le carnet se remplit au fur et à mesure : enregistrez le marc dès le chargement (heure du début, pesées chargées), puis complétez les volumes, le TAV en puissance et les bourbes.</Notice> : null}
@@ -523,7 +522,7 @@ function MarcsView({ annee }) {
   // 0.58.0-alpha.2 : marcs sans dépendant (bouton « Annuler ») calculés une fois, sur un seul état rejoué (avant : un rejeu complet par marc)
   const sansDep = useMemo(() => { const Rf = getR(db); return new Set(L.filter((o) => !dependentsOf(db, o, Rf).length).map((o) => o.id)); }, [db, L]);
   // marc validé depuis le carnet : schéma de vinification proposé aux lots créés (0.31.0-alpha.1)
-  const valider = (o) => { const r = act((d) => marcValider(d, o.id, { par: uid, maintenant: pMaintenant() }), `Marc n° ${(o.marc || {}).num || ''} validé.`); if (r && r.ok && openSchema && schemasReglage(db).proposer) openSchema({ opId: o.id, auto: true }); };
+  const valider = (o) => { const r = act((d) => marcValider(d, o.id, { par: uid, maintenant: pMaintenant() }), `Marc n° ${regNum(o) || ''} validé.`); if (r && r.ok && openSchema && schemasReglage(db).proposer) openSchema({ opId: o.id, auto: true }); };
   const annuler = async (motif) => { const o = annul; setAnnul(null); if (!motif) return; // 0.58.0-alpha.2 : analyses, documents… rattachés aux lots du marc → confirmation (ils restent)
     const liens = opSupprimerLiens(db, o); if (liens.length && !(await confirm({ title: 'Annuler le marc quand même ?', danger: true, ok: 'Annuler le marc', body: <DependantsListe intro="Éléments rattachés aux lots de ce marc : ils restent dans la base, rattachés à l’ancien lot." items={liens.map(depLienTexte)} /> }))) return;
     act((d) => registreAnnuler(d, o.id, { motif, par: uid, maintenant: pMaintenant(), ...(liens.length ? { forcer: true } : {}) }), 'Marc annulé : gardé au journal du pressoir.'); };
@@ -538,7 +537,7 @@ function MarcsView({ annee }) {
       <Sec title={`Carnet de pressoir ${annee}`} right={<><Btn onClick={() => setImp(true)} disabled={!L.length}>🖨 Imprimer le carnet</Btn>{droits.ecrit ? <Btn kind="primary" disabled={camp.figee} onClick={() => setForm({})} data-nouveau-marc="" title="Charger un marc : pesées pressées, cuves des moûts">＋ Nouveau pressurage</Btn> : null}</>}>
         {!L.length ? <PressoirVide data="marcs" titre={`Aucun pressurage en ${annee}`} texte="Chargez un marc au début de chaque pressurage (ou « Presser » sur une pesée) : il est numéroté au carnet de pressoir et crée les lots de moûts dans leurs cuves." action="＋ Nouveau pressurage" onAction={droits.ecrit && !camp.figee ? () => setForm({}) : null} /> : null}
         {L.length ? <Tbl rows={L} dates={(o) => o.date} periodeLocale={pressoirPeriode(L.map((o) => o.date), annee)} empty="Aucun marc cette année." cols={[
-          { h: 'N°', r: (o) => <b className="num" data-num-marc="">{(o.marc || {}).num || '—'}</b> },
+          { h: 'N°', r: (o) => <b className="num" data-num-marc="">{regNum(o) || '—'}</b> },
           { h: 'Date', r: (o) => <span className="num whitespace-nowrap">{fmtDate(o.date)} {(o.marc || {}).heureDebut || ''}{(o.marc || {}).heureFin ? `–${o.marc.heureFin}` : ''}</span> },
           { h: 'Pressoir', cls: 'hm', r: (o) => lbl(db, 'equipements', o.equipementId) },
           { h: 'Raisins', r: (o) => <span className="text-sm"><b className="num">{kgTxt(marcKg(o))}</b><span className="block text-xs text-ink2">{ce(o)}</span></span> },
@@ -553,7 +552,7 @@ function MarcsView({ annee }) {
         <p className="help mt-2">{P.ratioKg ? (P.id === 'cremant' ? `Plafond : ${P.ratioL} L de ${P.volume} pour ${P.ratioKg} kg (bloquant pour une appellation effervescente, sinon alerte)${P.cadenceMax ? ` ; ${P.cadenceMax} marcs au plus par 24 h et par pressoir` : ''}${P.marcKg && P.cuveeL ? ` ; usage : ${fmtL(P.cuveeL)} de cuvée et ${fmtL(P.tailleL)} de taille pour ${fmt(P.marcKg)} kg (alerte)` : ''}.` : `Plafond : ${P.ratioL} L de ${P.volume} pour ${P.ratioKg} kg (bloquant)${P.cadenceMax ? ` ; ${P.cadenceMax} marcs au plus par 24 h et par pressoir` : ''}${P.marcKg && P.cuveeL ? ` ; usage : ${fmtL(P.cuveeL)} de cuvée et ${fmtL(P.tailleL)} de taille pour ${fmt(P.marcKg)} kg (alerte)` : ''}.`) : 'Profil sans plafond : aucun contrôle réglementaire de rendement au pressurage.'} Un marc validé crée ses lots dans les cuves (onglet Cuverie) ; il apparaît aussi dans l’onglet Opérations (pressurage).</p>
       </Sec>
       {form ? <MarcForm id={form.id} onClose={() => setForm(null)} /> : null}
-      {annul ? <MotifSheet title={`Annuler le marc n° ${(annul.marc || {}).num || ''} ?`} body="Le marc est retiré du carnet (ses lots aussi, s’ils n’ont pas servi depuis) ; son n° n’est jamais réattribué et une copie est gardée au journal." ok="Annuler le marc" danger onClose={annuler} /> : null}
+      {annul ? <MotifSheet title={`Annuler le marc n° ${regNum(annul) || ''} ?`} body="Le marc est retiré du carnet (ses lots aussi, s’ils n’ont pas servi depuis) ; son n° n’est jamais réattribué et une copie est gardée au journal." ok="Annuler le marc" danger onClose={annuler} /> : null}
       {imp ? <CarnetImpression annee={annee} onClose={() => setImp(false)} /> : null}
       {bon ? <BonPressoir id={bon} onClose={() => setBon(null)} /> : null}
     </div>
@@ -563,7 +562,7 @@ function CarnetImpression({ annee, onClose }) {
   const { db } = useApp(); const ref = useRef(null); const out = useReportOutput(ref, `carnet-pressoir-${annee}`, { numeros: true });
   const L = marcsDe(db, annee); const fr = fracPress(db).filter((x) => fracRole(db, x.id) !== 'autre'); const relC = L.some((o) => champsTexte(o)); // 0.179.0-alpha.1 : colonne « Autres relevés » seulement si un marc en porte
   const rows = L.map((o) => { const m = o.marc || {}; const ce = marcCepages(db, o); const orig = uniq((o.charges || []).map((c) => db.ops.find((x) => x.id === c.apportId)).filter(Boolean).map((a) => [a.apporteurId ? apporteurName(db, a.apporteurId) : '', a.cruId ? `${cruName(db, a.cruId)} (${cruEchUn(db, a.cruId)})` : '', (a.pesee || {}).mention || ''].filter(Boolean).join(' · '))).join(' | ');
-    return [m.num || '', fmtDate(o.date), `${m.heureDebut || ''}${m.heureFin ? `–${m.heureFin}` : ''}`, lbl(db, 'equipements', o.equipementId), Object.keys(ce).map((k) => `${lbl(db, 'cepages', k)} ${fmt(ce[k])}`).join(', '), orig, ...fr.map((x) => fmtHL(sum((o.fractions || []).filter((y) => y.fractionId === x.id), (y) => y.volL))), hasNum(m.tavp) ? fmt(m.tavp, 1) : '', hasNum(m.bourbesL) ? fmtHL(m.bourbesL) : '', m.valide ? 'validé' : 'à valider', ...(relC ? [champsTexte(o)] : [])]; });
+    return [regNum(o) || '', fmtDate(o.date), `${m.heureDebut || ''}${m.heureFin ? `–${m.heureFin}` : ''}`, lbl(db, 'equipements', o.equipementId), Object.keys(ce).map((k) => `${lbl(db, 'cepages', k)} ${fmt(ce[k])}`).join(', '), orig, ...fr.map((x) => fmtHL(sum((o.fractions || []).filter((y) => y.fractionId === x.id), (y) => y.volL))), hasNum(m.tavp) ? fmt(m.tavp, 1) : '', hasNum(m.bourbesL) ? fmtHL(m.bourbesL) : '', m.valide ? 'validé' : 'à valider', ...(relC ? [champsTexte(o)] : [])]; });
   return (
     <Sheet wide title={`Carnet de pressoir ${annee}`} onClose={onClose} footer={<><Btn onClick={onClose} className="mr-auto">Fermer</Btn><BoutonsSortie out={out} /></>}>
       <div ref={ref} className="report"><ReportHead title={`Carnet de pressoir — vendanges ${annee}`} sub={`${L.length} marc(s)`} />
@@ -642,20 +641,21 @@ function BilanPressoirView({ annee }) {
 
 /* ---------- journal du pressoir ---------- */
 function JournalPressoirView({ annee }) {
-  const { db, act, uid } = useApp(); const droits = usePressoirDroits();
+  const { db, act, uid, toast } = useApp(); const droits = usePressoirDroits();
   const J = useMemo(() => journalTrie(db).filter((j) => num(j.annee) === annee).reverse(), [db.journalPressoir, annee]); const alt = useMemo(() => new Set(journalAlteres(db).map((j) => j && j.id)), [db.journalPressoir]); // eslint-disable-line react-hooks/exhaustive-deps
   const ecarts = registreEcarts(db).filter((x) => yearOf(x.op.date) === annee); const doubles = [...registreDoublons(db, 'pesee', annee).map((x) => ({ ...x, objet: 'pesee' })), ...registreDoublons(db, 'marc', annee).map((x) => ({ ...x, objet: 'marc' }))];
   const ACT = { validation: ['validation', 'ok'], correction: ['correction', 'warn'], annulation: ['annulation', 'bad'] };
   const champsDiff = (j) => { if (!j.avant || !j.apres) return ''; return uniq([...Object.keys(j.avant), ...Object.keys(j.apres)]).filter((k) => JSON.stringify(j.avant[k]) !== JSON.stringify(j.apres[k])).map((k) => `${k} : ${JSON.stringify(j.avant[k]) || '—'} → ${JSON.stringify(j.apres[k]) || '—'}`).join(' ; '); };
-  const renum = (op) => act((d) => registreRenumeroter(d, op.id, { par: uid, maintenant: pMaintenant() }), 'Nouveau n° attribué (journal).');
+  // 0.203.0-alpha.1 (audit L2-08) : l'ancien et le nouveau numéro sont dits, et le ticket à refaire
+  const renum = (op) => { const r = act((d) => registreRenumeroter(d, op.id, { par: uid, maintenant: pMaintenant() })); if (r && r.ok) toast(op.type === 'apport' ? `Pesée n° ${r.de} : devient n° ${r.num}. Remettez un nouveau ticket à l’apporteur.` : `Marc n° ${r.de} : devient n° ${r.num}.`); };
   return (
     <div>
       {alt.size ? <Notice tone="bad" title="Journal modifié hors d’Œnotrack">{alt.size} ligne(s) ne correspondent plus à leur empreinte : le fichier de la base a été modifié à la main.</Notice> : null}
-      {ecarts.length ? <Notice tone="warn" title="Saisies validées modifiées hors du registre">{ecarts.map((x) => `${x.op.type === 'apport' ? 'Pesée' : 'Marc'} n° ${(x.op.pesee || x.op.marc || {}).num}`).join(', ')} : modifiées sans motif (version antérieure d’Œnotrack ou fichier modifié). Vérifiez-les puis enregistrez une correction avec son motif.</Notice> : null}
+      {ecarts.length ? <Notice tone="warn" title="Saisies validées modifiées hors du registre">{ecarts.map((x) => `${x.op.type === 'apport' ? 'Pesée' : 'Marc'} n° ${regNum(x.op)}`).join(', ')} : modifiées sans motif (version antérieure d’Œnotrack ou fichier modifié). Vérifiez-les puis enregistrez une correction avec son motif.</Notice> : null}
       {doubles.length ? <Sec title="N° en double (synchronisation)"><div className="space-y-2">{doubles.map((x) => <div key={`${x.objet}${x.num}`} className="card flex flex-wrap items-center gap-2 p-2 text-sm"><b>{x.objet === 'pesee' ? 'Pesée' : 'Marc'} n° {x.num}</b>{x.ops.map((o, k) => <span key={o.id} className="flex items-center gap-1">{x.objet === 'pesee' ? peseeLibelle(db, o) : `${fmtDate(o.date)} ${(o.marc || {}).heureDebut || ''} · ${(o.parentSpec || {}).code || ''}`}{k > 0 && droits.ecrit ? <Btn size="sm" onClick={() => renum(o)}>Nouveau n°</Btn> : null}</span>)}</div>)}</div></Sec> : null}
       <Sec title={`Journal ${annee} (${J.length})`}>
         <Tbl rows={J} page={PESEES_PAGE} plus="journal-pressoir" dates={(j) => String(j.quand || '').slice(0, 10)} periodeLocale={pressoirPeriode(J.map((j) => String(j.quand || '').slice(0, 10)), annee)} empty="Aucune entrée." cols={[
-          { h: 'Quand', r: (j) => <span className="num whitespace-nowrap">{fmtDateHeure(j.quand)}</span> }, { h: 'Saisie', r: (j) => <b>{j.objet === 'pesee' ? 'Pesée' : 'Marc'} n° {j.num || '—'}</b> },
+          { h: 'Quand', r: (j) => <span className="num whitespace-nowrap">{fmtDateHeure(j.quand)}</span> }, { h: 'Saisie', r: (j) => <b>{j.objet === 'pesee' ? 'Pesée' : 'Marc'} n° {regNumJournal(j) || '—'}</b> },
           { h: 'Action', r: (j) => <Chip tone={(ACT[j.action] || [])[1]}>{(ACT[j.action] || [j.action])[0]}</Chip> }, { h: 'Motif', r: (j) => <span className="text-sm">{j.motif || '—'}</span> },
           { h: 'Détail', cls: 'hm', r: (j) => <span className="text-xs text-ink2 break-all">{j.action === 'correction' ? champsDiff(j) : j.action === 'annulation' && j.avant ? `copie : ${j.avant.date ? fmtDate(j.avant.date) : ''} ${j.avant.kg ? kgTxt(j.avant.kg) : ''}` : ''}</span> },
           { h: 'Par', cls: 'hm', r: (j) => (j.par ? utilisateurNom(db, j.par) : '—') }, { h: 'Empreinte', r: (j) => (alt.has(j.id) ? <Chip tone="bad">altérée</Chip> : <span className="num text-xs text-ink2" title={j.h}>✓ {String(j.h || '').slice(0, 8)}</span>) }]} />
@@ -714,6 +714,7 @@ function ReglagesPressoirView({ annee }) {
         <p className="help mt-2">La pesée se fait sur le lieu du pressurage, avec une balance adaptée (vignette de vérification conseillée). Les équipements sont aussi dans Paramètres › Revendications, stades & listes › Équipements.</p>
       </Sec>
       <BalanceReglagesSec />{/* 0.201.0-alpha.1 */}
+      <QuaiLettreSec annee={annee} />{/* 0.203.0-alpha.1 */}
       <Sec title={`Dates de la campagne ${annee}`}>
         <div className="flex flex-wrap gap-4">{[['finPressurage', 'Fin des pressurages'], ['remiseCarnets', 'Remise des carnets']].map(([k, l]) => <label key={k} className="block"><span className="lbl">{l}</span><DI value={((P.dates[annee] || {})[k]) || ''} disabled={!droits.params} onChange={(v) => act((d) => pressoirParamsSet(d, { dates: { [annee]: { [k]: v } } }))} aria-label={l} /></label>)}</div>
         <p className="help mt-2">Dates fixées chaque année par l’interprofession : facultatives, elles déclenchent un rappel dans le bilan.</p>

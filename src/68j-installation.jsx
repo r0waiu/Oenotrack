@@ -25,7 +25,7 @@ function swAppliquerAuDemarrage(reg) {
     if (g && Date.now() - num(g.le) < 10 * 60000) return false; // déjà tenté dans cet onglet : pas de boucle de rechargements
     try { sessionStorage.setItem(SW_GARDE, JSON.stringify({ le: Date.now() })); } catch (e) { return false; } // sans garde possible : au prochain démarrage
     let fait = false;
-    navigator.serviceWorker.addEventListener('controllerchange', () => { if (fait) return; fait = true; try { window.location.reload(); } catch (e) { /* ignoré */ } });
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (fait) return; fait = true; if (!swDemarrage()) return; /* 0.203.0-alpha.1 : prise de contrôle retardée (demande encore en cours) — jamais de rechargement une fois la saisie commencée */ try { window.location.reload(); } catch (e) { /* ignoré */ } });
     w.postMessage({ type: 'SKIP_WAITING' }); return true;
   } catch (e) { return false; }
 }

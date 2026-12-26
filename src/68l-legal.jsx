@@ -47,7 +47,7 @@ function MentionsDoc({ m }) {
       <p>Œnotrack enregistre vos données dans votre navigateur, pas chez l’éditeur : voir la page « Confidentialité ».</p>
       <h3>Signaler un problème</h3>
       <p>Erreur, contenu illicite, faille de sécurité : écrivez à <Mail m={m} />.</p>
-      <p className="legal-petit">Mise à jour : {fmtDate(m.maj || LEGAL_DATE)}.</p>
+      <p className="legal-petit" data-legal-maj="mentions">Mise à jour : {fmtDate(legalMaj(m, 'mentions'))}.</p>
     </div>
   );
 }
@@ -117,7 +117,7 @@ function ConfidentialiteDoc({ m }) {
       <p>Vous disposez des droits d’accès, de rectification, d’effacement, de limitation, d’opposition et de portabilité (articles 15 à 21 du règlement général sur la protection des données). L’éditeur ne détenant pas vos données Œnotrack, vous les exercez directement dans l’application (consultation, correction, export, suppression). Pour les données de connexion ou toute question : <Mail m={m} />. Vous pouvez aussi adresser une réclamation à la CNIL (<Ext href="https://www.cnil.fr">www.cnil.fr</Ext>).</p>
       <h3>10. Sécurité</h3>
       <p>Verrouillez vos appareils, activez les identifiants si plusieurs personnes utilisent Œnotrack, et faites des sauvegardes régulières (Paramètres › 💾 Sauvegarde &amp; Drive).</p>
-      <p className="legal-petit">Mise à jour : {fmtDate(m.maj || LEGAL_DATE)}. Cette politique peut évoluer avec Œnotrack ; la date ci-dessus indique la version en vigueur.</p>
+      <p className="legal-petit" data-legal-maj="confidentialite">Mise à jour : {fmtDate(legalMaj(m, 'confidentialite'))}. Cette politique peut évoluer avec Œnotrack ; la date ci-dessus indique la version en vigueur.</p>
     </div>
   );
 }
@@ -147,7 +147,7 @@ function CguDoc({ m }) {
       <p>Ces conditions peuvent être modifiées ; la version en vigueur est celle affichée ici, avec sa date. Continuer à utiliser Œnotrack après une modification vaut acceptation.</p>
       <h3>11. Droit applicable</h3>
       <p>Ces conditions sont soumises au droit français. En cas de différend, une solution amiable sera recherchée en premier lieu (<Mail m={m} />) ; à défaut, les tribunaux français seront compétents.</p>
-      <p className="legal-petit">Mise à jour : {fmtDate(m.maj || LEGAL_DATE)}.</p>
+      <p className="legal-petit" data-legal-maj="cgu">Mise à jour : {fmtDate(legalMaj(m, 'cgu'))}.</p>
     </div>
   );
 }
