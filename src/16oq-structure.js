@@ -236,3 +236,95 @@ function structureCaches(db, types, niveau) {
   const d = { ...db, settings: { ...(db.settings || {}), structure: { ...(((db.settings || {}).structure) || {}), types, niveau } } };
   return structureEtats(d).filter((x) => !x.visible && x.groupe !== 'registres' && x.groupe !== 'operations');
 }
+
+/* ============ 0.202.0-alpha.1 : LA PAGE DE RÉGLAGE, MODULE PAR MODULE ============
+   Choix validés par l'exploitation : « par module, dépliable », « un interrupteur » par ligne, « oui, avec la raison ».
+   AUCUNE donnée nouvelle : le réglage reste settings.structure.forces de la 0.200 (structureForcer), lu par toutes les versions.
+   - structureArbre(db) : les éléments de structureEtats, chacun une seule fois, rangés en cartes — une par module (ses pages, les opérations
+     qui s'y saisissent, ses registres), puis « Paramètres » et « Options de votre activité » ;
+   - structureBasculer(db, clé, visible) : l'interrupteur — n'écrit « toujours affiché » ou « toujours masqué » que si le choix diffère de
+     l'automatique, sinon retire le réglage ;
+   - structureRaisonClaire(ligne) : pourquoi une ligne est cachée (niveau, activité, Vignoble, vous, son module) — cinq causes, pas plus.
+   Tout réglage vaut pour toute l'équipe. Module : retiré des menus (même réglage que Paramètres › Modules ; Tirages, Cave, Dégorgement,
+   Mise en flacons : même exception que Vignoble › Adaptations). Page : un onglet du module. Opération : retirée des listes de choix.
+   Registre : retiré de la page Registres. Une opération masquée dans le catalogue n'est pas listée. */
+// registre → module où il se tient ; ceux qui ne relèvent d'aucun module restent dans la carte « Registres »
+const STRUCTURE_REG_MODULES = { pesees: 'pressoir', carnet: 'pressoir', apports: 'pressoir', lots: 'cuverie', stocks: 'cuverie', contenants: 'cuverie', stades: 'cuverie', suivis: 'cuverie',
+  operations: 'ops', enrichissement: 'ops', replis: 'ops', reserve_champagne: 'ops', declassements: 'ops', fiches: 'previsions', analyses: 'analyses', degustations: 'degustation',
+  lotsfinis: 'degorgement', transvasements: 'degorgement', mises: 'mise', intrants: 'intrants', arrivages: 'intrants', intrants_fiches: 'intrants',
+  hygiene: 'hygiene', stock_hygiene: 'hygiene', produits_hygiene: 'hygiene', produits_maintenance: 'equipements' };
+const STRUCTURE_CARTE_GROUPES = [['pages', 'Pages'], ['operations', 'Opérations'], ['registres', 'Registres'], ['params', 'Rubriques'], ['options', 'Options']];
+// registre gardé pour le niveau Complet : sans réglage, il se montre dès qu'il contient une ligne (x = { cle, raison })
+const structureConditionnel = (x) => !!x && String(x.cle || '').startsWith('registre:') && x.raison === 'niveau';
+// carte d'un élément : identifiant d'un module, 'params' ou 'options'
+function structureModuleDe(db, cle) {
+  const p = String(cle).split(':');
+  if (p[0] === 'module' || p[0] === 'sub') return p[1] || '';
+  if (p[0] === 'op') return opModuleSaisie(db, p[1]);
+  if (p[0] === 'registre') return STRUCTURE_REG_MODULES[p[1]] || 'registres';
+  return p[0] === 'option' ? 'options' : 'params';
+}
+// état d'un élément si rien n'était réglé à la main (ni exception, ni module désactivé, ni onglet forcé dans le Vignoble) — la base n'est pas modifiée
+function structureAuto(db, cle) {
+  const s0 = (db && db.settings) || {}; const st = s0.structure; const set = { ...s0 };
+  if (st && typeof st === 'object' && !Array.isArray(st) && st.forces && typeof st.forces === 'object') { const F = { ...st.forces }; delete F[cle]; set.structure = { ...st, forces: F }; }
+  if (String(cle).startsWith('module:')) {
+    const id = cle.slice(7); let actif = true;
+    if (profilEstDirect(db) && [...PROFIL_MODULES_MOUSSE, 'mise'].includes(id)) {
+      const pv = s0.profilViticole || {}; const pf = { ...((pv.forces && typeof pv.forces === 'object' && pv.forces) || {}) }; delete pf[cle]; set.profilViticole = { ...pv, forces: pf };
+      const c = profilCibles({ ...db, settings: set }).find((x) => x.cle === cle); actif = c ? c.voulu : true;
+    }
+    set.modulesOff = (Array.isArray(s0.modulesOff) ? s0.modulesOff : []).filter((x) => x !== id); if (!actif) set.modulesOff.push(id);
+  }
+  return structureEtat({ ...db, settings: set }, '', cle);
+}
+/* l'arbre de la page → { cartes [{ id, genre: module | params | options, cle, fixe, etat (ligne du module, null s'il est toujours affiché),
+   visible, groupes [{ id: pages | operations | registres | params | options, lignes }], n, caches }], total, caches, main }
+   ligne = élément de structureEtats + { carte, main (réglé à la main), verrou ('module' : page ou opération d'un module caché),
+   conditionnel (registre gardé pour Complet : il se montre dès qu'il a une ligne — la page de réglage ne compte pas les lignes),
+   montre (position de l'interrupteur : affiché, ou affiché dès qu'il a une ligne, et pas verrouillé) } */
+function structureArbre(db) {
+  const E = structureEtats(db); const M = new Map(); const carte = (id) => { if (!M.has(id)) M.set(id, { id, genre: id === 'params' || id === 'options' ? id : 'module', cle: '', fixe: true, etat: null, visible: true, parGroupe: {} }); return M.get(id); };
+  E.forEach((e) => {
+    const id = structureModuleDe(db, e.cle) || 'registres'; const c = carte(id); const l = { ...e, carte: id, main: e.raison === 'force', verrou: '', conditionnel: structureConditionnel(e), montre: true };
+    if (e.groupe === 'modules') { c.cle = e.cle; c.fixe = false; c.etat = l; c.visible = !!e.visible; } else (c.parGroupe[e.groupe] = c.parGroupe[e.groupe] || []).push(l);
+  });
+  const ordre = [...modulesConnus(db), ...MODULES_DEFAUT].filter((id) => id !== 'params' && M.has(id)); const ids = uniq([...ordre, ...[...M.keys()].filter((id) => id !== 'params' && id !== 'options'), 'params', 'options']).filter((id) => M.has(id));
+  const cartes = ids.map((id) => {
+    const c = M.get(id); const groupes = STRUCTURE_CARTE_GROUPES.filter(([g]) => (c.parGroupe[g] || []).length).map(([g]) => ({ id: g, lignes: c.parGroupe[g] }));
+    // module caché : ses pages le sont avec lui, ses opérations sont mises de côté ; ses registres restent dans la page Registres
+    if (!c.visible) groupes.forEach((g) => { if (g.id === 'pages' || g.id === 'operations') g.lignes.forEach((l) => { l.verrou = 'module'; }); });
+    const L = groupes.flatMap((g) => g.lignes); [...(c.etat ? [c.etat] : []), ...L].forEach((l) => { l.montre = !l.verrou && (l.visible || l.conditionnel); });
+    return { id, genre: c.genre, cle: c.cle, fixe: c.fixe, etat: c.etat, visible: c.visible, groupes, n: L.length, caches: L.filter((l) => !l.montre).length };
+  });
+  const T = structureArbreLignes({ cartes });
+  return { cartes, total: T.length, caches: T.filter((l) => !l.montre).length, main: T.filter((l) => l.main).length };
+}
+// toutes les lignes de l'arbre, le module d'abord puis les siennes
+const structureArbreLignes = (A) => ((A && A.cartes) || []).flatMap((c) => [...(c.etat ? [c.etat] : []), ...c.groupes.flatMap((g) => g.lignes)]);
+// pourquoi une ligne est cachée (ou affichée malgré le niveau) — '' quand il n'y a rien à dire
+const STRUCTURE_RAISONS_CLAIRES = { masque: 'caché par vous', affiche: 'affiché par vous', vignoble: 'caché : vos vins ne le demandent pas (réglage du Vignoble)', activite: 'caché : votre activité n’en a pas besoin',
+  niveau: 'caché par le niveau Essentiel', lignes: 'affiché dès qu’il contient des lignes', donnees: 'affiché : contient déjà des données', module: 'caché avec son module' };
+function structureRaisonClaire(x) {
+  const R = STRUCTURE_RAISONS_CLAIRES; if (!x) return ''; const cle = String(x.cle || '');
+  if (x.verrou) return R.module;
+  if (x.raison === 'force') return R[x.force] || '';
+  if (x.raison === 'niveau') return structureConditionnel(x) ? R.lignes : R.niveau;
+  return R[x.raison] || '';
+}
+/* l'interrupteur d'une ligne : visible = true (affiché) | false (caché) ; revenir à la valeur automatique retire le réglage.
+   Registre gardé pour Complet : sa position automatique est « affiché dès qu'il contient des lignes » — le cacher écrit « toujours masqué »,
+   le réafficher retire le réglage. */
+function structureBasculer(db, cle, visible, uid, maintenant) {
+  if (!structureElement(cle)) return fail('Élément inconnu.');
+  const a = structureAuto(db, cle); const auto = !!a.visible || structureConditionnel({ cle, raison: a.raison });
+  const valeur = !!visible === auto ? '' : visible ? 'affiche' : 'masque';
+  // déjà sur son choix automatique, sans réglage à retirer : rien n'est écrit
+  if (!valeur && structureEtat(db, '', cle).raison !== 'force') return okr();
+  return structureForcer(db, cle, valeur, uid, maintenant);
+}
+// « ↺ Tout remettre en automatique » : chaque réglage fait à la main est retiré
+function structureToutAuto(db, uid, maintenant) {
+  let n = 0; for (const e of structureEtats(db)) { if (e.raison !== 'force') continue; const r = structureForcer(db, e.cle, '', uid, maintenant); if (!r.ok) return r; n += 1; }
+  return okr({ n });
+}

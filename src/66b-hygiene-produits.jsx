@@ -304,10 +304,10 @@ function HygProduitSheet({ id, onClose }) {
 
 /* ---------- fiches de sécurité imprimables (une page par produit, à afficher au poste de nettoyage) ---------- */
 function HygFiche({ p, brk, maint, c }) {
-  const { db } = useApp(); const C = c ? cpDe(db, maint ? 'maintenance' : 'hygiene', p, c) : []; const row = (a, b) => (b ? <tr><th style={{ width: '32%' }}>{a}</th><td>{b}</td></tr> : null);
+  const { db } = useApp(); const C = c ? cpTeintes(db, maint ? 'maintenance' : 'hygiene', p, c) : null; const row = (a, b) => (b ? <tr><th style={{ width: '32%' }}>{a}</th><td>{b}</td></tr> : null);
   return (
-    <div className={cx('rpt-item', brk && 'pdf-break' /* 0.168.0-alpha.1 : une page par produit dans le PDF aussi */, cpStyle(C, c) && 'cp-fiche')} style={{ ...(brk ? { breakBefore: 'page' } : {}), ...(cpStyle(C, c) || {}) }} data-hyg-fiche={p.id}>
-      <h2>{p.nom}</h2><CpBandeau C={C} c={c} haut={12} />
+    <div className={cx('rpt-item', brk && 'pdf-break' /* 0.168.0-alpha.1 : une page par produit dans le PDF aussi */, cpStyle(C) && 'cp-fiche')} style={{ ...(brk ? { breakBefore: 'page' } : {}), ...(cpStyle(C) || {}) }} data-hyg-fiche={p.id}>
+      <h2>{p.nom}</h2><CpBandeau C={C} haut={12} />
       <div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>{[maint ? (p.nature ? hygLib(PMAINT_NATURES, p.nature) : '') : hygLib(HYG_TYPES, p.type), p.fabricant, isoOK(p.fdsDate) ? `FDS révisée le ${fmtDate(p.fdsDate)}` : 'date de la FDS non renseignée'].filter(Boolean).join(' · ')}</div>
       {(p.pictos || []).length || p.mention ? <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, marginBottom: 8 }}>{(p.pictos || []).map((c) => <span key={c} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12 }}><PictoSGH code={c} size={58} />{hygLib(HYG_PICTOS, c)}</span>)}{p.mention ? <b style={{ fontSize: 22, color: p.mention === 'danger' ? '#B3261E' : '#9A5B00', textTransform: 'uppercase', letterSpacing: '.04em' }}>{hygLib(HYG_MENTIONS, p.mention)}</b> : null}</div> : null}
       {p.phrasesH ? <><h3>Dangers</h3><div style={{ whiteSpace: 'pre-line', fontSize: 12.5 }}>{p.phrasesH}</div></> : null}
@@ -333,7 +333,7 @@ function HygFichesImpression({ ids, onClose, maint }) {
       <CpSec dom={dom} c={c} set={setC} produits={P} />
       <div ref={ref} className="report">
         <ReportHead title={P.length === 1 ? `Fiche de sécurité — ${P[0].nom}` : maint ? 'Fiches de sécurité — produits de maintenance' : 'Fiches de sécurité — produits d’hygiène'} sub={maint ? 'maintenance' : 'hygiène'} />
-        <CpLegende L={cpLegende(db, dom, P.map((p) => cpDe(db, dom, p, c)), c)} c={c} />
+        <CpLegende L={cpLegendes(db, dom, P.map((p) => cpTeintes(db, dom, p, c)), c)} c={c} />
         {P.map((p, i) => <HygFiche key={p.id} p={p} brk={i > 0} maint={maint} c={c} />)}
       </div>
     </Sheet>
