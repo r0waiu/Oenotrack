@@ -215,7 +215,8 @@ function persoAppliquer(db, plan, uid) {
       apps.forEach((id) => { appellationDepuisRef(db, id); });
       const r = profilEnregistrer(db, { regions: RR, types: plan.profil.types, typesAuto: false }, uid); if (!r.ok) return r;
       vignobleCrusSynchroniser(db); vignobleCepagesSynchroniser(db); // communes des aires et cépages des cahiers des charges
-    } else { const r = profilAppliquer(db, RR, plan.profil.types, null, uid); if (!r.ok) return r; }
+    } else { const TY = plan.profil.types || []; // 0.203.0-alpha.1 : sans les appellations d'exemple d'un vin que le domaine ne produit pas
+      const ids = profilPlan(db, RR, TY).map((x) => x.id).filter((id) => !id.startsWith('appellation:') || profilAppellationProduite(RR, TY, id.slice(12))); const r = profilAppliquer(db, RR, TY, ids, uid); if (!r.ok) return r; }
     compter(); }
   if (plan.structure) { const ST = plan.structure; const r = structureSet(db, { types: ST.types, niveau: ST.niveau }, uid); if (!r.ok) return r; compter(); // 0.200.0-alpha.1
     if ((ST.suivis || []).includes('contrats') && !caActif(db)) { caReglageSet(db, { actif: true }, uid); compter(); } if ((ST.suivis || []).includes('clients') && !pcActif(db)) { pcActiver(db, true, uid); compter(); } }

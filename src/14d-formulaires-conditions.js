@@ -56,7 +56,7 @@ function fcControle(type, champs, perso) {
   const toutes = [...Object.keys(cfg.champs).filter((k) => (cfg.champs[k] || {}).si), ...cfg.perso.filter((p) => p.si).map((p) => `perso:${p.id}`)];
   for (const cle of toutes) {
     const si = siDe(cle); const st = !cle.startsWith('perso:') && champStd(type, cle);
-    if (st && (st.ess || st.fixe)) return { msg: `« ${st.label} » est indispensable : il ne peut pas dépendre d’une condition.`, champ: `si:${cle}` };
+    if (st && (st.ess || st.fixe || st.garde)) return { msg: `« ${st.label} » est indispensable : il ne peut pas dépendre d’une condition.`, champ: `si:${cle}` };
     for (const c of si.conditions.filter((x) => x.type === 'champ')) {
       const t = cibles.find((x) => x.cle === c.cle); if (!t) return { msg: `Condition de « ${nom(cle)} » : le champ visé n’existe pas dans ce formulaire.`, champ: `si:${cle}` };
       if (c.cle === cle) return { msg: `Condition de « ${nom(cle)} » : un champ ne peut pas dépendre de lui-même.`, champ: `si:${cle}` };
@@ -84,7 +84,7 @@ function fcContexte(db, R, f) {
 const fcNombre = (v) => (hasNum(v) ? num(v) : null);
 const fcEgal = (a, b) => (hasNum(a) && hasNum(b) ? Math.abs(num(a) - num(b)) < 1e-9 : norm(String(a == null ? '' : a)) === norm(String(b == null ? '' : b)));
 // champ indispensable ou toujours affiché : une condition posée avant (0.203.0-alpha.1) ne le cache plus
-const fcToujours = (type, cle) => { const st = champStd(type, cle); return !!st && (!!st.ess || !!st.fixe); };
+const fcToujours = (type, cle) => { const st = champStd(type, cle); return !!st && (!!st.ess || !!st.fixe || !!st.garde); };
 // état des conditions d'un formulaire rempli : actif(clé) = le champ s'affiche (et peut être exigé)
 function fcEtat(cfg, type, f, ctx) {
   f = f || {}; const perso = (cfg && cfg.perso) || []; const memo = {}; const enCours = new Set(); let calc = null;
