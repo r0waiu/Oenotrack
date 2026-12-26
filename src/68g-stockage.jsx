@@ -347,7 +347,7 @@ function RemplacerDossierSheet({ nom, onConfirmer, onClose }) {
 }
 /* ---------- choix du dossier sur le Drive ---------- */
 function DossierChoix() {
-  const { cloud, db, uid, resetEmpty } = useApp(); const ch = cloud.choix; const P = ch ? CLOUD_FOURNISSEURS[ch.fournisseur] : null; const [remplacer, setRemplacer] = useState(false);
+  const { cloud, db, uid, resetEmpty, confirm } = useApp(); const ch = cloud.choix; const P = ch ? CLOUD_FOURNISSEURS[ch.fournisseur] : null; const [remplacer, setRemplacer] = useState(false);
   const [vue, setVue] = useState('mon'); const [chemin, setChemin] = useState([]); const [liste, setListe] = useState(null); const [err, setErr] = useState('');
   const [info, setInfo] = useState(undefined); const [nouveau, setNouveau] = useState(''); const [busy, setBusy] = useState(false);
   const [dosEx, setDosEx] = useState(null); // 0.133.0-alpha.1 : le dossier choisi contient-il le jeu d'exemple ? (null = inconnu : chiffré sans clé, illisible)
@@ -365,6 +365,8 @@ function DossierChoix() {
   const vide = baseVide(db); const exemple = !!db.meta.exemple;
   const creer = async () => { const n = nouveau.trim(); if (!n) return; setBusy(true); try { const d = await P.creerDossier(courant, n); setNouveau(''); setChemin([...chemin, d]); } catch (e) { setErr((e && e.message) || 'Création impossible.'); } setBusy(false); };
   const utiliser = async (mode) => { setBusy(true); try { await cloud.lier(P.id, courant, mode); } finally { setBusy(false); } };
+  // 0.203.0-alpha.1 : l'accès étendu est expliqué (écrans de Google compris) avant de quitter Œnotrack
+  const etendre = async () => { if (await confirm({ title: `Accès étendu à ${P.nom} ?`, body: <CloudPorteeCorps fid="google" portee="etendue" />, ok: 'Se connecter avec l’accès étendu' })) { cloud.fermerChoix(); cloud.connecter('google', { portee: 'etendue' }); } };
   const compte = cloud.etat.compteAttente || cloud.etat.compte;
   const permis = syncRemplacerPermis(db, uid); // 0.124.0-alpha.1
   const pied = courant ? (info && dosEx ? <><Btn onClick={cloud.fermerChoix}>Annuler</Btn>{permis ? <Btn kind="danger" disabled={busy} onClick={() => setRemplacer(true)} data-dossier-remplacer="">Remplacer le contenu du dossier…</Btn> : null}</>
@@ -376,10 +378,10 @@ function DossierChoix() {
     <Sheet title={`Choisir le dossier ${P.id === 'reseau' ? 'réseau de l’entreprise' : P.local ? 'de l’ordinateur' : `sur ${P.nom}`}`} sub={compte ? `Connecté : ${compte.nom || ''}${compte.email ? ` (${compte.email})` : ''}` : P.nom} onClose={cloud.fermerChoix} footer={pied}>
       <div className="space-y-3" data-dossier-choix="">
         {ch.local ? null : (<>
-          {P.id === 'google' && cloudPortee('google') === 'reduite' ? <div data-dossier-portee="reduite"><Notice tone="info" title="Accès réduit à Google Drive"><span className="block">Œnotrack ne voit ici que les dossiers qu’il a créés lui-même avec ce compte. Créez un dossier ci-dessous, ou choisissez un dossier déjà créé par Œnotrack.</span><span className="mt-1 block"><button type="button" className="linkish" data-dossier-etendu="" onClick={() => { cloud.fermerChoix(); cloud.connecter('google', { portee: 'etendue' }); }}>Dossier partagé avec d’autres comptes ? Se connecter avec l’accès étendu…</button></span></Notice></div> : null}
+          {P.id === 'google' && cloudPortee('google') === 'reduite' ? <div data-dossier-portee="reduite"><Notice tone="info" title="Accès réduit à Google Drive"><span className="block">Œnotrack ne voit ici que les dossiers qu’il a créés lui-même avec ce compte. Créez un dossier ci-dessous, ou choisissez un dossier déjà créé par Œnotrack.</span><span className="mt-1 block"><button type="button" className="linkish" data-dossier-etendu="" onClick={etendre}>Dossier partagé avec d’autres comptes ? Se connecter avec l’accès étendu…</button></span></Notice><AccesGoogleAide /></div> : null}
           {P.partages && !(P.id === 'google' && cloudPortee('google') === 'reduite') ? <div className="flex flex-wrap gap-1.5" role="group" aria-label="Emplacement"><Btn size="sm" kind={vue === 'mon' ? 'primary' : undefined} aria-pressed={vue === 'mon'} onClick={() => { setVue('mon'); setChemin([]); }}>{P.id === 'google' ? 'Mon Drive' : 'Mes fichiers'}</Btn><Btn size="sm" kind={vue === 'partages' ? 'primary' : undefined} aria-pressed={vue === 'partages'} onClick={() => { setVue('partages'); setChemin([]); }}>Partagés avec moi</Btn></div> : null}
           <nav className="flex flex-wrap items-center gap-1 text-sm" aria-label="Chemin"><button type="button" className="linkish" onClick={() => setChemin([])}>{vue === 'partages' ? 'Partagés avec moi' : P.nom}</button>{chemin.map((d, i) => <Fragment key={d.id}><span className="text-ink2">›</span><button type="button" className="linkish" onClick={() => setChemin(chemin.slice(0, i + 1))}>{d.nom}</button></Fragment>)}</nav>
-          <div className="cloud-liste" role="list" aria-label="Dossiers">{liste === null ? <div className="p-3 text-sm text-ink2">Chargement…</div> : !liste.length ? <div className="p-3 text-sm text-ink2">{err || 'Aucun sous-dossier ici.'}</div> : liste.map((d) => <button type="button" role="listitem" key={`${d.driveId || ''}${d.id}`} className="cloud-item" onClick={() => setChemin([...chemin, d])}><span aria-hidden="true">📁</span><span className="min-w-0 flex-1 truncate">{d.nom}</span><span className="text-ink2" aria-hidden="true">›</span></button>)}</div>
+          <div className="cloud-liste" role="list" aria-label="Dossiers">{liste === null ? <div className="p-3 text-sm text-ink2">Chargement…</div> : !liste.length ? <div className="p-3 text-sm text-ink2">{err || (P.id === 'google' && cloudPortee('google') === 'reduite' ? 'Aucun dossier créé par Œnotrack ici : créez-en un ci-dessous. Vos autres dossiers ne sont visibles qu’avec l’accès étendu.' : 'Aucun sous-dossier ici.')}</div> : liste.map((d) => <button type="button" role="listitem" key={`${d.driveId || ''}${d.id}`} className="cloud-item" onClick={() => setChemin([...chemin, d])}><span aria-hidden="true">📁</span><span className="min-w-0 flex-1 truncate">{d.nom}</span><span className="text-ink2" aria-hidden="true">›</span></button>)}</div>
           {err && liste && liste.length ? <Notice tone="bad">{err}</Notice> : null}
           {vue !== 'partages' || chemin.length ? <div className="flex flex-wrap items-center gap-2"><input className="inp" style={{ maxWidth: 280 }} value={nouveau} onChange={(e) => setNouveau(e.target.value)} placeholder="Nouveau dossier (ex. Œnotrack – Domaine)" aria-label="Nom du nouveau dossier" onKeyDown={(e) => { if (e.key === 'Enter') creer(); }} /><Btn size="sm" disabled={busy || !nouveau.trim()} onClick={creer}>＋ Créer ici</Btn></div> : null}
         </>)}
@@ -557,6 +559,7 @@ function CloudCard() {
       {statut}
       {c.lie ? <CloudClairEtat /> : null}
       {!c.lie && !c.integre ? <div className="cloud-tuiles">{['google', 'onedrive', 'dropbox', 'dossier', 'reseau'].map(tuile)}</div> : null}
+      {!c.integre && (c.lie ? c.F.id === 'google' && cloudPortee('google') === 'reduite' : CLOUD_FOURNISSEURS.google.pret()) ? <AccesGoogleAide /> : null}
       <DossierReseauReglage />
       {/* 0.50.0-alpha.5 : identifiants des services retirés de l'interface (ceux du site officiel viennent de config.json ; un autre hébergement dépose le sien) */}
       <GuidePartage />
@@ -572,6 +575,7 @@ function CloudPorteeCorps({ fid, portee, lie }) {
       <p>{cloudPorteeTexte(fid, portee)}</p>
       {portee === 'etendue' ? <p>{google ? 'À choisir quand le dossier est partagé entre plusieurs comptes Google (chaque personne avec son propre compte), ou quand il a été créé hors d’Œnotrack.' : 'À choisir quand le dossier vous est partagé par un collègue et que vous utilisez un compte professionnel ou scolaire.'}</p>
         : <p>{google ? 'Suffit quand un seul compte Google utilise le dossier, sur un ou plusieurs appareils. Si le dossier est partagé entre plusieurs comptes Google, chaque personne doit garder l’accès étendu.' : 'Suffit quand le dossier est dans votre propre OneDrive, ou partagé avec un compte personnel.'}</p>}
+      {portee === 'etendue' && google ? <div data-cloud-portee-ecrans=""><p><b>Les écrans de Google, un par un</b></p><AccesGoogleEtapes /></div> : null}
       {lie && portee === 'reduite' && google ? <p>L’autorisation donnée à Œnotrack est retirée chez Google, puis redemandée avec l’accès réduit. Si le dossier relié n’a pas été créé par Œnotrack avec ce compte, il ne sera plus visible : vous pourrez revenir à l’accès étendu.</p> : null}
       {lie && portee === 'reduite' && !google ? <p>Vous repassez par la page de Microsoft. Pour retirer l’ancien accès étendu, supprimez aussi Œnotrack dans les applications de votre compte Microsoft avant de vous reconnecter.</p> : null}
     </div>
