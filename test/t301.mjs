@@ -2,7 +2,7 @@
 // (L8-01, L8-06), page téléchargée une seule fois (L8-05), page chiffrée avec sa politique de sécurité dans le paquet du site (L3a-02), adresse des
 // étiquettes QR montrée, avertie et sous accord (L3a-08, L1-02, L3b-03), dates des textes légaux (L7-04), programme de Google au clic et aide de
 // la dictée (L7-08), anglais. Paquet web servi en local (lancer python3 tools/paquet-web.py avant).
-import { createRequire } from 'module'; import fs from 'fs'; import path from 'path'; import http from 'http'; import crypto from 'crypto';
+import { createRequire } from 'module'; import fs from 'fs'; import path from 'path'; import http from 'http'; import crypto from 'crypto'; import zlib from 'zlib';
 import { open } from './ui.mjs'; import { services } from './mocks-cloud.mjs';
 const require = createRequire(import.meta.url); const { chromium } = require('/opt/npm-tools/node_modules/playwright');
 const dir = path.dirname(new URL(import.meta.url).pathname); const src = path.join(dir, '..', 'dist', 'web', 'oenotrack-web');
@@ -13,7 +13,7 @@ const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
 /* ---------- 1. service worker : site en panne, autre page à la même adresse, réseau muet, nouvelle version ---------- */
 {
   const web = path.join(SC, 't301-web'); fs.rmSync(web, { recursive: true, force: true }); fs.cpSync(src, web, { recursive: true });
-  let etat = 'normal'; const pages = []; let alien = 0; const ouvertes = new Set();
+  let etat = 'normal'; let retard = 0; const pages = []; let alien = 0; const ouvertes = new Set();
   const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.wasm': 'application/wasm' };
   const srv = http.createServer((q, r) => {
     let p = decodeURIComponent(q.url.split('?')[0]); const page = p === '/' || p === '/index.html'; if (p.endsWith('/')) p += 'index.html';
@@ -24,18 +24,19 @@ const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
     const f = path.join(web, p); if (!f.startsWith(web) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); r.end(); return; }
     const o = fs.readFileSync(f); const tag = `"${crypto.createHash('sha1').update(o).digest('hex')}"`; // comme l'hébergeur : revalidation par empreinte
     if (q.headers['if-none-match'] === tag) { r.writeHead(304, { ETag: tag }); r.end(); return; }
-    if (page) pages.push(p); r.writeHead(200, { 'Content-Type': types[path.extname(f)] || 'application/octet-stream', 'Cache-Control': 'public, max-age=0, must-revalidate', ETag: tag }); r.end(o);
+    if (page) pages.push(p); const c = page ? zlib.gzipSync(o, { level: 1 }) : o; r.writeHead(200, { 'Content-Type': types[path.extname(f)] || 'application/octet-stream', ...(page ? { 'Content-Encoding': 'gzip' } : {}), 'Cache-Control': 'public, max-age=0, must-revalidate', ETag: tag }); if (page && retard) setTimeout(() => r.end(c), retard); else r.end(c);
   });
   srv.on('connection', (s) => { ouvertes.add(s); s.on('close', () => ouvertes.delete(s)); });
   const PORT = 8931; await new Promise((res) => srv.listen(PORT, res)); const B = `http://localhost:${PORT}`;
-  const browser = await chromium.launch(); const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 }, serviceWorkers: 'allow', locale: 'fr-FR' });
+  // profil gardé sur le disque : le cache du navigateur se comporte comme chez l'utilisateur (en navigation privée, il est trop petit pour la page)
+  const profil = path.join(SC, 't301-profil'); fs.rmSync(profil, { recursive: true, force: true }); const ctx = await chromium.launchPersistentContext(profil, { viewport: { width: 1280, height: 860 }, serviceWorkers: 'allow', locale: 'fr-FR' });
   await ctx.addInitScript(() => { try { if (!localStorage.getItem('oenotrack-accueil')) localStorage.setItem('oenotrack-accueil', 'vu'); } catch (e) { /* ignoré */ } });
-  const page = await ctx.newPage(); const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  const page = ctx.pages()[0] || await ctx.newPage(); const errors = []; page.on('pageerror', (e) => errors.push(e.message));
   const app = async () => { try { await page.waitForSelector('#tab-params', { state: 'attached', timeout: 15000 }); return true; } catch (e) { return false; } };
   const cles = () => page.evaluate(() => caches.keys().then((k) => k.filter((x) => x.startsWith('oenotrack-')).sort()));
   const copies = () => page.evaluate(async () => { const o = []; for (const k of await caches.keys()) for (const r of await (await caches.open(k)).keys()) if (/\/(index\.html)?$/.test(new URL(r.url).pathname)) o.push(new URL(r.url).pathname); return o; });
   const etatSw = () => page.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration(); return { actif: !!(r && r.active && r.active.state === 'activated'), attend: !!(r && r.waiting), installe: !!(r && r.installing) }; });
-  const attendre = async (f, ms = 25000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await f()) return true; await page.waitForTimeout(250); } return false; };
+  const attendre = async (f, ms = 25000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await f().catch(() => false)) return true; await page.waitForTimeout(250); } return false; }; // une page qui se recharge n’est pas une erreur
   await page.goto(B + '/'); await app(); await attendre(async () => (await etatSw()).actif); await page.waitForTimeout(500);
   ok('1.1 première visite : la page est téléchargée une seule fois, une seule copie hors ligne', pages.length === 1 && (await copies()).join() === '/index.html', { pages, copies: await copies() });
   const [V1] = await cles(); await page.reload(); await app();
@@ -54,9 +55,10 @@ const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
   // nouvelle version : téléchargée une fois derrière, attend, appliquée au démarrage suivant
   const h1 = h0.replace('<!--oenotrack:fin-->', '<!-- version suivante --><!--oenotrack:fin-->'); const corps = h1.slice(h1.indexOf('<!--oenotrack:debut-->') + 22, h1.lastIndexOf('<!--oenotrack:fin-->'));
   const V2 = `${V1}-v2`; fs.writeFileSync(path.join(web, 'index.html'), h1); fs.writeFileSync(path.join(web, 'sw.js'), sw0.replace(V1, V2).replace(/const PAGE_EMPREINTE = '[^']+'/, `const PAGE_EMPREINTE = '${crypto.createHash('sha256').update(corps, 'utf8').digest('base64')}'`));
-  const n0 = pages.length; await page.goto(B + '/'); await app(); const att = await attendre(async () => (await etatSw()).attend); const nv = () => page.evaluate(() => document.documentElement.innerHTML.includes('<!-- version suivante -->'));
-  ok('1.5 nouvelle version : l’ancienne s’ouvre tout de suite, la nouvelle est téléchargée une seule fois derrière et attend', att && !(await nv()) && pages.length === n0 + 1, { att, n: pages.length - n0 });
-  await page.reload(); await attendre(async () => !(await etatSw()).attend && (await nv()).valueOf()); await app();
+  retard = 6000; const n0 = pages.length; await page.goto(B + '/'); await app(); await page.keyboard.press('Shift'); // la personne travaille déjà
+  const att = await attendre(async () => (await etatSw()).attend, 60000); const nv = () => page.evaluate(() => document.documentElement.innerHTML.includes('<!-- version suivante -->'));
+  ok('1.5 nouvelle version : l’ancienne s’ouvre tout de suite, la nouvelle est téléchargée une seule fois derrière et attend, la personne ayant commencé à travailler', att && !(await nv()) && pages.length === n0 + 1, { att, n: pages.length - n0 });
+  await page.reload(); await attendre(async () => (await nv()) && !(await etatSw()).attend, 40000); await app();
   ok('1.5 … au démarrage suivant, elle est appliquée ; une seule copie reste ; rien de plus n’est téléchargé', (await nv()) && (await cles()).join() === V2 && pages.length === n0 + 1, [await cles(), pages.length - n0]);
 
   /* ---------- 2. page chiffrée préparée depuis le site : sa politique de sécurité y est, et elle empêche tout envoi ---------- */
@@ -64,7 +66,7 @@ const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
   ok('2. page chiffrée préparée depuis le site : politique « default-src none » présente', /<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-/.test(html), html.slice(0, 200));
   const f = path.join(SC, 't301-piece.html'); fs.writeFileSync(f, html); const p2 = await ctx.newPage(); await p2.goto(`file://${f}`); alien = 0; const envoi = await p2.evaluate((u) => fetch(u, { mode: 'no-cors' }).then(() => 'parti', () => 'refusé'), `${B}/vol`);
   ok('2. … ouverte, elle ne peut rien envoyer ; elle se déchiffre avec le code', envoi === 'refusé' && alien === 0 && await (async () => { await p2.fill('#c', 'ABCD-EFGH-JKLM-NPQR'); await p2.click('button[type=submit]'); await p2.waitForTimeout(1200); return /Pièce fictive/.test(await p2.locator('#z').innerText()); })(), envoi);
-  ok('site : aucune erreur de page', !errors.length, errors); await browser.close(); srv.closeAllConnections(); srv.close();
+  ok('site : aucune erreur de page', !errors.length, errors); await ctx.close(); srv.closeAllConnections(); srv.close();
 }
 
 /* ---------- 3. étiquettes QR : adresse montrée, avertissement, accord ---------- */

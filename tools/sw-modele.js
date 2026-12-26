@@ -90,12 +90,12 @@ const RACINE = new URL('./', self.location.href).pathname;
 const ranger = (cle, rep) => caches.open(VERSION).then((c) => c.put(cle, rep)).catch(() => null);
 const copie = (cle, o) => caches.open(VERSION).then((c) => c.match(cle, o)).then((x) => x || caches.match(cle, o)).catch(() => undefined);
 // le réseau d'abord, au plus DELAI_RESEAU_MS quand une copie existe ; seule une bonne réponse remplace la copie, une mauvaise laisse la copie servir
-function reseauPuisCopie(e, r, cle, bonne) {
+function reseauPuisCopie(r, cle, bonne) {
   const net = fetch(r).then(async (rep) => {
     if (rep.type === 'opaqueredirect') return { rep, bon: true };
     const corps = await rep.clone().arrayBuffer(); const bon = bonne(rep, corps); if (bon) await ranger(cle, copieDe(rep, corps)); return { rep, bon };
   });
-  e.waitUntil(net.catch(() => null));
+  // pas de waitUntil : une demande restée sans réponse garderait ce service worker occupé et retarderait l'activation de la nouvelle version
   const secours = (rep) => copie(cle, { ignoreSearch: true }).then((x) => x || rep || Response.error());
   return Promise.race([net.then((x) => (x.bon ? x.rep : secours(x.rep)), () => secours(null)),
     new Promise((res) => { setTimeout(res, DELAI_RESEAU_MS); }).then(() => copie(cle, { ignoreSearch: true })).then((x) => x || net.then((y) => y.rep, () => Response.error()))]);
@@ -107,9 +107,9 @@ self.addEventListener('fetch', (e) => {
   const ch = u.pathname.slice(RACINE.length); if (/^api\//.test(ch) || /^sw\.js$|\.zip$/.test(ch)) return;
   // l'application : sa copie tout de suite, jamais le réseau d'abord (la nouvelle version arrive derrière et attend le démarrage suivant)
   if (ch === '' || ch === 'index.html') { e.respondWith(copie(PAGE_CLE).then((x) => x || fetch(r))); return; }
-  if (/(^|\/)config\.json$/.test(ch)) { e.respondWith(reseauPuisCopie(e, r, './config.json', configEstBonne)); return; }
+  if (/(^|\/)config\.json$/.test(ch)) { e.respondWith(reseauPuisCopie(r, './config.json', configEstBonne)); return; }
   // page fixe, avec ou sans « .html » (certains hébergeurs le retirent de l'adresse)
-  const fixe = PAGES.find((p) => p === `./${ch}` || p === `./${ch}.html`); if (fixe) { e.respondWith(reseauPuisCopie(e, r, fixe, fixeEstBonne)); return; }
+  const fixe = PAGES.find((p) => p === `./${ch}` || p === `./${ch}.html`); if (fixe) { e.respondWith(reseauPuisCopie(r, fixe, fixeEstBonne)); return; }
   if (r.mode === 'navigate') return;
   // autres fichiers (vendor/, icônes) : la copie d'abord ; rangés à leur premier usage, jamais une page à la place d'un fichier
   e.respondWith(copie(r).then((x) => x || fetch(r).then((rep) => { if (saine(rep) && !estHtml(rep)) ranger(r, rep.clone()); return rep; })));
