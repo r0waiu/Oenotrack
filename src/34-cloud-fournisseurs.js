@@ -36,7 +36,7 @@ const qs = (o) => Object.entries(o).filter(([, v]) => v !== undefined && v !== n
 const SCRIPTS_DEMANDES = {};
 function chargerScript(src) {
   if (SCRIPTS_DEMANDES[src]) return SCRIPTS_DEMANDES[src];
-  const p = new Promise((res, rej) => { if (document.querySelector(`script[src="${src}"]`)) { res(); return; } const s = document.createElement('script'); s.src = src; s.async = true; s.onload = () => res(); s.onerror = () => { delete SCRIPTS_DEMANDES[src]; s.remove(); rej({ reseau: true, message: 'Script de connexion injoignable.' }); }; document.head.appendChild(s); });
+  const p = new Promise((res, rej) => { if (document.querySelector(`script[src="${src}"]`)) { res(); return; } const s = document.createElement('script'); s.src = src; s.async = true; s.onload = () => res(); s.onerror = () => { delete SCRIPTS_DEMANDES[src]; s.remove(); rej({ reseau: true, message: 'Script de connexion indisponible' }); }; document.head.appendChild(s); });
   SCRIPTS_DEMANDES[src] = p; return p;
 }
 // 0.85.0-alpha.1 (audit de stabilité) : délai maximal d'une requête (sans réponse au bout de 5 minutes, elle est abandonnée) — avant,
