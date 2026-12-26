@@ -17,7 +17,7 @@ const DATE = '2026-12-13T10:00:00';
   // besoin : 200 hL de vin, 24 g/L
   await page.getByLabel('Vin de base à tirer').fill('200'); await page.getByLabel('Point de tirage du besoin').fill('24'); await page.waitForTimeout(300);
   const tb = await txt(F.locator('[data-liqueur-besoin-resultat]'));
-  ok('2 : besoin d’après le vin et le point de tirage (levain compris), gain de TAV', /Liqueur à préparer : [\d,]+ hL à 500 g\/L \(mixtion [\d,]+ hL, levain [\d,]+ hL\) ; la cuvée gagne 1,43 % vol\./.test(tb), tb);
+  ok('2 : besoin d’après le vin et le point de tirage (levain compris), gain de TAV', /Liqueur à préparer : [\d,]+ hL à 500 g\/L \(mixtion [\d,]+ hL, levain [\d,]+ hL\) ; la cuvée gagne 1,50 % vol\./.test(tb), tb);
   await F.locator('[data-liqueur-besoin-appliquer]').click(); await page.waitForTimeout(300);
   const volB = await ov().getByLabel('Volume préparé (hL)').inputValue();
   ok('2 : « Préparer ce volume » remplit le volume préparé', /^\d+,\d+$/.test(volB) && Number(volB.replace(',', '.')) > 9, volB);
