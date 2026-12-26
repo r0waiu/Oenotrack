@@ -114,7 +114,12 @@ const fdsVide = (v) => v == null || v === '' || (Array.isArray(v) && !v.length);
 const FDS_GENRES = { ft: 'FT', fds: 'FDS', certificat: 'certificat', nsf: 'certificat NSF', autre: 'document' };
 const fdsTexte = (k, v) => (k === 'type' ? hygLib(HYG_TYPES, v) : k === 'forme' ? hygLib(HYG_FORMES, v) : k === 'unite' ? hygLib(HYG_UNITES, v) : k === 'mention' ? hygLib(HYG_MENTIONS, v) : k === 'fdsDate' || k === 'ftDate' || k === 'nsfLe' ? fmtDate(v) : k === 'nsfCodes' ? v.join(', ') : k === 'rincage' ? (v === 'oui' ? 'Obligatoire, à l’eau potable' : 'Sans rinçage') : k === 'nature' || k === 'classeAlim' ? fpTexte(k, v) : k === 'contactAlimentaire' ? (v && v !== 'non' ? 'Oui' : 'Non') : k === 'revendications' ? v.map((q) => qLabel(q)).join(', ') : k === 'pictos' ? v.map((c) => `${c} ${hygLib(HYG_PICTOS, c)}`).join(', ') : k === 'epi' ? v.map((x) => hygLib(HYG_EPI, x)).join(', ') : String(v));
 // lecture du script complétée par l'assistant IA : le script d'abord, l'IA pour ce qu'il n'a pas trouvé (res.ia : clés venues de l'IA)
-function fdsAppliquer(f, res, cles) { const o = { ...f }; (cles || [...FDS_CHAMPS, ...FDS_CHAMPS_IA].map((c) => c[0])).forEach((k) => { if (!fdsVide(res[k])) o[k] = Array.isArray(res[k]) ? [...res[k]] : res[k]; }); return o; }
+// 0.203.0-alpha.1 (audit L3b-01, L3b-05) : un « oui » de conformité, ou une valeur réglementaire lue par l'IA seule, ne remplit jamais le
+// formulaire tout seul (fdsAConfirmer) ; repris d'un geste, il garde la marque « lu par l'IA, à vérifier »
+const fdsDeIa = (res, k) => (res.ia || []).includes(k === 'revendications' ? 'bio' : k);
+const fdsAConfirmer = (res, k) => !fdsVide(res[k]) && clAConfirmer(k, res[k], fdsDeIa(res, k));
+const fdsClesAuto = (res) => [...FDS_CHAMPS, ...FDS_CHAMPS_IA].map((c) => c[0]).filter((k) => !fdsAConfirmer(res, k));
+function fdsAppliquer(f, res, cles) { const o = { ...f }; const ia = (cles || []).filter((k) => fdsDeIa(res, k)); if (ia.length) clMarquer(o, ia, ((res.src || {})[ia[0]] || {}).fichier); (cles || fdsClesAuto(res)).forEach((k) => { if (!fdsVide(res[k])) o[k] = Array.isArray(res[k]) ? [...res[k]] : res[k]; }); return o; }
 
 // 0.84.0-alpha.1 : valeurs différentes entre la FT et la FDS — celle retenue selon la rubrique, les autres montrées
 function FdsConflit({ r, k }) {
@@ -123,21 +128,21 @@ function FdsConflit({ r, k }) {
 }
 // revue d'une FDS relue sur une fiche existante : chaque information trouvée, cochée si elle complète ou change la fiche
 function FdsRevue({ lu, f, onAppliquer, onFermer }) {
-  const r = lu.res; const lignes = [...FDS_CHAMPS, ...FDS_CHAMPS_IA].filter(([k]) => !fdsVide(r[k])); const deIa = (k) => (r.ia || []).includes(k);
+  const r = lu.res; const lignes = [...FDS_CHAMPS, ...FDS_CHAMPS_IA].filter(([k]) => !fdsVide(r[k])); const deIa = (k) => fdsDeIa(r, k);
   const egal = (k) => JSON.stringify(Array.isArray(f[k]) ? [...f[k]].sort() : f[k] == null ? '' : String(f[k])) === JSON.stringify(Array.isArray(r[k]) ? [...r[k]].sort() : String(r[k]));
   // 0.90.0-alpha.1 (audit M-M10, M-M9) : cochées d'office seulement les informations qui complètent un champ vide (et la date et la
   // version du document relu) ; une valeur qui
   // remplacerait celle de la fiche, ou lue de deux façons dans le même document, se coche à la main
   const lecture = (k) => (r.conflits || []).some((c) => c.lecture && (c.k === k || (k === 'revendications' && c.k === 'bio')));
   const duDoc = ['fdsDate', 'fdsVersion', 'ftDate']; // date et version décrivent le document relu : elles suivent la nouvelle fiche
-  const [pris, setPris] = useState(() => lignes.filter(([k]) => !egal(k) && (fdsVide(f[k]) || duDoc.includes(k)) && !lecture(k)).map(([k]) => k));
+  const [pris, setPris] = useState(() => lignes.filter(([k]) => !egal(k) && (fdsVide(f[k]) || duDoc.includes(k)) && !lecture(k) && !fdsAConfirmer(r, k)).map(([k]) => k));
   return (
     <div className="rounded-md border border-line p-3" style={{ background: 'var(--surface2)' }} data-fds-revue="">
       <div className="mb-2 flex flex-wrap items-center gap-2"><b>Lu dans « {lu.fichier} »</b>{lu.ocr ? <Chip tone="warn">scan : lecture à vérifier</Chip> : null}{r.plusieurs ? <Chip tone="warn" title={FP_PLUSIEURS_TEXTE} data-fds-plusieurs="">plusieurs produits ?</Chip> : null}{(r.conflits || []).length ? <Chip tone="warn" data-fds-conflits={r.conflits.length}>{`${r.conflits.length} valeur(s) différente(s) entre les documents`}</Chip> : null}<span className="text-xs text-ink2">{lignes.length} information{lignes.length > 1 ? 's' : ''} trouvée{lignes.length > 1 ? 's' : ''}</span></div>
       {!lignes.length ? <Notice tone="warn">Aucune information reconnue dans ce fichier : est-ce bien une fiche de données de sécurité ?{lu.ocr ? ' Le scan est peut-être trop flou.' : ''}</Notice> : (
         <ul className="space-y-1">{lignes.map(([k, lab]) => { const same = egal(k); return (
           <li key={k} className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1 h-4 w-4" style={{ accentColor: 'var(--accent)' }} checked={pris.includes(k)} onChange={(e) => setPris(e.target.checked ? [...pris, k] : pris.filter((x) => x !== k))} aria-label={`Reprendre : ${lab}`} />
-            <span className="min-w-0"><span className="text-xs text-ink2">{deIa(k) ? <span title="Lu par l’assistant IA : à vérifier">🤖 </span> : null}{lab}{same ? ' (identique)' : !fdsVide(f[k]) ? ' (remplace la valeur actuelle)' : ''}{k === 'pictos' && r.pictosDeduits ? ' — déduits des mentions de danger' : ''}</span><span className="block whitespace-pre-line break-words">{fdsTexte(k, r[k])}</span><FdsConflit r={r} k={k} /></span></li>); })}</ul>)}
+            <span className="min-w-0"><span className="text-xs text-ink2">{deIa(k) ? <span title="Lu par l’assistant IA : à vérifier">🤖 </span> : null}{lab}{same ? ' (identique)' : !fdsVide(f[k]) ? ' (remplace la valeur actuelle)' : ''}{k === 'pictos' && r.pictosDeduits ? ' — déduits des mentions de danger' : ''}</span><span className="block whitespace-pre-line break-words">{fdsTexte(k, r[k])}</span><FdsConflit r={r} k={k} />{!same && fdsAConfirmer(r, k) ? <span className="block text-xs text-warn" data-fds-a-confirmer={k}>{clRaison({ k, v: r[k], complete: true, src: deIa(k) ? 'ia' : 'script' })}</span> : null}</span></li>); })}</ul>)}
       <div className="mt-2 flex flex-wrap gap-2">{lignes.length ? <Btn kind="primary" size="sm" disabled={!pris.length} onClick={() => onAppliquer(pris)}>Reprendre la sélection ({pris.length})</Btn> : null}<Btn size="sm" onClick={onFermer}>Ignorer</Btn></div>
     </div>
   );
@@ -171,10 +176,10 @@ function useLectureProduit({ p, f, setF, depart, type, domaine }) {
   // lecture faite sans l'assistant IA (désactivé, ou sans réponse) : il peut encore compléter ; un champ déjà rempli n'est jamais remplacé
   const completer = async (actif) => { // actif : autre assistant (0.184) — tous les documents lui sont redemandés
     if (busy || !lu) return; const docs = []; for (const d of (lu.docs || [])) docs.push(d.ia && !actif ? d : await fdsCompleterIa({ ...d, iaErr: '' }, { onEtape: setBusy, nom: f.nom || (p && p.nom), domaine, actif })); setBusy(''); const res = hygReunir(db, docs, type); const x = lectureIaDe(docs); if (x.iaErr) toast(`Assistant IA : ${x.iaErr}`, 'bad');
-    if (lu.applique) setF((y) => fdsAppliquer(y, res, [...FDS_CHAMPS, ...FDS_CHAMPS_IA].map((c) => c[0]).filter((k) => fdsVide(y[k]) || (actif && !fdsVide(lu.res[k]) && JSON.stringify(y[k]) === JSON.stringify(lu.res[k]))))); setLu({ ...lu, // une valeur corrigée à la main reste
+    if (lu.applique) setF((y) => fdsAppliquer(y, res, fdsClesAuto(res).filter((k) => fdsVide(y[k]) || (actif && !fdsVide(lu.res[k]) && JSON.stringify(y[k]) === JSON.stringify(lu.res[k]))))); setLu({ ...lu, // une valeur corrigée à la main reste
       res, docs, ...x });
   };
-  return { pieces, setPieces, piecesRef, engage, lu, setLu, busy, dep, lire, appliquer, completer };
+  return { pieces, setPieces, piecesRef, engage, lu, setLu, busy, dep, lire, appliquer, completer, confirmer: (k) => setF((x) => fdsAppliquer(x, lu.res, [k])) };
 }
 // zone de dépôt du formulaire et compte rendu de la lecture
 function LectureProduitZone({ L, p, f, maint }) {
@@ -188,7 +193,8 @@ function LectureProduitZone({ L, p, f, maint }) {
           <span className="help min-w-0 flex-1">{busy || (maint ? 'Déposez la fiche technique et la fiche de données de sécurité (PDF, scan ou photo), ensemble ou l’une après l’autre : usage, température et classe alimentaire (NSF H1, H2, 3H) d’après la FT, sécurité (pictogrammes, mentions de danger, protections, incompatibilités, premiers secours) d’après la FDS. Vérifiez-les toujours.' : null) || 'Déposez la fiche technique et la fiche de données de sécurité (PDF, scan ou photo), ensemble ou l’une après l’autre : emploi (concentration, température, contact, rinçage) d’après la FT, sécurité (pictogrammes, mentions de danger, protections, incompatibilités, premiers secours) d’après la FDS. Vérifiez-les toujours.'}</span>
         </div>
         {lu && lu.applique ? <div className="mt-2"><Notice tone="info" title={`Lu dans « ${lu.fichier} »${lu.ocr ? ' (scan : à vérifier attentivement)' : ''}`}>{lu.res.trouves ? `${lu.res.trouves} information${lu.res.trouves > 1 ? 's' : ''} reprise${lu.res.trouves > 1 ? 's' : ''} ci-dessous.` : 'Aucune information reconnue : est-ce bien une FDS ?'}{lu.res.pictosDeduits ? ' Pictogrammes déduits des mentions de danger (la FDS ne les nomme pas).' : ''} {(lu.docs || []).length > 1 ? 'Les fichiers seront joints (FT, FDS…).' : 'Le fichier sera joint.'}{lu.res.plusieurs ? <span className="block text-warn" data-fds-plusieurs="">⚠ {FP_PLUSIEURS_TEXTE}</span> : null}{(lu.res.conflits || []).length ? <span className="block" data-fds-conflits={lu.res.conflits.length}>{lu.res.conflits.map((c) => <FdsConflit key={c.k} r={lu.res} k={c.k} />)}</span> : null}</Notice></div> : null}
-        {lu && !lu.applique ? <div className="mt-2"><FdsRevue key={lu.ia || 'script'} lu={lu} f={f} onAppliquer={appliquer} onFermer={() => setLu(null)} /></div> : null}{trace}<LectureIaChoix onChange={() => majIa((n) => n + 1)} />
+        {lu && !lu.applique ? <div className="mt-2"><FdsRevue key={lu.ia || 'script'} lu={lu} f={f} onAppliquer={appliquer} onFermer={() => setLu(null)} /></div> : null}
+        {lu && lu.applique && f ? (() => { const C = [...FDS_CHAMPS, ...FDS_CHAMPS_IA].filter(([k]) => fdsAConfirmer(lu.res, k) && fdsTexte(k, lu.res[k]) !== (fdsVide(f[k]) || f[k] === false ? '' : fdsTexte(k, f[k]))); return C.length ? <ul className="mt-2 space-y-1 text-sm" data-fds-confirmer={C.length}>{C.map(([k, lab]) => <li key={k} className="flex flex-wrap items-center gap-2"><span>{lab}</span><b>{fdsTexte(k, lu.res[k])}</b><span className="text-xs text-warn">{clRaisonForm(k, lu.res[k], fdsDeIa(lu.res, k))}</span><Btn size="sm" onClick={() => L.confirmer(k)} data-fds-confirmer-ok={k}>Reprendre</Btn></li>)}</ul> : null; })() : null}{trace}<LectureIaChoix onChange={() => majIa((n) => n + 1)} />
       </div>
   </>);
 }
@@ -280,7 +286,7 @@ function HygProduitSheet({ id, onClose }) {
   return (
     <Sheet wide title={p.nom} sub={[hygLib(HYG_TYPES, p.type), p.fabricant, p.reference].filter(Boolean).join(' · ')} onClose={onClose}
       footer={<>{T.n ? null : <Btn kind="danger" onClick={suppr} className="mr-auto">Supprimer</Btn>}<Btn className={T.n ? 'mr-auto' : ''} onClick={() => act((d) => hygProduitArchiver(d, p.id, !p.archive), p.archive ? 'Produit de nouveau proposé.' : 'Produit archivé : il n’est plus proposé dans le journal.')}>{p.archive ? 'Réactiver' : 'Archiver'}</Btn><Btn onClick={() => setImp(true)}>🖨 Fiche de sécurité</Btn><Btn kind="primary" onClick={() => setEdit(true)}>Modifier</Btn></>}>
-      <div className="mb-4 flex flex-wrap items-center gap-2">{p.archive ? <Chip>archivé</Chip> : null}<IaTrace ia={p.ia} />{p.aVerifier ? <><Chip tone="warn" data-hyg-a-verifier={p.id}>proposé par l’IA, à vérifier</Chip><Btn size="sm" onClick={() => act((d) => hygProduitVerifie(d, p.id, uid), 'Produit d’hygiène vérifié.')} data-hyg-verifie={p.id}>✓ Vérifié</Btn></> : null}<FdsChip db={db} p={p} />{prodFdsRequise(p) ? VL.chip(p) : null}<HygLieuxPastilles p={p} /><HygRevPastilles p={p} /><NsfChip p={p} />{p.contactAlimentaire ? <Chip tone="ok">contact alimentaire</Chip> : null}{p.rincage === 'oui' ? <Chip tone="info">rinçage obligatoire</Chip> : p.rincage === 'non' ? <Chip>sans rinçage</Chip> : null}{(p.revendications || []).map((q) => <QChip key={q} id={q} />)}</div>
+      <div className="mb-4 flex flex-wrap items-center gap-2">{p.archive ? <Chip>archivé</Chip> : null}<IaTrace ia={p.ia} /><ClMarque type="produitHygiene" p={p} module="hygiene" />{p.aVerifier ? <><Chip tone="warn" data-hyg-a-verifier={p.id}>proposé par l’IA, à vérifier</Chip><Btn size="sm" onClick={() => act((d) => hygProduitVerifie(d, p.id, uid), 'Produit d’hygiène vérifié.')} data-hyg-verifie={p.id}>✓ Vérifié</Btn></> : null}<FdsChip db={db} p={p} />{prodFdsRequise(p) ? VL.chip(p) : null}<HygLieuxPastilles p={p} /><HygRevPastilles p={p} /><NsfChip p={p} />{p.contactAlimentaire ? <Chip tone="ok">contact alimentaire</Chip> : null}{p.rincage === 'oui' ? <Chip tone="info">rinçage obligatoire</Chip> : p.rincage === 'non' ? <Chip>sans rinçage</Chip> : null}{(p.revendications || []).map((q) => <QChip key={q} id={q} />)}</div>
       <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,320px),1fr))' }}>
         <ProduitSecuriteCarte p={p} />
         <div className="space-y-4">
