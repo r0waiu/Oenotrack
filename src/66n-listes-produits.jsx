@@ -161,6 +161,7 @@ function ListeProduitsSheet({ dom, filtres, onClose }) {
           <Check checked={r.logo} onChange={(v) => set({ logo: v })} label="Logo en tête de la liste" /></div></LpSec>
       <MiseEnPagePanneau mp={mp} />
       <div className="fiche-scroll" ref={boite}><div className="imp-apercu" data-imp-apercu=""><div ref={ref} className={cx('report', 'lp', ...mp.classes)} style={mp.style} data-lp-rapport={vue.forme}><LpRapport T={T} noir={mp.noir} /></div><MiseEnPageReperes calc={mp.calc} /></div></div>
+      {lpA(T, 'qr') ? <QrAdresse className="mt-3" /> : null}
       {planche ? <LpPlancheSheet T={T} r={r} set={set} fichier={fichier} onClose={() => setPlanche(false)} /> : null}
       {nomme ? <LpModeleSheet dom={dom} courant={cour} reglage={r} onClose={() => setNomme(false)} onFait={(id) => { setMid(id); lpPrefEcrire(dom, id); }} /> : null}
     </Sheet>

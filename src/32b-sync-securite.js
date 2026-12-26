@@ -12,10 +12,13 @@
    - securiteRestaurer(av, nd, { admin }) : restauration d'une sauvegarde ou adoption d'un dossier — par un non-administrateur, la sécurité
      de l'appareil est gardée et le journal reçu s'ajoute au journal actuel.
    0.199.0-alpha.1 (audit S-07) : suite d'écritures reçue qui remplacerait un mois validé ici → cle 'ecrituresChaine', avec ou sans identifiants.
-   Sans identifiants activés sur l'appareil (premier rattachement d'un nouveau poste…) : rien n'est mis en attente. */
-const SYNC_SENSIBLES = ['utilisateurs', 'profils', 'settings.securite', 'settings.chiffrement', 'settings.ia', 'settings.experimental', 'auditArchives']; // 0.86.0-alpha.1 : registre des archives du journal des accès
+   0.203.0-alpha.1 (audit L1-02, L3a-08, L3b-03) : settings.qr (adresse écrite dans les QR codes des étiquettes), avec ou sans identifiants.
+   Sans identifiants activés sur l'appareil : seulement les clés de SYNC_SENSIBLES_SANS_IDENTIFIANTS. */
+const SYNC_SENSIBLES = ['utilisateurs', 'profils', 'settings.securite', 'settings.chiffrement', 'settings.ia', 'settings.experimental', 'settings.qr', 'auditArchives']; // 0.203.0-alpha.1 (audit L1-02, L3a-08, L3b-03) : adresse des étiquettes QR ; 0.86.0-alpha.1 : registre des archives du journal des accès
 const SYNC_SENSIBLES_NOMS = { utilisateurs: 'comptes des utilisateurs', profils: 'profils de droits', 'settings.securite': 'réglages de sécurité', 'settings.chiffrement': 'chiffrement de l’équipe',
-  'settings.ia': 'assistant IA commun', 'settings.experimental': 'documents expérimentaux', audit: 'journal des accès', ecrituresChaine: 'mois d’écritures validés' /* 0.199.0-alpha.1 */, auditArchives: 'archives du journal des accès' };
+  'settings.ia': 'assistant IA commun', 'settings.experimental': 'documents expérimentaux', 'settings.qr': 'adresse des étiquettes QR', audit: 'journal des accès', ecrituresChaine: 'mois d’écritures validés' /* 0.199.0-alpha.1 */, auditArchives: 'archives du journal des accès' };
+// deux valeurs d'un réglage sensible sont-elles les mêmes ? (adresse des étiquettes : absente = réglage d'origine)
+const syncSensibleMeme = (cle, a, b) => canon(a) === canon(b) || (cle === 'settings.qr' && canon(qrReglages({ settings: { qr: a } })) === canon(qrReglages({ settings: { qr: b } })));
 const syncSensibleNom = (cle) => SYNC_SENSIBLES_NOMS[cle] || cle;
 function syncSensibleLire(db, cle) { const [a, b] = String(cle).split('.'); const x = db ? db[a] : undefined; return b ? (x && typeof x === 'object' && !Array.isArray(x) ? x[b] : undefined) : x; }
 function syncSensibleEcrire(db, cle, v) {
@@ -89,11 +92,11 @@ const syncQuarantaineDe = (db) => (db && db.meta && Array.isArray(db.meta.syncQu
 // 0.87.0-alpha.1 (audit S-m13) : sans identifiants sur cet appareil, seuls l'activation des identifiants (settings.securite qui passe à
 // actif : un compte administrateur venu d'ailleurs prendrait la main) et un changement du chiffrement de l'équipe sont mis en attente —
 // acceptés ou refusés par la personne de cet appareil (Sauvegarde & Drive) ; le reste est fusionné comme avant
-const SYNC_SENSIBLES_SANS_IDENTIFIANTS = ['settings.securite', 'settings.chiffrement'];
+const SYNC_SENSIBLES_SANS_IDENTIFIANTS = ['settings.securite', 'settings.chiffrement', 'settings.qr']; // 0.203.0-alpha.1 : adresse des étiquettes QR aussi
 function syncQuarantaine(B, L, nd, R, o) {
   const out = { n: 0, cles: [] }; if (!L || !nd) return out;
   const div = typeof ecrDivergence === 'function' ? ecrDivergence(L, nd) : null; // 0.199.0-alpha.1 (audit S-07) : un mois validé ici serait remplacé
-  const secu = securiteActive(L); if (!div && !secu && !securiteActive(nd) && canon(syncSensibleLire(L, 'settings.chiffrement')) === canon(syncSensibleLire(nd, 'settings.chiffrement')) && !syncQuarantaineDe(L).length) return out;
+  const secu = securiteActive(L); if (!div && !secu && !securiteActive(nd) && ['settings.chiffrement', 'settings.qr'].every((c) => syncSensibleMeme(c, syncSensibleLire(L, c), syncSensibleLire(nd, c))) && !syncQuarantaineDe(L).length) return out;
   const le = (o && o.le) || new Date().toISOString(); const source = String((o && o.source) || '').slice(0, 120);
   let Q = syncQuarantaineDe(L).map((q) => ({ ...q }));
   { const i = Q.findIndex((q) => q.cle === 'ecrituresChaine'); if (!div) { if (i >= 0) Q.splice(i, 1); } else {
@@ -101,7 +104,7 @@ function syncQuarantaine(B, L, nd, R, o) {
     if (i < 0 || Q[i].id !== q.id) { if (i >= 0) Q[i] = q; else Q.push(q); out.n += 1; out.cles.push('ecrituresChaine'); } ecrDivergenceRetenir(L, nd); } }
   const archL = typeof auditArchivesCles === 'function' ? auditArchivesCles(L) : null; // 0.86.0-alpha.1 : archives d'ici et reçues (avant que le registre d'ici soit remis)
   const archAil = typeof auditArchivesCles === 'function' ? new Set([...auditArchivesCles(nd), ...(R ? auditArchivesCles(R) : [])]) : null;
-  let Ln = null; const memeQueL = (cle, vN) => { if (canon(syncSensibleLire(L, cle)) === canon(vN)) return true; if (!Ln) { try { Ln = normalizeDb(clone(L)); } catch (e) { Ln = L; } } return canon(syncSensibleLire(Ln, cle)) === canon(vN); }; // valeurs complétées par normalizeDb : pas un changement
+  let Ln = null; const memeQueL = (cle, vN) => { if (syncSensibleMeme(cle, syncSensibleLire(L, cle), vN)) return true; if (!Ln) { try { Ln = normalizeDb(clone(L)); } catch (e) { Ln = L; } } return canon(syncSensibleLire(Ln, cle)) === canon(vN); }; // valeurs complétées par normalizeDb : pas un changement
   SYNC_SENSIBLES.forEach((cle) => {
     if (!secu && !SYNC_SENSIBLES_SANS_IDENTIFIANTS.includes(cle)) return;
     const vL = syncSensibleLire(L, cle); const vN = syncSensibleLire(nd, cle);
@@ -162,7 +165,7 @@ function syncQuarantaineDecider(db, id, uid, accepter) {
   }
   if (!accepter && q.cle === 'ecrituresChaine') ecrDivergenceDecider(db, q.recu, false); // 0.199.0-alpha.1 : gardée, écartée
   db.meta = db.meta || {}; const reste = Q.filter((x) => x.id !== id); if (reste.length) db.meta.syncQuarantaine = reste; else delete db.meta.syncQuarantaine;
-  auditAjouter(db, { uid: uid || '', action: 'securite', type: 'synchronisation', cibleId: q.cle, resume: `Changement reçu par synchronisation ${accepter ? 'accepté' : 'refusé'} : ${syncSensibleNom(q.cle)}${q.source ? ` (${q.source})` : ''}` });
+  auditAjouter(db, { uid: uid || '', action: 'securite', type: 'synchronisation', cibleId: q.cle, resume: `Changement reçu par synchronisation ${accepter ? 'accepté' : 'refusé'} : ${syncSensibleNom(q.cle)}${q.cle === 'settings.qr' ? ` (${qrAdresseTexte(q.avant)} → ${qrAdresseTexte(q.recu)})` : ''}${q.source ? ` (${q.source})` : ''}` });
   return okr({ cle: q.cle });
 }
 const syncQuarantaineAccepter = (db, id, uid) => syncQuarantaineDecider(db, id, uid, true);
@@ -180,6 +183,7 @@ function syncQuarantaineResume(q) {
   if (q.cle === 'auditArchives') { const A = new Set((Array.isArray(q.avant) ? q.avant : []).map((x) => x && x.id)); const nv = (Array.isArray(q.recu) ? q.recu : []).filter((x) => x && !A.has(x.id)); return nv.length ? nv.map((x) => `archivage : ${num(x.n)} entrée(s) du ${fmtDate(x.du)} au ${fmtDate(x.au)}`) : ['registre modifié']; }
   if (q.cle === 'settings.chiffrement') { const a = (q.avant || {}).actif; const r = (q.recu || {}).actif; return [a && !r ? 'désactivation du chiffrement de l’équipe' : !a && r ? 'activation du chiffrement de l’équipe' : 'mot de passe de l’équipe changé']; }
   if (q.cle === 'settings.securite') { const a = (q.avant || {}).actif; const r = (q.recu || {}).actif; return [a && !r ? 'désactivation des identifiants' : 'réglages de sécurité modifiés']; }
+  if (q.cle === 'settings.qr') return [`adresse d’avant : ${qrAdresseTexte(q.avant)}`, `adresse reçue : ${qrAdresseTexte(q.recu)}`]; // 0.203.0-alpha.1
   return ['réglage modifié'];
 }
 /**

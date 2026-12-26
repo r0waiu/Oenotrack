@@ -31,8 +31,13 @@ const pkceVerifier = () => { const a = new Uint8Array(48); crypto.getRandomValue
 const oauthEtatAlea = () => { const a = new Uint8Array(16); crypto.getRandomValues(a); return b64url(a); }; // 0.58.0-alpha.2 : 128 bits aléatoires
 const pkceChallenge = async (v) => b64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v))));
 const qs = (o) => Object.entries(o).filter(([, v]) => v !== undefined && v !== null && v !== '').map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join('&');
+// 0.203.0-alpha.1 : un script demandé deux fois de suite (à l'appui, puis au clic) n'est pris qu'une fois et attendu jusqu'à son arrivée ; après un échec
+// de réseau il est redemandé (avant : la balise restée dans la page faisait croire qu'il était là)
+const SCRIPTS_DEMANDES = {};
 function chargerScript(src) {
-  return new Promise((res, rej) => { if (document.querySelector(`script[src="${src}"]`)) { res(); return; } const s = document.createElement('script'); s.src = src; s.async = true; s.onload = () => res(); s.onerror = () => rej({ reseau: true, message: 'Script de connexion indisponible' }); document.head.appendChild(s); });
+  if (SCRIPTS_DEMANDES[src]) return SCRIPTS_DEMANDES[src];
+  const p = new Promise((res, rej) => { if (document.querySelector(`script[src="${src}"]`)) { res(); return; } const s = document.createElement('script'); s.src = src; s.async = true; s.onload = () => res(); s.onerror = () => { delete SCRIPTS_DEMANDES[src]; s.remove(); rej({ reseau: true, message: 'Script de connexion injoignable.' }); }; document.head.appendChild(s); });
+  SCRIPTS_DEMANDES[src] = p; return p;
 }
 // 0.85.0-alpha.1 (audit de stabilité) : délai maximal d'une requête (sans réponse au bout de 5 minutes, elle est abandonnée) — avant,
 // une requête restée sans réponse laissait la synchronisation « en cours » pour toute la session (plus rien envoyé ni reçu)
@@ -132,7 +137,12 @@ const GD = {
   SCOPES: { reduite: 'https://www.googleapis.com/auth/drive.file', etendue: 'https://www.googleapis.com/auth/drive' },
   get scope() { return this.SCOPES[cloudPortee('google')]; },
   pret: () => !!cloudConfig().google.clientId,
-  precharger() { this.sonderRelais(); if (this.pret() && !cloudIntegre()) chargerScript('https://accounts.google.com/gsi/client').catch(() => null); },
+  // 0.203.0-alpha.1 (audit L7-08) : le programme de connexion de Google n'est plus chargé à l'affichage d'une page — seulement à l'appui sur un
+  // bouton de connexion (preparer), ou à l'ouverture quand un dossier Google est déjà relié par la fenêtre d'une heure (precharger, 68g)
+  GIS: 'https://accounts.google.com/gsi/client',
+  gisPret: () => !!(window.google && window.google.accounts && window.google.accounts.oauth2),
+  precharger() { this.sonderRelais().then(() => { const j = jetonsLire('google') || {}; if (!j.refresh && !this.durable()) this.preparer(); }); },
+  preparer() { if (this._relais === null && this.relaisUrl()) return; if (this.pret() && !cloudIntegre() && !this.durable() && !this.gisPret()) chargerScript(this.GIS).catch(() => null); },
   // 0.95.0-alpha.1 — relais du site (connexion durable) : adresse relative au site seulement (jamais un autre site) ; sa disponibilité est
   // demandée au chargement (POST « etat » : jamais mis en cache par le service worker) pour être connue au moment du clic, sans attente
   relaisUrl() { const r = gdRelaisChemin(cloudConfig().google.relais); if (!r || typeof window === 'undefined') return ''; try { return new URL(r, window.location.href).href; } catch (e) { return ''; } },
@@ -160,8 +170,10 @@ const GD = {
         error_callback: (e) => rej({ annule: true, message: e && e.type === 'popup_closed' ? 'Fenêtre de connexion fermée.' : 'Connexion interrompue (fenêtre bloquée ?).' }) });
       tc.requestAccessToken();
     });
-    if (window.google && window.google.accounts && window.google.accounts.oauth2) return go();
-    return chargerScript('https://accounts.google.com/gsi/client').then(go);
+    if (this.gisPret()) return go();
+    // la fenêtre de Google ne s'ouvre que dans un geste récent : programme arrivé trop tard → un second appui est demandé, en clair
+    const t0 = Date.now(); const gesteEncoreLa = () => { const a = typeof navigator !== 'undefined' && navigator.userActivation; return a ? a.isActive : Date.now() - t0 < 800; };
+    return chargerScript(this.GIS).then(() => (gesteEncoreLa() ? go() : Promise.reject({ annule: true, encore: true, message: 'La connexion à Google est prête : appuyez de nouveau sur le bouton de connexion.' })));
   },
   // retour de la page de Google (relais) : code échangé par le relais ; portée lue dans la réponse de Google
   async echanger(code, v) {
