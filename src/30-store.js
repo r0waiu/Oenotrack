@@ -58,7 +58,8 @@ const dlFr0 = (d) => ((d && d.lists) || {}).fractions; // liste de fractions enr
 // 0.58.0-alpha.2 (audit, lot B) : éléments vides (null, texte à la place d'un objet) retirés des collections de premier niveau, des listes
 // et des sous-listes connues des opérations — ce n'est pas une perte (rien n'y était lisible) ; les éléments touchés sont des copies
 const NORM_COLLECTIONS = ['ticketsImprimes' /* 0.200.0-alpha.1 */, 'materielPrete' /* 0.199.0-alpha.1 */, 'journalPressoir', 'audits', 'catalogues', 'drmSorties', 'drmDeclarations' /* 0.198.0-alpha.1 */, 'registresQuestions' /* 0.197.0-alpha.1 */, 'dossiersFacon' /* 0.193.0-alpha.1 */, 'declarationsAnnuelles' /* 0.192.0-alpha.1 */, 'bilansBio' /* 0.192.0-alpha.1 */, 'ecritures', 'ecrituresChaine' /* 0.191.0-alpha.1 */, 'blocages', 'rappels' /* 0.190.0-alpha.1 */, 'reglesMaintenance' /* 0.182.0-alpha.1 */, 'soleras' /* 0.176.0-alpha.1 */, 'mouvementsHygiene' /* 0.172.0-alpha.1 */, 'listesProduits' /* 0.167.0-alpha.1 */, 'plansCuverie' /* 0.164.0-alpha.1 */, 'plansLieux' /* 0.162.0-alpha.1 */, 'compteursReleves', 'fournisseursHygiene', 'fournisseursMaintenance', 'fournisseursDocs', 'caissesRefs', 'caissesMouvements', 'structureChoix' /* 0.200.0-alpha.1 */, 'tableauxReglages', 'conformiteEcarts', 'declarationsProduction', 'declarationsRecolte', 'contratsAchat', 'comptesMouvements', 'comptesAttributions', 'titresMouvement', 'rapportsTrace', 'journeeEcartes', 'campagnes', 'contenants', 'lots', 'lotsFinis', 'ops', 'alertes', 'fournisseurs', 'produits', 'arrivages', 'regles', 'analyses', 'analysesParams', 'analysesModeles', 'hygiene', 'sites', 'apporteurs', 'parcelles', 'crus', 'docs', 'previsions', 'fiches', 'modelesFiches', 'operateurs', 'utilisateurs', 'profils', 'formulaires', 'baremes', 'produitsHygiene', 'planNettoyage', 'planMaintenance', 'maintenance', 'hygieneAcquits',
-  'habillages', 'chantiersTirage', 'chantiersMise', 'declarationsTirage', 'plansVinif', 'schemas', 'codifRegles', 'codifTables', 'regulStocks', 'produitsMaintenance', 'mouvementsMaintenance', 'reglesFrequence', 'auditArchives', 'degustations', 'fichesDegustation', 'assemblagesFictifs', 'impressionsPlans', 'emplacements', 'declarationsRemise', 'declarationsTransvasage', 'echantillons' /* 0.108.0-alpha.1 */];
+  'habillages', 'chantiersTirage', 'chantiersMise', 'declarationsTirage', 'plansVinif', 'schemas', 'codifRegles', 'codifTables', 'regulStocks', 'produitsMaintenance', 'mouvementsMaintenance', 'reglesFrequence', 'auditArchives', 'degustations', 'fichesDegustation', 'assemblagesFictifs', 'impressionsPlans', 'emplacements', 'declarationsRemise', 'declarationsTransvasage', 'echantillons' /* 0.108.0-alpha.1 */,
+  'audit', 'auditModeles', 'codifModelesExpl', 'drmProduits', 'drmRattachements', 'gardeJournal', 'plafonds' /* 0.203.0-alpha.1 (audit L1-12) */];
 const NORM_SOUS_LISTES = ['entrees', 'fractions', 'sources', 'lignes', 'pertes', 'prepUses', 'charges', 'lots', 'partenaires', 'formats', 'fournitures', 'jaugesCuves'];
 // 0.198.0-alpha.1 (audit T-04, T-10) : listes connues des autres collections — éléments vides retirés ; une liste illisible est mise de côté
 // (« <champ>Illisible », rien n'est perdu) ; listes et valeurs sans lesquelles un écran s'arrête
@@ -91,7 +92,7 @@ function normSansVides(out) {
 function normalizeDb(d) {
   const e = emptyDb(); const old = (d.schema || 1) < 2; // sauvegardes de la v1 « Cuverie champenoise » : migration automatique
   const out = { ...e, ...d, meta: { ...e.meta, ...(d.meta || {}) }, settings: { ...e.settings, ...(d.settings || {}) }, lists: { ...e.lists, ...(d.lists || {}) } };
-  ['campagnes', 'contenants', 'lots', 'lotsFinis', 'ops', 'alertes', 'fournisseurs', 'produits', 'arrivages', 'regles', 'analyses', 'analysesParams', 'analysesModeles', 'hygiene', 'sites', 'apporteurs', 'parcelles', 'docs', 'previsions', 'fiches', 'modelesFiches', 'operateurs', 'utilisateurs', 'profils', 'audit', 'formulaires', 'baremes', 'produitsHygiene', 'journalPressoir', 'planNettoyage', 'planMaintenance', 'maintenance', 'hygieneAcquits', 'reglesFrequence'].forEach((k) => { if (!Array.isArray(out[k])) out[k] = e[k]; });
+  ['campagnes', 'contenants', 'lots', 'lotsFinis', 'ops', 'alertes', 'fournisseurs', 'produits', 'arrivages', 'regles', 'analyses', 'analysesParams', 'analysesModeles', 'hygiene', 'sites', 'apporteurs', 'parcelles', 'docs', 'previsions', 'fiches', 'modelesFiches', 'operateurs', 'utilisateurs', 'profils', 'audit', 'formulaires', 'baremes', 'produitsHygiene', 'journalPressoir', 'planNettoyage', 'planMaintenance', 'maintenance', 'hygieneAcquits', 'reglesFrequence'].forEach((k) => { if (Array.isArray(out[k])) return; if (out[k]) out[`${k}Illisible`] = out[k]; /* 0.203.0-alpha.1 (audit L2-10) : gardé à part, comme pour les autres collections */ out[k] = e[k]; });
   normSansVides(out); // 0.58.0-alpha.2 : éléments vides (null) retirés des collections et des sous-listes connues (copies : la base reçue n'est pas modifiée)
   if (out.settings.charte === 'craie') out.settings.charte = 'oenotrack'; // « Craie & Champagne » est devenue la charte Œnotrack par défaut
   if (out.settings.charte && typeof CHARTES !== 'undefined' && !CHARTES.some((c) => c.id === out.settings.charte)) out.settings.charte = 'oenotrack';
@@ -242,17 +243,17 @@ function loadDb() {
   try {
     raw = coffreLire(STORAGE_KEY);
     if (raw) {
-      const j = JSON.parse(raw); let db; try { db = normalizeDb(j); } catch (e) { db = normalizeDb(LOAD_SANS_NULS(j)); } // élément vide (null) dans une collection
+      const j = JSON.parse(raw); const repares = baseReparations(j); /* 0.203.0-alpha.1 : dites à l'ouverture */ let db; try { db = normalizeDb(j); } catch (e) { db = normalizeDb(LOAD_SANS_NULS(j)); } // élément vide (null) dans une collection
       profils200Migrer(db); // 0.200.0-alpha.1 : profils « Quai / pesées », « Administratif » et « Qualité » (une fois, settings.profils200)
       const anc = _coffre.ancien;
       if (anc) {
         try {
           const fu = syncFusion(null, db, normalizeDb(LOAD_SANS_NULS(clone(anc))), { gagnant: 'appareil' }); const nd = normalizeDb(fu.db);
           if (fu.conflits.length) nd.meta.syncConflits = syncConflitsGarder([...fu.conflits.map((c) => ({ ...c, date: new Date().toISOString(), fichier: 'version antérieure sur cet appareil' })), ...((db.meta && db.meta.syncConflits) || [])]);
-          _coffre.ancien = null; return { db: nd, fromStorage: true, reunie: true };
+          _coffre.ancien = null; return { db: nd, fromStorage: true, reunie: true, repares };
         } catch (e) { /* base chiffrée seule */ }
       }
-      return { db, fromStorage: true };
+      return { db, fromStorage: true, repares };
     }
   } catch (e) { if (raw) { _loadIllisible = true; return { db: null, fromStorage: false, illisible: true }; } /* stockage indisponible */ }
   for (const k of OLD_STORAGE_KEYS) { // première ouverture d'Œnotrack : reprise automatique des données de « Cuverie champenoise »

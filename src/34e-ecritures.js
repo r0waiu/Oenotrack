@@ -81,7 +81,7 @@ function ecrValeurTexte(db, k, v, R) {
   if (ecrVide(v) && v !== false) return '—';
   if (/ortionId$/.test(base)) { const i = R && R.pinfo && R.pinfo[v]; const l = i && (db.lots || []).find((x) => x.id === i.lotId); t = i ? [l ? l.code : '', i.contenantId ? contName(db, i.contenantId) : ''].filter(Boolean).join(' · ') : v; }
   else if (base === 'arrivageId') { const a = (db.arrivages || []).find((x) => x.id === v); t = a ? a.numLot || v : v; }
-  else if (base === 'apportId') { const a = (db.ops || []).find((x) => x.id === v); t = a ? [fmtDate(a.date), a.pesee && a.pesee.num ? `n° ${a.pesee.num}` : ''].filter(Boolean).join(' · ') : v; }
+  else if (base === 'apportId') { const a = (db.ops || []).find((x) => x.id === v); t = a ? [fmtDate(a.date), a.pesee && a.pesee.num ? `n° ${regNum(a)}` : ''].filter(Boolean).join(' · ') : v; }
   else if (base === 'finiId') { const a = (db.lotsFinis || []).find((x) => x.id === v); t = a ? a.code : v; }
   else if (Array.isArray(v)) t = v.map((x) => ecrValeurTexte(db, base, x, R)).join(', ');
   else if (base === 'recupId') t = contName(db, v);

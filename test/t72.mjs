@@ -41,7 +41,7 @@ await carte().locator('button', { hasText: 'Enregistrer pour l’espace de trava
 let d = await db(); let b = await brut();
 ok('enregistrée pour toute l’équipe : service, modèle, clé chiffrée (enveloppe de l’équipe), masque', /Assistant IA de l’espace de travail enregistré/.test(await toast()) && d.settings.ia.fournisseur === 'anthropic' && d.settings.ia.modele === 'claude-commun' && /"oenotrack-chiffre"/.test(d.settings.ia.cle) && d.settings.ia.cleId === d.settings.chiffrement.cleId && d.settings.ia.masque === 'sk-ant…tive', d.settings.ia);
 ok('… jamais en clair : ni dans la base, ni nulle part dans le stockage du navigateur', !JSON.stringify(d).includes('COMMUNE-0077') && !Object.values(b).some((v) => String(v).includes('COMMUNE-0077')), Object.keys(b));
-ok('… base de l’appareil chiffrée par le coffre (aucune donnée lisible)', /"oenotrack-coffre"/.test(b['oenotrack-db-v2']) && Object.keys(JSON.parse(b['oenotrack-db-v2'])).sort().join() === ['appVersion', 'coffre', 'donnees', 'format', 'formatVersion', 'iv', 'nom'].join());
+ok('… base de l’appareil chiffrée par le coffre (aucune donnée lisible)', /"oenotrack-coffre"/.test(b['oenotrack-db-v2']) && Object.keys(JSON.parse(b['oenotrack-db-v2'])).sort().join() === ['appVersion', 'coffre', 'donnees', 'format', 'formatVersion', 'iv', 'nom', 'rang'].join());
 for (let i = 0; i < 20 && !/clé commune/.test(await txt(carte())); i += 1) await page.waitForTimeout(200);
 ok('clé commune déchiffrée sur cet appareil (clé de l’équipe présente)', /clé commune sk-ant…tive/.test(await txt(carte())), await txt(carte()));
 ok('sans clé personnelle : l’assistant utilise la clé commune', /En ce moment : assistant commun · Claude · claude-commun/.test(await txt(page.locator('[data-ia-en-cours]'))), await txt(page.locator('[data-ia-en-cours]')));
@@ -75,7 +75,7 @@ await page.evaluate(async () => {
   localStorage.setItem('oenotrack-ia', JSON.stringify({ fournisseur: 'anthropic', modeles: { anthropic: 'claude-perso' } }));
 });
 await page.reload(); await page.waitForTimeout(2000);
-b = await brut(); ok('base écrite en clair par une autre voie : chiffrée de nouveau à l’ouverture', /"oenotrack-coffre"/.test(b['oenotrack-db-v2']) && Object.keys(JSON.parse(b['oenotrack-db-v2'])).sort().join() === ['appVersion', 'coffre', 'donnees', 'format', 'formatVersion', 'iv', 'nom'].join());
+b = await brut(); ok('base écrite en clair par une autre voie : chiffrée de nouveau à l’ouverture', /"oenotrack-coffre"/.test(b['oenotrack-db-v2']) && Object.keys(JSON.parse(b['oenotrack-db-v2'])).sort().join() === ['appVersion', 'coffre', 'donnees', 'format', 'formatVersion', 'iv', 'nom', 'rang'].join());
 const login = async (ident) => { const f = page.locator('[data-connexion] form'); await f.locator('input[aria-label="Identifiant"]').fill(ident); await f.locator('input[aria-label="Mot de passe"]').fill('Admin-Fictif-2026'); await f.locator('button[type=submit]').click(); await page.waitForTimeout(1500); };
 await login('chai');
 await page.evaluate(() => { iaConfigEcrire({ ...iaConfigLire(), fournisseur: 'anthropic', cles: { anthropic: 'sk-ant-perso-chai' } }); });

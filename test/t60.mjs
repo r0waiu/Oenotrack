@@ -8,7 +8,7 @@ let ko = 0; const ok = (n, c, x) => { if (!c) ko++; console.log(c ? '✓' : '✗
 const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
 const vraies = (errs) => errs.filter((x) => !/Failed to load resource: the server responded with a status of (404|409|412)/.test(x));
 const MDP = 'Essai-0290-chiffrement';
-const telecharger = async (page, clic) => { const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 15000 }).catch(() => null), clic()]); if (!dl) return null; const p = path.join(SC, 'dl', dl.suggestedFilename()); await dl.saveAs(p); return { nom: dl.suggestedFilename(), texte: fs.readFileSync(p, 'utf8'), p }; };
+const telecharger = async (page, clic) => { const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 15000 }).catch(() => null), clic()]); if (!dl) return null; const p = path.join(SC, 'dl', dl.suggestedFilename()); await dl.saveAs(p); /* 0.203 : sauvegarde confirmée par la personne */ await page.locator('[data-sauvegarde-confirmer]').waitFor({ timeout: 3000 }).then(() => page.locator('[data-cfm-ok]').last().click()).catch(() => {}); await page.waitForTimeout(400); return { nom: dl.suggestedFilename(), texte: fs.readFileSync(p, 'utf8'), p }; };
 const allerSauvegarde = async (page) => { await page.click('#tab-params'); await page.locator('main [role=tab]', { hasText: 'Sauvegarde' }).click(); await page.waitForTimeout(400); };
 let fichierChiffre = null;
 // 1. activation, sauvegarde chiffrée, export en clair

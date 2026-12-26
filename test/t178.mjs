@@ -89,7 +89,7 @@ ok('… Sauvegarde & Drive : synchronisation reprise (plus de pause)', (await pa
 
 // ---- 5. base de l'appareil perdue : le jeu d'exemple revient sur un appareil déjà synchronisé
 await page.waitForTimeout(3500); const v1 = S.gBase().version; const nbDossier = dossier().db.contenants.length;
-await page.evaluate(() => { localStorage.removeItem('oenotrack-db-v2'); }); await page.reload(); await page.waitForTimeout(2800); await focus(page, 2000); d = await db(page);
+await page.evaluate(async () => { localStorage.removeItem('oenotrack-db-v2'); await coffreBaseEffacerIdb(); }); /* 0.203 : les deux copies perdues (la copie du disque suffit sinon à la retrouver) */ await page.reload(); await page.waitForTimeout(2800); await focus(page, 2000); d = await db(page);
 const b3 = page.locator('[data-cloud-attente]'); const t3 = (await b3.count()) ? await txt(b3) : '';
 ok('base de l’appareil perdue (jeu d’exemple) sur un appareil déjà synchronisé : rien n’est envoyé dans le dossier, rien n’est réuni', d.meta.exemple === true && S.gBase().version === v1 && dossier().db.contenants.length === nbDossier && !dossier().db.meta.exemple, [d.meta.exemple, S.gBase().version, v1]);
 ok('… bandeau « Cet appareil contient le jeu d’exemple » : un seul choix (reprendre), jamais « Réunir »', (await b3.getAttribute('data-cloud-attente').catch(() => '')) === 'exemple' && /Cet appareil contient le jeu d’exemple/.test(t3) && /Le dossier « Œnotrack – Domaine fictif » contient vos données : rien n’a été réuni\./.test(t3) && (await b3.locator('[data-cloud-attente-reprendre]').count()) === 1 && (await b3.locator('[data-cloud-attente-reunir]').count()) === 0, t3);

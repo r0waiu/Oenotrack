@@ -36,9 +36,10 @@ const init = () => { window.__stockageMs = 500; const st = navigator.storage || 
   const avant = (await idbBase(page)) || {}; await page.evaluate(async () => { const d = JSON.parse(coffreLire(STORAGE_KEY)); d.ops[0].notes = 'modifiée, toujours volumineuse'; coffreEcrire(STORAGE_KEY, JSON.stringify(d)); await coffreAttendre(); });
   const apres = (await idbBase(page)) || {};
   ok('écriture suivante : même repère, base mise à jour dans IndexedDB', apres.jeton === avant.jeton && /^oenotrack-base-indexeddb\|/.test(await page.evaluate(() => localStorage.__brut('oenotrack-db-v2'))) && (await page.locator('[data-stockage-echec]').count()) === 0);
-  // redevenue petite : retour dans le localStorage, copie d'IndexedDB effacée
+  // redevenue petite : retour dans le localStorage ; 0.203.0-alpha.1 (audit L2-02) : la même enveloppe reste rangée dans IndexedDB, sur le disque
   await page.evaluate(async () => { const d = JSON.parse(coffreLire(STORAGE_KEY)); delete d.entreprise.noteVolumineuseTest; d.ops[0].notes = 'redevenue petite'; coffreEcrire(STORAGE_KEY, JSON.stringify(d)); await coffreAttendre(); });
-  ok('base redevenue petite : de nouveau dans le localStorage (enveloppe chiffrée), copie d’IndexedDB effacée', /"oenotrack-coffre"/.test((await page.evaluate(() => localStorage.__brut('oenotrack-db-v2'))) || '') && (await idbBase(page)) === null);
+  const lsPetit = (await page.evaluate(() => localStorage.__brut('oenotrack-db-v2'))) || ''; const idbPetit = await idbBase(page);
+  ok('base redevenue petite : de nouveau dans le localStorage (enveloppe chiffrée), même enveloppe chiffrée dans IndexedDB', /"oenotrack-coffre"/.test(lsPetit) && !!idbPetit && idbPetit.chiffre && idbPetit.taille === lsPetit.length && !idbPetit.jeton, { ls: lsPetit.length, idbPetit });
   await page.reload(); await page.waitForTimeout(2000);
   ok('rechargement : base relue depuis le localStorage', (await page.evaluate(() => JSON.parse(coffreLire(STORAGE_KEY)).ops[0].notes)) === 'redevenue petite');
   // espace presque plein : alerte sur tous les écrans

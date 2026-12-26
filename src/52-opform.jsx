@@ -359,7 +359,7 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
   const mixed = (srcs, preps) => { const qs = uniq([...srcs.map((s) => lotQ(s.portionId)), ...(preps || []).map((u) => (Rd.preps[u.prepId] || {}).qualif)].filter(Boolean)); return qs.length > 1 ? qs : null; };
 
   /* ----- pressurage : apports pressés ----- */
-  const peseeNo = (id) => { const a = db.ops.find((o) => o.id === id); return a && a.pesee && a.pesee.num ? `Pesée n° ${a.pesee.num}${a.pesee.heure ? ` (${a.pesee.heure})` : ''} · ` : ''; }; // registre des pesées (onglet Pressoir)
+  const peseeNo = (id) => { const a = db.ops.find((o) => o.id === id); return a && a.pesee && a.pesee.num ? `Pesée n° ${regNum(a)}${a.pesee.heure ? ` (${a.pesee.heure})` : ''} · ` : ''; }; // registre des pesées (onglet Pressoir)
   const apOpts = (cur) => Object.values(Rd.raisins).filter((r) => r.kg - r.used > 0.5 || r.id === cur).map((r) => ({ value: r.id, label: `${peseeNo(r.id)}${fmtDate(r.date)} · ${apportCepageTexte(db, r)} · ${r.cruId ? cruName(db, r.cruId) : 'cru ?'}${r.apporteurId ? ` · ${apporteurName(db, r.apporteurId)}` : ''} · ${qDef(r.qualifId).court} · reste ${fmt(r.kg - r.used)} kg` }));
   const setCharges = (charges) => { const qs = charges.map((c) => (Rd.raisins[c.apportId] || {}).qualifId).filter(Boolean); const first = Rd.raisins[(charges[0] || {}).apportId]; setF((x) => ({ ...x, charges, qualifId: qs.length ? minQualif(qs) : x.qualifId, designation: x.designation || (first ? `${apportCepageTexte(db, first)} ${yearOf(x.date)} – pressée` : '') })); };
   const totKg = sum(f.charges || [], (c) => c.kg); const totVol = type === 'pressurage' ? sum(Object.values(f.frac || {}), (x) => x.volL) : 0;
@@ -370,7 +370,7 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
   const body = () => {
     switch (type) {
       case 'apport': return (<>
-        {old && old.pesee && old.pesee.num ? <Notice tone="info" title={`Registre des pesées : pesée n° ${old.pesee.num}${old.pesee.valide ? ', validée' : ''}`}>Brut, tare, caisses, état sanitaire et ticket de pesée : onglet Pressoir › Pesées.</Notice> : null}
+        {old && old.pesee && old.pesee.num ? <Notice tone="info" title={`Registre des pesées : pesée n° ${regNum(old)}${old.pesee.valide ? ', validée' : ''}`}>Brut, tare, caisses, état sanitaire et ticket de pesée : onglet Pressoir › Pesées.</Notice> : null}
         <G><CF k="date" label="Date"><DI value={f.date} onChange={(v) => upd({ date: v })} /></CF><CF k="cepageId" label="Cépage"><CepagePeseeSelect f={f} upd={upd} options={opts(db, 'cepages')} parcelle={(db.parcelles || []).find((x) => x && x.id === f.parcelleId)} aria-label="Cépage" /></CF></G>
         {pressoirParams(db).registre || (old && old.pesee) ? <div style={{ maxWidth: 220 }}><Field label="Heure de la pesée (registre)"><input className="inp num" type="time" value={f.heurePesee || ''} onChange={(e) => upd({ heurePesee: e.target.value })} aria-label="Heure de la pesée" /></Field></div> : null}
         <G><CF k="kg" label="Poids reçu (kg)"><NI value={f.kg} unite={'kg'} onChange={(v) => upd({ kg: v })} placeholder="ex. 4000" /></CF><CF k="qualifId" label="Revendication du raisin"><SI value={f.qualifId} onChange={(v) => upd({ qualifId: v })} options={qualifOptions(db, f.qualifId)} /></CF></G>
@@ -525,7 +525,7 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
         </>);
       }
       case 'pressurage': return (<>
-        {old && old.marc && old.marc.num ? <Notice tone="info" title={`Carnet de pressoir : marc n° ${old.marc.num}${old.marc.valide ? ', validé' : old.marc.enCours ? ', en cours' : ''}`}>TAV en puissance, bourbes, contrôles et validation : onglet Pressoir › Pressurages.</Notice> : pressoirParams(db).registre ? <Notice tone="info">Ce pressurage entre au carnet de pressoir : complétez-le et validez-le dans l’onglet Pressoir (TAV en puissance, bourbes, contrôles).</Notice> : null}
+        {old && old.marc && old.marc.num ? <Notice tone="info" title={`Carnet de pressoir : marc n° ${regNum(old)}${old.marc.valide ? ', validé' : old.marc.enCours ? ', en cours' : ''}`}>TAV en puissance, bourbes, contrôles et validation : onglet Pressoir › Pressurages.</Notice> : pressoirParams(db).registre ? <Notice tone="info">Ce pressurage entre au carnet de pressoir : complétez-le et validez-le dans l’onglet Pressoir (TAV en puissance, bourbes, contrôles).</Notice> : null}
         <G n={3}><CF k="date" label="Date"><DI value={f.date} onChange={(v) => upd({ date: v })} /></CF><Field label="Heure du début (carnet)"><input className="inp num" type="time" value={f.heureDebut || ''} onChange={(e) => upd({ heureDebut: e.target.value })} aria-label="Heure du début du pressurage" /></Field><CF k="equipementId" label="Pressoir"><SI value={f.equipementId} onChange={(v) => upd({ equipementId: v })} options={equipOptionsLibres(db, opts(db, 'equipements'), f.date)} /><EquipNonLibereNotice ids={[f.equipementId]} date={f.date} /></CF></G>
         <CF k="charges" group label="Pesées pressées">
           <div className="space-y-2">{f.charges.map((c, i) => (

@@ -189,7 +189,7 @@ function codifCtxExemple(db, R, stade, ex, date, heure, choix, fictif) {
   const c = codifCtxLot(db, R, id); const par = st.parent ? { parent: codifParent(l), parentCtx: c } : {};
   if (stade === 'degorgement') { const tir = (db.ops || []).find((o) => o && o.type === 'tirage' && o.lotId === id); return { ...base, ...c, ...par, nb: tir ? tir.nbBouteilles : '', volBouteilleL: tir ? tir.volBouteilleL : '', choix }; }
   if (stade === 'fraction') { const fr = fracPress(db)[0]; return { ...base, ...c, ...par, fractionId: fr ? fr.id : '', comp: { ...(c.comp || {}), fractions: fr ? { [fr.id]: 1 } : {} }, choix }; }
-  if (stade === 'marc') { const o = (db.ops || []).find((x) => x && x.type === 'pressurage' && x.parentLotId === id); return { ...base, ...c, marc: o && o.marc ? o.marc.num : '', choix }; }
+  if (stade === 'marc') { const o = (db.ops || []).find((x) => x && x.type === 'pressurage' && x.parentLotId === id); return { ...base, ...c, marc: o && o.marc ? regNum(o) : '', choix }; }
   return { ...base, ...c, ...par, codeFournisseur: l.codeFournisseur || '', choix };
 }
 
