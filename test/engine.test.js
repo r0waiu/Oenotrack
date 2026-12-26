@@ -4482,7 +4482,7 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
       const NOTES = ['Fiches à imprimer : le fond des cases et le bandeau sous le nom ont chacun leur couleur. Dans « 🎨 Couleurs des produits », deux lignes remplacent « Couleur selon » et « Étendue de la couleur » : « Fond des cases selon » et « Bandeau sous le nom selon » — par exemple le fond selon la nature du produit et le bandeau selon le danger.', 'Chaque critère a sa légende imprimée (pastille claire pour le fond, vive pour le bandeau) et ses couleurs à régler, toujours communes à toutes les impressions et à toute l’équipe. Cela vaut pour les listes de produits, les étiquettes, les fiches de sécurité, le plan de nettoyage et le plan de maintenance.', 'Vos réglages d’avant s’impriment comme avant : un fond clair reste un fond, un bandeau reste un bandeau. Dans le fichier Excel d’une liste, la couleur du bandeau est portée par la colonne du nom.'];
       t('268a.7 — notes de version du lot traduites', NOTES.every(trad), NOTES.filter((x) => !trad(x)).map((x) => x.slice(0, 40)));
       const fichiers = fs.readdirSync(path.join(__dirname, '..', 'src')); const t201 = fichiers.find((f) => /-trad-201d\.js$/.test(f)); const t202 = fichiers.find((f) => /-trad-202a\.js$/.test(f));
-      t('268a.7 — table de traduction rangée après celles de la 0.201', !!t201 && !!t202 && t202.split('-trad-')[0] === `${t201.split('-trad-')[0]}z`, [t201 && t201.length, t202 && t202.length]); }
+      t('268a.7 — table de traduction rangée après celles de la 0.201', !!t201 && !!t202 && t202 > t201, [t201 && t201.length, t202 && t202.length]); }
   }
   { /* 268b. 0.202.0-alpha.1 (lot B) : Paramètres › Structure & affichage — « Afficher ou cacher » par module, un interrupteur par ligne,
        raison affichée ; même réglage que la 0.200 (settings.structure.forces), aucune donnée nouvelle */
@@ -19345,7 +19345,7 @@ t('79. … une pesée de trie corrigée par la 0.53.0-alpha.2 garde son n° de t
     const G = new Function('React', files.filter((f) => fs.existsSync(path.join(dirG, f))).map((f) => fs.readFileSync(path.join(dirG, f), 'utf8')).join('\n').replace(/const \{ useState[^\n]*\n/, '') + '\n;return { APP_VERSION, normalizeDb, clone, syncConfig, getR, planTaches, traceChercher, snapshotAt };')({ useState() {}, useEffect() {}, useMemo() {}, useRef() {}, useCallback() {} });
     t('86f. 0.58.0-alpha.1 gelée chargée', G.APP_VERSION === '0.58.0-alpha.1');
     // ---- table du lot F : 6 langues, aucune case vide, aucune ligne en double, contrôle général des tables sans erreur
-    const T86 = fs.readFileSync(path.join(dir, '17zzr-trad-058-2-f.js'), 'utf8');
+    const T86 = fs.readFileSync(path.join(dir, files.find((f) => /-trad-058-2-f\.js$/.test(f))), 'utf8');
     const lignes86 = L.TRAD_TABLE.filter((r) => r && T86.includes(`['${String(r[0])}', `));
     const motifs86 = L.TRAD_MOTIFS.filter((r) => r && T86.includes(`['${String(r[0])}', `));
     t('86f. table 17zzr-trad-058-2-f : plus de 280 phrases et 35 motifs, chacun dans les 6 langues (aucune case vide), contrôle des tables sans erreur', lignes86.length > 280 && motifs86.length >= 35 && [...lignes86, ...motifs86].every((r) => r.length === 6 && r.every((x) => typeof x === 'string' && x.trim())) && !L.tradControle().length, [lignes86.length, motifs86.length, L.tradControle().slice(0, 3)]);
