@@ -146,6 +146,10 @@ function suiviSansOuillage(db, R) {
   return new Set((db.contenants || []).filter((c) => c).map((c) => c.id).filter((cid) => {
     const P = contParts(R, cid).filter((p) => p.vol > 0.005); if (!P.length) return false; const d = der[cid];
     if (d && SUIVI_SANS_OUILLAGE.includes(d.st) && !tombe(d.o) && P.some((p) => p.lotId === d.lotId)) return true;
+    // 0.204.0-alpha.1 : l'opération « Élevage sous voile » pose désormais le stade « Sous voile » — un voile noté tombé, ou un suivi d'élevage en fût
+    // saisi depuis ce changement de stade, remet le fût dans les rappels d'ouillage
+    const fin = !!d && P.some((p) => p.lotId === d.lotId) && (d.st === 'elevage_bois' || (SUIVI_SANS_OUILLAGE.includes(d.st) && tombe(d.o))); const hs = d ? ((R.stadeHist || {})[d.lotId] || []).slice(-1)[0] : null;
+    if (fin && hs && (d.o.id === hs.opId || (d.o.date >= hs.date && tombe(d.o)) || d.o.date > hs.date)) return false;
     return P.every((p) => /sous voile|oxydatif/i.test((stadeDef(db, (R.lots[p.lotId] || {}).stade) || {}).label || '')) && !(d && d.st === 'ouillage');
   }));
 }

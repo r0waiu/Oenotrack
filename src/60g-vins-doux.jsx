@@ -16,12 +16,12 @@ function MutageForm({ editId, preset, onClose, reprise }) {
   // TAV et sucres repris de la dernière analyse du lot (nouveau mutage)
   // valeurs proposées d'après l'analyse : elles suivent la cuve et la date tant qu'elles n'ont pas été changées à la main (0.203.0-alpha.1)
   const autoV = useRef({ tav: '', sucres: '' });
-  useEffect(() => { if (old || !lotId) return; const v = mutageValeursLot(db, lotId, f.date); const t = (n) => (n !== null ? String(n).replace('.', ',') : ''); const av = autoV.current; const ap = { tav: t(v.tav), sucres: t(v.sucres) };
+  useEffect(() => { if (old || !lotId) return; const v = mutageValeursLot(db, lotId, f.date, R0); const t = (n) => (n !== null ? String(n).replace('.', ',') : ''); const av = autoV.current; const ap = { tav: t(v.tav), sucres: t(v.sucres) };
     autoV.current = ap; setF((x) => ({ ...x, tav: !x.tav || x.tav === av.tav ? ap.tav : x.tav, sucres: !x.sucres || x.sucres === av.sucres ? ap.sucres : x.sucres })); }, [lotId, f.date]);
   const arrs = (db.arrivages || []).filter((a) => a.produitId === f.produitId);
   useEffect(() => { if (!arrs.some((a) => a.id === f.arrivageId)) set('arrivageId', (arrs.slice().sort((a, b) => arrivalRest(R0, b) - arrivalRest(R0, a))[0] || {}).id || ''); }, [f.produitId]);
   const s = { ...f, alcoolL: f.mode === 'alcool' ? f.alcoolL : '', tavVise: f.mode === 'tav' ? f.tavVise : '' };
-  const an = lotId ? mutageValeursLot(db, lotId, f.date) : { tav: null }; const tavV = hasNum(s.tav) ? s.tav : an.tav; // 0.203.0-alpha.1 (audit L4-02)
+  const an = lotId ? mutageValeursLot(db, lotId, f.date, R0) : { tav: null }; const tavV = hasNum(s.tav) ? s.tav : an.tav; // 0.203.0-alpha.1 (audit L4-02)
   const c = p ? mutageCalcul({ volL: p.vol, tav: tavV, sucres: s.sucres, titre: s.titre, alcoolL: s.alcoolL, tavVise: s.tavVise }, db) : null;
   const alertes = c && c.ok ? mutageAlertes(db, R0, lotId, c) : [];
   const pr = prods.find((x) => x.id === f.produitId);
@@ -35,7 +35,7 @@ function MutageForm({ editId, preset, onClose, reprise }) {
         <G><CF k="produitId" label="Alcool de mutage (intrant)" help={alcools.length ? undefined : 'Aucun alcool en stock : ajoutez-le dans Intrants (produit liquide, lot fournisseur).'}><SI plain value={f.produitId} onChange={(v) => set('produitId', v === '__autres' ? '' : v)} placeholder="Choisir l’alcool…" options={[...alcools.map((x) => ({ value: x.id, label: x.nom, donnee: true })), ...(autres.length ? [{ value: '__autres', label: '— Autres produits —', disabled: true }, ...autres.map((x) => ({ value: x.id, label: x.nom, donnee: true }))] : [])]} aria-label="Alcool de mutage" data-mutage-produit="" /></CF>
           <CF k="arrivageId" label="Lot fournisseur"><SI value={f.arrivageId} onChange={(v) => set('arrivageId', v)} options={blocOptions(db, arrs.map((a) => ({ value: a.id, label: `${a.numLot || '—'} · reste ${fmt(arrivalRest(R0, a), 1)} ${(pr || {}).unite || ''}` })), 'arrivage')} aria-label="Lot fournisseur de l’alcool" /></CF>
           <CF k="titre" label="Titre de l’alcool (% vol)"><NI value={f.titre} onChange={(v) => set('titre', v)} aria-label="Titre de l’alcool" /></CF></G>
-        <G><FormCfgCtx.Provider value={an.tav === null && !cfVisible(FP.cfgv, 'tav') ? null : FP.cfgv}>{/* 0.203.0-alpha.1 : masqué par l’exploitation, il revient quand aucune analyse ne donne le TAV */}<CF k="tav" label="TAV acquis du vin (% vol)" help={an.tav !== null ? `${hasNum(s.tav) && num(s.tav) !== an.tav ? 'Dernière analyse' : 'Repris de l’analyse'} du ${fmtDate(an.tavLe)} : ${fmt(an.tav, 2)} % vol.` : 'À saisir : aucune analyse de ce lot ne le donne. 0 pour un moût qui n’a pas fermenté.'}><NI value={f.tav} onChange={(v) => set('tav', v)} aria-label="TAV du vin" /></CF></FormCfgCtx.Provider>
+        <G><FormCfgCtx.Provider value={an.tav === null && !cfVisible(FP.cfgv, 'tav') ? null : FP.cfgv}>{/* 0.203.0-alpha.1 : masqué par l’exploitation, il revient quand aucune analyse ne donne le TAV */}<CF k="tav" label="TAV acquis du vin (% vol)" help={an.tav !== null ? an.tavSource === 'operation' ? `TAV après la dernière opération qui l’a changé, le ${fmtDate(an.tavLe)} : ${fmt(an.tav, 2)} % vol.` : `${hasNum(s.tav) && num(s.tav) !== an.tav ? 'Dernière analyse' : 'Repris de l’analyse'} du ${fmtDate(an.tavLe)} : ${fmt(an.tav, 2)} % vol.` : 'À saisir : aucune analyse de ce lot ne le donne. 0 pour un moût qui n’a pas fermenté.'}><NI value={f.tav} onChange={(v) => set('tav', v)} aria-label="TAV du vin" /></CF></FormCfgCtx.Provider>
           <CF k="sucres" label="Sucres du vin (g/L)"><NI value={f.sucres} onChange={(v) => set('sucres', v)} aria-label="Sucres du vin" /></CF></G>
         <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Calcul" data-mutage-mode="">
           {[['tav', 'TAV visé → alcool à ajouter'], ['alcool', 'Alcool ajouté → TAV obtenu']].map(([k, l]) => <label key={k} className="flex items-center gap-1"><input type="radio" name="mutage-mode" checked={f.mode === k} onChange={() => set('mode', k)} />{l}</label>)}
@@ -49,6 +49,7 @@ function MutageForm({ editId, preset, onClose, reprise }) {
             {c.sucresApres !== null ? <Kpi label="Sucres après mutage" value={`${fmt(c.sucresApres, 1)} g/L`} /> : null}{c.tavTotal !== null ? <Kpi label="TAV total" value={`${fmt(c.tavTotal, 2)} % vol`} /> : null}
           </div><p className="help mt-2">Contraction du mélange eau-alcool négligée (à vérifier) ; le volume réel peut se recaler par un jaugeage.</p></div>
           : c && f.portionId ? <p className={cx('help', c.champ === 'tav' && 'text-warn')} data-mutage-manque={c.champ || 'dose'}>{c.msg}</p> : null}
+        {(() => { const al = p && !old ? catAlertes(db, R0, 'intrant', { sousType: 'mutage', portionId: f.portionId, date: f.date }) : []; return al.length ? <div data-cat-alertes={al.map((x) => x.type).join(' ')}><Notice tone="warn" title="Catégorie du vin">{al.map((x) => <div key={x.type}>{x.msg}</div>)}</Notice></div> : null; })()}{/* 0.204.0-alpha.1 */}
         {alertes.length ? <div data-mutage-alertes=""><Notice tone="warn" title="Cahier des charges">{alertes.map((a, i) => <div key={i}>{a.msg}</div>)}<div className="help mt-1">Alerte seulement : le mutage peut être enregistré.</div></Notice></div> : null}
         {FP.fin}
         <CF k="notes" label="Notes"><TA value={f.notes} onChange={(v) => set('notes', v)} /></CF>

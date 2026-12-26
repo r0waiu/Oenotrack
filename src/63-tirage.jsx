@@ -179,7 +179,7 @@ function TabCave() {
           { h: 'Mises', cls: 'r', r: (t) => <span className="num">{fmt(t.mis)}</span> }, { h: 'Dégorgées', cls: 'r', r: (t) => <span className="num">{fmt(t.deg || 0)}</span> }, { h: 'Cassées', cls: 'r', r: (t) => <span className="num" data-cave-cassees={t.lotId}>{fmt(t.casseLattes || 0)}</span> },
           vus.some((t) => sum(Object.values(t.sortis || {}), (x) => x) + num(t.remis) > 0) && { h: 'Autres sorties', cls: 'r hm', r: (t) => { const n = sum(Object.values(t.sortis || {}), (x) => x) + num(t.remis); return <span className="num" data-cave-sorties={t.lotId} title="Prélèvements, ventes ou cessions sur lattes, remises en cercle">{fmt(n)}</span>; } },
           { h: 'En stock', cls: 'r', r: (t) => <span data-cave-stock={t.lotId}><b className="num">{fmt(t.nb)}</b>{tirRestants(t).length > 1 ? <span className="block text-xs text-ink2">{tirRestants(t).map((x, i) => <span key={x.format} className="whitespace-nowrap">{i ? ' · ' : ''}<span className="num">{fmt(x.nb)}</span>{' × '}<span>{(tirageFormat(x.format) || {}).label || 'Autre format'}</span></span>)}</span> : null}</span> },
-          { h: '', r: (t) => (t.nb > 0 ? <div className="flex flex-wrap gap-1">{surP(t) < t.nb ? <Btn size="sm" disabled={camp.figee} onClick={() => remuage(t.lotId)}>Remuage</Btn> : null}{moduleActif(db, 'degorgement') && (surP(t) > 0 || !btRegleDegorgement(db)) ? <Btn size="sm" disabled={camp.figee} onClick={() => setForm({ type: 'degorgement', preset: { sourceLotId: t.lotId } })}>Dégorger</Btn> : null}</div> : <Chip>soldé</Chip>) }].filter(Boolean)} />
+          { h: '', r: (t) => (t.nb > 0 ? <div className="flex flex-wrap gap-1">{surP(t) < t.nb ? <Btn size="sm" disabled={camp.figee} onClick={() => remuage(t.lotId)}>Remuage</Btn> : null}{moduleActif(db, 'degorgement') && (surP(t) > 0 || !btRegleDegorgement(db)) ? <Btn size="sm" disabled={camp.figee} onClick={() => setForm({ type: 'degorgement', preset: { sourceLotId: t.lotId } })}>Dégorger</Btn> : null}{moduleActif(db, 'degorgement') ? <SansDegorgementBtn t={t} onForm={setForm} /> : null}</div> : <Chip>soldé</Chip>) }].filter(Boolean)} />
       </Sec>
       <Sec title="Mouvements en cave" data-vg="cave-mouvements"><TblCartes rows={mouvements} id="cave-mouvements" dates={(o) => o.date} empty="Aucun mouvement." cols={[
         { h: 'Opération', r: (o) => <Chip tone={OP_TONE[o.type]}>{opNom(o)}</Chip> }, { h: 'Date', r: (o) => <span className="num whitespace-nowrap">{fmtDate(o.date)}</span> },
@@ -193,6 +193,11 @@ function TabCave() {
   );
 }
 TABS_REG.cave = TabCave;
+// 0.204.0-alpha.1 (audit L6c-20) : pétillant ou méthode ancestrale vendu sur ses lies — ses flacons deviennent un lot fini sans être dégorgés
+function SansDegorgementBtn({ t, onForm }) {
+  const { db, R, camp } = useApp(); if (!sansDegorgementPropose(db, R, t.lotId)) return null;
+  return <Btn size="sm" disabled={camp.figee} onClick={() => onForm({ type: SANS_DEGORGEMENT, preset: { sourceLotId: t.lotId } })} data-sans-degorgement-btn={t.lotId}>Sans dégorgement…</Btn>;
+}
 
 /* ---------- Dégorgement : liqueurs d'expédition, dégorgements, lots finis ---------- */
 // 0.93.0-alpha.1 (audit E-M7) : Dégorgement en sous-onglets (Dégorger · Liqueurs d'expédition · Habillage & expédition), retenu sur cet
@@ -237,7 +242,7 @@ function TabDegorgement() {
         { titre: 'Lots finis (dégorgements)', head: ['Lot fini', 'Désignation', 'Date', 'Issu du lot', 'Flacons', 'Dosage', 'Revendication', 'Liqueur d’expédition'], rows: finis.map((f) => [f.code, f.designation || '', fmtDate(f.date), lotCode(db, R, f.sourceLotId), fmt(f.nb), f.dosageGL != null ? `${fmt(f.dosageGL, 1)} g/L` : '—', qLabel(f.qualif), (f.prepIds || []).map((id) => prepOf(R, id).code).filter(Boolean).join(', ') || '—']) }]} />}><TblCartes rows={aDeg.map((t) => ({ ...t, id: t.lotId }))} empty="Aucun flacon en cave." cols={[
         { h: 'Lot de tirage', r: (t) => <LotLink id={t.lotId} /> }, { h: 'Revendication', r: (t) => <QChip id={(R.lots[t.lotId] || {}).qualif} /> }, { h: 'Stade', r: (t) => <StadeChip id={stade(t)} compact /> },
         { h: 'Âge', r: (t) => <span className="num whitespace-nowrap">{ageTxt(moisDepuis(t.date))}</span> }, { h: 'En stock', cls: 'r', r: (t) => <b className="num">{fmt(t.nb)}</b> },
-        { h: '', r: (t) => <Btn size="sm" disabled={camp.figee} onClick={() => degorger(t)}>Dégorger</Btn> }]} /></Sec>
+        { h: '', r: (t) => <div className="flex flex-wrap gap-1"><Btn size="sm" disabled={camp.figee} onClick={() => degorger(t)}>Dégorger</Btn><SansDegorgementBtn t={t} onForm={setForm} /></div> }]} /></Sec>
       <Sec title="Lots finis (dégorgements)"><TblCartes rows={finis} id="lots-finis" dates={(f) => f.date} onRow={(f) => showFini(f.id)} empty="Aucun dégorgement enregistré." cols={[
         { h: 'Lot fini', r: (f) => <b>{f.code}</b> }, { h: 'Désignation', r: (f) => f.designation }, { h: 'Date', r: (f) => <span className="num">{fmtDate(f.date)}</span> }, { h: 'Issu du lot', r: (f) => <LotLink id={f.sourceLotId} /> }, { h: 'Vins de base', cls: 'hm', r: (f) => <VinsDeBase lotId={f.sourceLotId} /> },
         { h: 'Flacons', cls: 'r', r: (f) => <span className="num">{fmt(f.nb)}</span> }, { h: 'Dosage', cls: 'r', r: (f) => <span className="num">{f.dosageGL != null ? `${fmt(f.dosageGL, 1)} g/L` : '—'}</span> }, { h: 'Revendication', r: (f) => <QChip id={f.qualif} /> },
