@@ -99,14 +99,14 @@ function useStockage(storeOK) {
 // d'exemple d'origine (sampleDb), sur lequel les tests écrits avant sont réglés.
 function jeuExemple() { try { if (window.__oenotrackTests && window.__jeuHistorique) return sampleDb(); } catch (e) { /* ignoré */ } return exempleDonnees(); }
 function App() {
-  const first = useRef(null); if (!first.current) { const l = loadDb(); first.current = { db: l.db || normalizeDb(jeuExemple()), migrated: !!l.migrated, neuf: !l.db, reunie: !!l.reunie }; }
+  const first = useRef(null); if (!first.current) { const l = loadDb(); first.current = { db: l.db || normalizeDb(jeuExemple()), migrated: !!l.migrated, neuf: !l.db, reunie: !!l.reunie, repares: l.repares || [] }; }
   // tests d'interface seulement (window.__oenotrackTests posé par le harnais) : window.__baseSansExemple ouvre le jeu d'exemple sans sa marque,
   // comme une base de l'exploitation (0.126.0-alpha.2 : le jeu d'exemple n'est jamais envoyé dans un dossier ni réuni)
   if (first.current.neuf && !first.current.marqueTest) { first.current.marqueTest = true; try { if (window.__oenotrackTests && window.__baseSansExemple) first.current.db.meta.exemple = false; } catch (e) { /* ignoré */ } }
   const [db, setDb] = useState(first.current.db);
   const dbRef = useRef(db); dbRef.current = db;
   const [storeOK, setStoreOK] = useState(true);
-  const [showMig, setShowMig] = useState(first.current.migrated);
+  const [showMig, setShowMig] = useState(first.current.migrated); const [repares, setRepares] = useState(first.current.repares);
   // onglet d'ouverture au démarrage (réglage, dernière page visitée par la personne de la session gardée, ou premier onglet) — 0.47.0-alpha.3
   const [nav, setNav] = useState(() => { const d0 = first.current.db; const s0 = securiteActive(d0) ? sessionLire() : null; const u0 = s0 && utilisateurDe(d0, s0.uid) ? s0.uid : '';
     const L0 = modulesVisibles(d0).filter((m) => moduleAutorise(d0, u0, m) && structureVisible(d0, u0, `module:${m}`)); const n = ongletOuvertureNav(d0, L0.length ? L0 : modulesVisibles(d0), 'demarrage', dernierePageLire(u0)); return { tab: n.tab, sub: n.sub }; });
@@ -564,6 +564,7 @@ function App() {
         <SitesBandeau />{/* 0.201.0-alpha.1 : droits limités à un site — les sites de la personne */}
         <StabiliteBandeau incidents={stab.incidents} onVus={stab.vus} />{/* 0.84.0-alpha.1 : enregistreur de stabilité */}
         <RappelSauvegarde />
+        {repares.length ? <div className="wrap pb-3" data-base-reparee={repares.map((x) => `${x.coll}:${x.n}`).join()}><Notice tone="warn" title="Des données abîmées ont été réparées à l’ouverture"><p>Ces éléments étaient vides ou illisibles : ils ont été écartés, le reste de la base est intact.</p><p>{repares.map((x, i) => <Fragment key={x.coll}>{i ? ' · ' : null}<span className="num">{x.n}</span>{' '}<span>{baseReparationNom(x)}</span></Fragment>)}</p><p>Vérifiez vos dernières saisies ; s’il manque quelque chose, reprenez un point de restauration ou une sauvegarde (Paramètres › Sauvegarde & Drive). <button type="button" className="linkish" onClick={() => setRepares([])} data-base-reparee-masquer="">Masquer</button></p></Notice></div> : null}{/* 0.203.0-alpha.1 (audit L2-10) */}
         {showMig ? <div className="wrap pb-3"><Notice tone="ok" title="Bienvenue dans Œnotrack">Vos données de « Cuverie champenoise » ont été reprises automatiquement (revendications, sites, liste des crus et apporteurs ajoutés). <button type="button" className="linkish" onClick={() => setShowMig(false)}>Masquer</button></Notice></div> : null}
         {db.meta.exemple ? <div className="wrap pb-3 notice-exemple-wrap"><div className="notice-exemple"><Notice tone="info" title="Jeu de données d’exemple chargé"><span className="hidden sm:inline">Vous pouvez tout tester librement (plan de cave, clic droit, entrée de moûts, traçabilité, rapports…). Quand vous voulez repartir de zéro : </span><span className="sm:hidden">Testez librement, puis repartez de zéro : </span><button type="button" className="linkish" onClick={resetEmpty}>Réinitialiser à vide</button>. <span className="hidden sm:inline">Vous avez déjà saisi vos vraies données ici ?</span> <BaseMienneBtn lien /></Notice></div></div> : null}
       </header>

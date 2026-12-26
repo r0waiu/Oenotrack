@@ -37,6 +37,29 @@ async function buildSauvegarde(db0, marque, extra) {
     contenu: { contenants: db.contenants.length, lots: db.lots.length, operations: db.ops.length, documents: fichiers.length, logo: !!(db.entreprise && db.entreprise.logo) }, ...(extra || {}) };
   return { text: JSON.stringify({ ...head, db, fichiers }), head, manquants };
 }
+// 0.203.0-alpha.1 (audit L2-07) : sauvegarde complète téléchargée — même fichier, assemblé par morceaux, un document à la fois (33h)
+async function buildSauvegardeBlob(db0) {
+  const db = { ...db0, meta: { ...db0.meta, derniereExport: todayISO() } }; const docs = db.docs || []; const manquants = [];
+  const head = { format: SAUV_FORMAT, formatVersion: SAUV_VERSION, app: APP_ID, appVersion: APP_VERSION, schema: db.schema, exporteLe: new Date().toISOString(),
+    contenu: { contenants: db.contenants.length, lots: db.lots.length, operations: db.ops.length, documents: 0, logo: !!(db.entreprise && db.entreprise.logo) } };
+  const r = await sauvAssembler(head, db, docs.length, async (k) => {
+    const d = docs[k]; let b = null; try { b = await docGet(d.id); } catch (e) { b = null; }
+    if (!b) { manquants.push(d.nom); return null; } return { id: d.id, nom: d.nom, mime: d.mime || b.type || '', octets: await blobToBytes(b) };
+  });
+  return { ...r, manquants };
+}
+// fichier choisi pour être importé → { texte, fichiers, abimes } ; fichiers null : sauvegarde d'une version antérieure, tout est dans le texte
+async function sauvegardeFichierLire(file) {
+  let b = file; const e = await chiffreBlobEntete(b);
+  if (e) {
+    let k = await chiffrementCleAppareil(e.chiffrement.cleId);
+    if (!k && CHIFFRE_DEMANDER) k = await CHIFFRE_DEMANDER(e.chiffrement, 'Ce fichier est chiffré : saisissez le mot de passe de chiffrement de l’équipe.');
+    if (!k) throw { chiffre: true, sansCle: true, message: 'Fichier chiffré : saisissez le mot de passe de chiffrement de l’équipe sur cet appareil.' };
+    b = await dechiffrerBlob(k, b, e);
+  }
+  const s = await sauvBlobLire(b); if (s) { s.abimes.documents = await sauvDocumentsControler(s.fichiers); return s; }
+  return { texte: await lectureFichier(b), fichiers: null, abimes: null };
+}
 // Lit toute sauvegarde Œnotrack, quelle que soit sa version : fichier complet, base seule (.json des versions précédentes,
 // « Cuverie champenoise » compris) ou ancienne sauvegarde de documents
 // 0.27.0-alpha.1 : lecture protégée (jsonSur : clés piégées retirées, profondeur limitée) ; base nettoyée (gardeBase : logo, noms) ;
@@ -63,7 +86,8 @@ async function ecrireFichiersFaire(fichiers, rapport, opts) {
   let n = 0;
   for (const x of fichiers) {
     if (opts && opts.sauterPresents) { let la = false; try { la = await docExiste(x.id); } catch (e) { la = false; } if (la) continue; }
-    let octets; try { octets = bytesFromB64(x.b64); } catch (e) { if (rapport) rapport.refus.push({ id: x.id, nom: x.nom, raisons: ['contenu illisible'] }); continue; }
+    if (x.abime) { if (rapport) rapport.refus.push({ id: x.id, nom: x.nom, taille: x.taille, raisons: ['contenu abîmé dans la sauvegarde'] }); continue; } // 0.203.0-alpha.1
+    let octets; try { octets = x.lire ? await x.lire() : bytesFromB64(x.b64); } catch (e) { if (rapport) rapport.refus.push({ id: x.id, nom: x.nom, raisons: ['contenu illisible'] }); continue; }
     let v; try { v = await gardeAnalyser(octets, x.nom, 'document', GARDE_OUTILS); } catch (e) { v = { statut: 'refuse', raisons: ['vérification impossible'], avertissements: [] }; }
     if (v.statut === 'refuse') { if (rapport) rapport.refus.push({ id: x.id, nom: x.nom, taille: octets.length, raisons: v.raisons }); continue; }
     try { await docPut(x.id, new Blob([v.octets || octets], { type: v.type || '' })); n += 1; if (rapport) rapport.ok[x.id] = gardeResume(v); } catch (e) { /* stockage plein ou indisponible */ }
@@ -90,13 +114,15 @@ const derniereSauvegarde = (db) => [db.meta.derniereExport, db.meta.derniereEnLi
 // ancienne sauvegarde ne reçoit ni plan d'hygiène modèle ni listes types (sansModeles) ; documents de l'ancienne base effacés de
 // l'appareil, dossier de synchronisation délié ; confirmation en phrases séparées (chacune traduite)
 const sauvSourceTexte = (head) => (!head || !head.appVersion || head.appVersion === 'version précédente' ? 'une version précédente d’Œnotrack' : head.appVersion === 'Cuverie champenoise' ? '« Cuverie champenoise »' : `Œnotrack ${versionAffichee(head.appVersion)}`);
-function RestaurerCorps({ s, db, sans }) {
+function RestaurerCorps({ s, db, sans, abimes }) {
   const d = s.head && s.head.exporteLe ? fmtDate(String(s.head.exporteLe).slice(0, 10)) : '';
   const P = [
     d ? `Sauvegarde du ${d}, créée avec ${sauvSourceTexte(s.head)} : ${resumeBase(s.db)}.` : `Sauvegarde créée avec ${sauvSourceTexte(s.head)} : ${resumeBase(s.db)}.`,
     ...(s.kind === 'complet' ? [`Fichiers joints inclus : ${s.fichiers.length}.`] : []),
     `Elle remplace TOUTES les données actuelles de ce navigateur (${resumeBase(db)}), réglages compris.`,
     'Les documents de l’ancienne base sont effacés de ce navigateur et le dossier de synchronisation est délié (son contenu n’est pas modifié).',
+    ...(abimes && abimes.base ? ['⚠ Ce fichier a été modifié ou abîmé depuis son enregistrement : sa base ne correspond plus à son empreinte. Prenez une autre sauvegarde si vous en avez une.'] : []),
+    ...(abimes && abimes.documents.length ? [`⚠ Documents abîmés dans ce fichier, qui ne seront pas repris : ${abimes.documents.length}.`] : []),
     ...(s.recente ? ['Elle vient d’une version plus récente : tout est conservé, les nouveautés seront utilisables en mettant Œnotrack à jour.'] : []),
     ...(sans ? [`Les ${sans} document(s) cités ne sont pas dans ce fichier (base seule) : ils restent ceux de ce navigateur.`] : []),
   ];
@@ -104,16 +130,17 @@ function RestaurerCorps({ s, db, sans }) {
 }
 function useRestaurer() {
   const { db, confirm, toast, importerBase, act } = useApp();
-  return async (text0, source) => {
+  return async (text0, source, lu) => { // 0.203.0-alpha.1 : lu = { fichiers, abimes } d'un fichier lu par morceaux
     let text = text0; try { text = await logoOccupation(() => sauvTexteEntree(text0, true)); } catch (er) { toast((er && er.message) || 'Fichier chiffré illisible.', 'bad'); return false; } // sauvegarde chiffrée (0.29.0-alpha.1)
     let s; try { s = lireSauvegarde(text, { sansModeles: true }); } catch (er) { toast(er.message, 'bad'); return false; }
+    const abimes = lu && lu.abimes; if (lu && lu.fichiers) { const nF = lu.fichiers.length; s.fichiers = lu.fichiers.filter((x) => typeof x.id === 'string' && SAUV_ID_OK.test(x.id)); s.garde.ecartes += nF - s.fichiers.length; }
     if (s.kind === 'documents') {
       if (!(await confirm({ title: 'Ajouter ces documents ?', body: `${s.fichiers.length} document(s) d’une ancienne sauvegarde de documents seront ajoutés à la base actuelle (rien n’est remplacé).`, ok: 'Ajouter' }))) return false;
       const rap = sauvRapport(); const n = await ecrireFichiers(s.fichiers, rap);
       act((d) => { s.fichiers.forEach((x) => { const { b64, ...meta } = x; if (!(d.docs || []).some((y) => y.id === meta.id) && (rap.ok[meta.id] || rap.refus.some((r) => r.id === meta.id))) docMetaAdd(d, { ...meta, nom: gardeNomPropre(meta.nom) }); }); sauvRapportAppliquer(d, rap, 'sauvegarde'); return okr(); }, `${n} document(s) restauré(s).${sauvGardeMsg(s, rap.refus.length)}`); return true;
     }
     const sans = s.kind === 'base' ? (s.db.docs || []).length : 0;
-    const ok = await confirm({ title: `Restaurer cette sauvegarde ${source || ''} ?`.replace(/\s+\?/, ' ?'), danger: true, ok: 'Restaurer', body: <RestaurerCorps s={s} db={db} sans={sans} /> });
+    const ok = await confirm({ title: `Restaurer cette sauvegarde ${source || ''} ?`.replace(/\s+\?/, ' ?'), danger: true, ok: 'Restaurer', body: <RestaurerCorps s={s} db={db} sans={sans} abimes={abimes} /> });
     if (!ok) return false;
     const rap = sauvRapport(); const n = s.fichiers.length ? await ecrireFichiers(s.fichiers, rap) : 0; const nr = sauvRapportAppliquer(s.db, rap, 'sauvegarde');
     return importerBase(s.db, `Sauvegarde restaurée${n ? ` avec ${n} document(s)` : ''} : toute la base a été remplacée.${sauvGardeMsg(s, nr)}`, { fichier: String(source || '').replace(/[«»]/g, '').trim() });
@@ -145,7 +172,7 @@ function SauvegardeView() {
   const { exporter: exporter0, busy: busyE } = useExportComplet(); const busy = busyE ? 'export' : ''; const exporter = () => exporter0(); const chiffre = chiffrementActif(db);
   const exporterClair = async () => { if (await confirm({ title: 'Exporter sans chiffrement ?', body: 'Le fichier sera lisible par toute personne qui l’obtient. À réserver à un transfert immédiat vers un support sûr.', ok: 'Exporter en clair', danger: true })) exporter0({ clair: true }); };
   const verifier = useGarde(); // fichier de sauvegarde vérifié (type réel, taille) avant d'être lu
-  const onFile = async (e) => { const f0 = e.target.files && e.target.files[0]; e.target.value = ''; if (!f0) return; const [f] = await verifier([f0], 'sauvegarde'); if (!f) return; let t; try { t = await lectureFichier(f); } catch (er) { toast('Lecture du fichier impossible.', 'bad'); return; } restaurer(t, `« ${f.name} »`); };
+  const onFile = async (e) => { const f0 = e.target.files && e.target.files[0]; e.target.value = ''; if (!f0) return; const [f] = await verifier([f0], 'sauvegarde'); if (!f) return; let s; try { s = await logoOccupation(() => sauvegardeFichierLire(f)); } catch (er) { toast(er && er.chiffre ? er.message : er && er.name === 'RangeError' ? 'Fichier trop volumineux pour la mémoire de cet appareil : importez-le depuis un ordinateur.' : 'Lecture du fichier impossible.', 'bad'); return; } restaurer(s.texte, `« ${f.name} »`, s); };
   const pickDrive = (id) => { setDrive(id); try { window.localStorage.setItem('oenotrack-drive', id); } catch (e) { /* ignoré */ } };
   return (
     <div className="space-y-5">
