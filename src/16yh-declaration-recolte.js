@@ -171,18 +171,21 @@ function drColonnes(db, R, d) {
     calc.push({ cle: x.cle, appellationId, couleur, libelle: drLibelle(db, appellationId, couleur), code: drCode(db, appellationId, couleur), zone: drZonePropose(db, appellationId), ares: 0, parcelles: [], kg: 0, kgNonPresse: 0, moutL: 0, volL: 0, sites: {}, estime: false, receptions: 0, rendement: drRendement(db, appellationId, couleur), ajout: true }); });
   return calc.map((c) => drColonne(db, c, d));
 }
+// destination servie en moût, donc prise sur ce qui a été pressé ici (raisins vendus ou apportés : jamais pressés ici)
+const drDestMout = (x) => !!x && (x.ligne === 'H' || (['I', 'J'].includes(x.ligne) && num(x.moutL) > 0 && !(num(x.kg) > 0)));
 function drColonne(db, c, d) {
   const o = ((d && d.valeurs) || {})[c.cle] || {}; const destM = (((d && d.destinations) || {})[c.cle] || []).filter(Boolean); const dest = [...destM, ...venteDestinations(db, c.ventes, destM)]; const ov = (k) => (hasNum(o[k]) ? num(o[k]) : null); const corr = {};
   const val = (k, def) => { const x = ov(k); if (x != null) { corr[k] = true; return x; } return Math.max(0, Math.round(def)); };
   const ares = hasNum(o.ares) ? (corr.D = true, num(o.ares)) : c.ares; const motif = o.motif || '';
-  const K = val('K', c.volL); const destL = sum(dest, (x) => num(x.volL)); const E = val('E', K + destL);
+  // 0.203.0-alpha.1 (audit L5-02) : un moût vendu (ligne H, ou parti en moût lignes I et J) sort du volume pressé ici : il était compté deux fois
+  const moutsL = sum(dest.filter(drDestMout), (x) => num(x.volL)); const K = val('K', num(c.volL) - moutsL); const destL = sum(dest, (x) => num(x.volL)); const E = val('E', K + destL);
   const M = val('M', 0); const Lv = val('L', K - M);
   // 0.186.0-alpha.1 : Q = dépassement proposé ou lies soutirées (le plus grand des deux) ; P = L − Q, enrichissement et alcool ajouté compris
   const vi = c.vinif || {}; const mu = drMutage(db, c); const dra = drDraPropose(Lv, c.rendement, ares); const Q = val('Q', Math.max(dra, Math.min(num(vi.liesL), Lv))); const P2 = val('P2', mu.alcoolL); const P = val('P', Lv - Q + (Lv > 0 ? num(vi.enrichL) + P2 : 0));
   const v = { E, K, L: Lv, M, N: val('N', 0), O: val('O', 0), P, P1: val('P1', mu.moutApteL), P2, Q, R: val('R', 0), S: val('S', 0), T: val('T', 0), rebeche: val('rebeche', c.rebeche || 0), rape: val('rape', 0), cdr: val('cdr', 0) };
   const sitesC = ((d && d.sites) || {})[c.cle] || {}; const totS = sum(Object.keys(c.sites), (k) => c.sites[k]); const sites = {};
   Object.keys(c.sites).forEach((k) => { sites[k] = totS > 0 ? Math.round((c.sites[k] / totS) * P) : 0; }); Object.keys(sitesC).forEach((k) => { if (hasNum(sitesC[k])) { sites[k] = num(sitesC[k]); corr[`site:${k}`] = true; } });
-  const col = { ...c, code: o.code !== undefined ? String(o.code) : c.code, mention: String(o.mention || ''), zone: o.zone !== undefined ? String(o.zone) : c.zone, ares, motif, motifTexte: String(o.motifTexte || ''), destinations: dest, v, sites, corrige: corr };
+  const col = { ...c, code: o.code !== undefined ? String(o.code) : c.code, mention: String(o.mention || ''), zone: o.zone !== undefined ? String(o.zone) : c.zone, ares, motif, motifTexte: String(o.motifTexte || ''), destinations: dest, moutsL, v, sites, corrige: corr };
   // 0.195.0-alpha.1 : codes des produits associés (proposés pour les rebêches et le râpé)
   DP_ASSOCIES.forEach((x) => { if (o[x[2]] !== undefined) corr[x[2]] = true; col[x[2]] = o[x[2]] !== undefined ? String(o[x[2]]) : v[x[1]] > 0 ? (DP_CODES_ASSOCIES[x[1]] || {})[c.couleur] || '' : ''; });
   col.cdrMention = String(o.cdrMention || ''); col.associes = drAssociesPour(db, c.appellationId, c.couleur);
@@ -195,6 +198,12 @@ function drAlertes(db, c) {
   // 0.200.0-alpha.1 : raisins vendus d'après vos opérations
   dests.filter((x) => x.auto).forEach((x) => A.push({ k: 'G', msg: `${fmt(x.kg)} kg de raisins vendus à ${x.nom || '?'} : indiquez le volume de vin obtenu (relevé de l’acheteur) dans la destination, ligne G.` }));
   dests.filter((x) => !x.auto && x.ligne === 'G' && x.partenaireId).forEach((x) => { const kg = Math.round(sum((c.ventes || []).filter((y) => y.acheteurId === x.partenaireId), (y) => y.kg)); const ecrits = sum(dests.filter((y) => !y.auto && y.ligne === 'G' && y.partenaireId === x.partenaireId), (y) => num(y.kg)); if (kg > 0 && Math.abs(kg - ecrits) > 1 && !A.some((y) => y.k === 'Gkg' && y.pid === x.partenaireId)) A.push({ k: 'Gkg', pid: x.partenaireId, msg: `Ligne G : ${fmt(ecrits)} kg écrits pour ${x.nom}, ${fmt(kg)} kg d’après vos ventes de raisins.` }); });
+  // 0.203.0-alpha.1 (audit L5-02) : moûts vendus sans sortie de cave en face, ou au-delà de ce qui a été pressé
+  if (num(c.moutsL) > 0 && c.volL > 0) {
+    const sorti = num((c.vinif || {}).sortiL);
+    if (c.moutsL > c.volL + DR_TOLERANCE_L) A.push({ k: 'H', msg: `Moûts vendus (${drHLTexte(c.moutsL)} hL) : plus que le volume pressé (${drHLTexte(c.volL)} hL).` });
+    else if (sorti < c.moutsL * 0.98 - 1) A.push({ k: 'H', msg: `Moûts vendus : ${drHLTexte(c.moutsL)} hL déclarés, ${drHLTexte(sorti)} hL sortis de la cave d’après vos opérations. Enregistrez la sortie (expédition de vin en vrac).` });
+  }
   if (Math.abs(v.E - somme) > DR_TOLERANCE_L) A.push({ k: 'E', msg: `Récolte totale (E) ${drHLTexte(v.E)} hL : la somme des destinations G à K fait ${drHLTexte(somme)} hL.` });
   if (Math.abs(v.K - v.L - v.M) > DR_TOLERANCE_L) A.push({ k: 'K', msg: `Les lignes L et M (${drHLTexte(v.L + v.M)} hL) doivent égaler la ligne K (${drHLTexte(v.K)} hL), à 1 hL près.` });
   if (drMutage(db, c).hors) A.push({ k: 'mutage', msg: `${drHLTexte(c.vinif.moutApteL)} hL de moût muté(s) : un vin de liqueur (ratafia…) ne relève pas de cette appellation, à déclarer à part.` });

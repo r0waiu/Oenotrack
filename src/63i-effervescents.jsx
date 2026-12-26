@@ -7,9 +7,9 @@ function MillesimeRevendiqueCase({ value, onChange }) {
   return (<div data-millesime-revendique=""><Check checked={!!value} onChange={onChange} label="Cuvée millésimée (millésime revendiqué)" />
     <div className="help">Non cochée : non millésimé. La mise en marché d’un Champagne millésimé n’est possible que 36 mois après le tirage (15 mois sinon).</div></div>);
 }
-function EffTirageNotice({ lotIds, date }) {
+function EffTirageNotice({ lotIds, date, mode }) {
   const { db, R } = useApp(); const k = (lotIds || []).filter(Boolean).join('|');
-  const c = useMemo(() => (k && isoOK(date) ? effTirageControle(db, R, k.split('|'), date) : null), [db, R, k, date]);
+  const c = useMemo(() => (k && isoOK(date) ? effTirageControle(db, R, k.split('|'), date, mode) : null), [db, R, k, date, mode]);
   if (!c || !c.limite) return null;
   return c.alertes.length ? <div data-eff-tirage="alerte"><Notice tone="warn" title="Cahier des charges">{c.alertes.map((a, i) => <div key={i}>{a.msg}</div>)}<div className="help mt-1">Alerte seulement : le tirage peut être enregistré.</div></Notice></div>
     : <p className="help" data-eff-tirage="ok">{`Tirage possible à partir du ${fmtDate(c.limite)} (cahier des charges, récolte ${c.recolte}).`}</p>;

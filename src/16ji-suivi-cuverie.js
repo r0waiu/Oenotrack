@@ -131,6 +131,24 @@ function suiviOuillages(db, R) {
   (R.evts || []).forEach((x) => { if (x && x.type === 'remplissage') plus(x.contenantId, x.date); });
   return M;
 }
+// 0.203.0-alpha.1 (audit L4-06) : contenants que l'on n'ouille pas exprès — le vin qu'ils contiennent est élevé sous voile ou à l'air : dernier
+// suivi « Élevage sous voile » ou « Élevage oxydatif » du même lot dans ce contenant, ou stade du lot qui le dit. Le rappel revient dès
+// qu'un ouillage ou un suivi d'élevage en fût est saisi après, ou quand le voile est noté « Tombé ».
+const SUIVI_SANS_OUILLAGE = ['elevage_voile', 'elevage_oxydatif'];
+function suiviSansOuillage(db, R) {
+  const der = {}; const pi = R.pinfo || {};
+  (db.ops || []).forEach((o) => {
+    const st = (o && o.sousType) || ''; if (!o || ![...SUIVI_SANS_OUILLAGE, 'elevage_bois', 'ouillage'].includes(st)) return;
+    const p = pi[o.portionId] || {}; const cid = st === 'ouillage' ? o.destId : p.contenantId; if (!cid) return;
+    if (!der[cid] || byDate(der[cid].o, o) < 0) der[cid] = { o, st, lotId: p.lotId };
+  });
+  const tombe = (o) => Object.values(o.champs || {}).some((x) => x && x.valeur === 'Tombé');
+  return new Set((db.contenants || []).filter((c) => c).map((c) => c.id).filter((cid) => {
+    const P = contParts(R, cid).filter((p) => p.vol > 0.005); if (!P.length) return false; const d = der[cid];
+    if (d && SUIVI_SANS_OUILLAGE.includes(d.st) && !tombe(d.o) && P.some((p) => p.lotId === d.lotId)) return true;
+    return P.every((p) => /sous voile|oxydatif/i.test((stadeDef(db, (R.lots[p.lotId] || {}).stade) || {}).label || '')) && !(d && d.st === 'ouillage');
+  }));
+}
 // date de la dernière analyse de chaque lot
 function suiviAnalysesLots(db) { const M = {}; (db.analyses || []).forEach((a) => { if (a && a.lotId && isoOK(a.date) && (!M[a.lotId] || a.date > M[a.lotId])) M[a.lotId] = a.date; }); return M; }
 // pastille de chaque contenant pour un thème → { theme, classes [{ id, label, tone, n }], par { contId: { cls, texte, titre } } }
@@ -145,7 +163,7 @@ function cuverieSuivi(db, R, theme, aujourdhui, contIds) {
     if (v <= 0.5) pose(c.id, 'vide', ''); else if (!(cap > 0)) pose(c.id, 'sanscap', '');
     else { const pct = (v / cap) * 100; const k = R.capOver[c.id] || pct > 100.5 ? 'depasse' : pct >= S.rempliPlein ? 'plein' : pct >= S.rempliMin ? 'creux' : 'partiel'; pose(c.id, k, `${fmt(Math.min(999, Math.round(pct)))} %`); }
   });
-  else if (th === 'ouillage') { const O = suiviOuillages(db, R); conts.forEach((c) => {
+  else if (th === 'ouillage') { const O = suiviOuillages(db, R); const V = suiviSansOuillage(db, R); conts.filter((c) => !V.has(c.id)).forEach((c) => {
     if ((R.contVol[c.id] || 0) <= 0.5) return; const d = O[c.id]; if (!d) { pose(c.id, 'jamais', '—'); return; }
     const j = Math.max(0, joursEntre(d, t)); pose(c.id, j > S.ouillageRetard ? 'ancien' : j > S.ouillageJours ? 'moyen' : 'recent', `${j} j`, d);
   }); }

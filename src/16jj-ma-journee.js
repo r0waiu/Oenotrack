@@ -54,9 +54,9 @@ function journeeReleves(db, R, jour, S) {
 }
 // ouillages dus : contenants en bois qui contiennent du vin (aucun lot en fermentation alcoolique)
 function journeeOuillages(db, R, jour, S) {
-  const O = suiviOuillages(db, R); const out = []; const E = journeeMarques(db);
+  const O = suiviOuillages(db, R); const V = suiviSansOuillage(db, R); const out = []; /* V : fûts sous voile ou élevés à l'air (0.203.0-alpha.1) */ const E = journeeMarques(db);
   (db.contenants || []).forEach((c) => {
-    if (!c || c.statut === 'archive' || !contEstBois(db, c) || (R.contVol[c.id] || 0) <= 0.5) return;
+    if (!c || c.statut === 'archive' || !contEstBois(db, c) || (R.contVol[c.id] || 0) <= 0.5 || V.has(c.id)) return;
     if (journeeMarquee(E, { cle: `ou:${c.id}`, sorte: 'ouillage' }, jour, S.ouillageJours)) return;
     const P = contParts(R, c.id).filter((p) => p.vol > 0.005); if (!P.length) return;
     if (P.some((p) => { const L = R.lots[p.lotId]; return !!(L && enFA(db, L.stade)); })) return;
