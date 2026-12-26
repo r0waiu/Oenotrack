@@ -35,6 +35,9 @@ const aller = async (page) => { await page.click('#tab-equipements'); await page
   await page.locator('input[aria-label="Fiche technique et fiche de données de sécurité"]').setInputFiles(PDF); await page.locator('.overlay [data-nsf-champs]').waitFor({ timeout: 30000 }); await page.waitForTimeout(400); f = ov(page);
   const v = { nom: await f.locator('[aria-label="Nom du produit de maintenance"]').inputValue(), num: await f.locator('[aria-label="N° d’enregistrement NSF"]').inputValue(), h1: await f.locator('[data-nsf-code="H1"]').getAttribute('aria-pressed') };
   ok('certificat déposé : nom, n° d’enregistrement (pas celui de la société) et catégorie remplis', /graisse fictive 243/i.test(v.nom) && v.num === '987654' && v.h1 === 'true', v);
+  // 0.203 : classe alimentaire et aptitude au contact ne sont jamais remplies d'avance
+  ok('certificat déposé : la classe alimentaire reste à confirmer', (await f.locator('select[aria-label="Classe alimentaire"]').inputValue()) === '' && (await f.locator('[data-fds-confirmer-ok="classeAlim"]').count()) === 1);
+  await f.locator('[data-fds-confirmer-ok="classeAlim"]').click(); await page.waitForTimeout(250);
   await f.locator('[data-nsf-champs]').scrollIntoViewIfNeeded(); await page.screenshot({ path: SC + '/shots/t243-form.png' });
   await f.locator('.sheet-f .btn-primary').last().click(); await page.waitForTimeout(800); const g = (await db(page)).produitsMaintenance.find((p) => p.nsfNumero === '987654'); const dcs = (await db(page)).docs.filter((x) => x.cible && x.cible.type === 'produitMaintenance' && g && x.cible.id === g.id);
   ok('enregistré : classe H1, apte au contact, date du certificat, document rangé « Certificat NSF »', g && g.classeAlim === 'h1' && g.contactAlimentaire === 'oui' && g.nsfLe === '2025-04-08' && dcs.length === 1 && dcs[0].cat === 'nsf', { g, dcs }); while (await page.locator('.overlay').count()) { await page.keyboard.press('Escape'); await page.waitForTimeout(300); }

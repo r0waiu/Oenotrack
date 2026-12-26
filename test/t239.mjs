@@ -29,6 +29,9 @@ const maint = async (page, re, vue) => { await page.click('#tab-equipements'); a
   // 3. création d'après la FT et la FDS
   await page.locator('[data-produits-maintenance] input[type=file]').first().setInputFiles(fichiers); await page.waitForTimeout(1500);
   const f = top(); const val = (l) => f.locator(l).first().inputValue();
+  // 0.203 : la classe alimentaire vaut un « oui » de conformité — jamais remplie d'avance, reprise d'un geste
+  ok('3. classe alimentaire lue : montrée, à confirmer, jamais remplie d’avance', (await val('select[aria-label="Classe alimentaire"]')) === '' && (await f.locator('[data-fds-confirmer-ok="classeAlim"]').count()) === 1);
+  await f.locator('[data-fds-confirmer-ok="classeAlim"]').click(); await page.waitForTimeout(250);
   const lus = { nom: await val('[aria-label="Nom du produit de maintenance"]'), nature: await val('select[aria-label="Nature du produit de maintenance"]'), classe: await val('select[aria-label="Classe alimentaire"]'), epi: await txt(f.locator('[aria-label="Protections individuelles"] [aria-pressed="true"]')), temp: await val('input[placeholder="ex. −20 à 120 °C"]'), usage: await val('[aria-label="Usage"]'), picto: await txt(f.locator('[aria-label="Pictogrammes de danger"] [aria-pressed="true"]')) };
   ok('3. FT et FDS lues : nom, nature « Huile hydraulique, de compresseur », classe NSF H1, gants, SGH07, température et usage', /Huile fictive 239/i.test(lus.nom) && lus.nature === 'hydraulique' && lus.classe === 'h1' && /Gants/i.test(lus.epi) && lus.picto.length > 2 && /-10 à 90 °C/.test(lus.temp) && /compresseur/.test(lus.usage), lus);
   ok('3. contact alimentaire « Oui » d’après la classe ; « Non » choisi retire la classe, H2 le remet à « Non »', await (async () => {

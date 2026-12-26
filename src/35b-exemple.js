@@ -9,7 +9,7 @@
 const EXEMPLE_MAINTENANT = '2026-12-15T09:00:00.000Z';
 const EXEMPLE_JOUR = '2026-12-15';
 // même gestion des identifiants que sampleDb() : sans marque d'appareil
-function exempleDb() { const s = NID_SUFFIXE; NID_SUFFIXE = ''; try { return exempleEnrichir(sampleDb0()); } finally { NID_SUFFIXE = s; } }
+function exempleDb() { const s = NID_SUFFIXE; NID_SUFFIXE = ''; const q = quaiAppareil(); quaiAppareilPoser(null); try { return exempleEnrichir(sampleDb0()); } finally { NID_SUFFIXE = s; quaiAppareilPoser(q); } }
 // Le jeu que l'application ouvre : les données déjà construites (35c-exemple-donnees.js, écrit par tools/exemple-donnees.cjs), relues en
 // quelques millisecondes — construire le jeu opération par opération prend plusieurs secondes sur un téléphone. Seuls les champs datés du
 // jour (EXEMPLE_JOURS) et ceux qui portent la version (EXEMPLE_VERSIONS) sont posés à l'ouverture : exempleDonnees() rend alors exactement
