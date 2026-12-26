@@ -282,7 +282,15 @@ function etiqPersoMise(o) {
 /* ---------- rappel de sauvegarde (données gardées seulement sur cet appareil) ---------- */
 // → { montrer, jours (depuis la dernière sauvegarde), jamais }
 // (jamais sauvegardée : compté depuis la création de la base)
-function rappelSauvegardeEtat({ derniere, depuis, jours, lie, vide, aujourdhui, reporte }) {
+// 0.203.0-alpha.1 (audit L2-03) : un dossier relié ne suffit plus — synchronisation en pause, ou en échec avec des saisies à envoyer
+// (synchroPanne), et dernière réussite il y a plus de RAPPEL_SYNCHRO_JOURS jours : le rappel revient, s'il n'y a pas eu de sauvegarde depuis
+const RAPPEL_SYNCHRO_JOURS = 3;
+function rappelSauvegardeEtat({ derniere, depuis, jours, lie, vide, aujourdhui, reporte, synchroPanne, synchroLe }) {
+  if (lie && synchroPanne && !vide) {
+    const s = String(synchroLe || '').slice(0, 10); const ref0 = [derniere, isoOK(s) ? s : ''].filter(Boolean).map((x) => String(x).slice(0, 10)).sort().pop() || depuis || null; const n0 = ref0 ? joursEntre(ref0, aujourdhui) : null;
+    if (reporte && String(reporte) >= String(aujourdhui)) return { montrer: false, jours: n0, jamais: false, synchro: true };
+    return { montrer: n0 !== null && n0 > RAPPEL_SYNCHRO_JOURS, jours: n0, jamais: false, synchro: true };
+  }
   if (lie || vide) return { montrer: false };
   const J = hasNum(jours) && num(jours) > 0 ? num(jours) : 7; const ref = derniere || depuis || null; const n = ref ? joursEntre(ref, aujourdhui) : null;
   if (reporte && String(reporte) >= String(aujourdhui)) return { montrer: false, jours: n, jamais: !derniere };

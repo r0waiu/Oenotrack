@@ -5,7 +5,8 @@
 const SYNC_KEY = 'oenotrack-sync'; const APPAREIL_KEY = 'oenotrack-appareil';
 // 0.94.0-alpha.1 : SYNC_DB, sdb et sdbRun sont dans le moteur (32d-sync-idb.js) — le connecteur des dossiers (34-cloud-fournisseurs.js) s'en sert
 // versions communes (instantanés) : les 8 dernières, pour retrouver l'ancêtre commun d'un fichier reçu
-async function snapEcrire(id, db) {
+// 0.203.0-alpha.1 (audit L2-01) : garder = versions encore utiles à la synchronisation du dossier relié (33h), jamais élaguées
+async function snapEcrire(id, db, garder) {
   try {
     const texte = await coffreTexteChiffrer(JSON.stringify(db)); // 0.38.0-alpha.1 : chiffré par le coffre de l'appareil
     await sdbRun('instantanes', 'readwrite', (s) => s.put({ id, date: new Date().toISOString(), db: texte }, id));
@@ -14,9 +15,11 @@ async function snapEcrire(id, db) {
     const n = (await sdbRun('instantanes', 'readonly', (s) => s.count())) || 0; if (n <= 8) return;
     const dates = await sdb().then((d) => new Promise((res, rej) => { const L = []; const tx = d.transaction('instantanes', 'readonly'); const q = tx.objectStore('instantanes').openCursor();
       q.onsuccess = () => { const c = q.result; if (c) { L.push({ id: c.key, date: (c.value && c.value.date) || '' }); c.continue(); } else res(L); }; q.onerror = () => rej(q.error); }));
-    for (const x of dates.sort((a, b) => (a.date < b.date ? 1 : -1)).slice(8)) await sdbRun('instantanes', 'readwrite', (s) => s.delete(x.id));
+    const protege = new Set([...(garder || []), ...snapsCloudGardes()]);
+    for (const x of dates.sort((a, b) => (a.date < b.date ? 1 : -1)).slice(8).filter((y) => !protege.has(y.id))) await sdbRun('instantanes', 'readwrite', (s) => s.delete(x.id));
   } catch (e) { /* stockage indisponible : la prochaine synchronisation se fera sans version commune */ }
 }
+const snapsCloudGardes = () => { try { return cloudSnapsGardes(JSON.parse(window.localStorage.getItem('oenotrack-cloud') || 'null') || {}); } catch (e) { return []; } };
 const snapLire = async (id) => { try { const x = await sdbRun('instantanes', 'readonly', (s) => s.get(id)); return x ? JSON.parse(await coffreTexteDechiffrer(x.db)) : null; } catch (e) { return null; } };
 // 0.58.0-alpha.2 (audit A23) : entrées du journal des conflits au-delà de la limite (200 entrées, 500 Ko) rangées sur cet appareil, chiffrées par
 // le coffre (magasin « lien », clé journalConflits : les versions antérieures ne lisent que la clé « fichier ») — jamais perdues
@@ -33,9 +36,12 @@ const lienLire = async () => { try { return (await sdbRun('lien', 'readonly', (s
 const lienEcrire = async (h) => { try { await sdbRun('lien', 'readwrite', (s) => (h ? s.put(h, 'fichier') : s.delete('fichier'))); return true; } catch (e) { return false; } };
 // identité de cet appareil : marque des identifiants (« op124-k7f ») et nom affiché dans le fichier
 const appareilNomDefaut = () => { const u = (window.navigator && navigator.userAgent) || ''; const os = /iPad/.test(u) ? 'iPad' : /iPhone/.test(u) ? 'iPhone' : /Android/.test(u) ? 'Android' : /Mac OS X/.test(u) ? 'Mac' : /Windows/.test(u) ? 'PC Windows' : /Linux/.test(u) ? 'PC Linux' : 'Appareil'; const nv = /Edg\//.test(u) ? 'Edge' : /Chrome\//.test(u) ? 'Chrome' : /Firefox\//.test(u) ? 'Firefox' : /Safari\//.test(u) ? 'Safari' : ''; return `${os}${nv ? ` · ${nv}` : ''}`; };
+// 0.203.0-alpha.1 (audit L2-11) : trois caractères au hasard (46 656 marques) pouvaient donner la même marque à deux appareils, donc les mêmes
+// identifiants — six caractères tirés par le générateur du navigateur ; un appareil déjà en service garde la sienne
+const appareilMarque = (n) => { const A = 'abcdefghijkmnpqrstuvwxyz0123456789'; return Array.from(alea(n || 6), (x) => A[x % A.length]).join(''); };
 function appareilInfo() {
   let a = null; try { a = JSON.parse(window.localStorage.getItem(APPAREIL_KEY) || 'null'); } catch (e) { a = null; }
-  if (!a || !a.tag) { a = { tag: Math.random().toString(36).slice(2, 5).padEnd(3, '0'), nom: appareilNomDefaut() }; try { window.localStorage.setItem(APPAREIL_KEY, JSON.stringify(a)); } catch (e) { /* ignoré */ } }
+  if (!a || !a.tag) { a = { tag: appareilMarque(6), nom: appareilNomDefaut() }; try { window.localStorage.setItem(APPAREIL_KEY, JSON.stringify(a)); } catch (e) { /* ignoré */ } }
   return a;
 }
 try { NID_SUFFIXE = `-${appareilInfo().tag}`; } catch (e) { /* ignoré */ }
@@ -46,7 +52,7 @@ const nowISO = () => new Date().toISOString();
 // (la base de l'interface n'est jamais modifiée en place : chaque modification en fait une copie)
 const _empUI = { db: null, e: '' };
 const empreinteUI = (db) => { if (_empUI.db !== db) { _empUI.db = db; _empUI.e = syncEmpreinte(db); } return _empUI.e; };
-const nouvelIdSync = () => `s${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+const nouvelIdSync = () => `s${Date.now().toString(36)}${appareilMarque(6)}`;
 const fmtQuand = (iso) => { if (!iso) return ''; const d = new Date(iso); if (isNaN(d)) return ''; return `${d.toLocaleDateString('fr-FR')} à ${d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`; };
 const nomFichierSync = (db) => `Oenotrack-${(norm((db.entreprise && db.entreprise.nom) || db.settings.domaine || 'exploitation').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'exploitation').slice(0, 40)}.json`;
 // 0.82.0-alpha.1 : appareil « vierge » = jeu d'exemple (même retouché) ou aucune donnée de l'exploitation (baseVierge, 30b) — avant : sans
@@ -72,7 +78,7 @@ function useDriveSync({ db, dbRef, applyDb, toast, uidRef }) {
     let base = null; for (const id of chaine) { base = await snapLire(id); if (base) break; } // dernière version commune connue
     // sans version commune : un appareil vide ou avec le jeu d'exemple prend la base du Drive ; sinon on réunit
     // 0.82.0-alpha.1 : aussi au premier contact (aucun fichier relié) quand l'appareil garde un instantané d'une synchronisation d'avant
-    const L = dbRef.current; const vide = baseVide(L) && (!base || !etatRef.current.syncId);
+    const L = dbRef.current; const vide = baseVide(L) && (!base || !etatRef.current.syncId) && !baseReglages(L).length; // 0.203.0-alpha.1 (audit L1-01) : appareil déjà réglé → la personne choisit
     const protege = base ? syncBaseProtegee(base, L, s.db) : null; // 0.69.0-alpha.1 : base vide ou amputée → réunion sans suppression
     // 0.87.0-alpha.1 (audit F-C2) : sans version commune, le dernier instantané de cet appareil dit ce qui y a été supprimé depuis
     let baseLocale = null; if (!base && !protege && etatRef.current.syncId) { try { baseLocale = await snapLire(etatRef.current.syncId); } catch (er) { baseLocale = null; } }

@@ -430,9 +430,14 @@ function syncBaseLocaleSure(bl, L) {
 }
 // envoi au dossier sans rien recevoir avant : suppressions faites ici depuis la dernière version envoyée ou reçue (prev) marquées dans
 // la base envoyée (S, copie) ; marques déjà connues (ici et dans prev) gardées
+// suppression déduite d'une version « d » qui la portait déjà marquée : la date de la marque reste celle de la suppression (une date plus
+// récente l'emporterait sur un élément remis exprès entre-temps), sauf élément remis puis supprimé de nouveau
+function syncMarquesDeja(m, d) { const x = (d && d.meta) || {}; const s = syncMarquesNorm(x.supprimes); const r = syncMarquesNorm(x.remis); Object.keys(m).forEach((k) => { if (s[k] && !(r[k] && r[k].le > s[k].le)) delete m[k]; }); return m; }
+// marques « m » qu'aucune des bases ne connaît encore (ni marque, ni élément remis) : une marque connue garde sa date
+function syncMarquesSans(m, ...bases) { bases.forEach((d) => { const x = (d && d.meta) || {}; [x.supprimes, x.remis].forEach((s) => Object.keys(s || {}).forEach((k) => { delete m[k]; })); }); return m; }
 function syncMarquesSortie(prev, S, now) {
   if (!S || typeof S !== 'object') return S; const le = new Date(now || Date.now()).toISOString();
-  const m = syncMarquesElaguer(syncMarquesReunir((S.meta || {}).supprimes, prev && prev.meta ? prev.meta.supprimes : null, prev && syncBaseLocaleSure(prev, S) ? syncMarquesNouvelles(prev, S, le) : null), now || Date.now());
+  const m = syncMarquesElaguer(syncMarquesReunir((S.meta || {}).supprimes, prev && prev.meta ? prev.meta.supprimes : null, prev && syncBaseLocaleSure(prev, S) ? syncMarquesDeja(syncMarquesNouvelles(prev, S, le), S) : null), now || Date.now());
   const presents = syncElementsPar(S); Object.keys(m).forEach((k) => { if (presents.has(k)) delete m[k]; });
   const remis = syncRemisDe(S, prev ? [prev] : [], le); Object.keys(remis).forEach((k) => { if (!presents.has(k)) delete remis[k]; }); // 0.203.0-alpha.1 : remis exprès
   const avecR = Object.keys(remis).length; if (!Object.keys(m).length && !avecR && !(S.meta || {}).supprimes && !(S.meta || {}).remis) return S;
@@ -458,13 +463,15 @@ function syncMarquesAppliquer(out, marques, ctx) {
 // pas (o.ici). Présent seulement ici : supprimé là-bas si le dossier porte la marque de cette même version, qu'aucune version vue par cet
 // appareil ne portait (sinon il a été remis exprès ici, « Annuler »).
 function syncCroisePreparer(o, L, R) {
-  if (!o || (!o.ici.length && o.bases.length < 2)) return null;
-  const presents = syncElementsPar(L); const retires = new Map(); o.ici.forEach((s) => syncElementsPar(s).forEach((x, k) => { if (!presents.has(k)) { const v = retires.get(k) || []; v.push(canon(x)); retires.set(k, v); } }));
+  if (!o) return null; const mL = syncMarquesNorm((L.meta || {}).supprimes); const mR = syncMarquesNorm((R.meta || {}).supprimes); if (!o.ici.length && o.bases.length < 2 && !Object.keys(mL).length && !Object.keys(mR).length) return null;
+  const presents = o.ici.length ? syncElementsPar(L) : new Map(); const retires = new Map(); o.ici.forEach((s) => syncElementsPar(s).forEach((x, k) => { if (!presents.has(k)) { const v = retires.get(k) || []; v.push(canon(x)); retires.set(k, v); } }));
   const connues = new Set(); [...o.ici, ...o.bases].forEach((s) => Object.keys(((s && s.meta) || {}).supprimes || {}).forEach((k) => connues.add(k)));
-  return { retires, connues, marques: syncMarquesNorm((R.meta || {}).supprimes) };
+  // marques que la version commune ne connaissait pas : la suppression est arrivée d'un côté sans que l'autre l'ait vue
+  const communes = new Set(); o.bases.forEach((s) => Object.keys(((s && s.meta) || {}).supprimes || {}).forEach((k) => communes.add(k)));
+  return { retires, connues, communes, marquesL: mL, marques: mR };
 }
 function syncCroiseSupprime(c, k, l, r) {
-  if (l === undefined) return (c.retires.get(k) || []).includes(canon(r));
+  if (l === undefined) { const ml = c.marquesL[k]; return (c.retires.get(k) || []).includes(canon(r)) || (!!ml && !!ml.h && !c.communes.has(k) && syncMarqueEmpreinte(r) === ml.h); }
   const m = c.marques[k]; return !!m && !!m.h && !c.connues.has(k) && syncMarqueEmpreinte(l) === m.h;
 }
 // éléments remis exprès après une suppression déjà transmise (« Annuler », point de restauration) : meta.remis = { 'collection|id': { le } } —
@@ -507,7 +514,9 @@ function syncFusion(B, L, R, opts) {
   // 0.87.0-alpha.1 (audit F-C2) : marques de suppression — nouvelles (version commune, sinon dernier instantané de cet appareil s'il
   // n'a pas été vidé), réunies, appliquées seulement sans version commune
   const leM = new Date(now).toISOString(); const bl = (!B || incertaine) && opts.baseLocale && syncBaseLocaleSure(opts.baseLocale, L) ? opts.baseLocale : null;
-  const marques = syncMarquesElaguer(syncMarquesReunir((L.meta || {}).supprimes, (R.meta || {}).supprimes, B ? syncMarquesNouvelles(B, L, leM) : null, B && !incertaine ? syncMarquesNouvelles(B, R, leM) : null, bl ? syncMarquesNouvelles(bl, L, leM) : null), now);
+  const marques = syncMarquesElaguer(syncMarquesReunir((L.meta || {}).supprimes, (R.meta || {}).supprimes, B ? syncMarquesDeja(syncMarquesNouvelles(B, L, leM), L) : null, B && !incertaine ? syncMarquesDeja(syncMarquesNouvelles(B, R, leM), R) : null, bl ? syncMarquesDeja(syncMarquesNouvelles(bl, L, leM), L) : null,
+    // 0.203.0-alpha.1 (audit L2-01) : supprimé ici alors que l'envoi qui le portait a été recouvert — la marque est posée malgré tout
+    ...((opts.croisees || {}).ici || []).map((s) => (syncBaseLocaleSure(s, L) ? syncMarquesSans(syncMarquesNouvelles(s, L, leM), L, R, ...(opts.croisees.ici || []), ...(opts.croisees.bases || [])) : null))), now);
   // base restaurée exprès d'un côté (point de restauration, sauvegarde importée : meta.restaureLe) : ses éléments ne sont pas retirés par
   // une marque plus ancienne, et la marque est oubliée (l'élément est voulu de nouveau)
   if (!B || incertaine) [[L, (L.meta || {}).restaureLe], [R, (R.meta || {}).restaureLe]].forEach(([X, rl]) => { const d = syncDateOk(rl || '', now); if (!d) return; const ids = syncElementsPar(X); Object.keys(marques).forEach((k) => { if (ids.has(k) && marques[k].le < d) delete marques[k]; }); });

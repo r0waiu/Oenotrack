@@ -17,8 +17,20 @@ function syncQuand(iso) {
 }
 // o : { lie, suspendu, statut, aEnvoyer, derniereSync, nom, local } — local : dossier de l'ordinateur ou dossier réseau (accès à autoriser
 // de nouveau après un rechargement, par un clic : le navigateur l'exige), sinon service en ligne (connexion à renouveler)
+// 0.203.0-alpha.1 (audit L2-03) — panne qui dure : o.echec = { depuis (ISO du premier échec depuis la dernière réussite), motif, message },
+// o.maintenant (ms). Service plein : dit tout de suite ; autre panne (réseau, erreur, mot de passe) : après SYNC_PANNE_MS, s'il y a des
+// saisies à envoyer. → mêmes champs, plus panne (motif) et texte.
+const SYNC_PANNE_MS = 60 * 60000;
+function syncPanneInfo(o) {
+  const x = o && o.echec; if (!x || !x.motif || !o.lie || o.suspendu || !o.aEnvoyer) return null; const plein = x.motif === 'plein'; const t = Date.parse(x.depuis || ''); const age = (Number(o.maintenant) || Date.now()) - t;
+  if (!plein && !(age >= SYNC_PANNE_MS)) return null; const nom = String(o.nom || 'Drive'); const local = !!o.local;
+  const texte = plein ? (local ? 'Il n’y a plus de place sur le disque ou le dossier partagé : faites de la place, puis réessayez.' : `Il n’y a plus de place dans votre espace ${nom} : faites de la place, videz sa corbeille, puis réessayez.`)
+    : x.motif === 'reseau' ? 'Pas de réseau, ou le service ne répond pas.' : String(x.message || 'Le dernier envoi a échoué.');
+  return { titre: plein ? (local ? `${nom} : plus de place` : `Votre ${nom} est plein`) : `${nom} : synchronisation arrêtée depuis le ${syncQuand(x.depuis)}`, nom, local, envoi: true, recu: !plein, panne: x.motif, texte,
+    aJour: o.derniereSync && syncQuand(o.derniereSync) ? `Dernière synchronisation réussie le ${syncQuand(o.derniereSync)}` : 'Cet appareil n’a encore jamais été synchronisé.', bouton: 'Réessayer', ouverture: '' };
+}
 function syncBloqueeInfo(o) {
-  if (!o || !o.lie || o.suspendu || o.statut !== 'reconnecter') return null;
+  if (!o || !o.lie || o.suspendu) return null; if (o.statut !== 'reconnecter') return syncPanneInfo(o);
   const nom = String(o.nom || 'Drive'); const envoi = !!o.aEnvoyer; const local = !!o.local;
   return {
     titre: local ? `${nom} : accès à autoriser de nouveau` : `${nom} : connexion à renouveler`, nom, local,
@@ -34,7 +46,7 @@ function syncBloqueeInfo(o) {
 }
 // o : { info (syncBloqueeInfo), dejaPropose, verrouille, accueil, connexion }
 function syncOuvertureAProposer(o) {
-  return !!(o && o.info && !o.dejaPropose && !o.verrouille && !o.accueil && !o.connexion);
+  return !!(o && o.info && !o.info.panne && !o.dejaPropose && !o.verrouille && !o.accueil && !o.connexion);
 }
 
 /* 0.74.0-alpha.3 — reconnexion Google au premier clic (choix validé « Au premier clic », sans serveur : une autorisation permanente

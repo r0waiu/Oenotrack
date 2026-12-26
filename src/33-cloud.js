@@ -95,7 +95,7 @@ async function cloudSynchroniser(f, dossier, e, h, opts) {
       if (r && lu) {
         const { db: R, sync } = lu; const idR = (sync && sync.id) || `r${hash36(String(r.rev))}`;
         const chaine = cloudChaine(idR, sync);
-        // 0.103.0-alpha.2 : même fil → la dernière version vue sert de version commune, même sortie de la liste des ancêtres ;
+        // 0.103.0-alpha.2 : même fil (sync.fil === e.fil) → la dernière version vue sert de version commune, même sortie de la liste des ancêtres ;
         // 0.203.0-alpha.1 (audit L2-01) : seulement si c'est prouvé (33h) — « incertaine » : rien n'est retiré sans marque de suppression
         const com = await cloudBaseCommune(h, e, sync, chaine); const base = com.base; if (com.fil) res.fil = true; if (com.incertaine) res.incertaine = true; if (com.fourche) res.fourche = true;
         if (h.interrompu && h.interrompu()) { res.interrompu = true; return res; } // mis en pause entre-temps (base restaurée…)
@@ -209,10 +209,10 @@ async function cloudSynchroniser(f, dossier, e, h, opts) {
       await h.snapEcrire(id, normalizeDb(clone(S2)), cloudSnapsGardes(e, id)); cloudChaineNoter(e, id, [id, ...histoire]);
       // et sa version notée dans notre histoire, gardée aussitôt sur l'appareil (h.suivre) ; oubliée si le service a refusé l'écriture
       const ligneeAvant = e.lignee; e.lignee = cloudUniques([id, ...e.lignee]); if (h.suivre) h.suivre(e);
-      let w = null; try { w = await f.ecrireBase(dossier, texte, e.rev || null); } catch (er) { if (er && er.conflit) e.lignee = ligneeAvant; throw er; }
+      let w = null; try { w = await f.ecrireBase(dossier, texte, e.rev || null); } catch (er) { if (er && er.conflit) e.lignee = ligneeAvant; if (er && er.plein) await cloudHistoriqueElaguer(f, dossier, e, h, res); throw er; }
       e.rev = w.rev; e.syncId = id; e.lignee = histoire; e.fil = fil; e.empreinteDistante = syncEmpreinte(S2); e.ecritPar = h.appareil.nom; e.ecritLe = sync.ecritLe; res.envoye = true;
       const jour = h.aujourdhui();
-      if (f.ecrireHistorique && e.historiqueJour !== jour) { try { await f.ecrireHistorique(dossier, `oenotrack-base-${jour}.json`, texte); e.historiqueJour = jour; } catch (er) { /* l'historique ne bloque pas la synchronisation */ } }
+      if (f.ecrireHistorique && e.historiqueJour !== jour) { try { await f.ecrireHistorique(dossier, `oenotrack-base-${jour}.json`, texte); e.historiqueJour = jour; await cloudHistoriqueElaguer(f, dossier, e, h, res); /* 0.203.0-alpha.1 (audit L2-04) */ } catch (er) { /* l'historique ne bloque pas la synchronisation */ } }
       // 0.203.0-alpha.1 (audit L2-01) : un autre envoi est passé au même moment ? relire, réunir et renvoyer (trois fois au plus de suite)
       const v = await cloudEnvoiVerifier(f, dossier, e, h, w); if (!v.relire && !v.textes.length) return res;
       if (opts.remplacer) opts = { ...opts, remplacer: false };
