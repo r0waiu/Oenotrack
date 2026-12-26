@@ -3047,8 +3047,8 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
     t('140. marque notée pour un élément présent avant, absent après (avec son empreinte)', Object.keys(m1).join() === `analyses|${an.id}` && m1[`analyses|${an.id}`].h === L.syncMarqueEmpreinte(an) && m1[`analyses|${an.id}`].le === '2027-01-10T08:00:00.000Z');
     const r1 = L.syncMarquesReunir({ 'ops|a': { le: '2027-01-01T00:00:00Z', h: 'x' } }, { 'ops|a': { le: '2027-02-01T00:00:00Z', h: 'y' }, 'lots|b': { le: '2027-01-05T00:00:00Z', h: 'z' } }, { __proto__x: 1, 'pasdebarre': { le: '2027-01-01' }, 'ops|c': { le: 'hier' } });
     t('140. marques réunies : la plus récente gardée, entrées mal formées écartées', Object.keys(r1).sort().join() === 'lots|b,ops|a' && r1['ops|a'].h === 'y');
-    const vieilles = { 'ops|v': { le: '2025-01-01T00:00:00Z', h: 'v' }, 'ops|r': { le: '2027-01-01T00:00:00Z', h: 'r' } };
-    t('140. marques élaguées après 12 mois', L.SYNC_MARQUES_MOIS === 12 && Object.keys(L.syncMarquesElaguer(vieilles, Date.parse('2027-06-01T00:00:00Z'))).join() === 'ops|r');
+    const vieilles = { 'ops|v': { le: '2024-01-01T00:00:00Z', h: 'v' }, 'ops|r': { le: '2027-01-01T00:00:00Z', h: 'r' } };
+    t('140. marques élaguées après 36 mois (12 avant 0.203.0-alpha.1)', L.SYNC_MARQUES_MOIS === 36 && Object.keys(L.syncMarquesElaguer(vieilles, Date.parse('2027-06-01T00:00:00Z'))).join() === 'ops|r');
     const beaucoup = {}; for (let k = 0; k < L.SYNC_MARQUES_MAX + 50; k += 1) beaucoup[`ops|x${k}`] = { le: `2027-01-01T00:00:${String(k % 60).padStart(2, '0')}.${String(k).padStart(5, '0')}Z`, h: '' };
     t('140. marques bornées (les plus récentes gardées)', Object.keys(L.syncMarquesElaguer(beaucoup, Date.parse('2027-02-01T00:00:00Z'))).length === L.SYNC_MARQUES_MAX);
     // fusion avec version commune : marques notées des deux côtés, rien d'autre ne change
@@ -3090,7 +3090,7 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
       const anA = A.db.analyses[1]; A.db = sans(A.db, 'analyses', anA.id); A.db.meta.modifLe = new Date().toISOString(); await sync(A, Dx);
       for (let k = 0; k < 24; k += 1) { A.db = C(A.db); A.db.settings.rappelSauvegardeJours = 1 + (k % 5); A.db.lots[0].notes = `tour ${k}`; A.db.meta.modifLe = new Date().toISOString(); await sync(A, Dx); }
       const opC = Cx.db.ops.find((o) => o.type === 'transfert' && !Cx.db.ops.some((p) => p !== o && JSON.stringify(p).includes(o.id))) || Cx.db.ops[Cx.db.ops.length - 1];
-      Cx.db = sans(Cx.db, 'ops', opC.id); Cx.db.meta.modifLe = new Date().toISOString(); if (!fil) Cx.e.fil = '';
+      Cx.db = sans(Cx.db, 'ops', opC.id); Cx.db.meta.modifLe = new Date().toISOString(); if (!fil) { Cx.e.fil = ''; const jv = JSON.parse(Dx.st.base); delete jv.sync.histoire; delete jv.sync.fil; Dx.st.base = JSON.stringify(jv); }
       const rc = await sync(Cx, Dx); const fin = JSON.parse(Dx.st.base).db;
       if (fil) t('140. dossier : appareil resté sans synchroniser pendant 25 écritures ailleurs → version commune retrouvée par le fil du fichier (0.103.0-alpha.2), aucun conflit', rc.fil === true && !rc.premier && !!rc.recu && !(rc.recu.conflits || []).length, [rc.fil, rc.premier, rc.recu && (rc.recu.conflits || []).length]);
       else t('140. dossier, sans fil : appareil resté sans synchroniser pendant 25 écritures ailleurs → réunion sans version commune, marques de suppression appliquées', rc.premier === true && !rc.fil && !!rc.recu && rc.recu.marquesRetirees >= 1, [rc.premier, rc.fil, rc.recu && rc.recu.marquesRetirees]);
@@ -3143,7 +3143,7 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
     t('140. coffre : un onglet qui a cédé la main n’écrit plus rien, secrets compris (S-m14)', /function coffreEcrire\(k, texte\) \{\n  if \(typeof ongletBloque === 'function' && ongletBloque\(\)\) return false;/.test(cof));
     t('140. base restaurée ou importée : date de restauration posée (les marques plus anciennes ne la retirent pas)', (app.match(/restaureLe: new Date\(\)\.toISOString\(\)/g) || []).length === 2);
     t('140. interface : conservation durable demandée, espace relu, fermeture retenue, rechiffrement en tâche de fond', /nav\.persist\(\)/.test(app) && /nav\.estimate\(\)/.test(app) && /stockageFermetureARetenir\(/.test(app) && /useRechiffrement\(\)/.test(app) && /data-stockage-alerte/.test(app) && /data-stockage-persister/.test(lit('68d-sauvegarde.jsx')));
-    t('140. dossier cloud : point de restauration avant reprise et avant une réunion sans version commune ; dernier instantané de l’appareil passé à la fusion', /h\.pointRetour\(L, 'Avant reprise des données du dossier'\)/.test(cl) && /h\.pointRetour\(L, 'Avant réunion sans version commune/.test(cl) && /baseLocale: protege \? null : baseLocale/.test(cl) && /pointRetour: \(L, motif\) => pointRetourEcrire/.test(lit('68g-stockage.jsx')) && /baseLocale/.test(lit('68f-drive.jsx')));
+    t('140. dossier cloud : point de restauration avant reprise et avant une réunion sans version commune ; dernier instantané de l’appareil passé à la fusion', /h\.pointRetour\(L, 'Avant reprise des données du dossier'\)/.test(cl) && /h\.pointRetour\(h\.lireLocale\(\), 'Avant réunion sans version commune/.test(cl + lit('33h-sync-sure.js')) && /baseLocale: protege \? null : baseLocale/.test(cl + lit('33h-sync-sure.js')) && /pointRetour: \(L, motif\) => pointRetourEcrire/.test(lit('68g-stockage.jsx')) && /baseLocale/.test(lit('68f-drive.jsx')));
     // fixture et compatibilité avec la 0.86.0-alpha.3 gelée
     const fb = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'base-0.87.0-alpha.1-supprimes.json'), 'utf8')); const fx = L.normalizeDb(C(fb));
     const el = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'supprimes', 'supprimes-0.87.0-alpha.1-elements.json'), 'utf8'));
@@ -8078,7 +8078,7 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
     const ui = lireR('src/68gc-sync-conflits.jsx'); const cl = lireR('src/33-cloud.js'); const dr = lireR('src/68f-drive.jsx');
     t('220. interface : journal (filtres, sélection, différences, ouvrir), appareils notés dans les deux modes ; ancien journal retiré',
       /syncConflitsFiltrer\(conflits/.test(ui) && /data-conflits-garder=/.test(ui) && /data-conflits-reprendre=/.test(ui) && /data-conflit-detail=/.test(ui) && /data-conflit-ouvrir=/.test(ui)
-      && /appareil: \(sync && sync\.appareilNom\)/.test(cl) && /ici: \(h\.appareil && h\.appareil\.nom\)/.test(cl) && /ici: \(appareil && appareil\.nom\)/.test(dr) && !/function SyncConflitsJournal/.test(dr));
+      && /const de = \(sync && sync\.appareilNom\)/.test(lireR('src/33h-sync-sure.js')) && /ici: \(h\.appareil && h\.appareil\.nom\)/.test(lireR('src/33h-sync-sure.js')) && /ici: \(appareil && appareil\.nom\)/.test(dr) && !/function SyncConflitsJournal/.test(dr));
     const pl = lireR('src/66c-hygiene-plans.jsx');
     t('220. plan de nettoyage : vrai interrupteur (role switch, aria-checked, piste) à la place de la pastille', /role="switch" aria-checked=\{on\}/.test(pl) && /mod-sw mini/.test(pl) && !/'🔕 Sans alerte'/.test(pl) && /\.plan-alerte-sw\{/.test(lireR('src/head.html')));
     // compatibilité : la 0.155.0-alpha.2 gelée
