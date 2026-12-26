@@ -57,7 +57,7 @@ function emptyDb(campNom) {
 const dlFr0 = (d) => ((d && d.lists) || {}).fractions; // liste de fractions enregistrée dans la base d'origine
 // 0.58.0-alpha.2 (audit, lot B) : éléments vides (null, texte à la place d'un objet) retirés des collections de premier niveau, des listes
 // et des sous-listes connues des opérations — ce n'est pas une perte (rien n'y était lisible) ; les éléments touchés sont des copies
-const NORM_COLLECTIONS = ['ticketsImprimes' /* 0.200.0-alpha.1 */, 'materielPrete' /* 0.199.0-alpha.1 */, 'journalPressoir', 'audits', 'catalogues', 'drmSorties', 'drmDeclarations' /* 0.198.0-alpha.1 */, 'drmHistorique' /* 0.203.0-alpha.1 */, 'registresQuestions' /* 0.197.0-alpha.1 */, 'dossiersFacon' /* 0.193.0-alpha.1 */, 'declarationsAnnuelles' /* 0.192.0-alpha.1 */, 'bilansBio' /* 0.192.0-alpha.1 */, 'ecritures', 'ecrituresChaine' /* 0.191.0-alpha.1 */, 'blocages', 'rappels' /* 0.190.0-alpha.1 */, 'reglesMaintenance' /* 0.182.0-alpha.1 */, 'soleras' /* 0.176.0-alpha.1 */, 'mouvementsHygiene' /* 0.172.0-alpha.1 */, 'listesProduits' /* 0.167.0-alpha.1 */, 'plansCuverie' /* 0.164.0-alpha.1 */, 'plansLieux' /* 0.162.0-alpha.1 */, 'compteursReleves', 'fournisseursHygiene', 'fournisseursMaintenance', 'fournisseursDocs', 'caissesRefs', 'caissesMouvements', 'structureChoix' /* 0.200.0-alpha.1 */, 'tableauxReglages', 'conformiteEcarts', 'declarationsProduction', 'declarationsRecolte', 'contratsAchat', 'comptesMouvements', 'comptesAttributions', 'titresMouvement', 'rapportsTrace', 'journeeEcartes', 'campagnes', 'contenants', 'lots', 'lotsFinis', 'ops', 'alertes', 'fournisseurs', 'produits', 'arrivages', 'regles', 'analyses', 'analysesParams', 'analysesModeles', 'hygiene', 'sites', 'apporteurs', 'parcelles', 'crus', 'docs', 'previsions', 'fiches', 'modelesFiches', 'operateurs', 'utilisateurs', 'profils', 'formulaires', 'baremes', 'produitsHygiene', 'planNettoyage', 'planMaintenance', 'maintenance', 'hygieneAcquits',
+const NORM_COLLECTIONS = ['ticketsImprimes' /* 0.200.0-alpha.1 */, 'materielPrete' /* 0.199.0-alpha.1 */, 'journalPressoir', 'audits', 'catalogues', 'drmSorties', 'drmDeclarations' /* 0.198.0-alpha.1 */, 'drmHistorique' /* 0.203.0-alpha.1 */, 'drmCartons' /* 0.204.0-alpha.1 */, 'registresQuestions' /* 0.197.0-alpha.1 */, 'dossiersFacon' /* 0.193.0-alpha.1 */, 'declarationsAnnuelles' /* 0.192.0-alpha.1 */, 'bilansBio' /* 0.192.0-alpha.1 */, 'ecritures', 'ecrituresChaine' /* 0.191.0-alpha.1 */, 'blocages', 'rappels' /* 0.190.0-alpha.1 */, 'reglesMaintenance' /* 0.182.0-alpha.1 */, 'soleras' /* 0.176.0-alpha.1 */, 'mouvementsHygiene' /* 0.172.0-alpha.1 */, 'listesProduits' /* 0.167.0-alpha.1 */, 'plansCuverie' /* 0.164.0-alpha.1 */, 'plansLieux' /* 0.162.0-alpha.1 */, 'compteursReleves', 'fournisseursHygiene', 'fournisseursMaintenance', 'fournisseursDocs', 'caissesRefs', 'caissesMouvements', 'structureChoix' /* 0.200.0-alpha.1 */, 'tableauxReglages', 'conformiteEcarts', 'declarationsProduction', 'declarationsRecolte', 'contratsAchat', 'comptesMouvements', 'comptesAttributions', 'titresMouvement', 'rapportsTrace', 'journeeEcartes', 'campagnes', 'contenants', 'lots', 'lotsFinis', 'ops', 'alertes', 'fournisseurs', 'produits', 'arrivages', 'regles', 'analyses', 'analysesParams', 'analysesModeles', 'hygiene', 'sites', 'apporteurs', 'parcelles', 'crus', 'docs', 'previsions', 'fiches', 'modelesFiches', 'operateurs', 'utilisateurs', 'profils', 'formulaires', 'baremes', 'produitsHygiene', 'planNettoyage', 'planMaintenance', 'maintenance', 'hygieneAcquits',
   'habillages', 'chantiersTirage', 'chantiersMise', 'declarationsTirage', 'plansVinif', 'schemas', 'codifRegles', 'codifTables', 'regulStocks', 'produitsMaintenance', 'mouvementsMaintenance', 'reglesFrequence', 'auditArchives', 'degustations', 'fichesDegustation', 'assemblagesFictifs', 'impressionsPlans', 'emplacements', 'declarationsRemise', 'declarationsTransvasage', 'echantillons' /* 0.108.0-alpha.1 */,
   'audit', 'auditModeles', 'codifModelesExpl', 'drmProduits', 'drmRattachements', 'gardeJournal', 'plafonds' /* 0.203.0-alpha.1 (audit L1-12) */];
 const NORM_SOUS_LISTES = ['entrees', 'fractions', 'sources', 'lignes', 'pertes', 'prepUses', 'charges', 'lots', 'partenaires', 'formats', 'fournitures', 'jaugesCuves'];
@@ -193,7 +193,9 @@ function normalizeDb(d) {
   if (typeof flaconsMigrer105 === 'function') flaconsMigrer105(out); // 0.105.0-alpha.1 : « flacons » à la place de « bouteilles » (valeurs encore d'origine, une fois, settings.termes105 ; après 0.47 et 0.95)
   if (typeof ops113Migrer === 'function') ops113Migrer(out); // 0.113.0-alpha.1 : pertes « Eau retirée », « Alcool retiré » et opérations du lot 5 utiles d'après le Vignoble (une fois, settings.ops113)
   if (typeof opsFusionMigrer131 === 'function') opsFusionMigrer131(out); // 0.131.0-alpha.1 : opérations fusionnées — libellés et aides des opérations gardées (une fois, settings.ops131)
+  stades204Migrer(out); // 0.204.0-alpha.1 : stades « Vin muté » et « Sous voile », aides (une fois, settings.stades204)
   if (typeof ops117Migrer === 'function') ops117Migrer(out); // 0.117.0-alpha.1 : « Débourbage à froid » masqué une fois s'il n'a jamais servi (settings.ops117)
+  if (typeof opsMigrer204 === 'function') opsMigrer204(out); // 0.204.0-alpha.1 : aide et couleurs de la saignée, phases de quelques opérations, opérations du Vignoble (une fois, settings.catalogue204)
   if (typeof fdListesAssurer === 'function') fdListesAssurer(out);
   if (typeof elemSuivre === 'function') elemSuivre(out); // 0.164.0-alpha.1 : éléments suivis par endroit
   if (typeof hygLocauxSuivre === 'function') hygLocauxSuivre(out); // 0.162.0-alpha.1 : nom des locaux créés depuis un site, une zone ou un emplacement
@@ -384,7 +386,7 @@ function syncEntities(db, op) {
       const fx = db.lotsFinis.find((x) => x && x.id === op.lotFiniId); if (fx) { if (e !== 'mis') delete fx.mise; if (!hasNum(FI.dosageGL)) delete fx.dosageGL; if (!FI.ddm) delete fx.ddm; } }
     if (op.type === 'reprise' && !op.lotFiniId && Array.isArray(db.lotsFinis)) db.lotsFinis = db.lotsFinis.filter((x) => !(x && x.opId === op.id && x.reception));
     if (typeof repriseSoeurs === 'function') { const S = repriseSoeurs(db, op); if (op.lotPartage || S.length) { const lo = db.lots.find((l) => l.id === op.lotId); if (lo) lo.opId = op.lotPartage || op.id;
-      S.forEach((o) => { o.lotSpec = clone(op.lotSpec || {}); if (op.apporteurId) o.apporteurId = op.apporteurId; else delete o.apporteurId; if (op.couleur) o.couleur = op.couleur; if (op.stade) o.stade = op.stade; }); } }
+      S.forEach((o) => { o.lotSpec = clone(op.lotSpec || {}); if (op.apporteurId) o.apporteurId = op.apporteurId; else delete o.apporteurId; if (op.couleur) o.couleur = op.couleur; if (op.stade) o.stade = op.stade; if (op.categorie) o.categorie = op.categorie; else delete o.categorie; /* 0.204.0-alpha.1 */ }); } }
   }
   if (op.type === 'entree_mout') { // un lot « Moût » par cuve : mélange (au prorata des volumes) des moûts qui y sont versés
     const add = (m, k, v) => { m[k] = (m[k] || 0) + v; }; const keep = [];
@@ -409,7 +411,7 @@ function syncEntities(db, op) {
     if (!db.lotsFinis) db.lotsFinis = [];
     const fmL = op.format ? num(op.volBouteilleL) || (tirageFormat(op.format) || {}).L || 0 : 0; // 0.88.0-alpha.1 (audit M-M5) : format des bouteilles dégorgées
     const TF = estTransvasage(op) ? transvasageFormats(op) : []; const tn = sum(TF, (x) => x.nb); // 0.104.0-alpha.1 : transvasage — le lot fini reçoit les flacons d'arrivée
-    upsert(db.lotsFinis, { id: op.lotFiniId, code: sp.code, designation: sp.designation, sourceLotId: op.sourceLotId, date: op.date, nb: tn > 0 ? tn : num(op.nb), qualif: q, dosageGL: sp.dosageGL, ...(tn > 0 ? { formats: TF, volBouteilleL: Math.round(sum(TF, (x) => x.nb * x.L) / tn * 1e6) / 1e6, transvasage: true } : fmL ? { formats: [{ format: op.format, nb: num(op.nb), L: fmL }], volBouteilleL: fmL } : {}), prepIds: (op.prepUses || []).map((u) => u.prepId), opId: op.id, couleur: (Rd.lots[op.sourceLotId] || {}).couleur || couleurDefaut(db), stade: stadeRole(db, 'degorgement') || 'degorge', ...(sp.codif ? { codif: sp.codif } : {}), ...(typeof sp.millesimeRevendique === 'boolean' ? { millesimeRevendique: sp.millesimeRevendique } : {}) /* 0.58.0-alpha.2 */ });
+    upsert(db.lotsFinis, { id: op.lotFiniId, code: sp.code, designation: sp.designation, sourceLotId: op.sourceLotId, date: op.date, nb: tn > 0 ? tn : num(op.nb), qualif: q, dosageGL: sp.dosageGL, ...(tn > 0 ? { formats: TF, volBouteilleL: Math.round(sum(TF, (x) => x.nb * x.L) / tn * 1e6) / 1e6, transvasage: true } : fmL ? { formats: [{ format: op.format, nb: num(op.nb), L: fmL }], volBouteilleL: fmL } : {}), prepIds: (op.prepUses || []).map((u) => u.prepId), opId: op.id, couleur: (Rd.lots[op.sourceLotId] || {}).couleur || couleurDefaut(db), stade: estSansDegorgement(op) ? stadeRole(db, 'mise') || 'en_bouteille' : stadeRole(db, 'degorgement') || 'degorge', ...(estSansDegorgement(op) ? { sansDegorgement: true } : {}) /* 0.204.0-alpha.1 */, ...(sp.codif ? { codif: sp.codif } : {}), ...(typeof sp.millesimeRevendique === 'boolean' ? { millesimeRevendique: sp.millesimeRevendique } : {}) /* 0.58.0-alpha.2 */ });
   }
   if (op.type === 'degorgement' || op.type === 'reprise') finisApportsRecaler(db); // 0.165.0-alpha.1 : lots finis qui reçoivent des transvasages
 }
@@ -479,6 +481,8 @@ function opSave(db, spec, editingId, opts) {
   if (!camp) return fail('Aucune campagne ne couvre cette date. Créez-la dans Paramètres › Campagnes.', { champ: 'date' });
   if (camp.figee) return fail(`La campagne ${camp.nom} est figée : rouvrez-la pour enregistrer ou modifier une opération à cette date.`, { champ: 'date' });
   if (old && isLocked(db, old.date)) return fail('Cette opération appartient à une campagne figée.');
+  // 0.204.0-alpha.1 : volume ajouté par un enrichissement — il suit son opération, jamais corrigé seul
+  if (old && old.sousType === ENR_SOUS_TYPE) { const o0 = (db.ops || []).find((o) => o && o.recalageId === old.id); if (o0) return fail(`Cette opération a été créée par « ${opNom(o0)} » du ${fmtDate(o0.date)} : modifiez cette opération d’origine.`); }
   // 0.102.0-alpha.1 : une opération liée (transfert d'une filtration ou d'un assemblage réparti, lies récupérées) suit son opération d'origine
   if (old && typeof lieEst === 'function' && lieEst(old) && !(opts && opts.lieInterne)) { const o0 = lieOrigine(db, old); if (o0) return fail(`Cette opération a été créée par « ${opNom(o0)} » du ${fmtDate(o0.date)} : modifiez cette opération d’origine.`); }
   { const fg = campFigeeApres(db, old && old.date < spec.date ? old.date : spec.date); if (fg) return fail(`La campagne ${fg.nom}, postérieure, est figée : ses stocks dépendent de cette opération. Rouvrez-la d’abord (Paramètres › Campagnes).`, { champ: 'date' }); }
@@ -519,6 +523,8 @@ function opSave(db, spec, editingId, opts) {
   assignIds(db, op, old);
   if (old) db.ops[db.ops.indexOf(old)] = op; else db.ops.push(op);
   syncEntities(db, op);
+  // 0.204.0-alpha.1 (audit L4-01) : volume du sucre ou du MCR ajouté à la cuve par un jaugeage lié, juste après l'enrichissement
+  const enrV = enrVolAppliquer(db, op, old);
   // 0.64.0-alpha.1 : lots de cuve automatiques — mélanges de l'opération recalculés (avant le contrôle des dépendances : un mélange retiré
   // dont d'autres opérations dépendent demande confirmation, comme une fraction retirée)
   const cuveAuto = typeof cuveAutoAppliquer === 'function' ? cuveAutoAppliquer(db, op) : null;
@@ -526,7 +532,7 @@ function opSave(db, spec, editingId, opts) {
   const sauveL = !sauve && typeof liesDemandes === 'function' && (liesDemandes(op).n || liesDe(db, op.id).length) ? { ops: db.ops.slice(), lots: db.lots.slice() } : null;
   const liesR = typeof liesAppliquer === 'function' ? liesAppliquer(db, op) : null;
   if (liesR && !liesR.ok) { const sv = sauve || sauveL; if (sv) { db.ops = sv.ops; db.lots = sv.lots; if (sauve) { db.lotsFinis = sauve.lotsFinis; db.journalPressoir = sauve.journalPressoir; } } if (!old) db.ops = db.ops.filter((o) => o !== op); return liesR; }
-  if (old && typeof cuveAutoRecaler === 'function') cuveAutoRecaler(db, old.date < op.date || (old.date === op.date && num(old.seq) < num(op.seq)) ? old : op); // mélanges suivants recalés sur les volumes réels
+  if ((old || enrV) && typeof cuveAutoRecaler === 'function') cuveAutoRecaler(db, old && (old.date < op.date || (old.date === op.date && num(old.seq) < num(op.seq))) ? old : op); // mélanges suivants recalés sur les volumes réels
   if (verifDep) { // 0.58.0-alpha.2 : dépendants cassés → refus (rien n'est changé), sauf confirmation (opts.forcer)
     const dependants = opDependantsCasses(db, Ravant, replay(db), op.id);
     if (dependants.length) { db.ops = sauve.ops; db.lots = sauve.lots; db.lotsFinis = sauve.lotsFinis; db.journalPressoir = sauve.journalPressoir;
@@ -610,7 +616,7 @@ function opDelete(db, id, opts) {
   for (const a of [...liees].reverse()) { const r = opDelete(db, a.id, { ...(opts || {}), lieInterne: true, forcer: true }); if (!r.ok) return fail(`Opération liée « ${opNom(a)} » : ${r.msg}`); } // 0.102.0-alpha.1 : opérations liées retirées avec leur origine
   [...autos].reverse().forEach((a) => { const m = opCreates(a); db.ops = db.ops.filter((o) => o.id !== a.id); db.lots = db.lots.filter((l) => !m.lots.includes(l.id)); db.docs = (db.docs || []).filter((x) => !(x.cible && x.cible.type === 'op' && x.cible.id === a.id)); db.alertes = db.alertes.filter((al) => al.opId !== a.id); }); // mélanges automatiques retirés avec leur origine
   if (op.type === 'etape') codifEtapeAnnuler(db, op);
-  db.ops = db.ops.filter((o) => o.id !== id);
+  { const aj = enrAjoutDe(db, op); db.ops = db.ops.filter((o) => o.id !== id && o !== aj); } // 0.204.0-alpha.1 : volume d'un enrichissement retiré avec lui
   // l'opération réalisait une opération à réaliser : celle-ci revient « à réaliser » et récupère les documents joints
   const prevs = (db.previsions || []).filter((p) => p.opId === id); prevs.forEach((p) => { p.statut = 'prevue'; p.opId = null; delete p.realiseLe; });
   if (prevs.length) docsDeplacer(db, { type: 'op', id }, { type: 'prev', id: prevs[0].id });
@@ -641,7 +647,7 @@ function previewOp(db, spec, editingId) {
   const dependants = old0 && opCreeQuelqueChose(old0) ? opDependantsCasses(d, replay(db), R, r.op.id) : [];
   const reunion = typeof reunionCandidats === 'function' && cuveAutoTypeOk(r.op) ? reunionCandidats(d, r.op) : []; // 0.70.0-alpha.1
   if (typeof liesDe === 'function' && typeof reunionCandidats === 'function') liesDe(d, r.op.id).filter((x) => x.type === 'transfert').forEach((x) => { try { reunionCandidats(d, x).forEach((c) => { if (!reunion.some((y) => y.cid === c.cid)) reunion.push(c); }); } catch (e) { /* aperçu seulement */ } }); // 0.102.0-alpha.1 : transferts liés
-  return { ok: true, dependants, cuveAuto: r.cuveAuto || null, reunion, lies: r.lies || [], op: r.op, warnings: R.warn[r.op.id] || [], alerts: d.alertes.filter((a) => a.opId === r.op.id && a.statut === 'attente' && !before.has(a.id)), lot: r.op.lotId ? (R.lots[r.op.lotId] || null) : null, R, depassements };
+  return { ok: true, dependants, cuveAuto: r.cuveAuto || null, reunion, lies: r.lies || [], op: r.op, warnings: [...(R.warn[r.op.id] || []), ...(enrAjoutDe(d, r.op) ? R.warn[r.op.recalageId] || [] : [])], alerts: d.alertes.filter((a) => a.opId === r.op.id && a.statut === 'attente' && !before.has(a.id)), lot: r.op.lotId ? (R.lots[r.op.lotId] || null) : null, R, depassements };
 }
 
 /* ---------- campagnes ---------- */
@@ -665,7 +671,7 @@ function campFreeze(db, id) {
   // 0.58.0-alpha.2 : les stocks d'une campagne dépendent des précédentes — figer d'abord les campagnes antérieures (symétrique de campReopen)
   const avant = db.campagnes.filter((x) => x && x.id !== c.id && x.debut < c.debut && !x.figee).sort((a, b) => (a.debut < b.debut ? -1 : 1))[0];
   if (avant) return fail(`Figer impossible : la campagne ${avant.nom}, antérieure, est encore ouverte. Figez-la d’abord.`);
-  c.ouverture = snapshotAt(db, addDays(c.debut, -1), { repriseOn: c.debut }); // stocks d'ouverture (reprises de stock du 1er jour incluses)
+  c.ouverture = { ...snapshotAt(db, addDays(c.debut, -1)), veille: true }; // 0.204.0-alpha.1 (audit L5-17) : stock de la veille, comme le bilan matière et la DRM (les reprises du 1er jour sont des entrées de la campagne)
   c.snapshot = snapshotAt(db, c.fin);                  // stocks de clôture = ouverture de la suivante
   c.figee = true; c.figeLe = todayISO(); return okr();
 }

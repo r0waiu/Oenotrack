@@ -216,15 +216,16 @@ function pcVentesDrm(db, date) {
 // { [lot fini]: flacons vendus } : volume vendu de chaque produit (flacons de 75 cL) retiré des lots finis de ce produit, ceux d'aucun client
 // d'abord, puis les plus anciens ; jamais plus que le lot
 function pcFinisVendus(db, R, date) {
-  const V = pcVentesDrm(db, date); const prods = Object.keys(V).filter((k) => V[k] > 0); if (!prods.length) return {};
+  // 0.204.0-alpha.1 (audit L5-01) : cartons comptés dans la DRM par leur régime — leur lot fini est connu, ils en sortent d'abord
+  const out = {}; drmCartonsComptes(db, '', date).forEach((x) => { out[x.f.id] = (out[x.f.id] || 0) + x.nb; });
+  const V = pcVentesDrm(db, date); const prods = Object.keys(V).filter((k) => V[k] > 0); if (!prods.length) return out;
   const P = drmProduitsDe(db); const cache = {}; const parProd = {};
   ((db && db.lotsFinis) || []).forEach((f) => { if (!f || !f.id || !f.sourceLotId) return; if (date && f.date && f.date > date) return; let pid = ''; try { pid = drmProduitDuLot(db, P, [R], f.sourceLotId, cache); } catch (e) { pid = ''; } if (pid && V[pid] > 0) (parProd[pid] = parProd[pid] || []).push(f); });
-  const out = {};
   prods.forEach((pid) => {
     let reste = V[pid] * DRM_BOUTEILLE_L;
-    (parProd[pid] || []).map((f) => ({ f, e: pcFiniEtat(db, R, f.id), client: pcAttributionsCible(db, 'fini', f.id).length > 0 }))
+    (parProd[pid] || []).map((f) => ({ f, e: pcFiniEtat(db, R, f.id, out), client: pcAttributionsCible(db, 'fini', f.id).length > 0 }))
       .filter((x) => x.e && x.e.nb > 0).sort((a, b) => (a.client - b.client) || String(a.f.date || '').localeCompare(String(b.f.date || '')) || String(a.f.id).localeCompare(String(b.f.id)))
-      .forEach((x) => { if (reste <= 1e-9) return; const vb = num(x.f.volBouteilleL) || DRM_BOUTEILLE_L; const n = Math.min(x.e.nb, Math.ceil(reste / vb - 1e-9)); if (n > 0) { out[x.f.id] = n; reste -= n * vb; } });
+      .forEach((x) => { if (reste <= 1e-9) return; const vb = num(x.f.volBouteilleL) || DRM_BOUTEILLE_L; const n = Math.min(x.e.nb, Math.ceil(reste / vb - 1e-9)); if (n > 0) { out[x.f.id] = (out[x.f.id] || 0) + n; reste -= n * vb; } });
   });
   return out;
 }

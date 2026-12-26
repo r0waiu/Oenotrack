@@ -227,12 +227,15 @@ function exempleEnrichir(base) {
   { const date = '2026-09-30'; const p = por('PS26-01-C', 'Cuve S5', date); const R = replay(db, date); const teneur = liqMcrTeneur(db); const c = enrichCalcul(db, R, { volL: p.vol, tap: 11.4, tav: 12.2, methode: 'mcr', titre: teneur, teneur, regions: lotRegions(db, R, p.lotId) });
     if (!c || c.impossible) throw new Error('Jeu d’exemple enrichi : enrichissement impossible');
     const a3 = (x) => Math.round(num(x) * 1000) / 1000; const mcrL = Math.round(c.liqueurL * 10) / 10;
-    S({ type: 'intrant', sousType: 'enrichissement', date, portionId: p.id, lignes: [ln('MCR (moût concentré rectifié)', 'MCR-2604', mcrL)], motif: 'Enrichissement', operateurs: [OPR.hb],
-      enrichissement: { tap: 11.4, tav: 12.2, methodeSaisie: 'mcr', methode: 'mcr', source: 'civc', volL: Math.round(c.volL), volFinalL: Math.round(num(c.volFinalL)), augmentationL: a3(c.augmentationL), mcrL: a3(c.liqueurL), liqueurL: a3(c.liqueurL), teneur: c.teneur, sucreMCR: c.teneur, sucreProduitId: pr('MCR (moût concentré rectifié)') } }); }
+    const oe = S({ type: 'intrant', sousType: 'enrichissement', date, portionId: p.id, lignes: [ln('MCR (moût concentré rectifié)', 'MCR-2604', mcrL)], motif: 'Enrichissement', operateurs: [OPR.hb],
+      enrichissement: { tap: 11.4, tav: 12.2, methodeSaisie: 'mcr', methode: 'mcr', source: 'civc', volL: Math.round(c.volL), volFinalL: Math.round(num(c.volFinalL)), augmentationL: a3(c.augmentationL), mcrL: a3(c.liqueurL), liqueurL: a3(c.liqueurL), teneur: c.teneur, sucreMCR: c.teneur, sucreProduitId: pr('MCR (moût concentré rectifié)') } });
+    // 0.204.0-alpha.1 : le volume ajouté porte un identifiant à part — les identifiants suivants du jeu d'exemple ne changent pas
+    const aj = db.ops.find((x) => x.id === oe.recalageId); if (aj) { aj.id = `${oe.id}-v`; oe.recalageId = aj.id; db.meta.seq -= 1; } }
   S({ type: 'intrant', sousType: 'levurage', date: '2026-10-01', portionId: por('PS26-01-C', 'Cuve S5', '2026-10-01').id, lignes: [ln('Levure fermentation primaire', 'LP-1026', 650)], motif: 'Levurage', stade: 'fa', operateurs: [OPR.hb] });
   [['2026-10-03', 1.079, 16], ['2026-10-06', 1.054, 17], ['2026-10-10', 1.022, 17.5], ['2026-10-15', 1.003, 16.5], ['2026-10-20', 0.994, 15]].forEach(([date, densite, tempC]) => S({ type: 'suivi', date, portionId: por('PS26-01-C', 'Cuve S5', date).id, lignes: [], prepUses: [], motif: 'Suivi de fermentation', densite, tempC, operateurs: [OPR.yr] }));
   etape('2026-10-22', 'PS26-01-C', 'fin_fa', { sousType: 'fin_fa' });
-  S({ type: 'soutirage', date: '2026-10-30', portionId: por('PS26-01-C', 'Cuve S5', '2026-10-30').id, destId: CS.s7, volL: 3260, pertes: [{ typeId: 'lies', volL: 60 }], lignes: [ln('Métabisulfite de potassium', 'SK-2609', 100)], equipementIds: [EQ.pompe], stade: 'vin_soutire', operateurs: [OPR.yr] });
+  // 0.204.0-alpha.1 : la cuve contient aussi les 68,7 L du MCR (audit L4-01)
+  S({ type: 'soutirage', date: '2026-10-30', portionId: por('PS26-01-C', 'Cuve S5', '2026-10-30').id, destId: CS.s7, volL: 3328.7, pertes: [{ typeId: 'lies', volL: 128.7 }], lignes: [ln('Métabisulfite de potassium', 'SK-2609', 100)], equipementIds: [EQ.pompe], stade: 'vin_soutire', operateurs: [OPR.yr] });
   an('2026-11-02', 'PS26-01-C', 'Cuve S7', 'm_clair', { tav: 12.1, at: 4.9, ph: 3.21, so2t: 68, so2l: 24, sucres: 1.6 });
   // une partie du vin part en cuve close : sous-lot (nouveau n°) créé au transfert vers une cuve vide
   S({ type: 'transfert', date: '2026-11-04', portionId: por('PS26-01-C', 'Cuve S7', '2026-11-04').id, destId: CS.cc1, volL: 1296, pertes: [], lignes: [], equipementIds: [EQ.pompe], reunion: { cuves: { [CS.cc1]: { reunir: true, code: 'CC26-01' } } }, operateurs: [OPR.yr] });
@@ -520,7 +523,7 @@ function exempleEnrichir(base) {
     if (!c || c.impossible || !(c.liqueurL > 0)) throw new Error('Jeu d’exemple enrichi : enrichissement par la liqueur impossible');
     const vL = Math.round(c.liqueurL * 10) / 10; if (vL > 160) throw new Error(`Jeu d’exemple enrichi : liqueur insuffisante (${vL} L)`);
     S({ type: 'intrant', sousType: 'enrichissement', date: d2, portionId: p2.id, lignes: [], prepUses: [{ prepId: lch.prepId, volL: vL }], motif: 'Enrichissement', operateurs: [OPR.hb],
-      enrichissement: { tap: 9.6, tav: 10.8, methodeSaisie: 'liqueur', methode: 'liqueur_mout', prepId: lch.prepId, titre: 600, teneur: c.teneur, liqueurL: vL, volL: Math.round(c.volL), volFinalL: Math.round(c.volL + num(c.augmentationL)), augmentationL: Math.round(num(c.augmentationL) * 1000) / 1000, source: 'civc' } }); }
+      enrichissement: { tap: 9.6, tav: 10.8, methodeSaisie: 'liqueur', methode: 'liqueur_mout', prepId: lch.prepId, titre: 600, teneur: c.teneur, liqueurL: vL, volL: Math.round(c.volL), volFinalL: Math.round(c.volL + vL), augmentationL: Math.round(num(c.augmentationL) * 1000) / 1000, source: 'civc' } }); }
   S({ type: 'intrant', sousType: 'levurage', date: '2026-09-23', portionId: por('PCL26-01-C', 'Cuve S10', '2026-09-23').id, lignes: [ln('Levure fermentation primaire', 'LP-1026', 500)], motif: 'Levurage', stade: 'fa', operateurs: [OPR.hb] });
   [['2026-09-26', 1.061, 17], ['2026-10-01', 1.024, 17.5], ['2026-10-06', 0.995, 16]].forEach(([date, densite, tempC]) => S({ type: 'suivi', date, portionId: por('PCL26-01-C', 'Cuve S10', date).id, lignes: [], prepUses: [], motif: 'Suivi de fermentation', densite, tempC, operateurs: [OPR.yr] }));
   etape('2026-10-08', 'PCL26-01-C', 'fin_fa', { sousType: 'fin_fa' }); etape('2026-11-30', 'PCL26-01-C', 'vin_clair');

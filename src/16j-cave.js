@@ -161,7 +161,7 @@ function fermentationAlerte(db, R, { contId, lotId }, aujourdhui) {
 const so2Pka = (tav, temp) => 1.81 + 0.015 * (hasNum(tav) ? num(tav) : 11) + 0.01 * ((hasNum(temp) ? num(temp) : 20) - 20);
 function so2Moleculaire({ libre, ph, tav, temp }) {
   if (!hasNum(libre) || !hasNum(ph) || num(ph) <= 0 || num(ph) > 7) return null;
-  const pka = so2Pka(tav, temp); const part = 1 / (1 + Math.pow(10, num(ph) - pka)); return { pka, part, moleculaire: num(libre) * part };
+  const pka = so2Pka(tav, temp); const part = 1 / (1 + Math.pow(10, num(ph) - pka)); return { pka, part, moleculaire: num(libre) * part, sansAlcool: num(libre) / (1 + Math.pow(10, num(ph) - 1.81)) /* 0.204.0-alpha.1 (audit L4-17) : tables usuelles, eau à 20 °C */ };
 }
 const so2LibrePour = ({ cible, ph, tav, temp }) => (!hasNum(cible) || !hasNum(ph) || num(ph) <= 0 ? null : num(cible) * (1 + Math.pow(10, num(ph) - so2Pka(tav, temp))));
 

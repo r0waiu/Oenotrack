@@ -55,7 +55,7 @@ const SYNC_NOMS = {
   declarationsTirage: ['déclaration de tirage', 'déclarations de tirage'], // 0.42.0-alpha.4
   mouvementsHygiene: ['réception ou inventaire de produit d’hygiène', 'réceptions et inventaires de produits d’hygiène'], // 0.172.0-alpha.1
   regulStocks: ['régularisation de stock', 'régularisations de stock'], produitsMaintenance: ['produit de maintenance', 'produits de maintenance'], mouvementsMaintenance: ['mouvement de stock de maintenance', 'mouvements de stock de maintenance'], // 0.36.0-alpha.1
-  drmProduits: ['produit de la DRM', 'produits de la DRM'], drmRattachements: ['rattachement à la DRM', 'rattachements à la DRM'], drmSorties: ['saisie de la DRM', 'saisies de la DRM'], drmDeclarations: ['DRM déposée', 'DRM déposées'], drmHistorique: ['DRM déposée puis rouverte', 'DRM déposées puis rouvertes'], // 0.32.0-alpha.1
+  drmProduits: ['produit de la DRM', 'produits de la DRM'], drmRattachements: ['rattachement à la DRM', 'rattachements à la DRM'], drmSorties: ['saisie de la DRM', 'saisies de la DRM'], drmDeclarations: ['DRM déposée', 'DRM déposées'], drmHistorique: ['DRM déposée puis rouverte', 'DRM déposées puis rouvertes'], drmCartons: ['régime d’un carton expédié (DRM)', 'régimes des cartons expédiés (DRM)'], // 0.32.0-alpha.1
   // 0.58.0-alpha.2 (audit A25) : collections synchronisées depuis longtemps, enfin nommées dans les messages
   journalPressoir: ['entrée du journal du pressoir', 'entrées du journal du pressoir'], planNettoyage: ['ligne du plan de nettoyage', 'lignes du plan de nettoyage'], planMaintenance: ['ligne du plan de maintenance', 'lignes du plan de maintenance'],
   compteursReleves: ['relevé de compteur', 'relevés de compteur'], /* 0.160.0-alpha.1 */ maintenance: ['intervention de maintenance', 'interventions de maintenance'], hygieneAcquits: ['tâche d’hygiène acquittée', 'tâches d’hygiène acquittées'], gardeJournal: ['entrée du journal de sécurité', 'entrées du journal de sécurité'],
@@ -269,7 +269,7 @@ function syncObjet(cle, B, L, R, ctx) {
 }
 // 0.87.0-alpha.1 (audit, migrations datées) : traces d'une migration faite une fois par chaque appareil (même conversion, autre date) —
 // la plus ancienne est gardée, sans conflit au journal
-const SYNC_TRACES = ['settings.profils200' /* 0.200.0-alpha.1 */, 'settings.ops131', 'settings.ops117', 'settings.ops113', 'settings.termes047', 'settings.termes095', 'settings.termes105', 'settings.nomsCasse076', 'settings.frequences077', 'settings.eauHygiene083', 'settings.typeBelon097', 'settings.moduleMise050', 'settings.stadeMise050', 'settings.bioLibelle', 'settings.schemasConvertis'];
+const SYNC_TRACES = ['settings.stades204', 'settings.catalogue204' /* 0.204.0-alpha.1 */, 'settings.profils200' /* 0.200.0-alpha.1 */, 'settings.ops131', 'settings.ops117', 'settings.ops113', 'settings.termes047', 'settings.termes095', 'settings.termes105', 'settings.nomsCasse076', 'settings.frequences077', 'settings.eauHygiene083', 'settings.typeBelon097', 'settings.moduleMise050', 'settings.stadeMise050', 'settings.bioLibelle', 'settings.schemasConvertis'];
 const syncTraceDate = (x) => (x && typeof x === 'object' && typeof x.le === 'string' ? x.le : '');
 function syncTraceGarder(l, r) { if (l === undefined) return r; if (r === undefined) return l; const a = syncTraceDate(l); const b = syncTraceDate(r); return a && b ? (b < a ? r : l) : a ? l : b ? r : l; }
 const SYNC_OBJETS = ['settings', 'entreprise', 'apparence', 'lists', 'catalogueReglage', 'planNettoyageImpression' /* 0.203.0-alpha.1 (audit L1-05) */];

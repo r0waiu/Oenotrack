@@ -81,6 +81,8 @@ function pressoirParamsSet(db, patch) {
   ['registre', 'chargementPlein'].forEach((k) => { if (typeof patch[k] === 'boolean') s[k] = patch[k]; });
   db.settings.pressoir = s; return okr();
 }
+// 0.204.0-alpha.1 (audit L4-19) : taux de l'année ni relevé dans le profil ni saisi — le taux par défaut (0 %) est alors dit « non renseigné »
+const rebechesInconnu = (p, annee) => !!p && p.id === 'champagne' && !hasNum((p.rebechesPct || {})[annee]) && !(num(p.rebechesDefaut) > 0);
 const rebechesTaux = (p, annee) => (hasNum((p.rebechesPct || {})[annee]) ? num(p.rebechesPct[annee]) : num(p.rebechesDefaut));
 // date limite « MM-JJ » de l'année suivant la récolte → ISO
 const limiteApres = (mmjj, annee) => (/^\d{2}-\d{2}$/.test(String(mmjj || '')) ? `${annee + 1}-${mmjj}` : '');
@@ -372,8 +374,8 @@ function marcSpec(db, f, old) {
   if (String(f.sousCharge || '').trim()) marc.sousCharge = String(f.sousCharge).trim();
   const qualifs = charges.map((c) => (db.ops.find((x) => x.id === c.apportId) || {}).qualifId).filter(Boolean);
   const q = quiSaisit(db, f.operateurs, !old); if (q.msg) return fail(q.msg);
-  // couleur des moûts choisie dans le carnet (rosé de saignée ou de macération), sinon celle du marc ou la couleur par défaut
-  const vin = { stade: (old && old.stade) || stadeRole(db, 'entree') || (stadeList(db)[0] || {}).id || '', couleur: (f.couleur && couleurDef(db, f.couleur) ? f.couleur : '') || (old && old.couleur) || couleurDefaut(db) };
+  // couleur des moûts choisie dans le carnet, sinon celle du marc, sinon la couleur proposée
+  const vin = { stade: (old && old.stade) || stadeRole(db, 'entree') || (stadeList(db)[0] || {}).id || '', couleur: (f.couleur && couleurDef(db, f.couleur) ? f.couleur : '') || (old && old.couleur) || (old ? couleurDefaut(db) : pressurageCouleur(db, charges).couleur) }; // 0.204.0-alpha.1 (audit L6c-03) : proposée d'après les raisins et le Vignoble
   Object.keys(vin).forEach((k) => { if (!vin[k]) delete vin[k]; });
   // 0.70.0-alpha.1 : réunion au versement choisie dans le carnet (f.reunion posé à l'ouverture du formulaire, cases f.reunionCuves)
   const reunion = (f.reunion !== undefined || f.reunionCuves) && typeof reunionDeForm === 'function' ? reunionDeForm(f, old) : null;
@@ -424,6 +426,8 @@ function marcControles(db, op, opts) {
   }
   if (p.tavpMin > 0 && hasNum(m.tavp) && num(m.tavp) < p.tavpMin) A('tavp_bas', `TAV en puissance de ${fmt(m.tavp, 2)} % vol. sous le minimum de richesse en sucre (143 g/L, soit ${fmt(p.tavpMin, 1)} % vol.).`);
   if (p.bourbesMax > 0 && hasNum(m.bourbesL) && v.total > 0) { const b = (num(m.bourbesL) / (v.total)) * 100; if (b < p.bourbesMin - 0.05 || b > p.bourbesMax + 0.05) A('bourbes', `Bourbes : ${fmt(b, 1)} % des moûts (attendu entre ${fmt(p.bourbesMin)} et ${fmt(p.bourbesMax)} %).`); }
+  // 0.204.0-alpha.1 (audit L4-11) : volume impossible pour les kilos pressés (aucun plafond déjà signalé)
+  if (kg > 0 && v.total / kg * 100 > VENDANGE_L_MAX && !out.some((c) => c.code === 'ratio')) A('vraisemblance', vendangeTropTexte(v.total / kg * 100));
   if (p.saisieDiffereeMin > 0 && m.saisiLe && heureOK(m.heureDebut)) { const ecart = (new Date(m.saisiLe).getTime() - instantDe(op.date, m.heureDebut)) / 60000; if (ecart > p.saisieDiffereeMin) A('differe', `Marc saisi ${fmt(ecart / 60, 1)} h après le début du pressurage : le carnet se remplit au fur et à mesure.`); }
   return out;
 }
@@ -501,6 +505,7 @@ function bilanPressoir(db, annee, today) {
   });
   const v = marcs.reduce((a, o) => { const x = marcVolumes(db, o); a.aoc += x.aoc; a.rebeche += x.rebeche; a.total += x.total; a.bourbes += num((o.marc || {}).bourbesL); a.kg += marcKg(o); return a; }, { aoc: 0, rebeche: 0, total: 0, bourbes: 0, kg: 0 });
   const taux = rebechesTaux(p, annee); const alertes = [];
+  if (v.aoc > 0 && rebechesInconnu(p, annee)) alertes.push({ niveau: 'alerte', code: 'rebeches_annee', msg: `Taux minimum de rebêches ${annee} non renseigné : aucun contrôle n’est fait. Indiquez-le dans Pressoir › Réglages.` });
   pressoirs.forEach((x) => { if (p.cadenceMax > 0 && x.max24 > p.cadenceMax) alertes.push({ niveau: 'bloquant', msg: `${x.nom} : ${x.max24} marcs en 24 h (${p.cadenceMax} au plus).` }); if (x.plafondMoy > 0 && x.moyenne > x.plafondMoy) alertes.push({ niveau: 'alerte', msg: `${x.nom} : ${fmt(x.moyenne, 2)} marcs par jour de vendange en moyenne (${x.plafondMoy} au plus en agrément ${x.h24 ? 'fonctionnant 24 h/24' : x.agrement}).` }); });
   if (taux > 0 && v.aoc > 0 && v.rebeche + 0.5 < (v.aoc * taux) / 100) alertes.push({ niveau: 'bloquant', msg: `Rebêches de la récolte ${annee} : ${fmtL(v.rebeche)} pour ${fmtL((v.aoc * taux) / 100)} au moins (${fmt(taux, 1)} %).` });
   const lr = limiteApres(p.rebechesLimite, annee); const lb = limiteApres(p.bourbesLimite, annee);
@@ -515,12 +520,14 @@ function bilanPressoir(db, annee, today) {
   if (journalAlteres(db).length) alertes.push({ niveau: 'bloquant', msg: `${journalAlteres(db).length} ligne(s) du journal du pressoir ne correspondent plus à leur empreinte : le fichier a été modifié hors d’Œnotrack.` });
   const toutes = peseesDe(db, annee); const pesees = toutes.filter((o) => !peseeRefusee(o)); const ref = toutes.filter(peseeRefusee); // 0.69.0-alpha.1 : refusées à part
   const nonValides = { pesees: p.registre ? pesees.filter((o) => !(o.pesee && o.pesee.valide)).length : 0, marcs: marcs.filter((o) => !(o.marc && o.marc.valide)).length };
+  // 0.204.0-alpha.1 (audit L5-16) : raisins reçus et jamais pressés, bien après la récolte (ils restent dans le stock de raisins des registres)
+  { const N = raisinsNonPresses(db, null, auj).filter((x) => yearOf(x.op.date) === annee && x.op.sousType !== 'vente_raisins'); if (N.length) alertes.push({ niveau: 'alerte', msg: `${fmt(sum(N, (x) => x.reste))} kg de raisins reçus et jamais pressés depuis plus de ${RAISINS_DELAI_J} jours (pesée(s) n° ${N.map((x) => regNum(x.op) || '?').join(', ')}) : enregistrez le marc, corrigez la pesée ou notez son refus.` }); }
   // relevés de réception : TAP moyen, pesées sous le minimum de richesse en sucre, pourriture acide
   const tap = tapPesees(db, pesees); const tapBas = p.tavpMin > 0 ? pesees.filter((o) => hasNum((o.pesee || {}).tap) && num(o.pesee.tap) < p.tavpMin) : [];
   if (tapBas.length) alertes.push({ niveau: 'alerte', msg: `${tapBas.length} pesée(s) sous le minimum de richesse en sucre (TAP inférieur à ${fmt(p.tavpMin, 1)} % vol.) : n° ${tapBas.map((o) => regNum(o) || '?').join(', ')}.` });
   const pa = pesees.filter((o) => hasNum((o.pesee || {}).pourritureAcide) && num(o.pesee.pourritureAcide) > 0);
   const pourriture = pa.length ? { nb: pa.length, kg: r2(sum(pa, (o) => o.kg)), moyenne: Math.round((sum(pa, (o) => num(o.kg) * num(o.pesee.pourritureAcide)) / Math.max(1, sum(pa, (o) => o.kg))) * 10) / 10 } : null;
-  return { annee, params: p, pressoirs, jours: jours.length, nbMarcs: marcs.length, nbPesees: pesees.length, kgPeses: r2(sum(pesees, (o) => o.kg)), refusees: { nb: ref.length, kg: r2(sum(ref, (o) => o.kg)) }, kgPresses: r2(v.kg), volumes: { aoc: r2(v.aoc), rebeche: r2(v.rebeche), total: r2(v.total), bourbes: r2(v.bourbes) }, tauxRebeches: taux, limiteRebeches: lr, limiteBourbes: lb, alertes, nonValides, tap, tapBas: tapBas.length, pourriture };
+  return { annee, params: p, pressoirs, jours: jours.length, nbMarcs: marcs.length, nbPesees: pesees.length, kgPeses: r2(sum(pesees, (o) => o.kg)), refusees: { nb: ref.length, kg: r2(sum(ref, (o) => o.kg)) }, kgPresses: r2(v.kg), volumes: { aoc: r2(v.aoc), rebeche: r2(v.rebeche), total: r2(v.total), bourbes: r2(v.bourbes) }, tauxRebeches: taux, rebechesInconnu: rebechesInconnu(p, annee), limiteRebeches: lr, limiteBourbes: lb, alertes, nonValides, tap, tapBas: tapBas.length, pourriture };
 }
 
 /* ---------- exports CSV (séparateur « ; », décimales à la française) ---------- */

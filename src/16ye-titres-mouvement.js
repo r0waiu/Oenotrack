@@ -458,6 +458,8 @@ const tmKg = (v) => Math.round(v * 10) / 10;
 function tmNatureLot(db, R, lot) {
   if (!lot) return 'vin'; const fr = lot.fractionId || ''; const role = fr && typeof fracRole === 'function' ? fracRole(db, fr) : '';
   if (role === 'rebeche') return 'rebeche'; if ((typeof lotEstLies === 'function' && lotEstLies(lot)) || /^(lies|bourbes)$/.test(fr)) return 'lies';
+  // 0.204.0-alpha.1 (audit L4-05) : catégorie prouvée (16lb) — un moût muté est un produit intermédiaire (DAE), jamais un moût (MVV)
+  const c = lotCategorie(db, R, lot.id); if (c.prouvee || c.id === 'cuve_close') return { liqueur: 'mute', cuve_close: 'mousseux', gazeifie: 'mousseux' }[c.id] || 'petillant';
   if (R && R.tir && R.tir[lot.id]) return 'mousseux'; return typeof stadePhase === 'function' && ['mout', 'ferm'].includes(stadePhase(db, lot.stade)) ? 'mout' : 'vin';
 }
 // ce que l'on sait d'un lot pour un titre : désignation (revendication, crus), appellation, couleur, millésime, cépage principal, analyses
@@ -472,9 +474,10 @@ function tmLotInfos(db, R, lotId, date) {
   const an = typeof essaiDernieresLot === 'function' ? essaiDernieresLot(db, lotId, date) : {};
   const mill = lot.millesime && lot.millesime !== 'NV' && /^(19|20)\d\d$/.test(String(lot.millesime)) ? String(lot.millesime) : '';
   const cepNoms = cep.slice(0, 4).map((c) => (((db.lists && db.lists.cepages) || []).find((x) => x && x.id === c) || {}).label || '').filter(Boolean);
-  return { lot, nature: tmNatureLot(db, R, lot), code: lot.code || '', couleur: lot.couleur || '', millesime: mill, cepageId: cep[0] || '', cepages: cepNoms, crus: crus.slice(0, 6), appellation: nomApp, niveau: app ? app.niveauLabel || '' : '', ao: /IGP/.test(signe) ? '2' : nomApp ? '1' : '',
-    qualif: lot.qualif && lot.qualif !== 'conv' ? qLabel(lot.qualif) : '', tav: an.tav ? an.tav.v : an.tap ? an.tap.v : null, tap: an.tap ? an.tap.v : null, densite: an.densite ? an.densite.v : null,
-    designation: [nomApp, app && app.niveauLabel, typeof couleurLabel === 'function' && lot.couleur ? couleurLabel(db, lot.couleur) : '', mill, lot.qualif && lot.qualif !== 'conv' ? qLabel(lot.qualif) : '', crus.length ? `crus : ${crus.slice(0, 6).join(', ')}` : '', cepNoms.length ? `cépages : ${cepNoms.join(', ')}` : ''].filter(Boolean).join(' · ') };
+  const cat = lotCategorie(db, R, lotId); const ti = lotTitre(db, R, lotId, 'tav', date); // 0.204.0-alpha.1 : catégorie, TAV après la dernière opération qui le change
+  return { lot, cat, catTexte: cat.prouvee || cat.mentions.length ? catTexte(cat) : '', nature: tmNatureLot(db, R, lot), code: lot.code || '', couleur: lot.couleur || '', millesime: mill, cepageId: cep[0] || '', cepages: cepNoms, crus: crus.slice(0, 6), appellation: nomApp, niveau: app ? app.niveauLabel || '' : '', ao: /IGP/.test(signe) ? '2' : nomApp ? '1' : '',
+    qualif: lot.qualif && lot.qualif !== 'conv' ? qLabel(lot.qualif) : '', tav: ti ? ti.v : an.tav ? an.tav.v : an.tap ? an.tap.v : null, tap: an.tap ? an.tap.v : null, densite: an.densite ? an.densite.v : null,
+    designation: [nomApp, app && app.niveauLabel, cat.prouvee || cat.mentions.length ? catTexte(cat) : '', typeof couleurLabel === 'function' && lot.couleur ? couleurLabel(db, lot.couleur) : '', mill, lot.qualif && lot.qualif !== 'conv' ? qLabel(lot.qualif) : '', crus.length ? `crus : ${crus.slice(0, 6).join(', ')}` : '', cepNoms.length ? `cépages : ${cepNoms.join(', ')}` : ''].filter(Boolean).join(' · ') };
 }
 // article proposé pour un lot : o { volL, produit (MVV), nb + contenanceL (flacons), fini }
 function tmArticleDepuisLot(db, R, type, lotId, o) {
@@ -487,12 +490,15 @@ function tmArticleDepuisLot(db, R, type, lotId, o) {
       ...(tmMvvCol(produit, 'refracto') ? (I && I.densite > 0.9 && I.densite < 1.2 ? { refractoUnite: TM_REFRACTO[1], refracto: I.densite } : I && I.tap > 0 ? { refractoUnite: TM_REFRACTO[0], refracto: Math.round(I.tap * 10) / 10 } : { refractoUnite: TM_REFRACTO[0] }) : {}),
       manips: [], ...(volL > 0 ? { volumeHL: Math.round(volL) / 100, poidsNet: tmKg(volL * (lies ? 1 : dens)) } : {}) };
   }
-  const igp = !!I && I.ao === '2'; const mousseux = !!(o && o.fini) || nature === 'mousseux'; const accise = mousseux ? 'W300' : 'W200'; const flacons = num(o && o.nb) > 0; const blanc = !I || I.couleur !== 'rouge';
-  const champ = !!I && tmCle(I.appellation) === 'champagne'; const aop = !!(I && I.ao) && !reb; const nc = igp && !reb ? '' : mousseux ? (champ ? '22041011' : '22041093') : aop ? (blanc ? '22042938' : '22042958') : blanc ? '22042983' : '22042984';
+  const igp = !!I && I.ao === '2'; // 0.204.0-alpha.1 : vin muté = produit intermédiaire (I000), pétillant = vin tranquille au sens de l'accise (W200), jusqu'à 1,2 % vol pas d'accise
+  // (directive 92/83/CEE, articles 8 et 17) ; codes de nomenclature à compléter (laissés vides : signalés parmi les points à corriger)
+  const mute = nature === 'mute'; const petillant = nature === 'petillant'; const sansAlcool = !!I && I.cat.mentions.includes('desalc_total');
+  const mousseux = !mute && !petillant && (!!(o && o.fini) || nature === 'mousseux'); const accise = sansAlcool ? '' : mute ? 'I000' : mousseux ? 'W300' : 'W200'; const flacons = num(o && o.nb) > 0; const blanc = !I || I.couleur !== 'rouge';
+  const champ = !!I && tmCle(I.appellation) === 'champagne'; const aop = !!(I && I.ao) && !reb; const nc = sansAlcool ? '22029919' : (igp && !reb) || mute || petillant ? '' : mousseux ? (champ ? '22041011' : '22041093') : aop ? (blanc ? '22042938' : '22042958') : blanc ? '22042983' : '22042984';
   const net = volL > 0 ? tmKg(volL * (mout ? TM_MASSE_VOL.mout : TM_MASSE_VOL.vin)) : null; const tare = flacons ? num(o.nb) * (num(o.contenanceL) >= 1.4 ? 1.7 : 0.85) : 0;
   return { ...base, accise, nc, ...(volL > 0 ? { quantiteL: Math.round(volL * 100) / 100, poidsNet: net, poidsBrut: tmKg(net + tare) } : {}), ...(I && I.tav > 0 ? { tav: I.tav } : {}),
-    descCom: reb ? 'Rebêches' : I ? [I.appellation, I.niveau, I.millesime, I.qualif].filter(Boolean).join(' ') : '', origine: I && !reb ? I.appellation : '', autreInfo: I && I.cepages.length ? `Cépages : ${I.cepages.join(', ')}` : '',
-    categorieVin: aop ? '3' : '1', zoneVin: S.zoneDae, operations: [], colis: flacons ? [{ type: 'BO', nb: Math.round(num(o.nb)) }] : [{ type: 'VL' }] };
+    descCom: reb ? 'Rebêches' : I ? [I.appellation, I.niveau, I.catTexte, I.millesime, I.qualif].filter(Boolean).join(' ') : '', origine: I && !reb ? I.appellation : '', autreInfo: I && I.cepages.length ? `Cépages : ${I.cepages.join(', ')}` : '',
+    categorieVin: aop ? '3' : '1', zoneVin: S.zoneDae, operations: I && I.cat.mentions.includes('edulcore') ? ['4'] : [], colis: flacons ? [{ type: 'BO', nb: Math.round(num(o.nb)) }] : [{ type: 'VL' }] };
 }
 // type de titre proposé pour une opération du journal
 function tmTypePropose(db, R, op) {

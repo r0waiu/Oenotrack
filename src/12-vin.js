@@ -5,12 +5,14 @@ const STADE_PHASES = [['mout', 'Moût'], ['ferm', 'Fermentation'], ['vin', 'Vin'
 const STADE_ROLES = [
   ['', '— aucun —'], ['entree', 'Moût reçu ou pressé'], ['debourbage', 'Après débourbage'], ['levurage', 'Après levurage (levures, levain, pied de cuve)'],
   ['finfa', 'Fin de fermentation alcoolique'], ['bacteries', 'Après ensemencement malolactique'], ['finfml', 'Fin de fermentation malolactique'], ['clair', 'Vin clarifié (reprise de stock)'], ['assemblage', 'Lot créé par assemblage de vins'], ['tirage', 'Tirage (mise en flacons)'], ['degorgement', 'Dégorgement'], ['mise', 'Mise en flacons d’un vin tranquille ou doux'],
+  ['mutage', 'Après mutage (vin de liqueur, vin doux naturel, mistelle)'], ['voile', 'Élevage sous voile'],
 ];
 const DEFAULT_STADES = () => ([
   { id: 'mout', label: 'Moût', court: 'Moût', phase: 'mout', role: 'entree', couleur: '#C9B458' },
   { id: 'mout_debourbe', label: 'Moût débourbé', court: 'Débourbé', phase: 'mout', role: 'debourbage', couleur: '#9FA53C' },
   { id: 'fa', label: 'En fermentation alcoolique', court: 'En FA', phase: 'ferm', role: 'levurage', couleur: '#E07B24' },
   { id: 'fin_fa', label: 'Fin de FA', court: 'Fin FA', phase: 'vin', role: 'finfa', couleur: '#B4532A' },
+  { id: 'mute', label: 'Vin muté', court: 'Muté', phase: 'vin', role: 'mutage', couleur: '#A0522D' }, // 0.204.0-alpha.1 (audit L4-05, L4-15, L6c-05)
   { id: 'fml', label: 'En fermentation malolactique', court: 'En FML', phase: 'ferm', role: 'bacteries', couleur: '#C2577A' },
   { id: 'fin_fml', label: 'FML terminée', court: 'FML faite', phase: 'vin', role: 'finfml', couleur: '#8E4A7E' },
   { id: 'vin_soutire', label: 'Vin soutiré', court: 'Soutiré', phase: 'vin', role: '', couleur: '#6F8FB5' },
@@ -18,6 +20,7 @@ const DEFAULT_STADES = () => ([
   { id: 'vin_clair', label: 'Vin clarifié', court: 'Clarifié', phase: 'vin', role: 'clair', couleur: '#3C8DB0' }, // 0.47.0-alpha.2 : « Vin clair » (sens champenois : vins de base) → « Vin clarifié »
   { id: 'vin_filtre', label: 'Vin filtré', court: 'Filtré', phase: 'vin', role: '', couleur: '#2E6F9E' },
   { id: 'elevage', label: 'En élevage (fût, foudre…)', court: 'Élevage', phase: 'vin', role: '', couleur: '#8A6A3B' },
+  { id: 'sous_voile', label: 'Sous voile', court: 'Sous voile', phase: 'vin', role: 'voile', couleur: '#B08D3C' }, // 0.204.0-alpha.1 (audit L6c-13)
   { id: 'assemble', label: 'Vin assemblé', court: 'Assemblé', phase: 'vin', role: 'assemblage', couleur: '#4F5DB0' },
   { id: 'stabilise', label: 'Vin stabilisé, prêt à la mise en flacons ou au tirage', court: 'Stabilisé', phase: 'vin', role: '', couleur: '#2C7C78' },
   { id: 'tire', label: 'Tiré (prise de mousse, sur lattes)', court: 'Tiré', phase: 'bout', role: 'tirage', couleur: '#6A4C9C' },
@@ -102,11 +105,17 @@ function stadeMix(db, ids) {
 const stadeAssemblage = (db, ids, auto) => { const m = stadeMix(db, ids); const cible = auto === undefined ? stadeRole(db, 'assemblage') : auto; if (!m) return cible || ''; return cible && stadeDef(db, cible) && stadePhase(db, m) === 'vin' ? cible : m; };
 
 // Une analyse peut confirmer un passage de stade : sucres < 2 g/L (ou densité ≤ seuil de fin de FA, 0,994 par défaut : fermReglages) en FA → fin de FA ; acide malique ≤ 0,2 g/L en FML → FML terminée
+// 0.204.0-alpha.1 (audit L4-10) : lot réparti dans plusieurs cuves et analyse d'une seule — le stade est celui du lot entier, il n'est proposé que
+// si la dernière analyse de chaque cuve le confirme
+function stadeCuvesConfirment(db, R, a, ok) {
+  if (!a.contenantId) return true; const C = uniq(Object.values((R && R.portions) || {}).filter((p) => p && p.lotId === a.lotId && p.vol > 0.5).map((p) => p.contenantId)); if (C.length < 2) return true;
+  return C.every((cid) => { if (cid === a.contenantId) return true; const L = (db.analyses || []).filter((x) => x && x.lotId === a.lotId && x.contenantId === cid && x.valeurs).sort(byDate); return L.length > 0 && ok(L[L.length - 1].valeurs); });
+}
 function stadeSuggestion(db, R, a) {
   const lot = a && R.lots[a.lotId]; if (!lot) return null; const v = a.valeurs || {}; const role = (stadeDef(db, lot.stade) || {}).role;
-  const has = (k) => v[k] != null && v[k] !== '' && Number.isFinite(num(v[k]));
-  if (role === 'levurage' && ((has('sucres') && num(v.sucres) < 2) || (has('densite') && densiteLue(v.densite) <= fermReglages(db).fin + 1e-9))) { const t = stadeRole(db, 'finfa'); return t ? { lotId: lot.id, stade: t, why: has('sucres') ? `sucres ${fmt(v.sucres, 1)} g/L` : `densité ${fmt(densiteLue(v.densite), 3)}` } : null; }
-  if (role === 'bacteries' && has('malique') && num(v.malique) <= 0.2) { const t = stadeRole(db, 'finfml'); return t ? { lotId: lot.id, stade: t, why: `acide malique ${fmt(v.malique, 2)} g/L` } : null; }
+  const hasV = (w, k) => w[k] != null && w[k] !== '' && Number.isFinite(num(w[k])); const has = (k) => hasV(v, k); const finie = (w) => (hasV(w, 'sucres') && num(w.sucres) < 2) || (hasV(w, 'densite') && densiteLue(w.densite) <= fermReglages(db).fin + 1e-9); const finFml = (w) => hasV(w, 'malique') && num(w.malique) <= 0.2;
+  if (role === 'levurage' && finie(v)) { if (!stadeCuvesConfirment(db, R, a, finie)) return null; const t = stadeRole(db, 'finfa'); return t ? { lotId: lot.id, stade: t, why: has('sucres') ? `sucres ${fmt(v.sucres, 1)} g/L` : `densité ${fmt(densiteLue(v.densite), 3)}` } : null; }
+  if (role === 'bacteries' && finFml(v)) { if (!stadeCuvesConfirment(db, R, a, finFml)) return null; const t = stadeRole(db, 'finfml'); return t ? { lotId: lot.id, stade: t, why: `acide malique ${fmt(v.malique, 2)} g/L` } : null; }
   return null;
 }
 

@@ -19,7 +19,7 @@ const pdfTexte = (f, nom) => { const p = `${SC}/t268-${nom}.pdf`; fs.writeFileSy
   await registre(page); await page.waitForTimeout(300);
   ok('1. Registres : la phrase « ne remplace pas une comptabilité matières informatisée »', /ne remplace pas une comptabilité matières informatisée/.test(await txt(page.locator('[data-registres-mention]'))));
   await registre(page, 'entrees_sorties'); let t = await txt(page.locator('main'));
-  ok('1. … flacons expédiés avec destinataire et bon, document d’un vin en vrac', /Expédition de flacons/.test(t) && /Cavistes Réunis \(client fictif\)/.test(t) && /BL-2610-031/.test(t) && /DAE 26FR0510001184/.test(t), t.slice(0, 400));
+  ok('1. … flacons expédiés avec destinataire et bon, document d’un vin en vrac', /Expédition de flacons/.test(t) && /Cavistes Réunis \(client fictif\)/.test(t) && /BL-2610-031/.test(t) && /DAE 26FR0000000000000001/.test(t) /* 0.204.0-alpha.1 (L5-23) : seul le n° du titre déposé est imprimé */ && !/26FR0510001184/.test(t), t.slice(0, 400));
   ok('1. … dates françaises, virgule décimale, aucune date ISO', /22\/10\/2026/.test(t) && !/\b20\d\d-\d\d-\d\d\b/.test(t) && /−?-?\d+,\d/.test(t));
   await page.screenshot({ path: `${SC}/shots/t268-registre.png` });
   await registre(page, 'sorties'); t = await txt(page.locator('main'));

@@ -116,7 +116,9 @@ const profilVeutMise = (T) => (T || []).some((t) => PROFIL_TYPES_MISE.includes(t
 const PROFIL_OPS = { rouge: ['maceration', 'delestage', 'ecoulage', 'eraflage', 'mpf_froid', 'mac_carbonique', 'mac_semi_carbonique', 'thermovinification', 'flash_detente', 'pigeage', 'mfc', 'pressurage_marcs', 'micro_oxygenation'],
   rose: ['maceration', 'saignee', 'eraflage', 'mpf_froid'], mousse: ['remuage'], doux: ['arret_fermentation', 'mutage', 'cryoextraction', 'elevage_oxydatif'], jura: ['elevage_voile'], cuve_close: ['prise_mousse_cuve', 'suivi_cuve_close', 'arret_cuve_close'],
   // 0.113.0-alpha.1 (audit des opérations, lot 5) : blancs et rosés (avant fermentation) et tous les vins tranquilles (fermentation, élevage)
-  blanc: ['mac_pelliculaire', 'stabulation', 'hyperoxygenation'], tranquille: ['refroidissement', 'reprise_fermentation', 'elevage_lies'] };
+  blanc: ['mac_pelliculaire', 'stabulation', 'hyperoxygenation'], tranquille: ['refroidissement', 'reprise_fermentation', 'elevage_lies'],
+  // 0.204.0-alpha.1 (audit L6c-06, L6c-10) : ancestrale (froid pendant la fermentation), tri de la vendange (hors Champagne seule), vendange en cuve avec ses peaux (vin orange, mutage sur grains)
+  ancestrale: ['refroidissement', 'arret_fermentation'], vendange: ['tri_vendange'], macere: ['maceration', 'pigeage', 'ecoulage', 'pressurage_marcs'], orange: ['mac_blancs'] };
 const profilVeutTranquille = (T) => (T || []).some((t) => ['blanc', 'rose', 'rouge', 'doux'].includes(t)); // 0.113.0-alpha.1
 // 0.113.0-alpha.1 : un vignoble de Champagne seule ne reçoit pas d'office les opérations des blancs et des vins tranquilles du lot 5
 // (pressurage de raisins entiers, vins clairs : l'exploitation les affiche dans le catalogue si elle s'en sert)
@@ -143,8 +145,7 @@ function profilPlan(db, regionArg, types) {
   { const on = moduleActif(db, 'mise'); const veut = profilVeutMise(T); if (on !== veut) pousser('module:mise', 'onglets', PROFIL_MODULES_NOMS.mise, on ? 'affiché' : 'masqué', veut ? 'affiché' : 'masqué'); }
   // opérations
   const ops = opList(db); const defOps = DEFAULT_OPERATIONS(); const deja = Array.isArray(pv.ops) ? pv.ops : [];
-  const cRose = typeof champagneRoseActif === 'function' && champagneRoseActif(db, RR); // 0.63.0-alpha.1 : Champagne rosé (assemblage et saignée) → vinification en rouge
-  const voulues = uniq([...(T.includes('rouge') || cRose ? PROFIL_OPS.rouge : []), ...(T.includes('rose') || cRose ? PROFIL_OPS.rose : []), ...(mousse ? PROFIL_OPS.mousse : []), ...(T.includes('doux') ? PROFIL_OPS.doux : []), ...(RR.includes('jura_savoie') ? PROFIL_OPS.jura : []), ...(T.includes('cuve_close') ? PROFIL_OPS.cuve_close : []), ...((T.includes('blanc') || T.includes('rose')) && !profilChampagneSeul(RR) ? PROFIL_OPS.blanc : []), ...(profilVeutTranquille(T) && !profilChampagneSeul(RR) ? PROFIL_OPS.tranquille : [])]);
+  const V = profilOpsVeulent(db, RR, T); const voulues = uniq(Object.keys(PROFIL_OPS).filter((k) => V[k]).flatMap((k) => PROFIL_OPS[k])); // 0.204.0-alpha.1 : familles communes avec les adaptations (16oe)
   uniq(Object.values(PROFIL_OPS).flat()).forEach((id) => {
     const o = ops.find((x) => x.id === id); const d = defOps.find((x) => x.id === id); if (!o || !d) return;
     const libre = !!o.masque === !!d.masque || deja.includes(id); // à sa valeur d'origine, ou déjà changée par un profil

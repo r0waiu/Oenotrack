@@ -1,8 +1,8 @@
 /* Œnotrack 0.186.0-alpha.1 — contrôle de la DRM avant envoi : points à vérifier en plus de drmControles (16n), jamais bloquants, chacun
    avec le chemin vers la saisie à revoir. Rien dans la base.
      drmControlePlus(db, calc) → [{ k, niveau: 'alerte', msg, nom?, texte?, lien? }] ; k = precedente | manquante | modifiees | negatifDebut |
-       sansDestinataire | nonClassees | titres | lots | expedies | avantRien ;
-       lien = { type: 'periode', cle } | { type: 'reglages' } | { type: 'saisies' } | { type: 'ops', ids } ;
+       sansDestinataire | nonClassees | titres | lots | expedies | expediesAvant | cartonsDouble | avantRien ;
+       lien = { type: 'periode', cle } | { type: 'reglages' } | { type: 'saisies', cartons? } | { type: 'ops', ids } ;
      drmMoisManquants(db, per) → { manquants [clés], derniere (déclaration déposée la plus récente avant la période) }.
    nom (libellé d'un produit, codes de lots) est une donnée jamais traduite ; texte est la suite de la phrase. */
 const DRM_MANQUANTS_MAX = 12; const DRM_OPS_LIEN_MAX = 8;
@@ -41,21 +41,15 @@ function drmControlePlus(db, calc) {
   if (sd.length) add('sansDestinataire', `${sd.length} sortie(s) de cave sans destinataire ni n° de document, comptée(s) en sorties définitives : ${fmtL(sum(sd, (o) => num(o.volL)))}.`, { lien: ids(sd) });
   // 0.203.0-alpha.1 (audit L5-08) : titres de mouvement déposés dont la saisie a changé ensuite
   if (typeof tmTitresEnEcart === 'function') tmTitresEnEcart(db, per.d1, per.d2).forEach((x) => { const nom = [(tmType(tmTypeDe(x.t)) || {}).label, x.t.numero].filter(Boolean).join(' '); const L = ops.filter((o) => x.ecarts.some((e) => e.id === o.id)); add('titres', `${nom} : ${x.ecarts[0].msg}`, { nom, texte: x.ecarts[0].msg, ...(L.length ? { lien: ids(L) } : {}) }); });
+  // 0.204.0-alpha.1 (audit L5-23) : n° saisi à la main différent de celui du titre déposé
+  S.map((o) => ({ o, e: regDocumentEcart(db, { op: o, ref: regRef(o) }) })).filter((x) => x.e).forEach((x) => { const nom = x.e.titre; const texte = `le document saisi dans la sortie du ${fmtDate(x.o.date)} porte un autre n° (${x.e.saisi}). Seul le titre déposé est imprimé : corrigez la saisie.`; add('titres', `${nom} : ${texte}`, { nom, texte, lien: ids([x.o]) }); });
   // lots en stock sans produit
   if (calc.nonRattache > 0.005) {
     const P = drmProduitsDe(db); const R = getR(db, per.d2); const cache = {}; const V = {}; Object.values(R.portions || {}).forEach((p) => { if (p.vol > 0.5) V[p.lotId] = 1; }); Object.values(R.tir || {}).forEach((t) => { if (t.nb > 0) V[t.lotId] = 1; });
     const codes = Object.keys(V).filter((id) => !drmProduitDuLot(db, P, [R], id, cache)).map((id) => ((R.lots || {})[id] || {}).code || id).sort(frCompareNum);
     if (codes.length) { const nom = codes.slice(0, 12).join(', ') + (codes.length > 12 ? '…' : ''); const texte = `${codes.length} lot(s) en stock sans produit de la DRM : rattachez-les dans les réglages.`; add('lots', `${nom} : ${texte}`, { nom, texte, lien: { type: 'reglages' } }); }
   }
-  // flacons expédiés en cartons pendant la période et sorties saisies ici
-  const E = drmExpedies(db, per); const saisis = (pid) => { const s = drmSaisieDe(db, per.key, pid) || {}; return num(s.ventesFrance) + num(s.definitives) + num(s.degustation) + num(s.autres) + num(s.ventesFranceAnt); };
-  calc.lignes.filter((x) => x.produit && E[x.produitId] > 0).forEach((x) => { const e = Math.round(E[x.produitId] / DRM_BOUTEILLE_L); const s = saisis(x.produitId); if (e - s < 1) return; const texte = `${fmt(e)} bouteilles (équivalent 75 cl) expédiées en cartons pendant la période, ${fmt(s)} saisies dans les sorties.`; add('expedies', `${x.produit.libelle} : ${texte}`, { nom: x.produit.libelle, texte, lien: { type: 'saisies' } }); });
-  return out;
-}
-// litres de flacons expédiés (mises en carton) pendant la période, par produit de la DRM
-function drmExpedies(db, per) {
-  const out = {}; if (typeof habExpeditions !== 'function') return out; const P = drmProduitsDe(db); const R = getR(db, per.d2); const cache = {};
-  (db.habillages || []).forEach((h) => { if (!h || h.type !== 'carton') return; const f = habillageFini(db, h); if (!f || !f.sourceLotId) return; const cL = num(f.volBouteilleL) || DRM_BOUTEILLE_L;
-    habExpeditions(h).forEach((e) => { const j = e.date || h.date || ''; if (!(j >= per.d1 && j <= per.d2) || !(num(e.nb) > 0)) return; const pid = drmProduitDuLot(db, P, [R], f.sourceLotId, cache); out[pid] = (out[pid] || 0) + num(e.nb) * cL; }); });
+  // flacons expédiés en cartons : régime à choisir, oubliés des périodes d'avant, comptés deux fois (0.204.0-alpha.1, 16nd)
+  drmCartonsPoints(db, calc).forEach((x) => out.push(x));
   return out;
 }

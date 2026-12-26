@@ -62,7 +62,7 @@ const FICHE_OPS_CHAMPS = [['operation', 'Opération', 'toutes'], ['lotMise', 'Lo
 /* ---------- gabarits par famille (colonnes inspirées des modèles d'origine) ---------- */
 // produit de l'opération (en-tête de la colonne « Produit ») et colonnes à écrire en plus, par opération du catalogue
 const FICHE_OPS_PRODUIT = { enzymage: 'Enzyme', enrichissement: 'Saccharose, MCR ou moût concentré', nutrition: 'Activateur, azote (DAP…)', sulfitage: 'Produit (SO₂)', acidification: 'Acide (tartrique, malique, lactique…)', desacidification: 'Désacidifiant (bicarbonate, carbonate…)',
-  ensemencement_fml: 'Bactéries lactiques ou pied de cuve', copeaux: 'Morceaux de bois (essence, chauffe)', inertage: 'Gaz (azote, CO₂)', collage: 'Colle', stab_tartrique: 'Produit (CMC, KPA…)', stab_proteique: 'Bentonite', intrant: 'Produit' };
+  ensemencement_fml: 'Bactéries lactiques ou pied de cuve', copeaux: 'Morceaux de bois (essence, chauffe)', inertage: 'Gaz (azote, CO₂)', edulcoration: 'Moût concentré, MCR', gazeification: 'Gaz carbonique', collage: 'Colle', stab_tartrique: 'Produit (CMC, KPA…)', stab_proteique: 'Bentonite', intrant: 'Produit' };
 const FICHE_OPS_EXTRA = {
   enzymage: ['Température du moût (°C)'], enrichissement: ['TAP avant (% vol)', 'TAV visé (% vol)'], nutrition: ['Densité à l’ajout'], sulfitage: ['SO₂ libre après (mg/L)'],
   acidification: ['Acidité totale après (g/L H₂SO₄)', 'pH après'], desacidification: ['Acidité totale après (g/L H₂SO₄)', 'pH après'], ensemencement_fml: ['Température du vin (°C)', 'Acide malique (g/L)'], copeaux: ['Durée de contact prévue'],
@@ -74,6 +74,7 @@ const FICHE_OPS_EXTRA = {
   fin_fa: ['Densité', 'Sucres (g/L)'], fin_fml: ['Acide malique (g/L)'], mise_reserve: ['Contenant de réserve'], remuage: ['Mode (gyropalette, pupitre)', 'Cycle (jours)'],
   maceration: ['Durée (jours)'], eraflage: ['Égrappoir, fouloir'], mac_carbonique: ['CO₂, durée'], mac_semi_carbonique: ['Durée (jours)'], remontage: ['Durée (min)', 'Aération'], delestage: ['Durée (min)'], pigeage: ['Nombre de pigeages'],
   batonnage: ['Lies remises en suspension'], elevage_bois: ['Ouillage fait', 'Dégustation'], elevage_voile: ['Voile (aspect)', 'Ouillage : non'], micro_oxygenation: ['Dose (mL/L/mois)', 'O₂ dissous'],
+  edulcoration: ['Sucres avant (g/L)', 'Sucres après (g/L)'], gazeification: ['Pression à 20 °C (bar)'],
   degustation: ['Aspect', 'Nez', 'Bouche', 'Avis'], lot_cuve: ['Lot de cuve obtenu'], regroupement: ['Lot obtenu'], assemblage_millesimes: ['Millésimes'],
   distillerie: ['Distillerie, bon'], echantillon: ['Destinataire de l’échantillon'], perte: ['Cause de la perte'],
 };
@@ -115,8 +116,8 @@ function ficheOpGabarit(c) {
 }
 // opérations qui ont déjà un modèle d'origine (inchangés) ; internes à formulaire lié : jaugeage, jamais de modèle propre
 const FICHE_OPS_EXISTANTS = { apport: 'apports', pressurage: 'pressurage', entree_mout: 'reception', debourbage: 'debourbage', soutirage: 'mouvements', transfert: 'mouvements', assemblage: 'assemblages',
-  intrant: 'traitements', levurage: 'levurage', preparation: 'preparation', froid: 'froid', filtration: 'filtration', suivi: 'suivi', jaugeage: 'jaugeage', tirage: 'tirage', degorgement: 'degorgement', transvasage: 'degorgement' /* 0.104.0-alpha.1 : même fiche que le dégorgement */, sortie: 'sorties', etape: 'etapes', rechauffage: 'suivi' };
-const FICHE_OPS_SANS = ['declassement', 'ajout_mutage', 'recalage_encuvage', 'lies_recup', 'inventaire_bouteilles', 'repli_revendication', 'report_reserve' /* 0.176.0-alpha.1 */, 'vente_raisins' /* 0.200.0-alpha.1 : son bon de livraison */]; /* 0.102.0-alpha.1 : la reprise des lies est créée par son opération d'origine */
+  intrant: 'traitements', levurage: 'levurage', preparation: 'preparation', froid: 'froid', filtration: 'filtration', suivi: 'suivi', jaugeage: 'jaugeage', tirage: 'tirage', degorgement: 'degorgement', transvasage: 'degorgement' /* 0.104.0-alpha.1 : même fiche que le dégorgement */, sans_degorgement: 'degorgement' /* 0.204.0-alpha.1 */, sortie: 'sorties', etape: 'etapes', rechauffage: 'suivi' };
+const FICHE_OPS_SANS = ['declassement', 'ajout_mutage', 'ajout_enrichissement', 'recalage_encuvage', 'lies_recup', 'inventaire_bouteilles', 'repli_revendication', 'report_reserve' /* 0.176.0-alpha.1 */, 'vente_raisins' /* 0.200.0-alpha.1 : son bon de livraison */]; /* 0.102.0-alpha.1 : la reprise des lies est créée par son opération d'origine */
 // comportements dont le modèle d'origine servait déjà (même préremplissage) ; opérations à gabarit propre exclues
 const FICHE_OPS_FAMILLES = ['intrant', 'transfert', 'debourbage', 'filtration', 'froid', 'suivi', 'etape', 'assemblage', 'sortie'];
 const FICHE_OPS_SPECIAUX = ['mutage', 'prise_mousse_cuve', 'suivi_cuve_close', 'arret_cuve_close'];
@@ -130,7 +131,8 @@ const FICHE_OPS_PREFIXES = { filtration_bourbes: 'FBO', entree_vin: 'ENV', debou
   prise_mousse_cuve: 'PMC', suivi_cuve_close: 'SCC', arret_cuve_close: 'ACC', mise_bouteille: 'MEB', casse_lattes: 'CSL', mise_lattes: 'MLA', poignettage: 'POI', mise_pointes: 'MPT', mise_pupitre: 'MPU', mise_caisse: 'MEC', mise_gyropalette: 'MGY', deplacement_bouteilles: 'DPB', controle_mousse: 'CPM', prelevement_bouteilles: 'PRB', vente_lattes: 'VLA', remise_cercle: 'RCE', distillerie: 'DIS', echantillon: 'ECT', perte: 'PRT',
   /* 0.113.0-alpha.1 (lot 5) */ tri_vendange: 'TRV', mac_pelliculaire: 'MPE', stabulation: 'SBB', hyperoxygenation: 'HOX', mac_blancs: 'MBL', cryoextraction: 'CRY', concentration_mout: 'CMO', aeration_fa: 'AFA', refroidissement: 'RFR',
   reprise_fermentation: 'RFA', co_inoculation: 'COI', elevage_lies: 'ELI', cliquage: 'CLI', elevage_oxydatif: 'EOX', ajustement_co2: 'ACO', charbon: 'CHA', traitement_cuivre: 'CUI', stab_microbio: 'SMB', flash_pasteurisation: 'FPA',
-  tanisage: 'TAN', gomme_arabique: 'GAR', reduction_av: 'RAV', desalcoolisation: 'DSA', destruction: 'DTR', vinaigrerie: 'VIN', consommation_interne: 'CIN', envoi_prestation: 'EPR' };
+  tanisage: 'TAN', gomme_arabique: 'GAR', reduction_av: 'RAV', desalcoolisation: 'DSA', destruction: 'DTR', vinaigrerie: 'VIN', consommation_interne: 'CIN', envoi_prestation: 'EPR',
+  /* 0.204.0-alpha.1 */ edulcoration: 'EDU', gazeification: 'GAZ' };
 // préfixe du n° de fiche : 3 lettres du nom (sans accents), suffixées si déjà pris
 function ficheOpPrefixe(label, pris) {
   const b = (norm(label).replace(/[^a-z]/g, '').toUpperCase() + 'XXX').slice(0, 3); let p = b; let k = 2;

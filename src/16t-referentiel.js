@@ -556,7 +556,17 @@ const REG_SO2_DOUX = [
 ];
 const REG_SO2_DOUX_SUCRES = 45; // g/L — seuil des vins doux de la liste (à vérifier)
 const refSo2NomCle = (s) => norm(String(s || '')).replace(/[-’']/g, ' ').replace(/\s+/g, ' ').trim();
+// 0.204.0-alpha.1 — catégories à plafond propre (ctx.cat, 16lb) : vin de liqueur (vin muté) 150 mg/L sous 5 g/L de sucres, 200 à partir de 5 g/L,
+// quelle que soit la couleur (2019/934, annexe I, partie B, titre B) ; mousseux gazéifié 235 mg/L (même annexe, partie B, C 1 b : autres
+// vins mousseux) ; bio UE : plafond de l'UE réduit de 30 mg/L (2021/1165, annexe V D) — pour ces deux catégories, à vérifier
+const REG_SO2_CAT = { liqueur: (S) => (S !== null && S >= 5 ? 200 : 150), gazeifie: () => 235 };
+function refSo2Cat(r, labelId, ctx) {
+  const c = ctx || {}; const f = REG_SO2_CAT[c.cat]; if (!f || !r || !['ue', 'bio-ue'].includes(labelId)) return null; const S = hasNum(c.sucres) ? num(c.sucres) : null; const u = f(S);
+  const nom = c.cat === 'liqueur' ? (S === null ? 'vin de liqueur (sucres non analysés)' : S >= 5 ? `vin de liqueur, sucres ≥ 5 g/L (${fmt(S, 1)} g/L)` : 'vin de liqueur, sucres < 5 g/L') : 'vin mousseux gazéifié';
+  return labelId === 'ue' ? { ...r, valeur: u, note: nom, palier: true, cat: c.cat } : { ...r, valeur: u - 30, note: `${nom} : plafond de l’UE (${u}) réduit de 30 mg/L`, palier: true, cat: c.cat, exemple: true, aVerifier: true };
+}
 function refSo2Palier(r, labelId, vin, ctx) {
+  const k = refSo2Cat(r, labelId, ctx); if (k) return k;
   const c = ctx || {}; if (!r || !hasNum(c.sucres)) return r; const S = num(c.sucres); const base = (x, valeur, note, aVerifier) => ({ ...x, valeur, note, palier: true, ...(aVerifier ? { exemple: true, aVerifier: true } : {}) });
   const doux = vin !== 'effervescent' && S >= REG_SO2_DOUX_SUCRES ? REG_SO2_DOUX.find((d) => (c.apps || []).some((a) => d.noms.includes(refSo2NomCle(a)))) : null;
   const ue = (v) => (v === 'rouge' ? (S >= 5 ? 200 : 150) : v === 'blanc_rose' ? (S >= 5 ? 250 : 200) : null);
@@ -577,16 +587,16 @@ function refSo2Palier(r, labelId, vin, ctx) {
 }
 // contexte d'un lot pour le plafond de SO₂ : sucres de la dernière analyse (lot, sinon lot d'origine d'un lot fini ; dosage d'un dégorgé), appellations
 function refSo2Contexte(db, R, lotId) {
-  const der = (id, k) => (typeof derniereValeurLot === 'function' ? derniereValeurLot(db, id, k) : null);
-  const sucresDe = (id) => { const a = der(id, 'sucres'); return a !== null ? a : der(id, 'sucresReducteurs'); };
+  // 0.204.0-alpha.1 (audit L6c-16) : sucres d'un lot de mise = ceux du vin mis (lots d'origine) ; un mutage ou une édulcoration enregistrés après l'analyse font foi (16lb)
+  const sucresDe = (id) => { const t = lotTitre(db, R, id, 'sucres'); return t ? t.v : null; };
   const fini = (db.lotsFinis || []).find((x) => x && x.id === lotId); let sucres = sucresDe(lotId);
   if (sucres === null && fini) { sucres = fini.mise ? sucresDe(fini.sourceLotId) : (hasNum(fini.dosageGL) ? num(fini.dosageGL) : null); }
   const src = fini ? fini.sourceLotId : lotId; let apps = [];
   try { apps = typeof lotAppellations === 'function' && R && R.lots && R.lots[src] ? lotAppellations(db, R, src).filter((x) => x.appId).map((x) => x.label) : []; } catch (e) { apps = []; }
-  return { sucres, apps };
+  const cat = catSo2(db, R, lotId); return { sucres, apps, ...(cat ? { cat } : {}) };
 }
 function refSo2(db, labelId, vin, ctx) {
-  const ex = refReglage(db).exceptions[`${labelId}|so2t|${vin}`]; if (ex && num(ex.valeur) > 0) return { label: labelId, vin, valeur: num(ex.valeur), note: String(ex.note || ''), source: 'Correction de l’exploitation', exception: true, aVerifier: false };
+  const ex = ctx && ctx.cat ? null : refReglage(db).exceptions[`${labelId}|so2t|${vin}`]; if (ex && num(ex.valeur) > 0) return { label: labelId, vin, valeur: num(ex.valeur), note: String(ex.note || ''), source: 'Correction de l’exploitation', exception: true, aVerifier: false };
   const r = REG_SO2.find((x) => x.label === labelId && x.vin === vin); return r ? refSo2Palier({ ...r, exemple: !r.verifie, aVerifier: !r.verifie }, labelId, vin, ctx) : null;
 }
 // candidats du référentiel : un plafond vérifié de l'exploitation pour la revendication (même type de vin) remplace celui de ses labels
@@ -610,6 +620,7 @@ function lotConformite(db, R, lotId) {
   const e = so2TotalEstime(db, R, lotId); if (e.depasse && e.plafond) out.push({ ...(e.sansAnalyse ? { info: true, sansAnalyse: true } : {}), type: 'so2t', valeur: e.estime, max: e.plafond.valeur, unite: 'mg/L', label: e.plafond.referentiel || null, qualif: e.plafond.qualifId, justifie: just(null), aVerifier: !!e.plafond.aVerifier });
   if (typeof confFournisseursBio === 'function') confFournisseursBio(db, R, lotId).forEach((x) => out.push({ ...x, justifie: false })); // 0.148.0-alpha.1 : certificat bio du fournisseur expiré ou absent
   confVendeursBio(db, R, lotId).forEach((x) => out.push({ ...x, justifie: false })); // 0.199.0-alpha.1 : certificat bio du vendeur de raisins, de moûts ou de vin
+  { const en = enrConformite(db, R, lotId); if (en) out.push({ ...en, justifie: false }); } // 0.204.0-alpha.1 (audit L4-03) : enrichissements cumulés
   out.forEach((a) => { const ec = confEcartee(db, lotId, a); if (ec) a.ecarte = ec; }); // 0.142.0-alpha.1 : alerte écartée avec motif
   return out;
 }
@@ -620,6 +631,7 @@ function lotsNonConformes(db, R, tous) {
 const refAlerteTexte = (db, a) => {
   const L = a.label ? refLabelNom(a.label) : ''; const nom = a.p ? a.p.nom : 'Intrant';
   if (a.type === 'vendeurBio') return vbTexte(a);
+  if (a.type === 'enrichissement') return `Enrichissements cumulés ${fmt(a.valeur, 2)} % vol > ${fmt(a.max, 1)} % vol (limite de la zone viticole)`;
   if (a.type === 'interdit') return L ? `${nom} : non autorisé (${L})` : `${nom} : non autorisé`;
   if (a.type === 'cumul') { const v = `${fmt(a.valeur, 1)} ${a.unite}`; const m = fmt(a.max, 1); return L ? `${nom} : dose cumulée ${v} > ${m} (${L})` : `${nom} : dose cumulée ${v} > ${m}`; }
   if (a.type === 'traitement') { const v = `${fmt(a.valeur, 1)} ${a.unite}`; const m = fmt(a.max, 1); return L ? `${nom} : un traitement à ${v} > ${m} (${L})` : `${nom} : un traitement à ${v} > ${m}`; }

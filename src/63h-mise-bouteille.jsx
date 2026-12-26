@@ -94,8 +94,11 @@ function MiseForm({ id, preset, onClose, onSuivant, reprise }) {
         <NI value={s.volL} onChange={(v) => setS(i, { volL: v })} placeholder="L" aria-label={`Volume pris dans la cuve ${i + 1}`} />
         {f.sources.length > 1 ? <Btn size="sm" kind="ghost" onClick={() => upd({ sources: f.sources.filter((y, k) => k !== i) })} aria-label="Retirer la cuve">✕</Btn> : null}</div>)}
       <div className="flex flex-wrap items-center gap-2"><Btn size="sm" onClick={() => upd({ sources: [...f.sources, { portionId: '', volL: '' }] })}>＋ Cuve</Btn><span className="text-sm text-ink2" data-mise-volumes="">{vinL > volL && volL > 0 ? `Vin pris : ${fmtL(vinL)} · mis : ${fmtL(volL)} · pertes : ${fmtL(vinL - volL)}` : `Vin pris : ${fmtL(vinL)} · mis : ${fmtL(volL)}`}</span></div>
+      {vinL > volL && volL > 0 ? <p className="help" data-mise-pertes="">{`Pertes de mise : ${fmtL(vinL - volL)}. La DRM les reprend dans les autres mouvements internes (classement à vérifier).`}</p> : null}
     </div></CF>
+    <VoileMiseNotice Rd={Rd} f={f} />{/* 0.204.0-alpha.1 (audit L6c-13) */}
     <VinAttenduNotices Rd={Rd} type="tirage" f={f} />{/* 0.180.0-alpha.1 ; 0.196.0-alpha.1 : vin bloqué en réserve aussi */}
+    <OrdreSaisieNotice Rd={Rd} type="tirage" catId="mise_bouteille" f={f} phase />{/* 0.204.0-alpha.1 (audit L6c-08, L4-18) : moût ou vin en fermentation, vin rouge sans fin de FML (jamais un refus) */}
     {avant.length ? <Group label="Avant la mise : dernières analyses"><ul className="space-y-1 text-sm" data-mise-avant="">{avant.map((a) => <li key={a.lotId}><b translate="no">{(Rd.lots[a.lotId] || {}).code}</b>{' · '}{Object.keys(a.valeurs).length ? Object.entries(a.valeurs).map(([k, v]) => `${pLab(k)} ${fmt(v.v, 2)}`).join(' · ') : <span className="text-warn">aucune analyse</span>}{a.ageJ != null && a.ageJ > 30 ? <Chip tone="warn">{`analyse de ${a.ageJ} jours`}</Chip> : null}</li>)}</ul></Group> : null}
     <CF k="formats" label="Cols mis par format" bare><FormatsEditor formats={f.formats} onChange={(v) => upd({ formats: v })} label="Cols mis par format" mise /></CF>
     <p className="help" data-mise-conditionnements-aide="">Bag-in-box, fûts, kegs et vos propres conditionnements se choisissent dans la liste des formats ; ils se règlent dans Mise en flacons › ⚙ Réglages.</p>

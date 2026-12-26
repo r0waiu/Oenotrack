@@ -17,7 +17,7 @@ const REG_MENTION = 'Œnotrack prépare vos registres : il ne remplace pas une c
 const REG_EXP_ID = 'registresDouaniers';
 const REG_DOUANIERS = ['entrees_sorties', 'sorties', 'apports', 'enrichissement', 'transvasements', 'mises', 'stocks', 'bilan', 'bilan_liqueurs', 'reserve_champagne',
   // 0.189.0-alpha.1 : registres à présenter
-  'comptes_produits', 'manipulations', 'acidite', 'detention', 'cuvees_mousseux', 'conditionnement', 'coupages', 'sous_produits', 'travail_facon'];
+  'comptes_produits', 'manipulations', 'acidite', 'detention', 'cuvees_mousseux', 'conditionnement', 'coupages', 'sous_produits', 'travail_facon', 'vci' /* 0.204.0-alpha.1 */];
 const REG_MENTION_EXP = 'Document expérimental : à vérifier avant tout usage officiel.';
 const regExperimental = (id) => REG_DOUANIERS.includes(String(id || '').replace(/-.*$/, '')) && docExpEstExperimental(REG_EXP_ID);
 const regNomFichier = (id, nom) => (regExperimental(id) ? docExpNomFichier(REG_EXP_ID, nom) : nom);
@@ -25,7 +25,7 @@ const regLot = (db, R, id) => ((R && R.lots && R.lots[id]) || lotById(db, id) ||
 const regPrep = (R, id) => ((R && R.preps && R.preps[id]) || {}).code || '';
 const regPartenaire = (db, id) => (id ? (((db.apporteurs || []).find((a) => a && a.id === id)) || {}).nom || '' : '');
 const regFlux = { entree: 'Entrée de moût / vin', ajout: 'Ajout de préparation', perte: 'Perte', prelevement: 'Prélèvement pour préparation', jaugeage: 'Écart de jaugeage', tirage: 'Vin mis en flacons (tirage)', sortie: 'Sortie de cave' };
-const regFluxNature = (f) => (f.recup ? 'Lies et bourbes récupérées (sorties du lot)' : f.lies ? 'Lies et bourbes récupérées (cuve à lies)' : f.kind === 'entree' && f.remise ? 'Remise en cercle (vin remis en cuve)' : f.bourbes ? 'Bourbes d’un marc (gardées ou envoyées)' : f.depot ? 'Dépôt de dégorgement récupéré' : f.envoi ? 'Envoi direct en distillerie' : f.kind === 'tirage' && f.mise ? 'Vin mis en flacons (mise)' : regFlux[f.kind] || f.kind);
+const regFluxNature = (f) => (f.ajoutDe === 'enrichissement' ? ENR_MOTIF : f.recup ? 'Lies et bourbes récupérées (sorties du lot)' : f.lies ? 'Lies et bourbes récupérées (cuve à lies)' : f.kind === 'entree' && f.remise ? 'Remise en cercle (vin remis en cuve)' : f.bourbes ? 'Bourbes d’un marc (gardées ou envoyées)' : f.depot ? 'Dépôt de dégorgement récupéré' : f.envoi ? 'Envoi direct en distillerie' : f.kind === 'tirage' && f.mise ? 'Vin mis en flacons (mise)' : regFlux[f.kind] || f.kind);
 // nom d'une opération dans un registre : « Reprise de stock (externes) » (nom d'origine d'avant 0.95) dit en clair
 function regOpNom(o) {
   const n = opNom(o); if (o && o.type === 'casse' && o.finiId && /sur lattes/.test(n)) return 'Casse de flacons';
@@ -58,9 +58,16 @@ const REG_DOC_RE = /^\s*(DAES?|DSA|DAA|MVV|BL|CMR|bon|facture)\b/i;
 const regDocRef = (ref, nature) => { const r = String(ref || '').trim(); const n = String(nature || '').trim(); if (!r) return n && !/^sans document$/i.test(n) ? n : n ? 'Sans document' : ''; if (REG_DOC_RE.test(r)) return r; return n && !/^sans document$/i.test(n) ? `${n} ${r}` : `Référence ${r}`; };
 function regTitre(t) { if (!t) return ''; const ty = (tmType(tmTypeDe(t)) || {}).label || String(t.type || '').toUpperCase(); return t.statut === 'depose' && t.reference ? `${ty} ${t.reference} (${t.numero})` : `${ty} ${t.numero} (brouillon)`; }
 const regChampDoc = (op) => { const c = (Array.isArray(op && op.champs) ? op.champs : []).find((x) => x && x.id === 'odocument'); return c ? champValeurTexte(c) : ''; };
+// 0.204.0-alpha.1 (audit L5-23) : n° de titre saisi à la main différent de celui du titre déposé → { saisi, titre } ; seul celui du titre s'imprime
+const REG_TITRE_RE = /^\s*(DAES?|DSA|DAA|MVV)\b/i;
+const regTitreDe = (db, x) => (x.op ? tmDeOp(db, x.op.id) : x.hab && (!x.exp || habExpeditions(x.hab).length < 2) ? tmDeHab(db, x.hab.id) : null);
+function regDocumentEcart(db, x) {
+  const t = regTitreDe(db, x); const ref = String(x.ref || '').trim(); if (!t || t.statut !== 'depose' || !t.reference || !ref) return null; const r = regDocRef(ref, x.nature || (x.op ? regChampDoc(x.op) : ''));
+  return REG_TITRE_RE.test(r) && ![t.numero, t.reference].filter(Boolean).some((n) => ref.includes(n)) ? { saisi: r, titre: regTitre(t), reference: t.reference } : null;
+}
 // x : { op, hab, exp (expédition), ref, nature } ; le titre de mouvement relié d'abord, puis la référence saisie
 function regDocument(db, x) {
-  const t = x.op ? tmDeOp(db, x.op.id) : x.hab && (!x.exp || habExpeditions(x.hab).length < 2) ? tmDeHab(db, x.hab.id) : null; const tt = regTitre(t);
+  const t = regTitreDe(db, x); const tt = regTitre(t); if (tt && regDocumentEcart(db, x)) return tt;
   const r = regDocRef(x.ref, x.nature || (x.op ? regChampDoc(x.op) : '')); const dit = t && (!String(x.ref || '').trim() || [t.numero, t.reference].filter(Boolean).some((n) => String(x.ref).includes(n)));
   return tt ? [tt, dit ? '' : r].filter(Boolean).join(' · ') : r;
 }
@@ -113,12 +120,14 @@ function regMouvements(db, R, ok) {
 const regVariation = (M, stock) => sum(M.filter((x) => x.stock === stock), (x) => x.nb);
 
 /* ---------- sorties de cave ---------- */
+// lot fait (surtout) de rebêches : un sous-produit, jamais du « vin en vrac » (0.204.0-alpha.1, audit L5-10)
+const regEstRebeche = (db, R, lotId) => { if (!lotId) return false; const f = drmFractionLot(db, R, lotId); return !!f && fracRole(db, f) === 'rebeche'; };
 // lignes { date, seq, op, nature, qui, lot, designation, cuve, site, volL, nb, flL, motif, tiers, ref, doc, notes }
 function regSorties(db, R, ok) {
   const out = []; const qui = (o) => operateursNoms(db, o.operateurs); const fluxDe = new Map(); (R.flows || []).forEach((f) => { if (f.kind === 'casse' && f.L < 0) fluxDe.set(f.opId, [...(fluxDe.get(f.opId) || []), f]); }); const lot = (id) => (R.lots || {})[id] || lotById(db, id) || {};
   const ajout = (o, x) => out.push({ id: `op:${o.id}:${out.length}`, type: o.type, sousType: o.sousType || '', lotId: '', finiId: '', date: o.date, seq: num(o.seq), op: regOpNom(o), nature: 'Vin en vrac', qui: qui(o), lot: '', designation: '', cuve: '', site: '', volL: null, nb: null, flL: null, motif: '', tiers: '', ref: '', doc: '', notes: o.notes || '', ...x });
   (db.ops || []).forEach((o) => { if (!o || !ok(o.date)) return;
-    if (o.type === 'sortie') { const pi = (R.pinfo || {})[o.portionId] || {}; const l = lot(pi.lotId); ajout(o, { lotId: pi.lotId || '', nature: lotEstLies(l) ? 'Lies, bourbes et dépôts' : 'Vin en vrac', lot: l.code || '', designation: l.designation || '', ...regConts(db, pi.contenantId ? [pi.contenantId] : []), volL: num(o.volL), motif: o.motif || '', tiers: regTiersOp(db, o), ref: o.ref || '', doc: regDocument(db, { op: o, ref: regRef(o) }) }); }
+    if (o.type === 'sortie') { const pi = (R.pinfo || {})[o.portionId] || {}; const l = lot(pi.lotId); ajout(o, { lotId: pi.lotId || '', nature: lotEstLies(l) ? 'Lies, bourbes et dépôts' : regEstRebeche(db, R, pi.lotId) ? 'Rebêches' : 'Vin en vrac', lot: l.code || '', designation: l.designation || '', ...regConts(db, pi.contenantId ? [pi.contenantId] : []), volL: num(o.volL), motif: o.motif || '', tiers: regTiersOp(db, o), ref: (regDocumentEcart(db, { op: o, ref: regRef(o) }) || {}).reference || o.ref || '', doc: regDocument(db, { op: o, ref: regRef(o) }) }); }
     if (o.type === 'casse') { const h = o.habId ? habDe(db, o.habId) : null; const f = o.finiId ? finiDe(db, o.finiId) : null; const l = lot(o.finiId ? (f || {}).sourceLotId : o.sourceLotId); const fl = (fluxDe.get(o.id) || [])[0]; if (!fl || !(num(fl.nb) > 0)) return;
       ajout(o, { lotId: (o.finiId ? (f || {}).sourceLotId : o.sourceLotId) || '', finiId: o.finiId || '', sortie: fl.nature || 'casse', nature: o.finiId ? (h ? (h.type === 'carton' ? 'Flacons en cartons' : 'Flacons habillés') : 'Flacons finis') : 'Flacons sur lattes', lot: l.code || '', designation: [h ? h.code : f ? f.code : '', (h || f || l).designation || ''].filter(Boolean).join(' · '), ...regPlace(db, o.finiId ? '' : o.dePlace), nb: num(fl.nb), flL: -fl.L, motif: [btSortieNom(fl.nature && fl.nature !== 'inventaire_plus' ? fl.nature : 'casse'), o.motif || ''].filter(Boolean).join(' : '), tiers: regTiersOp(db, o), ref: regRef(o), doc: regDocument(db, { op: o, ref: regRef(o) }) }); }
     if (o.type === 'degorgement') { const fl = (fluxDe.get(o.id) || []).find((x) => x.nature === 'ecart'); if (fl) { const l = lot(o.sourceLotId); ajout(o, { lotId: o.sourceLotId || '', sortie: 'ecart', nature: 'Flacons sur lattes', lot: l.code || '', designation: l.designation || '', ...regPlace(db, o.dePlace), nb: num(fl.nb), flL: -fl.L, motif: btSortieNom('ecart') }); } } });
@@ -141,18 +150,24 @@ const LIV_ENTETES = ['Date', 'Lot livré', 'Désignation', 'Destinataire', 'Docu
 // registres dont les volumes ne s'additionnent pas (même vin cité plusieurs fois, postes d'un bilan)
 const REG_SANS_TOTAL = ['operations', 'intrants', 'enrichissement', 'stades', 'suivis', 'bilan', 'bilan_liqueurs', 'operateurs', 'stocks', 'comptes_produits', 'manipulations', 'detention', 'cuvees_mousseux', 'coupages', 'acidite'];
 const REG_TOTAL_RE = /\((?:hL|L|kg)\)$|^Flacons$|^Cartons$/;
+// 0.204.0-alpha.1 (audit L5-15) : volumes additionnés au dixième de litre (hL à trois décimales), jamais au litre ligne par ligne
+const REG_HL3 = ['entrees_sorties', 'comptes_produits', 'sorties', 'sous_produits'];
+const regHL = (id, litres) => (REG_HL3.includes(id) ? r3(num(litres) / 100) : r2(num(litres) / 100));
+// pesée refusée ou annulée au registre des pesées : écrite, jamais comptée (audit L5-14)
+const REG_PESEE_NON_COMPTEE_RE = /(^|· )(refusée|annulée)\b/;
 const regTotalisable = (id, titre) => !REG_SANS_TOTAL.includes(id) && REG_TOTAL_RE.test(String(titre || ''));
 // → [{ label, cells }] : une cellule par colonne ('' sans total) ; entrées, sorties et solde pour « Entrées et sorties » ; [] sans colonne à additionner
 function regTotaux(id, titres, lignes) {
-  const T = titres || []; const L = lignes || []; const cols = T.map((h) => regTotalisable(id, h)); if (!cols.some(Boolean) || !L.length) return [];
-  const n = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : 0); const somme = (f) => T.map((h, j) => (cols[j] ? r2(sum(L, (r) => { const v = n(r[j]); return f && !f(v) ? 0 : v; })) : ''));
+  const T = titres || []; const L0 = lignes || []; const iSt = id === 'pesees' ? T.indexOf('Statut') : -1; const exclue = (r) => iSt >= 0 && REG_PESEE_NON_COMPTEE_RE.test(String(r[iSt] || '')); const L = iSt >= 0 ? L0.filter((r) => !exclue(r)) : L0; const cols = T.map((h) => regTotalisable(id, h)); if (!cols.some(Boolean) || !L0.length) return [];
+  const n = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : 0); const somme = (f, X) => T.map((h, j) => (cols[j] ? (REG_HL3.includes(id) ? r3 : r2)(sum(X || L, (r) => { const v = n(r[j]); return f && !f(v) ? 0 : v; })) : ''));
   if (id === 'entrees_sorties') return [{ label: 'Total des entrées', cells: somme((v) => v > 0) }, { label: 'Total des sorties', cells: somme((v) => v < 0) }, { label: 'Solde', cells: somme() }];
+  if (L.length < L0.length) return [{ label: 'Total', cells: somme() }, { label: 'Refusées ou annulées', cells: somme(null, L0.filter(exclue)) }];
   return [{ label: 'Total', cells: somme() }];
 }
 const REG_ANNEE_RE = /ann[ée]e|mill[ée]sime/i;
 // valeur d'une cellule telle qu'elle se lit et s'imprime (dates françaises, virgule décimale) ; les fichiers exportés gardent la valeur neutre
 function regCellule(v, titre) {
-  if (v == null || v === '') return ''; if (typeof v === 'number') return REG_ANNEE_RE.test(String(titre || '')) ? String(v) : fmt(v, Number.isInteger(v) ? 0 : 2);
+  if (v == null || v === '') return ''; if (typeof v === 'number') return REG_ANNEE_RE.test(String(titre || '')) ? String(v) : fmt(v, Number.isInteger(v) ? 0 : /\(hL\)$/.test(String(titre || '')) && Math.abs(v * 100 - Math.round(v * 100)) > 1e-6 ? 3 : 2);
   const s = String(v); if (isoOK(s) && s.length === 10) return fmtDate(s); return s.replace(/(^|\s)(\d{4}-\d{2}-\d{2})(?=$|[\s,;.)])/g, (m, a, d) => (isoOK(d) ? `${a}${fmtDate(d)}` : m));
 }
 const REG_DATE_FR_RE = /^\d{2}\/\d{2}\/\d{4}$/;
@@ -169,13 +184,20 @@ function regMentions(db, o) {
   L.push(['Site(s)', (db.sites || []).map((s) => s.nom).join(', ') || '—'], ['Édité le', fmtDate(x.aujourdhui || todayISO())]); return L;
 }
 
+/* ---------- n° de contrat d'achat de chaque livraison (0.204.0-alpha.1, audit L5-35) ---------- */
+// { `${opération}|${ligne du moût ou ''}`: « n° interprofessionnel (n° du contrat) » } ; rien sans contrat
+function regContrats(db, ok) {
+  const out = {}; if (!caContrats(db).length) return out; const A = uniq((db.ops || []).filter((o) => o && ['apport', 'entree_mout', 'reprise'].includes(o.type) && isoOK(o.date) && (!ok || ok(o.date))).map((o) => caCampagneDe(o.date)));
+  A.forEach((a) => { const T = caRattachement(db, a); T.contrats.forEach((c) => { const t = c.numeroInterpro ? `${c.numeroInterpro} (${c.numero})` : `${c.numero} (sans n° interprofessionnel)`; (T.par[c.id] || []).forEach((r) => { const k = `${r.opId}|${r.ligne === undefined ? '' : r.ligne}`; if (!(out[k] || '').includes(t)) out[k] = [out[k], t].filter(Boolean).join(' ; '); }); }); }); return out;
+}
+
 /* ---------- bilan matière d’une campagne (déplacé de 67-registres.jsx) ---------- */
 function bilanOf(db, c) {
   const R0 = getR(db, addDays(c.debut, -1)); const R1 = getR(db, c.fin); // 0.58.0-alpha.2 : états rejoués gardés (l’interface ne modifie jamais une base en place)
   const fl = R1.flows.filter((f) => f.date >= c.debut && f.date <= c.fin); const by = (k, p) => sum(fl.filter((f) => f.kind === k && (!p || p(f))), (f) => f.L);
   const pertes = {}; fl.filter((f) => f.kind === 'perte' && !f.recup).forEach((f) => { pertes[f.typeId] = (pertes[f.typeId] || 0) + f.L; });
-  const B = { c, ouv: R0.totalVol, entPress: by('entree', (f) => !f.reprise), entRep: by('entree', (f) => f.reprise && !f.lies) /* 0.102.0-alpha.1 : lies récupérées dans une cuve à lies = ni perte ni entrée pour la cave */, ajout: by('ajout', (f) => !f.depot), depot: by('ajout', (f) => f.depot) /* 0.170.0-alpha.1 : dépôts de dégorgement récupérés */, pertes, jaug: by('jaugeage'), prel: by('prelevement'), tir: by('tirage'), sortie: by('sortie'), clo: R1.totalVol };
-  B.calc = B.ouv + B.entPress + B.entRep + B.ajout + B.depot + sum(Object.values(pertes)) + B.jaug + B.prel + B.tir + B.sortie; B.ecart = B.clo - B.calc;
+  const B = { c, ouv: R0.totalVol, entPress: by('entree', (f) => !f.reprise), entRep: by('entree', (f) => f.reprise && !f.lies) /* 0.102.0-alpha.1 : lies récupérées dans une cuve à lies = ni perte ni entrée pour la cave */, ajout: by('ajout', (f) => !f.depot), depot: by('ajout', (f) => f.depot) /* 0.170.0-alpha.1 : dépôts de dégorgement récupérés */, pertes, jaug: by('jaugeage', (f) => f.ajoutDe !== 'enrichissement'), enrich: by('jaugeage', (f) => f.ajoutDe === 'enrichissement') /* 0.204.0-alpha.1 */, prel: by('prelevement'), tir: by('tirage'), sortie: by('sortie'), clo: R1.totalVol };
+  B.calc = B.ouv + B.entPress + B.entRep + B.ajout + B.depot + sum(Object.values(pertes)) + B.jaug + B.enrich + B.prel + B.tir + B.sortie; B.ecart = B.clo - B.calc;
   const inC = (o) => o.date >= c.debut && o.date <= c.fin; const ops = (t) => db.ops.filter((o) => o.type === t && inC(o));
   const rais = Object.values(R1.raisins).filter((r) => inC(r)); B.kgByCep = {}; rais.forEach((r) => { const rp = apportRepartition(r, r.kg); Object.keys(rp).forEach((c) => { B.kgByCep[c] = (B.kgByCep[c] || 0) + rp[c]; }); }); // 0.71.0-alpha.1 : complantation à parts égales
   B.kgRecus = sum(rais, (r) => r.kg); B.kgPresses = sum(ops('pressurage').flatMap((o) => o.charges), (x) => x.kg); B.lMout = sum(ops('pressurage').flatMap((o) => o.fractions), (x) => x.volL);
@@ -187,6 +209,7 @@ function bilanOf(db, c) {
 }
 function bilanRows(db, B) {
   const rows = [['Stock d’ouverture', B.ouv, 'open'], ['Entrées de moût (pressurages)', B.entPress, 'plus'], ['Reprises de stock (vin)', B.entRep, 'plus'], ['Préparations ajoutées (levain, liqueur…)', B.ajout, 'plus']];
+  if (B.enrich) rows.push([ENR_MOTIF, B.enrich, 'plus']);
   if (B.depot) rows.push(['Dépôts de dégorgement récupérés', B.depot, 'plus']);
   Object.keys(B.pertes).forEach((k) => rows.push([`Perte — ${lbl(db, 'typesPerte', k)}`, B.pertes[k], 'minus']));
   rows.push(['Écarts de jaugeage', B.jaug, B.jaug < 0 ? 'minus' : 'plus'], ['Vin prélevé pour préparations', B.prel, 'minus'], ['Sorties de cave (ventes en vrac, distillerie…)', B.sortie || 0, 'minus'], ['Vin mis en flacons (tirages)', B.tir, 'minus'], ['Stock de clôture calculé', B.calc, 'total'], ['Stock de clôture en cuverie', B.clo, 'total'], ['Écart de contrôle', B.ecart, 'check']);

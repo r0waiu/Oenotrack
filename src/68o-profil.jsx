@@ -203,6 +203,7 @@ function VignobleTypes() {
           {par.length ? <span className="text-xs text-ink2" translate="no">{par.slice(0, 4).join(', ')}{par.length > 4 ? ` +${par.length - 4}` : ''}</span> : null}
           {hors ? <Chip tone={pv.types.includes(t) ? 'warn' : ''} title="Aucune appellation de la région n’autorise ce type de vin : vin sans indication géographique." data-hors-appellation={t}>hors appellation</Chip> : null}
         </div>); })}</div>
+      <VignobleMaceration />{/* 0.204.0-alpha.1 (audit L6c-06) */}
       <p className="help" data-profil-appellations="">{AT.nb.total ? (AT.libre ? `${AT.nb.total} appellation(s) dans le référentiel ; elles ne restreignent pas le type de vin.` : `${AT.nb.total} appellation(s) dans le référentiel (AOP : ${AT.nb.aop}, IGP : ${AT.nb.igp}) : un type qu’aucune n’autorise est signalé « hors appellation » (vins sans IG), sans être interdit.`) : 'Aucune appellation de cette région dans le référentiel.'}</p>
     </div>
   );

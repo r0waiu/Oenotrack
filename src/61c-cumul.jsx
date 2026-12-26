@@ -20,14 +20,16 @@ function DosesCumuleesTable({ lotId, titre }) {
 // SO₂ total estimé = dernière analyse + ajouts depuis (produits dont la teneur en SO₂ est connue)
 function So2EstimeBloc({ lotId, court }) {
   const { db, R } = useApp(); const e = useMemo(() => so2TotalEstime(db, R, lotId), [db, R, lotId]); const inc = useMemo(() => so2TeneurInconnue(db, R, lotId), [db, R, lotId]);
+  const nbC = e.analyse && e.analyse.contenantId ? uniq(Object.values(R.portions || {}).filter((p) => p && p.lotId === lotId && p.vol > 0.5).map((p) => p.contenantId)).length : 0; // 0.204.0-alpha.1 (audit L4-10)
   const pf = e.plafond; const mg = (v) => <span className="num" translate="no">{fmt(v, 0)} mg/L</span>;
   return (
     <div className="space-y-1 text-sm" data-so2-estime={lotId}>
       {e.estime != null ? (
-        <div className="flex flex-wrap items-center gap-2"><span>SO₂ total estimé :</span> <b className={cx(e.depasse && 'text-bad')}>{mg(e.estime)}</b>
+        <div className="flex flex-wrap items-center gap-2"><span>SO₂ total estimé :</span> {e.sansAnalyse ? <span data-so2-au-moins="">au moins</span> : null} <b className={cx(e.depasse && 'text-bad')}>{mg(e.estime)}</b>
           {e.analyse ? <span className="text-ink2">(<span>analyse du</span> <span translate="no">{fmtDate(e.analyse.date)}</span> : {mg(e.base)} + <span>ajouts depuis</span> : {mg(e.depuis)})</span> : <span className="text-ink2">(<span>sans analyse : ajouts cumulés depuis l’origine, lots d’origine compris</span>)</span>}
           {e.depasse ? <Chip tone="bad">au-delà du plafond</Chip> : null}</div>
       ) : <div className="text-ink2">{e.analyse ? <><span>SO₂ total :</span> {mg(e.base)} (<span>analyse du</span> <span translate="no">{fmtDate(e.analyse.date)}</span>)</> : 'Aucune analyse de SO₂ total ni ajout de SO₂ connu pour ce lot.'}</div>}
+      {nbC > 1 ? <div className="text-xs text-ink2" data-so2-cuve="">{`D’après l’analyse d’une seule cuve (${contName(db, e.analyse.contenantId)}) sur ${nbC} : chiffre prudent, pas la valeur de chaque cuve.`}</div> : null}
       {pf ? <div className="text-xs text-ink2"><span>Plafond</span> <span>{qLabel(pf.qualifId)}</span> · <span>{vinTypeLabel(pf.typeVin)}</span> : {mg(pf.valeur)}{pf.note ? <> (<span>{pf.note}</span>)</> : null} {pf.aVerifier ? <Chip tone="warn">exemple à vérifier</Chip> : <Chip tone="good">vérifié</Chip>}</div> : <div className="text-xs text-ink2">Pas de plafond de SO₂ total pour la revendication de ce lot (Intrants › Labels & cahiers des charges).</div>}
       {!court && inc.length ? <div className="text-xs text-warn"><span>Teneur en SO₂ inconnue (non comptée) :</span> <span translate="no">{inc.map((p) => p.nom).join(', ')}</span> — <span>renseignez-la dans la fiche du produit.</span></div> : null}
     </div>
