@@ -19,7 +19,10 @@ const etatCarte = async (page) => page.locator('main [data-cloud]').getAttribute
   // 0.92.0-alpha.1 (audit S-M3) : accès réduit par défaut — Œnotrack ne voit que ce qu'il a créé ; l'accès étendu se demande exprès
   const ch0 = (await top().innerText()).replace(/\s+/g, ' ');
   ok('Google : connexion avec l’accès réduit (drive.file) — ni les autres dossiers ni « Partagés avec moi »', ch0.includes('Choisir le dossier sur Google Drive') && ch0.includes('vigneron@gmail.com') && ch0.includes('Accès réduit à Google Drive') && !ch0.includes('Compta') && (await top().locator('button', { hasText: 'Partagés avec moi' }).count()) === 0 && /drive\.file$/.test((await page.evaluate(() => window.__gisScopes || [])).slice(-1)[0] || ''), ch0.slice(0, 200));
-  await top().locator('[data-dossier-etendu]').click(); await page.waitForTimeout(1200);
+  await top().locator('[data-dossier-etendu]').click(); await page.waitForTimeout(300);
+  // 0.203.0-alpha.1 : les écrans de Google sont expliqués avant de quitter Œnotrack
+  ok('Google : accès étendu expliqué d’abord (écrans de Google un par un)', (await page.locator('[data-cloud-portee-ecrans] li').count()) === 6);
+  await page.locator('[data-cfm-ok]').click(); await page.waitForTimeout(1200);
   const ch = (await top().innerText()).replace(/\s+/g, ' ');
   ok('Google : accès étendu demandé exprès, puis choix du dossier', ch.includes('Choisir le dossier sur Google Drive') && ch.includes('vigneron@gmail.com') && ch.includes('Compta') && ch.includes('Vendanges 2026') && /auth\/drive$/.test((await page.evaluate(() => window.__gisScopes || [])).slice(-1)[0] || ''), ch.slice(0, 160));
   await top().locator('button', { hasText: 'Partagés avec moi' }).click(); await page.waitForTimeout(400);
