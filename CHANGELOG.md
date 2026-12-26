@@ -2,6 +2,15 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.202.0-alpha.1 — 26/12/2026
+
+- Fiches à imprimer : le fond des cases et le bandeau sous le nom ont chacun leur couleur. Dans « 🎨 Couleurs des produits », deux lignes remplacent « Couleur selon » et « Étendue de la couleur » : « Fond des cases selon » et « Bandeau sous le nom selon » — par exemple le fond selon la nature du produit et le bandeau selon le danger.
+- Chaque critère a sa légende imprimée (pastille claire pour le fond, vive pour le bandeau) et ses couleurs à régler, toujours communes à toutes les impressions et à toute l’équipe. Cela vaut pour les listes de produits, les étiquettes, les fiches de sécurité, le plan de nettoyage et le plan de maintenance.
+- Vos réglages d’avant s’impriment comme avant : un fond clair reste un fond, un bandeau reste un bandeau. Dans le fichier Excel d’une liste, la couleur du bandeau est portée par la colonne du nom.
+- Paramètres › Structure & affichage : « Afficher ou cacher » est rangé par module. Une carte par module (Pressoir, Analyses, Cave…) avec un seul interrupteur ; dépliée, elle montre ses pages, ses opérations et ses registres, chacun avec le sien. Les 113 lignes à trois boutons disparaissent.
+- Chaque ligne cachée dit pourquoi : le niveau Essentiel, votre activité, vos vins, vous, ou son module. « ↺ » remet une ligne au choix automatique ; « ↺ Tout remettre en automatique » les remet toutes. La recherche et le filtre « Ce qui est caché » déplient les modules concernés.
+- L’écran dit ce que cache chaque interrupteur et pour qui : un module caché disparaît des menus de toute l’équipe, une page est un onglet, une opération ou un registre n’est plus proposé. Rien n’est supprimé, et vos réglages d’avant sont gardés tels quels.
+
 ## 0.201.0-alpha.1 — 25/12/2026
 
 - Les droits de chaque personne peuvent être limités à ses sites : Paramètres › Utilisateurs & droits, dans un compte, « Sites de cette personne » — tous, ou certains sites — et, pour les autres sites, « lecture seule » ou « masqué ».
