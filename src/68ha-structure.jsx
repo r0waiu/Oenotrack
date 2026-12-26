@@ -1,18 +1,80 @@
 /* ============ PARAMÈTRES › STRUCTURE & AFFICHAGE (0.200.0-alpha.1) ============
    Endroit unique : activité (vigneron, négoce, coopérative, prestataire), niveau commun, niveau de chacun, options et documents de l'activité,
-   et chaque page à montrer ou cacher (automatique, toujours affichée, toujours masquée). Moteur : 16oq-structure.js.
+   et chaque page à montrer ou cacher. Moteur : 16oq-structure.js.
+   0.202.0-alpha.1 (demande de l'exploitation : « trop fouillis et peu compréhensible ») : « Afficher ou cacher » devient une carte par module,
+   dépliable, avec un interrupteur par ligne (structureArbre, structureBasculer) ; même réglage qu'avant (settings.structure.forces).
    setTab('params', 'structure', <clé>) : l'élément est amené à l'écran (recherche de l'en-tête, « Afficher »). */
-const ST_VALEURS = [['', 'Automatique'], ['affiche', 'Toujours affiché'], ['masque', 'Toujours masqué']];
 function StChoix({ valeur, options, onChange, disabled, nom, data }) {
   return (<div className="flex flex-wrap gap-1" role="radiogroup" aria-label={nom}>{options.map(([v, l]) => (
     <button key={v || 'auto'} type="button" role="radio" aria-checked={valeur === v} disabled={disabled} className={cx('btn btn-sm', valeur === v && 'btn-primary')} onClick={() => { if (valeur !== v) onChange(v); }} {...{ [`data-${data}`]: v || 'auto' }}>{l}</button>))}</div>);
 }
-function StLigne({ e, lect, vise, onChange }) {
-  const m = e.module ? moduleNom(e.module) : '';
-  return (<div className={cx('flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line py-2', vise && 'repere-vise')} data-structure-element={e.cle} data-structure-visible={e.visible ? 'oui' : 'non'}>
-    <div className="min-w-0 flex-1" style={{ minWidth: 200 }}><b className="font-semibold">{e.label}</b>{m ? <span className="text-sm text-ink2">{' · '}<span>{m}</span></span> : null}<div className="text-xs text-ink2" data-structure-raison={e.raison}>{structureRaisonTexte(e)}</div></div>
-    <StChoix valeur={e.force} options={ST_VALEURS} disabled={lect} onChange={onChange} nom={e.label} data="structure-force" />
+// interrupteur d'une ligne : même piste que Paramètres › Modules et le plan de nettoyage (.mod-sw) ; nom lu = les textes affichés (ids)
+function StInterrupteur({ on, noms, disabled, onChange, cle, title }) {
+  return (<button type="button" role="switch" aria-checked={!!on} aria-labelledby={noms} disabled={disabled} title={title} className={cx('st-sw', on && 'on')} onClick={() => onChange(!on)} data-structure-interrupteur={cle}>
+    <span className={cx('mod-sw', on && 'on')} aria-hidden="true"><span className="mod-sw-k" /></span><span className="st-sw-l" aria-hidden="true">{on ? 'affiché' : 'caché'}</span></button>);
+}
+// « réglé à la main » et « ↺ » : retour au choix automatique (selon l'activité et le niveau)
+function StMain({ e, lect, onAuto, court }) {
+  return (<>{court ? null : <Chip className="st-main" data-structure-main={e.cle}>réglé à la main</Chip>}{lect ? null : <button type="button" className="btn btn-sm st-auto" onClick={onAuto} aria-label={`Remettre « ${e.label} » en automatique`} title="Remettre en automatique : selon votre activité et le niveau" data-structure-auto={e.cle}>↺</button>}</>);
+}
+function StLigne({ e, lect, vise, onBascule, onAuto }) {
+  const r = structureRaisonClaire(e); const main = e.main && !e.verrou;
+  return (<div className={cx('st-ligne', !e.montre && 'st-cache', vise && 'repere-vise')} data-structure-element={e.cle} data-structure-ligne={e.groupe} data-structure-visible={e.montre ? 'oui' : 'non'} data-structure-verrou={e.verrou || undefined}>
+    <div className="min-w-0 flex-1"><div className="st-nom" id={`st-n-${e.cle}`}>{e.label}</div>
+      {r || main ? <div className="st-raison" data-structure-raison={e.verrou ? 'module' : e.raison}>{r ? <span>{r}</span> : null}{main ? <StMain e={e} lect={lect} onAuto={onAuto} /> : null}</div> : null}</div>
+    <StInterrupteur on={e.montre} noms={`st-t-${e.carte} st-n-${e.cle}`} disabled={lect || !!e.verrou} onChange={onBascule} cle={e.cle} />
   </div>);
+}
+const ST_CARTES = { params: ['⚙', 'Paramètres'], options: ['🧩', 'Options de votre activité'] };
+const stCarteNom = (c) => (c.genre === 'module' ? moduleNom(c.id) : ST_CARTES[c.id][1]);
+// une carte : le module (icône, nom, résumé, interrupteur), puis ses pages, ses opérations et ses registres une fois dépliée
+function StCarte({ c, lignes, filtre, lect, ouvert, vise, onOuvrir, onBascule, onAuto }) {
+  const m = c.etat; const nom = stCarteNom(c); const n = lignes.reduce((a, g) => a + g.lignes.length, 0); const cache = !!m && !m.montre; const rm = m ? structureRaisonClaire(m) : '';
+  const resume = filtre ? (n ? `${n} ligne(s) trouvée(s)` : '') : cache || !c.n ? '' : c.caches ? `${c.caches} caché(s) sur ${c.n}` : 'tout est affiché';
+  return (<div className={cx('card st-carte', cache && 'st-off')} data-structure-carte={c.id} data-structure-ouvert={ouvert && n ? 'oui' : 'non'}>
+    <div className={cx('st-tete', m && vise === m.cle && 'repere-vise')} {...(m ? { 'data-structure-element': m.cle, 'data-structure-ligne': 'modules', 'data-structure-visible': m.montre ? 'oui' : 'non' } : {})}>
+      <button type="button" className="st-deplier" aria-expanded={n ? !!ouvert : undefined} aria-controls={n && ouvert ? `st-corps-${c.id}` : undefined} disabled={!n} onClick={() => onOuvrir(c.id, !ouvert)} data-structure-deplier={c.id}>
+        <span className="st-chevron" aria-hidden="true">{n ? (ouvert ? '▾' : '▸') : ''}</span><span className="st-ic" aria-hidden="true">{c.genre === 'module' ? moduleIcone(c.id) : ST_CARTES[c.id][0]}</span>
+        <span className="min-w-0"><span className="st-titre" id={`st-t-${c.id}`}>{nom}</span>
+          <span className="st-resume" data-structure-resume={c.id}>{rm ? <span data-structure-raison={m.raison}>{rm}</span> : null}{m && m.main ? <>{' ('}<span data-structure-main={m.cle}>réglé à la main</span>{')'}</> : null}{rm && resume ? ' · ' : ''}{resume ? <span>{resume}</span> : null}</span></span>
+      </button>
+      {m && m.main ? <StMain e={m} lect={lect} onAuto={() => onAuto(m)} court /> : null}
+      {m ? <StInterrupteur on={m.montre} noms={`st-t-${c.id}`} disabled={lect} onChange={(v) => onBascule(m, v)} cle={m.cle} title="Affiche ou cache ce module dans les menus de toute l’équipe" /> : c.genre === 'module' ? <span className="st-fixe" data-structure-fixe={c.id}>toujours affiché</span> : null}
+    </div>
+    {ouvert && n ? <div className="st-corps" id={`st-corps-${c.id}`}>
+      {cache ? <p className="help mb-1" data-structure-carte-cachee={c.id}>Ce module est caché pour toute l’équipe : ses pages le sont avec lui et ses opérations sont mises de côté. Réaffichez-le pour les régler une à une.</p> : null}
+      {lignes.map((g) => (<div key={g.id} className="st-groupe" data-structure-sous-groupe={g.id}>
+        <div className="st-groupe-t"><span>{(STRUCTURE_CARTE_GROUPES.find((x) => x[0] === g.id) || [])[1]}</span>{cache && g.id === 'registres' ? <span className="st-groupe-n">{' — '}<span>ils restent dans la page Registres</span></span> : null}</div>
+        {g.lignes.map((e) => <StLigne key={e.cle} e={e} lect={lect} vise={vise === e.cle} onBascule={(v) => onBascule(e, v)} onAuto={() => onAuto(e)} />)}</div>))}
+    </div> : null}
+  </div>);
+}
+// « Afficher ou cacher, module par module » : recherche, filtre, cartes
+function StElements({ lect, vise }) {
+  const { db, act, uid, confirm, nav } = useApp(); const A = useMemo(() => structureArbre(db), [db]); const [q, setQ] = useState(''); const [filtre, setFiltre] = useState(''); const [ouverts, setOuverts] = useState({}); const mots = norm(q).trim();
+  const garde = (e, nomCarte) => (filtre === 'caches' ? !e.montre : filtre === 'main' ? e.main : true) && (!mots || norm([e.label, traduire(e.label), nomCarte, traduire(nomCarte)].join(' ')).includes(mots));
+  const actif = !!(mots || filtre); const V = A.cartes.map((c) => { const nom = stCarteNom(c); const lignes = c.groupes.map((g) => ({ id: g.id, lignes: actif ? g.lignes.filter((e) => garde(e, nom)) : g.lignes })).filter((g) => g.lignes.length); return { c, lignes, tete: !!c.etat && garde(c.etat, nom) }; }).filter((x) => !actif || x.tete || x.lignes.length);
+  useEffect(() => { if (!vise) return undefined; setQ(''); setFiltre(''); const k = structureModuleDe(db, vise); setOuverts((o) => ({ ...o, [k]: true })); const h = setTimeout(() => { const el = document.querySelector(`[data-structure-element="${vise}"]`); if (el) el.scrollIntoView({ block: 'center' }); }, 250); return () => clearTimeout(h); }, [vise, nav]);
+  const bascule = (e, v) => act((d) => structureBasculer(d, e.cle, v, uid), v ? 'Affiché.' : 'Caché : rien n’est supprimé.'); const auto = (e) => act((d) => structureForcer(d, e.cle, '', uid), 'Remis en automatique.');
+  const toutAuto = async () => { if (await confirm({ title: 'Tout remettre en automatique ?', body: `${A.main} réglage(s) fait(s) à la main seront retirés : Œnotrack choisira de nouveau selon votre activité et le niveau. Aucune donnée n’est supprimée.`, ok: 'Tout remettre en automatique' })) act((d) => structureToutAuto(d, uid), 'Tout est remis en automatique.'); };
+  const pliables = A.cartes.filter((c) => c.n); const toutOuvert = pliables.every((c) => ouverts[c.id]);
+  return (<Sec title="Afficher ou cacher, module par module" data-structure-elements={A.total} data-structure-caches={A.caches} data-structure-mains={A.main}>
+    <p className="help mb-2" data-structure-intro=""><span>Chaque interrupteur affiche ou cache un écran, pour toute l’équipe. Cacher ne supprime rien : les données restent, et tout se réaffiche ici.</span> <span>Tant que vous n’y touchez pas, Œnotrack choisit selon votre activité et le niveau.</span> <span>Dépliez un module pour régler ses pages, ses opérations et ses registres.</span></p>
+    <Aide id="structure-interrupteurs" replie titre="ℹ Ce que cache chaque interrupteur" className="mb-2">
+      <ul className="st-aide" data-structure-effets="">
+        <li><b>Module</b> : <span>il disparaît des menus de toute l’équipe, et ses pages avec lui. C’est le même réglage que Paramètres › Modules (et que Vignoble › Adaptations pour Tirages, Cave, Dégorgement et Mise en flacons).</span></li>
+        <li><b>Page</b> : <span>un onglet du module est caché.</span></li>
+        <li><b>Opération</b> : <span>elle n’est plus proposée dans les listes de choix ; la recherche la trouve toujours. Une opération masquée dans le catalogue des opérations n’est pas listée ici.</span></li>
+        <li><b>Registre</b> : <span>il n’est plus proposé dans la page Registres ; la recherche le trouve toujours.</span></li>
+      </ul>
+      <p className="mt-1"><span>Les pages indispensables (journal des opérations, traçabilité, registres, sauvegarde) ne sont pas listées : elles restent toujours affichées.</span> <span>« Pour moi », plus haut, ne change que votre niveau : ces interrupteurs valent pour tous.</span></p>
+    </Aide>
+    <div className="mb-2 flex flex-wrap items-center gap-2"><input className="inp min-w-0 flex-1" style={{ minWidth: 200 }} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Chercher une page, un registre, une opération" aria-label="Chercher une page, un registre, une opération" data-structure-recherche="" />
+      <StChoix valeur={filtre} options={[['', 'Tout'], ['caches', `Ce qui est caché (${A.caches})`], ['main', `Réglé à la main (${A.main})`]]} onChange={setFiltre} nom="Filtrer" data="structure-filtre" /></div>
+    {actif && !(A.main && !lect) ? null : <div className="mb-2 flex flex-wrap items-center gap-2">{actif ? null : <Btn size="sm" kind="ghost" onClick={() => setOuverts(toutOuvert ? {} : Object.fromEntries(pliables.map((c) => [c.id, true])))} data-structure-tout-deplier={toutOuvert ? 'replier' : 'deplier'}>{toutOuvert ? 'Tout replier' : 'Tout déplier'}</Btn>}
+      {A.main && !lect ? <Btn size="sm" onClick={toutAuto} data-structure-tout-auto={A.main}>{`↺ Tout remettre en automatique (${A.main})`}</Btn> : null}</div>}
+    {V.length ? <div className="space-y-2" data-structure-cartes={V.length}>{V.map(({ c, lignes }) => <StCarte key={c.id} c={c} lignes={lignes} filtre={actif} lect={lect} ouvert={actif || !!ouverts[c.id]} vise={vise} onOuvrir={(id, v) => { if (!actif) setOuverts((o) => ({ ...o, [id]: v })); }} onBascule={bascule} onAuto={auto} />)}</div> : <Empty>Rien ne correspond : essayez un autre mot.</Empty>}
+  </Sec>);
 }
 // documents administratifs de l'activité : cochés ou non, activés en un geste par un administrateur (jamais d'office)
 function StDocuments() {
@@ -35,10 +97,6 @@ function StPourMoi() {
 function StructureView() {
   const { db, act, uid, secu, nav } = useApp(); const lect = useLectureSeule('params'); const S = structureReglage(db); const moi = structureChoixDe(db, uid);
   const vise = nav && nav.tab === 'params' && nav.sub === 'structure' && nav.sub2 && structureElement(nav.sub2) ? nav.sub2 : '';
-  const [q, setQ] = useState(''); const [filtre, setFiltre] = useState(''); const E = useMemo(() => structureEtats(db), [db]); const mots = norm(q).trim();
-  const caches = E.filter((e) => !e.visible); const main = E.filter((e) => e.force);
-  const L = E.filter((e) => (filtre === 'caches' ? !e.visible : filtre === 'main' ? !!e.force : true) && (!mots || norm([e.label, traduire(e.label), e.module ? moduleNom(e.module) : '', e.module ? traduire(moduleNom(e.module)) : ''].join(' ')).includes(mots)));
-  useEffect(() => { if (!vise) return undefined; setQ(''); setFiltre(''); const h = setTimeout(() => { const el = document.querySelector(`[data-structure-element="${vise}"]`); if (el) { const d = el.closest('details'); if (d) d.open = true; el.scrollIntoView({ block: 'center' }); } }, 200); return () => clearTimeout(h); }, [vise, nav]);
   const regler = (o, msg) => act((d) => structureSet(d, o, uid), msg); const bascule = (id, v) => regler({ types: v ? [...S.types, id] : S.types.filter((x) => x !== id) }, 'Activité enregistrée.');
   const nCaches = (n) => structureCaches(db, S.types, n).length; const options = structureOptionsPour(S.types);
   return (
@@ -65,13 +123,7 @@ function StructureView() {
           <CaReglageCard /><PcReglageCard /><StDocuments />
         </div>
       </Sec>
-      <Sec title="Afficher ou cacher, page par page" data-structure-elements={E.length}>
-        <p className="help mb-2"><span>Automatique : selon l’activité et le niveau de l’équipe ; une page qui contient des données reste affichée. Cacher ne supprime rien.</span> <span>Les pages indispensables (journal des opérations, traçabilité, registres, sauvegarde) ne sont pas listées : elles restent toujours affichées.</span></p>
-        <div className="mb-2 flex flex-wrap items-center gap-2"><input className="inp min-w-0 flex-1" style={{ minWidth: 200 }} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Chercher une page, un registre, une opération" aria-label="Chercher une page, un registre, une opération" data-structure-recherche="" />
-          <StChoix valeur={filtre} options={[['', 'Tout'], ['caches', `Cachés (${caches.length})`], ['main', `Réglés à la main (${main.length})`]]} onChange={setFiltre} nom="Filtrer" data="structure-filtre" /></div>
-        {L.length ? STRUCTURE_GROUPES.map(([g, lib]) => { const G = L.filter((e) => e.groupe === g); return G.length ? (<details key={`${g}${mots || filtre ? 1 : 0}`} className="card mb-2 p-3" open={mots || filtre || g === 'modules' ? true : undefined} data-structure-groupe={g}><summary className="cursor-pointer font-semibold"><span>{lib}</span> <span className="text-sm font-normal text-ink2">{`${G.filter((e) => !e.visible).length} caché(s) sur ${G.length}`}</span></summary>
-          <div className="mt-2">{G.map((e) => <StLigne key={e.cle} e={e} lect={lect} vise={vise === e.cle} onChange={(v) => act((d) => structureForcer(d, e.cle, v, uid), 'Affichage enregistré.')} />)}</div></details>) : null; }) : <Empty>Rien ne correspond : essayez un autre mot.</Empty>}
-      </Sec>
+      <StElements lect={lect} vise={vise} />
     </div>
   );
 }
