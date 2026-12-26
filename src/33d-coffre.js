@@ -105,12 +105,15 @@ const COFFRE_RENVOI = 'oenotrack-base-indexeddb|';
 const COFFRE_JOURNAL_MS = 10000; // au-delà, IndexedDB ne répond pas : l'écriture suivante n'attend plus
 const coffreRang = (x) => { const n = Number(x && x.rang); return isFinite(n) && n > 0 ? n : 0; };
 const coffreRangSuivant = () => { _coffre.rang = Math.max(Date.now(), (_coffre.rang || 0) + 1); return _coffre.rang; };
-const coffreModifLe = (texte) => { try { const j = JSON.parse(texte); return String((j && j.meta && j.meta.modifLe) || ''); } catch (e) { return ''; } };
-// copie à prendre : local et journal = { rang, texte } (texte déchiffré) ou null → 'local' | 'journal' | ''
+// repère d'un contenu du localStorage (enveloppe : son tirage unique ; base en clair : son empreinte) : noté à l'ouverture dans la copie du disque
+const coffreMarque = (brut) => { if (brut == null) return ''; const env = coffreEnveloppe(brut); return env ? `e:${env.iv}` : `t:${String(brut).length}:${hash36(String(brut))}`; };
+/* copie à prendre : local = { rang, texte, marque } et journal = { rang, texte, depart } (textes déchiffrés) ou null → 'local' | 'journal' | ''
+   localStorage sans rang = écrit par une version antérieure à la 0.203 : soit c'est encore ce que la 0.203 avait trouvé en s'ouvrant (son
+   écriture n'est jamais arrivée sur le disque : la copie est plus récente), soit cette version a travaillé ensuite (elle l'emporte) */
 function coffreCopieChoisir(local, journal) {
   if (!journal) return local ? 'local' : ''; if (!local) return 'journal';
   if (local.rang) return journal.rang > local.rang ? 'journal' : 'local';
-  return coffreModifLe(journal.texte) >= coffreModifLe(local.texte) ? 'journal' : 'local';
+  return journal.rang && journal.depart && journal.depart === local.marque ? 'journal' : 'local';
 }
 const coffreDelai = (p, ms) => { let t = null; return Promise.race([p, new Promise((res, rej) => { t = setTimeout(() => rej(new Error('délai')), ms); })]).finally(() => clearTimeout(t)); };
 const coffreRenvoiJeton = (t) => (typeof t === 'string' && t.startsWith(COFFRE_RENVOI) ? t.slice(COFFRE_RENVOI.length).trim() : '');
@@ -132,18 +135,18 @@ const coffreBaseInfo = () => ({ ou: _coffre.ou || 'local', taille: _coffre.taill
 const coffreAnciennesClesRetirer = () => { (typeof OLD_STORAGE_KEYS !== 'undefined' ? OLD_STORAGE_KEYS : []).forEach((k) => { if (coffreLsLire(k) != null) coffreLsEcrire(k, null); }); };
 // écriture de l'enveloppe de la base : localStorage tant qu'elle y tient, sinon IndexedDB + repère
 async function coffreBaseEcrire(env) {
-  const rang = _coffre.rang; _coffre.taille = env.length; const le = new Date().toISOString();
+  const rang = _coffre.rang; const depart = _coffre.depart || ''; _coffre.taille = env.length; const le = new Date().toISOString();
   if (env.length <= COFFRE_LS_MAX && coffreLsEcrire(STORAGE_KEY, env)) {
     _coffre.ou = 'local'; _coffre.jeton = ''; _coffre.stockageErreur = ''; coffreAnciennesClesRetirer();
     if (!window.indexedDB) { _coffre.journal = false; return true; }
     // localStorage écrit : fermer l'onglet ne perd plus rien ; la copie sur le disque suit aussitôt
     _coffre.surete = true;
-    try { await coffreDelai(coffreBaseRun('readwrite', (st) => st.put({ jeton: '', env, rang, le }, STORAGE_KEY)), COFFRE_JOURNAL_MS); _coffre.journal = true; } catch (e) { _coffre.journal = false; } finally { _coffre.surete = false; }
+    try { await coffreDelai(coffreBaseRun('readwrite', (st) => st.put({ jeton: '', env, rang, depart, le }, STORAGE_KEY)), COFFRE_JOURNAL_MS); _coffre.journal = true; } catch (e) { _coffre.journal = false; } finally { _coffre.surete = false; }
     return true;
   }
   if (!window.indexedDB) { _coffre.stockageErreur = 'quota'; return false; }
   const jeton = _coffre.ou === 'indexeddb' && _coffre.jeton ? _coffre.jeton : `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
-  try { await coffreBaseRun('readwrite', (st) => st.put({ jeton, env, rang, le }, STORAGE_KEY)); } catch (e) { _coffre.stockageErreur = 'quota'; return false; }
+  try { await coffreBaseRun('readwrite', (st) => st.put({ jeton, env, rang, depart, le }, STORAGE_KEY)); } catch (e) { _coffre.stockageErreur = 'quota'; return false; }
   if (_coffre.ou !== 'indexeddb' || coffreRenvoiJeton(coffreLsLire(STORAGE_KEY)) !== jeton) {
     // l'ancienne enveloppe est retirée d'abord : le repère tient toujours ; il n'est écrit qu'une fois la base rangée
     coffreLsEcrire(STORAGE_KEY, null); if (!coffreLsEcrire(STORAGE_KEY, COFFRE_RENVOI + jeton)) { _coffre.stockageErreur = 'quota'; return false; }
@@ -166,18 +169,18 @@ async function coffreJournalLire(dek, rec) {
   if (!window.indexedDB) return null;
   let r = null; try { r = await coffreDelai(coffreBaseLireIdb(), COFFRE_JOURNAL_MS); } catch (e) { return null; }
   const env = r && coffreEnveloppe(r.env); if (!env || env.coffre.id !== rec.id) return null;
-  try { return { rang: Math.max(coffreRang(r), coffreRang(env)), texte: await coffreDechiffrerAvec(dek, env, STORAGE_KEY), taille: String(r.env).length }; } catch (e) { return null; }
+  try { return { rang: Math.max(coffreRang(r), coffreRang(env)), texte: await coffreDechiffrerAvec(dek, env, STORAGE_KEY), taille: String(r.env).length, depart: String(r.depart || '') }; } catch (e) { return null; }
 }
 // ouverture de la base gardée dans le localStorage (brut), avec sa copie d'IndexedDB → false si rien n'est lisible (_coffre.etat = 'illisible')
 async function coffreBaseOuvrir(dek, rec, brut) {
-  const env = coffreEnveloppe(brut); const J = await coffreJournalLire(dek, rec); let L = null; let erreur = '';
+  const env = coffreEnveloppe(brut); const J = await coffreJournalLire(dek, rec); let L = null; let erreur = ''; _coffre.depart = coffreMarque(brut);
   if (env) {
     if (env.coffre.id !== rec.id) erreur = 'données chiffrées avec une autre clé';
-    else { try { L = { rang: coffreRang(env), texte: await coffreDechiffrerAvec(dek, env, STORAGE_KEY), taille: String(brut).length }; } catch (e) { erreur = 'déchiffrement impossible (données abîmées ?)'; } }
+    else { try { L = { rang: coffreRang(env), marque: _coffre.depart, texte: await coffreDechiffrerAvec(dek, env, STORAGE_KEY), taille: String(brut).length }; } catch (e) { erreur = 'déchiffrement impossible (données abîmées ?)'; } }
     // repère chiffré par une version antérieure à la 0.87
     if (L && coffreRenvoiJeton(L.texte)) return coffreBaseCharger(dek, rec, coffreRenvoiJeton(L.texte));
     _coffre.ancien = L ? coffreAncien(env) : null;
-  } else if (brut != null) L = { rang: 0, texte: brut, taille: String(brut).length };
+  } else if (brut != null) L = { rang: 0, marque: _coffre.depart, texte: brut, taille: String(brut).length };
   const c = coffreCopieChoisir(L, J);
   if (!c && !erreur) return true;
   if (!c) { _coffre.etat = 'illisible'; _coffre.erreur = erreur; _coffre.dek = null; return false; }

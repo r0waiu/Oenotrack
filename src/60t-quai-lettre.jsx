@@ -19,7 +19,7 @@ function QuaiLettreSec({ annee }) {
   const { db, act, toast } = useApp(); const droits = usePressoirDroits(); const [, setN] = useState(0); const Q = quaiAppareil() || { ap: '', lettre: '' };
   const l = quaiLettre(db, annee); const autres = quaisVus(db, annee).filter((x) => x.ap !== Q.ap); const prises = uniq(autres.map((x) => x.l)); const toujours = quaiToujours(db);
   const poser = (v) => { quaiAppareilLettreSet(v); setN((x) => x + 1); toast(v ? 'Lettre du quai enregistrée sur cet appareil.' : 'Lettre du quai : choisie d’office.'); };
-  const options = [{ value: '', label: 'Choisie d’office' }, ...QUAI_LETTRES.map((x) => ({ value: x, label: x }))];
+  const options = [{ value: '', label: 'Choisie d’office', t: true }, ...QUAI_LETTRES.map((x) => ({ value: x, label: x }))];
   return (
     <Sec title="Numéros de pesée et de marc">
       <div className="card p-4" data-quai-lettre={l}>
