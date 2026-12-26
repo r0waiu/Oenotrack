@@ -7,6 +7,8 @@
 
 // élément tel qu'il est maintenant dans la base (version gardée, ou reprise depuis)
 function syncConflitActuel(db, c) {
+  // 0.203.0-alpha.1 (audit L1-05) : champ d'un réglage réuni champ par champ (« settings.drm » › « evv »)
+  if (c && db && SYNC_SOUS_OBJETS.includes(c.cle)) { let o = db; for (const p of String(c.cle).split('.')) o = o && typeof o === 'object' ? o[p] : null; return o && typeof o === 'object' && !Array.isArray(o) && o[c.id] !== undefined ? o[c.id] : null; }
   if (!c || !db) return null; const [k, sk] = String(c.cle).split('.');
   if (!sk && db[k] && typeof db[k] === 'object' && !Array.isArray(db[k])) return db[k][c.id] !== undefined ? db[k][c.id] : null;
   const arr = sk ? (db[k] || {})[sk] : db[k]; if (!Array.isArray(arr)) return k === c.id ? (db[k] === undefined ? null : db[k]) : null;
@@ -25,6 +27,9 @@ const SYNC_CHAMPS_LIBELLES = {
   couleur: 'Couleur', millesime: 'Millésime', cepageId: 'Cépage', cruId: 'Cru', parcelleId: 'Parcelle', tap: 'TAP', sucres: 'Sucres', temp: 'Température',
   densite: 'Densité', valeurs: 'Valeurs', type: 'Type', sousType: 'Opération', statut: 'Statut', volMax: 'Capacité', siteId: 'Site', zoneId: 'Zone',
 };
+// 0.203.0-alpha.1 (audit L1-05) : noms des réglages réunis champ par champ
+const SYNC_SOUS_LIBELLES = { drm: 'DRM', rendementsEncuvage: 'Rendements à l’encuvage', pressoir: 'Pressoir', tirageProfil: 'Profil de tirage', declarationTirage: 'Déclarations de tirage', contratsAchat: 'Contrats d’achat', recolte: 'Déclaration de récolte', qr: 'Étiquettes QR', lotsCuveAuto: 'Lots de cuve automatiques', fermentation: 'Fermentation', partenairesNum: 'Numéros des partenaires', caisses: 'Suivi des caisses' };
+const syncConflitChampNom = (c) => { const p = String((c && c.cle) || '').split('.'); return p[0] === 'settings' && p[1] && SYNC_SOUS_LIBELLES[p[1]] && c.id ? `${SYNC_SOUS_LIBELLES[p[1]]} : ${c.id}` : syncChampLibelle(c.cle); };
 const syncChampLibelle = (k) => { const base = String(k).split('.')[0]; const l = SYNC_CHAMPS_LIBELLES[base] || base; return String(k).includes('.') ? `${l} (${String(k).split('.').slice(1).join(' › ')})` : l; };
 // valeur d'un champ en clair : identifiants traduits en noms, dates, volumes, listes résumées
 function syncValeurTexte(db, k, v) {
@@ -56,7 +61,7 @@ const syncValeurChemin = (o, k) => String(k).split('.').reduce((x, p) => (x && t
 function syncConflitDifferences(db, c, actuel) {
   const a = actuel === undefined ? syncConflitActuel(db, c) : actuel; const b = c && c.autre;
   if (!b || typeof b !== 'object' || !a || typeof a !== 'object') {
-    if (a === null || a === undefined || typeof a !== 'object') return b === null || b === undefined || typeof b === 'object' ? [] : [{ cle: c.cle, libelle: syncChampLibelle(c.cle), garde: syncValeurTexte(db, c.cle, a), autre: syncValeurTexte(db, c.cle, b) }];
+    if (a === null || a === undefined || typeof a !== 'object') return b === null || b === undefined || typeof b === 'object' ? [] : [{ cle: c.cle, libelle: syncConflitChampNom(c), garde: syncValeurTexte(db, c.cle, a), autre: syncValeurTexte(db, c.cle, b) }];
     return [];
   }
   const J = (x) => JSON.stringify(x === undefined ? null : x);

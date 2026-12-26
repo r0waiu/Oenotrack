@@ -110,8 +110,11 @@ async function cloudSynchroniser(f, dossier, e, h, opts) {
         if (syncExempleDossier(L, R)) { res.attente = { motif: 'exempleDossier', par: (sync && sync.appareilNom) || '' }; return res; }
         // 0.203.0-alpha.1 : le fichier du dossier est une version déjà contenue dans la nôtre (ancienne version remise à la main) : rien à recevoir
         const ancienne = !!e.syncId && idR !== e.syncId && !opts.adopter && (e.lignee || []).includes(idR); const mien = e.syncId; const maLignee = e.lignee;
+        // 0.203.0-alpha.1 (audit L1-01) : appareil sans donnée de cave mais déjà réglé (société, sites, listes, comptes…) — la personne choisit
+        const vierge = h.vide(L); const regle = !e.syncId && vierge && !opts.adopter ? baseReglages(L) : [];
+        if (regle.length && !opts.reunir) { res.attente = { motif: 'regle', quoi: regle, par: (sync && sync.appareilNom) || '' }; return res; }
         if (ancienne) res.ancienne = true;
-        else if (!e.syncId && (h.vide(L) || opts.adopter)) { if (h.pointRetour) { try { await h.pointRetour(L, 'Avant reprise des données du dossier'); } catch (er) { /* reprise quand même */ } } const A = normalizeDb(clone(R)); h.appliquer(h.adopter ? h.adopter(L, A) : securiteRestaurer(L, A, { admin: false })); res.adopte = true; cloudSuiviOublier(e); }
+        else if (!e.syncId && ((vierge && !regle.length) || opts.adopter)) { if (h.pointRetour) { try { await h.pointRetour(L, 'Avant reprise des données du dossier'); } catch (er) { /* reprise quand même */ } } const A = normalizeDb(clone(R)); h.appliquer(h.adopter ? h.adopter(L, A) : securiteRestaurer(L, A, { admin: false })); res.adopte = true; cloudSuiviOublier(e); }
         else {
           // 0.103.0-alpha.2 : dossier remplacé depuis un autre appareil (remise à zéro, import) ou jeu d'exemple sur cet appareil — jamais
           // réunis d'office : rien n'est reçu ni envoyé, la personne choisit (reprendre les données du dossier, ou réunir exprès)
