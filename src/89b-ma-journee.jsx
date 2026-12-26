@@ -56,6 +56,7 @@ function MaJourneeSheet({ journee, autres, texte, visibles, onTab, onClose }) {
   const lieuOpts = useMemo(() => journeeLieuxOptions(db, [...lieuxDe.values()].flat()), [lieuxDe, db]); const lieuOk = lieuOpts.some((o) => o.value === lieu) ? lieu : '';
   const J = useMemo(() => { if (!lieuOk) return J0; const sections = J0.sections.map((s) => { const L = s.lignes.filter((l) => (lieuxDe.get(l.cle) || []).includes(lieuOk)); return { ...s, lignes: L, n: L.length }; }); const tons = { bad: 0, warn: 0, info: 0 }; sections.forEach((s) => s.lignes.forEach((l) => { if (l.tone in tons) tons[l.tone] += 1; })); return { ...J0, sections, tons, n: sections.reduce((a, s) => a + s.n, 0) }; }, [journee, lieuxDe, lieuOk]);
   const nEcarts = useMemo(() => journeeEcartsListe(db, todayISO()).length, [db]);
+  const coupes = useMemo(() => journeeRappelsCoupes(db, R, { voir: (m) => visibles.includes(m) }), [db, R, visibles.join(' ')]); // 0.203.0-alpha.1 (L6b-09)
   const A = journeeAutres(autres); const figee = camp.figee;
   const voirModule = (m, sub) => { onClose(); setTab(m, sub); };
   // une ligne s'écarte ou se marque « vu » avec le droit d'écrire dans son module (0.178.0-alpha.1 : aussi les vérifications périodiques)
@@ -127,11 +128,16 @@ function MaJourneeSheet({ journee, autres, texte, visibles, onTab, onClose }) {
   return (
     <Sheet title="Ma journée" sub={`Aujourd’hui, ${jourTxt}`} onClose={onClose}>
       <div className="space-y-4" data-ma-journee={J.n}>
+        {coupes && (coupes.tous || coupes.n || !J.n) ? <div data-journee-coupes={coupes.n} data-journee-coupes-tous={coupes.tous ? 'oui' : 'non'}><Notice tone="warn" title={coupes.tous ? 'Tous les rappels sont coupés' : 'Des rappels sont coupés'}>
+          <span>{coupes.tous ? 'Cette page ne rappelle plus rien : ce réglage vaut pour toute l’équipe.' : 'Une partie du travail n’est pas rappelée ici : ce réglage vaut pour toute l’équipe.'}</span>{' '}
+          {coupes.n ? <span>{`Lignes qui attendent sans être montrées : ${coupes.n}.`}</span> : <span>Aucune ligne n’attend dans ces rubriques aujourd’hui.</span>}{' '}
+          {visibles.includes('params') ? <Btn size="sm" onClick={() => voirModule('params', 'calculs')} data-journee-coupes-seuils="">⚙ Revoir les rappels</Btn> : null}
+        </Notice></div> : null}
         <div className="flex flex-wrap items-center gap-2" data-journee-resume="">
           {J.tons.bad ? <Chip tone="bad"><b>{J.tons.bad}</b> urgent(s)</Chip> : null}
           {J.tons.warn ? <Chip tone="warn"><b>{J.tons.warn}</b> en retard</Chip> : null}
           {J.tons.info ? <Chip tone="info"><b>{J.tons.info}</b> à faire</Chip> : null}
-          {!J.n && !A.length ? <Chip tone="ok">Rien à faire aujourd’hui</Chip> : null}
+          {!J.n && !A.length ? (coupes ? <Chip>Rien dans les rappels actifs</Chip> : <Chip tone="ok">Rien à faire aujourd’hui</Chip>) : null}
           <JourneeLieuFiltre options={lieuOpts} value={lieuOk} onChange={(v) => { setLieu(v); setSel([]); }} />
           {J.n ? <Btn size="sm" className="ml-auto" onClick={() => setImp(true)} data-journee-imprimer="">🖨 Imprimer</Btn> : null}
           {nEcarts ? <Btn size="sm" kind="ghost" className={J.n ? '' : 'ml-auto'} onClick={() => setEcarts(true)} data-journee-ecarts-ouvrir="">{`Écartés et vus (${nEcarts})`}</Btn> : null}
@@ -162,7 +168,7 @@ function MaJourneeSheet({ journee, autres, texte, visibles, onTab, onClose }) {
             <span aria-hidden="true">{moduleIcone(x.id)}</span><span className="min-w-0 flex-1 text-left"><span className="block">{moduleNom(x.id)}</span><span className="block text-xs text-ink2">{texte(x.id)}</span></span><span className={`chip chip-${x.tone}`}>{x.n}</span></button>))}</div></div>
         </section> : null}
         {(() => { const off = JOURNEE_RAPPELS.filter((k) => suiviRappels(db)[k] === false); return off.length ? <p className="text-xs text-ink2" data-journee-rappels-off={off.join(' ')}><span>Rappels désactivés dans les seuils :</span>{' '}{off.map((k, i) => <span key={k}>{i ? ', ' : ''}<span>{JOURNEE_RAPPELS_LIBELLES[k]}</span></span>)}<span>.</span></p> : null; })()}
-        {!J.n && !A.length ? <p className="text-sm text-ink2" data-journee-rien="">Rien à faire aujourd’hui : aucune opération prévue, aucun relevé ni ouillage dû, plans d’hygiène et de maintenance à jour.</p> : null}
+        {!J.n && !A.length && !coupes ? <p className="text-sm text-ink2" data-journee-rien="">Rien à faire aujourd’hui : aucune opération prévue, aucun relevé ni ouillage dû, plans d’hygiène et de maintenance à jour.</p> : null}
         {visibles.includes('previsions') ? <div className="menu-modules-l"><button type="button" className="menu-module" onClick={() => onTab('previsions')} data-a-faire-module="previsions"><span aria-hidden="true">{moduleIcone('previsions')}</span><span className="min-w-0 flex-1 text-left">{moduleNom('previsions')}</span></button></div> : null}
       </div>
       {selL.length ? <div className="journee-selbar no-print" role="region" aria-label="Lignes cochées" data-journee-selbar={selL.length}>

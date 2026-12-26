@@ -62,10 +62,15 @@ function OpCatForm({ id, onClose }) {
             {opComportementsTous().map(([b, l, d]) => (
               <label key={b} className={cx('flex cursor-pointer gap-2 rounded-md border p-2 text-sm', f.base === b ? 'border-accent' : 'border-line')} style={f.base === b ? { background: 'var(--accentSoft, transparent)' } : undefined}>
                 <input type="radio" name="op-base" checked={f.base === b} onChange={() => upd({ base: b, menu: OP_BASES_VISIBLES_MENU.includes(b), ...(f.groupeManuel ? {} : { groupe: OP_GROUPE_PAR_BASE()[b] || f.groupe }) })} style={{ accentColor: 'var(--accent)' }} />
-                <span><b>{OP_BASES_ICONES[b] || '•'} {l}</b><span className="block text-xs text-ink2">{d}</span></span>
+                <span><b>{OP_BASES_ICONES[b] || '•'} {l}</b><span className="block text-xs text-ink2">{d}</span>{f.base === b && opBaseCompte(b) ? <span className="mt-1 block text-xs" data-op-compte={b}>{opBaseCompte(b)}</span> : null}</span>
               </label>))}
           </div>
         </Group>)}
+      {cur && cur.custom && opBaseCompte(base) ? <p className="help" data-op-compte={base}>{opBaseCompte(base)}</p> : null}{/* 0.203.0-alpha.1 */}
+      {(!cur || cur.custom) && opNomSansProduit(f.label, base) ? <div data-op-nom-produit={base}><Notice tone="warn" title="Ce nom parle d’un produit">
+        <span>Avec ce comportement, le SO₂, le sucre ou le produit ne sont comptés que si quelqu’un les saisit. Un oubli ne sera pas signalé.</span>{' '}
+        {cur ? <span>Pour un ajout de produit, créez plutôt une opération « Traitement sur une cuve avec intrants » et masquez celle-ci.</span> : <Btn size="sm" onClick={() => upd({ base: 'intrant', menu: OP_BASES_VISIBLES_MENU.includes('intrant') })} data-op-nom-produit-intrant="">Choisir « Traitement sur une cuve avec intrants »</Btn>}
+      </Notice></div> : null}
       <Group label="Couleurs de vin" help="Aucune case cochée : opération commune à tous les vins. Le choix des opérations et le menu d’une cuve se filtrent sur ces couleurs ; une opération choisie pour un vin d’une autre couleur est signalée, jamais refusée.">
         <div className="flex flex-wrap gap-x-6 gap-y-2" data-op-couleurs-choix="">{OP_COULEURS.map(([id, l]) => <Check key={id} checked={(f.couleurs || []).includes(id)} onChange={(v) => upd({ couleurs: v ? [...(f.couleurs || []), id] : (f.couleurs || []).filter((x) => x !== id) })} label={l} />)}</div>
       </Group>

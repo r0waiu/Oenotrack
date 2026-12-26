@@ -120,3 +120,15 @@ function ListeSelect(props) {
     </span>
   );
 }
+// 0.203.0-alpha.1 (audit L6c-01) : un seul choix raisonnable (seul = sa valeur, '' sinon) → posé dans l'état du formulaire, et dit sous la liste ;
+// il suit la date tant que la personne n'a rien choisi elle-même. actif = faux pour une saisie corrigée. → vrai si le choix est celui posé d'office
+function useChoixSeul(valeur, set, seul, actif) {
+  const pose = useRef('');
+  useEffect(() => {
+    if (!actif) return;
+    if (!valeur) { if (seul) { pose.current = seul; set(seul); } return; }
+    if (pose.current && valeur === pose.current && seul !== valeur) { pose.current = ''; set(''); }
+  }, [valeur, seul, actif]); // eslint-disable-line react-hooks/exhaustive-deps
+  return !!valeur && valeur === pose.current;
+}
+const ChoixSeulNote = ({ on, texte }) => (on ? <span className="help block" data-choix-seul="">{texte}</span> : null);
