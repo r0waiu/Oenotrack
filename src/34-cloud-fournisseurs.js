@@ -26,6 +26,8 @@ const cloudIntegre = () => { try { return window.self !== window.top; } catch (e
 const jetonsTous = () => { if (typeof coffrePret === 'function' && coffrePret()) { if (window.localStorage.getItem(CLOUD_JETONS_KEY)) coffreMigrerSecrets(); return { ...(coffreSecret('cloudJetons') || {}) }; } try { return JSON.parse(window.localStorage.getItem(CLOUD_JETONS_KEY) || '{}') || {}; } catch (e) { return {}; } };
 const jetonsLire = (f) => jetonsTous()[f] || null;
 const jetonsEcrire = (f, j) => { try { const all = jetonsTous(); if (j) all[f] = j; else delete all[f]; if (typeof coffrePret === 'function' && coffrePret()) { coffreSecretEcrire('cloudJetons', Object.keys(all).length ? all : null); window.localStorage.removeItem(CLOUD_JETONS_KEY); } else window.localStorage.setItem(CLOUD_JETONS_KEY, JSON.stringify(all)); } catch (e) { /* ignoré */ } };
+// empreinte SHA-256 d'un texte, en hexadécimal ('' si le navigateur ne la calcule pas : page en http)
+async function cloudSha256(texte) { try { const h = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(texte))); return Array.from(h).map((x) => x.toString(16).padStart(2, '0')).join(''); } catch (er) { return ''; } }
 const b64url = (bytes) => btoa(String.fromCharCode.apply(null, Array.from(bytes))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const pkceVerifier = () => { const a = new Uint8Array(48); crypto.getRandomValues(a); return b64url(a); };
 const oauthEtatAlea = () => { const a = new Uint8Array(16); crypto.getRandomValues(a); return b64url(a); }; // 0.58.0-alpha.2 : 128 bits aléatoires
@@ -42,11 +44,30 @@ function chargerScript(src) {
 // 0.85.0-alpha.1 (audit de stabilité) : délai maximal d'une requête (sans réponse au bout de 5 minutes, elle est abandonnée) — avant,
 // une requête restée sans réponse laissait la synchronisation « en cours » pour toute la session (plus rien envoyé ni reçu)
 const CLOUD_DELAI_MS = 5 * 60 * 1000;
+/* 0.203.0-alpha.1 (audit L2-05) — heure du service : l'en-tête Date de ses réponses, comparée à l'horloge de cet appareil. Retenue seulement
+   quand deux réponses de suite disent le même écart à 30 secondes près (une réponse tirée du cache du navigateur porte une vieille date),
+   jamais pour une requête lente. cloudHorlogeEcart() : millisecondes à ajouter à l'horloge de l'appareil (0 : juste à 5 secondes près, ou
+   inconnue). Rien n'est corrigé dans les données : voir 33h-sync-sure.js. */
+const CLOUD_HORLOGE = { vu: null, ecart: null }; const CLOUD_HORLOGE_ALERTE_MS = 3 * 60000;
+function cloudHorlogeNoter(date, t0, t1) {
+  const d = Date.parse(date || ''); if (isNaN(d) || !(t1 >= t0) || t1 - t0 > 10000) return CLOUD_HORLOGE.ecart;
+  const x = Math.round(d + 500 - (t0 + t1) / 2); if (CLOUD_HORLOGE.vu !== null && Math.abs(CLOUD_HORLOGE.vu - x) <= 30000) CLOUD_HORLOGE.ecart = x; CLOUD_HORLOGE.vu = x; return CLOUD_HORLOGE.ecart;
+}
+const cloudHorlogeEcart = () => (CLOUD_HORLOGE.ecart !== null && Math.abs(CLOUD_HORLOGE.ecart) > 5000 ? CLOUD_HORLOGE.ecart : 0);
+// phrase à montrer quand l'horloge de l'appareil est fausse de plus de trois minutes ('' sinon)
+function cloudHorlogeTexte(ecart) {
+  const x = num(ecart); if (Math.abs(x) < CLOUD_HORLOGE_ALERTE_MS) return ''; const m = Math.round(Math.abs(x) / 60000);
+  const h = Math.round(m / 60); const j = Math.round(m / 1440);
+  if (j >= 2) return x > 0 ? `L’horloge de cet appareil retarde de ${j} jours : réglez sa date et son heure.` : `L’horloge de cet appareil avance de ${j} jours : réglez sa date et son heure.`;
+  if (h >= 2) return x > 0 ? `L’horloge de cet appareil retarde de ${h} heures : réglez sa date et son heure.` : `L’horloge de cet appareil avance de ${h} heures : réglez sa date et son heure.`;
+  return x > 0 ? `L’horloge de cet appareil retarde de ${m} minutes : réglez sa date et son heure.` : `L’horloge de cet appareil avance de ${m} minutes : réglez sa date et son heure.`;
+}
 async function cloudFetch(url, opts, jeton) {
   let r; const o = opts || {};
   const ac = typeof AbortController !== 'undefined' && !o.signal ? new AbortController() : null;
-  const t = ac ? setTimeout(() => ac.abort(), (typeof window !== 'undefined' && window.__cloudDelaiMs) || CLOUD_DELAI_MS) : null;
+  const t0 = Date.now(); const t = ac ? setTimeout(() => ac.abort(), (typeof window !== 'undefined' && window.__cloudDelaiMs) || CLOUD_DELAI_MS) : null;
   try { r = await fetch(url, { ...o, ...(ac ? { signal: ac.signal } : {}), headers: { ...(o.headers || {}), ...(jeton ? { Authorization: `Bearer ${jeton}` } : {}) } }); } catch (er) { throw { reseau: true, message: ac && ac.signal.aborted ? 'Pas de réponse du service (délai dépassé)' : 'Pas de réseau' }; } finally { if (t) clearTimeout(t); }
+  try { if (!/[?&]alt=media/.test(String(url))) cloudHorlogeNoter(r.headers && r.headers.get('date'), t0, Date.now()); } catch (er) { /* en-tête non lisible */ }
   if (r.status === 401) throw { auth: true, message: 'Connexion expirée' };
   return r;
 }
@@ -54,6 +75,9 @@ async function httpErreur(r, extra) {
   let t = ''; try { t = await r.text(); } catch (e) { t = ''; }
   if (r.status === 412 || r.status === 409 && /conflict/i.test(t)) return { conflit: true, message: t.slice(0, 200) };
   if (r.status === 404 || /not_found/.test(t)) return { introuvable: true, message: t.slice(0, 200) };
+  // 0.203.0-alpha.1 (audit L2-03) : espace du service plein — ne passera pas tout seul, dit à part (Google : storageQuotaExceeded ; OneDrive :
+  // 507, quotaLimitReached ; Dropbox : insufficient_space)
+  if (r.status === 507 || (r.status >= 400 && r.status < 500 && /storageQuotaExceeded|storage quota has been exceeded|teamDriveFileLimitExceeded|quotaLimitReached|insufficientStorage|insufficient_space/i.test(t))) return { plein: true, message: 'L’espace de stockage du service est plein.' };
   if (r.status === 429 || r.status >= 500) return { reseau: true, message: `Service momentanément indisponible (${r.status})` };
   if (r.status === 403 && /quota|rate/i.test(t)) return { reseau: true, message: 'Trop de demandes : nouvel essai dans un instant' };
   return { autre: true, message: `${extra || 'Erreur'} (${r.status}) ${t.slice(0, 160)}` };
@@ -230,23 +254,45 @@ const GD = {
   async trouver(parentId, nom, dossier) { const L = await this.liste(`name='${this.esc(nom)}' and '${parentId}' in parents and trashed=false${dossier ? " and mimeType='application/vnd.google-apps.folder'" : ''}`, 'id,name,version,size'); return L[0] || null; },
   _sous: {},
   async sousDossier(d, nom) { const k = `${d.id}/${nom}`; if (this._sous[k]) return this._sous[k]; let x = await this.trouver(d.id, nom, true); if (!x) x = await this.creerDossier(d, nom); this._sous[k] = x.id; return x.id; },
-  async infoBase(d) { const x = await this.trouver(d.id, CLOUD_BASE); return x ? { rev: String(x.version), id: x.id } : null; },
-  async lireBase(d) { const x = await this.trouver(d.id, CLOUD_BASE); if (!x) return null; const r = await this.api(`/drive/v3/files/${x.id}?alt=media&supportsAllDrives=true`); return { texte: await r.text(), rev: String(x.version) }; },
+  // 0.203.0-alpha.1 (audit L2-12) : deux appareils peuvent avoir créé le fichier en même temps dans un dossier vide (Google Drive admet deux
+  // fichiers du même nom) — tous les appareils retiennent le même, le plus ancien ; les autres sont rendus dans « doubles »
+  async basesDe(d) {
+    const L = await this.liste(`name='${this.esc(CLOUD_BASE)}' and '${d.id}' in parents and trashed=false`, 'id,name,version,size,createdTime,headRevisionId,sha256Checksum');
+    return L.sort((a, b) => (String(a.createdTime || '') < String(b.createdTime || '') ? -1 : String(a.createdTime || '') > String(b.createdTime || '') ? 1 : String(a.id) < String(b.id) ? -1 : 1));
+  },
+  async infoBase(d) { const L = await this.basesDe(d); const x = L[0]; return x ? { rev: String(x.version), id: x.id, ...(x.sha256Checksum ? { sha: x.sha256Checksum } : {}), ...(L.length > 1 ? { doubles: L.slice(1).map((y) => ({ ref: y.id, rev: String(y.version) })) } : {}) } : null; },
+  async lireBase(d) { const x = (await this.basesDe(d))[0]; if (!x) return null; const r = await this.api(`/drive/v3/files/${x.id}?alt=media&supportsAllDrives=true`); return { texte: await r.text(), rev: String(x.version) }; },
+  async metaBase(id) { return (await this.api(`/drive/v3/files/${id}?${qs({ fields: 'id,version,trashed,headRevisionId', supportsAllDrives: 'true' })}`)).json(); },
+  async lireDouble(d, ref) { const m = await this.metaBase(ref); return { texte: await (await this.api(`/drive/v3/files/${ref}?alt=media&supportsAllDrives=true`)).text(), rev: String(m.version) }; },
+  // à la corbeille seulement si personne n'y a écrit depuis qu'il a été lu
+  async jeterDouble(d, ref, rev) { const m = await this.metaBase(ref); if (m.trashed || String(m.version) !== String(rev)) return false; await this.corbeille(d, ref); return true; },
   async envoyer(parentId, nom, contenu, mime, idExistant) {
     const blob = contenu instanceof Blob ? contenu : new Blob([contenu], { type: mime });
-    if (idExistant) { const j = await (await this.api(`/upload/drive/v3/files/${idExistant}?${qs({ uploadType: 'media', supportsAllDrives: 'true', fields: 'id,version' })}`, { method: 'PATCH', headers: { 'Content-Type': mime }, body: blob })).json(); return j; }
+    if (idExistant) { const j = await (await this.api(`/upload/drive/v3/files/${idExistant}?${qs({ uploadType: 'media', supportsAllDrives: 'true', fields: 'id,version,headRevisionId' })}`, { method: 'PATCH', headers: { 'Content-Type': mime }, body: blob })).json(); return j; }
     if (blob.size > 4.5 * 1024 * 1024) { // gros fichier : envoi « reprenable »
-      const r = await this.api(`/upload/drive/v3/files?${qs({ uploadType: 'resumable', supportsAllDrives: 'true', fields: 'id,version' })}`, { method: 'POST', headers: { 'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': mime }, body: JSON.stringify({ name: nom, parents: [parentId] }) });
+      const r = await this.api(`/upload/drive/v3/files?${qs({ uploadType: 'resumable', supportsAllDrives: 'true', fields: 'id,version,headRevisionId' })}`, { method: 'POST', headers: { 'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': mime }, body: JSON.stringify({ name: nom, parents: [parentId] }) });
       const loc = r.headers.get('Location'); if (!loc) throw { autre: true, message: 'Envoi du fichier refusé par Google Drive.' };
       const r2 = await cloudFetch(loc, { method: 'PUT', headers: { 'Content-Type': mime }, body: blob }); if (!r2.ok) throw await httpErreur(r2, 'Google Drive'); return r2.json();
     }
     const m = multipart({ name: nom, parents: [parentId], mimeType: mime }, blob, mime);
-    return (await this.api(`/upload/drive/v3/files?${qs({ uploadType: 'multipart', supportsAllDrives: 'true', fields: 'id,version' })}`, { method: 'POST', headers: { 'Content-Type': m.type }, body: m.body })).json();
+    return (await this.api(`/upload/drive/v3/files?${qs({ uploadType: 'multipart', supportsAllDrives: 'true', fields: 'id,version,headRevisionId' })}`, { method: 'POST', headers: { 'Content-Type': m.type }, body: m.body })).json();
   },
   async ecrireBase(d, texte, rev) {
-    const x = await this.trouver(d.id, CLOUD_BASE);
+    const x = (await this.basesDe(d))[0] || null; let avant = x ? x.headRevisionId || '' : '';
     if (x && (rev === null || String(x.version) !== String(rev))) throw { conflit: true }; // écrit ailleurs entre-temps
-    const j = await this.envoyer(d.id, CLOUD_BASE, texte, 'application/json', x && x.id); return { rev: String(j.version) };
+    // 0.203.0-alpha.1 (audit L2-01) : la liste peut retarder — le fichier lui-même est relu juste avant l'envoi (Google Drive n'a pas
+    // d'écriture conditionnée : l'envoi est ensuite contrôlé par cloudEnvoiVerifier, 33h)
+    if (x) { const m = await this.metaBase(x.id); if (m.trashed || (m.version && String(m.version) !== String(rev))) throw { conflit: true }; avant = m.headRevisionId || avant; }
+    const sha = await cloudSha256(texte); const j = await this.envoyer(d.id, CLOUD_BASE, texte, 'application/json', x && x.id);
+    return { rev: String(j.version), id: j.id, ...(sha ? { sha } : {}), ...(x && avant && j.headRevisionId ? { avant, tete: j.headRevisionId } : {}) };
+  },
+  // versions écrites entre celle que nous avions lue (avant) et la nôtre (tete) : notre envoi les a recouvertes ; Google Drive les garde
+  // dans les révisions du fichier (30 jours)
+  async ecrases(d, w) {
+    if (!w || !w.id || !w.tete || !w.avant) return []; let L = []; let page = '';
+    do { const j = await (await this.api(`/drive/v3/files/${w.id}/revisions?${qs({ fields: 'nextPageToken,revisions(id,modifiedTime)', pageSize: 1000, pageToken: page })}`)).json(); L = [...L, ...(j.revisions || [])]; page = j.nextPageToken || ''; } while (page && L.length < 5000);
+    const i = L.findIndex((x) => x.id === w.avant); const k = L.findIndex((x) => x.id === w.tete); if (i < 0 || k < 0 || k <= i + 1) return [];
+    const out = []; for (const x of L.slice(i + 1, k).slice(-5)) out.push(await (await this.api(`/drive/v3/files/${w.id}/revisions/${encodeURIComponent(x.id)}?alt=media`)).text()); return out;
   },
   async listerDocs(d) { const id = await this.sousDossier(d, 'documents'); const o = {}; (await this.liste(`'${id}' in parents and trashed=false`)).forEach((x) => { o[x.name] = x.id; }); return o; },
   async lireDoc(d, ref) { return (await this.api(`/drive/v3/files/${ref}?alt=media&supportsAllDrives=true`)).blob(); },
@@ -279,7 +325,8 @@ const GD = {
 
 /* ---------- OneDrive (Microsoft Graph), comptes personnels et professionnels ---------- */
 const MS = {
-  id: 'onedrive', nom: 'OneDrive', partages: true, auto: 'https://login.microsoftonline.com/common/oauth2/v2.0', portees: true,
+  id: 'onedrive', nom: 'OneDrive', partages: true, conditionnel: true, // 0.203.0-alpha.1 : écriture refusée par le service si le fichier a changé (If-Match)
+  auto: 'https://login.microsoftonline.com/common/oauth2/v2.0', portees: true,
   // 0.92.0-alpha.1 (audit S-M3) : « Files.ReadWrite » par défaut (vos fichiers), « Files.ReadWrite.All » sur choix (fichiers partagés avec vous)
   SCOPES: { reduite: 'offline_access User.Read Files.ReadWrite', etendue: 'offline_access User.Read Files.ReadWrite.All' },
   get scope() { return this.SCOPES[cloudPortee('onedrive')]; },
@@ -335,7 +382,7 @@ const MS = {
   async infoBase(d) { const m = await this.meta(d, CLOUD_BASE); return m ? { rev: m.eTag, id: m.id } : null; },
   async lireBase(d) { const m = await this.meta(d, CLOUD_BASE); if (!m) return null; const r = await this.telecharger(d, m.id); return { texte: await r.text(), rev: m.eTag }; },
   async ecrireBase(d, texte, rev) {
-    try { const j = await this.envoyer(d, CLOUD_BASE, texte, 'application/json', rev || null, !rev); return { rev: j.eTag }; }
+    try { const j = await this.envoyer(d, CLOUD_BASE, texte, 'application/json', rev || null, !rev); return { rev: j.eTag, ...(texte.length > 2 * 1024 * 1024 ? { averifier: true } : {}) }; } // 0.203.0-alpha.1 : gros fichier, la condition ne vaut qu'au début de l'envoi en morceaux → relu ensuite
     catch (e) { if (e && (e.conflit || /nameAlreadyExists/i.test(e.message || ''))) throw { conflit: true }; throw e; }
   },
   async listerDocs(d) {
@@ -365,7 +412,7 @@ const MS = {
 
 /* ---------- Dropbox (API v2) ---------- */
 const DBX = {
-  id: 'dropbox', nom: 'Dropbox', partages: false,
+  id: 'dropbox', nom: 'Dropbox', partages: false, conditionnel: true,
   pret: () => !!cloudConfig().dropbox.appKey, precharger() {},
   connecter() { const c = cloudConfig().dropbox; if (!c.appKey) return Promise.reject({ config: true, message: 'Clé Dropbox à renseigner.' }); return cloudRedirigerPkce('dropbox', 'https://www.dropbox.com/oauth2/authorize', { client_id: c.appKey, token_access_type: 'offline' }); },
   async echanger(code, v) { const c = cloudConfig().dropbox; const j = await jetonForm('https://api.dropboxapi.com/oauth2/token', { code, grant_type: 'authorization_code', client_id: c.appKey, redirect_uri: cloudRetourUrl(), code_verifier: v }); jetonsEcrire('dropbox', { acces: j.access_token, refresh: j.refresh_token, exp: Date.now() + (num(j.expires_in || 14400) - 120) * 1000 }); },
@@ -478,7 +525,10 @@ function dossierFournisseur(o) {
       const jeton = o.verrou ? await this.verrouPrendre() : null;
       try {
         const cur = await this.infoBase(); if (cur && (rev === null || cur.rev !== rev)) throw { conflit: true };
-        const f = await this.ecrire(await this.fichier(CLOUD_BASE, null, true), texte); return { rev: this.rev(f) };
+        // 0.203.0-alpha.1 (audit L2-01) : contrôle refait après l'écriture du fichier provisoire, juste avant qu'il remplace l'ancien
+        const fh = await this.fichier(CLOUD_BASE, null, true); const w = await fh.createWritable(); await w.write(texte);
+        const c2 = await this.infoBase(); if (cur ? !c2 || c2.rev !== cur.rev : c2 && !/:0$/.test(c2.rev)) { try { await w.abort(); } catch (er) { /* provisoire oublié */ } throw { conflit: true }; }
+        await w.close(); return { rev: this.rev(await fh.getFile()) };
       } finally { if (jeton) await this.verrouRendre(jeton); }
     },
     async listerDocs() { const r = {}; try { const d = await (await this.poignee(false)).getDirectoryHandle('documents', { create: true }); for await (const [n, h] of d.entries()) if (h.kind === 'file') r[n] = n; } catch (e) { if (e && e.auth) throw e; } return r; },

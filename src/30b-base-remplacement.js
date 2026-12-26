@@ -29,6 +29,27 @@ const baseSansDonnees = (db) => baseNbDonnees(db) === 0;
 // appareil « vierge » : jeu d'exemple (même retouché) ou aucune donnée de l'exploitation — la base d'un dossier partagé le remplace sans réunion
 const baseVierge = (db) => !!(db && db.meta && db.meta.exemple) || baseSansDonnees(db);
 
+/* 0.203.0-alpha.1 (audit L1-01) — appareil réglé (société, sites, listes, vignoble, comptes…) mais sans donnée de cave : il restait « vierge »
+   et ses réglages étaient remplacés sans question au premier reliage. baseReglages(db) → natures de réglages faits par l'exploitation
+   ([] : base neuve) ; jamais le jeu d'exemple. Seuls comptent des signes sûrs : un élément ajouté à une liste d'origine, une valeur
+   saisie — jamais un libellé d'origine changé d'une version à l'autre ni une trace de migration. */
+const BASE_LISTES_ANCIENNES = ['taille2', 'centrif']; // éléments d'origine des versions d'avant 0.47, jamais un réglage
+const BASE_REGLAGES_SETTINGS = ['drm', 'declarationTirage', 'pressoir', 'rendementsEncuvage', 'tirageProfil', 'contratsAchat', 'partenairesComptes', 'recolte', 'titres', 'liqueurs', 'suiviSeuils', 'degustation', 'structure', 'labos', 'referentiel', 'caisses', 'modulesOff', 'lotsCuveAuto', 'partenairesNum', 'qr', 'fermentation', 'couleursProduits', 'hygieneFermetures', 'travailFacon', 'exercice', 'experimental', 'personnalisation', 'nsf', 'carto'];
+const BASE_REGLAGES_COLLECTIONS = ['formulaires', 'modelesFiches', 'regles', 'plafonds', 'catalogues', 'drmProduits', 'drmRattachements', 'drmSorties', 'drmDeclarations', 'schemas', 'rapportsTrace', 'impressionsPlans', 'listesProduits'];
+function baseReglages(db) {
+  if (!db || typeof db !== 'object' || (db.meta && db.meta.exemple)) return []; const out = []; const st = db.settings || {}; const neuve = normalizeDb(emptyDb());
+  const plein = (x) => (Array.isArray(x) ? x.length > 0 : syncEstObj(x) ? Object.keys(x).some((k) => !['le', 'par', 'maj'].includes(k) && x[k] !== '' && x[k] !== null && x[k] !== undefined) : !!x);
+  const ajoute = (L, L0) => { const ids = new Set((L0 || []).map((x) => x && x.id)); return (Array.isArray(L) ? L : []).some((x) => x && typeof x === 'object' && x.id && !ids.has(x.id) && !BASE_LISTES_ANCIENNES.includes(x.id)); };
+  if (plein(st.domaine) || Object.values(db.entreprise || {}).some((x) => (typeof x === 'string' ? x.trim() !== '' : plein(x)))) out.push('la société');
+  const S = Array.isArray(db.sites) ? db.sites.filter(Boolean) : []; const nomNeuf = ((neuve.sites || [])[0] || {}).nom;
+  if (S.length > 1 || S.some((x) => (x.nom && x.nom !== nomNeuf) || x.adresse || (x.zones || []).length)) out.push('les sites');
+  if (syncEstObj(st.profilViticole) && plein(st.profilViticole)) out.push('le vignoble');
+  if ((db.utilisateurs || []).length || (db.operateurs || []).some((x) => x && (x.nom || x.prenom))) out.push('les comptes et les opérateurs');
+  const L0 = neuve.lists || {}; if (Object.keys(db.lists || {}).some((k) => ajoute(db.lists[k], L0[k])) || ajoute(db.crus, neuve.crus) || ajoute(db.analysesParams, neuve.analysesParams) || ajoute(db.analysesModeles, neuve.analysesModeles)) out.push('les listes');
+  if (BASE_REGLAGES_SETTINGS.some((k) => plein(st[k])) || BASE_REGLAGES_COLLECTIONS.some((k) => plein(db[k]))) out.push('les réglages');
+  return out;
+}
+
 // listes « types » d'une base neuve, vidées par la réinitialisation (référentiels techniques gardés)
 const BASE_LISTES_TYPES = ['equipements', 'locaux'];
 // base strictement vide : emptyDb sans crus, sans équipements ni locaux types, sans plans de nettoyage et de maintenance modèles

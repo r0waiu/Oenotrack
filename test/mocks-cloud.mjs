@@ -1,7 +1,10 @@
 // Services simulés pour les tests : Google Drive (v3 + GIS), Microsoft Graph (OneDrive + connexion PKCE), Dropbox (v2 + PKCE)
 // Sémantique minimale mais fidèle aux points utilisés : dossiers, recherche, contenu, révisions (version / eTag / rev), conflits.
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*', 'access-control-expose-headers': '*' };
-const json = (route, status, obj, h) => route.fulfill({ status, headers: { ...CORS, 'content-type': 'application/json', ...(h || {}) }, body: JSON.stringify(obj) });
+// 0.203.0-alpha.1 : HORLOGE.ecart (ms) → en-tête Date des réponses à l'heure du service ; absent : pas d'en-tête (comme avant)
+export const HORLOGE = { ecart: null };
+const dateH = () => (HORLOGE.ecart === null ? {} : { date: new Date(Date.now() + HORLOGE.ecart).toUTCString() });
+const json = (route, status, obj, h) => route.fulfill({ status, headers: { ...CORS, ...dateH(), 'content-type': 'application/json', ...(h || {}) }, body: JSON.stringify(obj) });
 const brut = (route, status, buf, type) => route.fulfill({ status, headers: { ...CORS, 'content-type': type || 'application/octet-stream' }, body: buf });
 // page de connexion simulée : l'utilisateur accepte, le service renvoie vers Œnotrack
 const pageRetour = (route, url) => route.fulfill({ status: 200, headers: { 'content-type': 'text/html' }, body: `<!doctype html><title>Connexion</title><p>Connexion…</p><script>location.replace(${JSON.stringify(url)})</script>` });
@@ -9,7 +12,9 @@ export function services() {
   const S = { appels: [], google: { fichiers: {}, n: 0 }, ms: { items: {}, n: 0 }, dbx: { f: {}, n: 0 } };
   const log = (x) => S.appels.push(x);
   // ---------- Google ----------
-  const G = S.google; const gNouv = (o) => { G.n += 1; const id = `g${G.n}`; G.fichiers[id] = { id, version: 1, trashed: false, ...o }; return G.fichiers[id]; };
+  // 0.203.0-alpha.1 : révisions gardées (revisions.list), espace plein (G.plein), crochet avant qu'un envoi soit enregistré (G.avantEcriture)
+  const gReviser = (f) => { f.revs = f.revs || []; const id = `${f.id}-rev${f.revs.length + 1}`; f.revs.push({ id, contenu: f.contenu, modifiedTime: new Date(1800000000000 + f.revs.length * 1000).toISOString() }); f.headRevisionId = id; };
+  const G = S.google; const gNouv = (o) => { G.n += 1; const id = `g${G.n}`; G.fichiers[id] = { id, version: 1, trashed: false, createdTime: new Date(1800000000000 + G.n * 1000).toISOString(), ...o }; if (o.contenu) gReviser(G.fichiers[id]); return G.fichiers[id]; };
   gNouv({ name: 'Compta', folder: true, parents: ['root'] }); gNouv({ name: 'Vendanges 2026', folder: true, parents: ['root'] }); gNouv({ name: 'Partagé par le chef de cave', folder: true, parents: ['autre'], shared: true });
   const gListe = (q) => Object.values(G.fichiers).filter((f) => {
     if (f.trashed) return false; if (/mimeType='application\/vnd.google-apps.folder'/.test(q) && !f.folder) return false;
@@ -27,17 +32,20 @@ export function services() {
     const reduit = aut === 'Bearer g-tok-r'; const vu = (f) => !!f && (!reduit || !!f.app); // 0.92.0-alpha.1 : « drive.file » ne voit que ce que l'application a créé
     const url = new URL(u); const p = url.pathname; log(`G ${req.method()} ${p}${reduit ? ' (réduit)' : ''}`);
     if (p === '/drive/v3/about') return json(route, 200, { user: { displayName: 'Vigneron Test', emailAddress: 'vigneron@gmail.com' } });
-    if (p === '/drive/v3/files' && req.method() === 'GET') return json(route, 200, { files: gListe(url.searchParams.get('q')).filter(vu).map((f) => ({ id: f.id, name: f.name, version: String(f.version), size: String((f.contenu || '').length) })) });
+    if (p === '/drive/v3/files' && req.method() === 'GET') return json(route, 200, { files: gListe(url.searchParams.get('q')).filter(vu).map((f) => ({ id: f.id, name: f.name, version: String(f.version), size: String((f.contenu || '').length), createdTime: f.createdTime, ...(f.headRevisionId ? { headRevisionId: f.headRevisionId } : {}) })) });
     if (p === '/drive/v3/files' && req.method() === 'POST') { const b = JSON.parse(req.postData()); if (reduit && (b.parents || []).some((x) => x !== 'root' && !vu(G.fichiers[x]))) return json(route, 404, { error: { code: 404, message: 'File not found' } }); const f = gNouv({ name: b.name, folder: b.mimeType === 'application/vnd.google-apps.folder', parents: b.parents, app: true }); return json(route, 200, { id: f.id, name: f.name }); }
-    let m = /^\/drive\/v3\/files\/([^/]+)$/.exec(p);
+    let m = /^\/drive\/v3\/files\/([^/]+)\/revisions(?:\/([^/]+))?$/.exec(p);
+    if (m) { const f = G.fichiers[m[1]]; if (!vu(f)) return json(route, 404, {}); if (!m[2]) return json(route, 200, { revisions: (f.revs || []).map((x) => ({ id: x.id, modifiedTime: x.modifiedTime })) }); const x = (f.revs || []).find((y) => y.id === decodeURIComponent(m[2])); return x ? brut(route, 200, x.contenu) : json(route, 404, {}); }
+    if (G.plein && /^\/upload\//.test(p)) return json(route, 403, { error: { code: 403, message: "The user's Drive storage quota has been exceeded.", errors: [{ domain: 'usageLimits', reason: 'storageQuotaExceeded' }] } });
+    m = /^\/drive\/v3\/files\/([^/]+)$/.exec(p);
     // 0.133.0-alpha.1 : G.lecturesRefusees = n → les n lectures suivantes du contenu échouent (dossier illisible au moment du choix)
     if (m && url.searchParams.get('alt') === 'media' && G.lecturesRefusees > 0) { G.lecturesRefusees -= 1; return json(route, 503, {}); }
     if (m && url.searchParams.get('alt') === 'media') { const f = G.fichiers[m[1]]; return vu(f) ? brut(route, 200, f.contenu) : json(route, 404, {}); }
     if (m && req.method() === 'PATCH') { const f = G.fichiers[m[1]]; if (!vu(f)) return json(route, 404, { error: { code: 404, message: 'File not found' } }); const b = JSON.parse(req.postData() || '{}'); if (b.trashed) f.trashed = true; return json(route, 200, { id: f.id, trashed: !!f.trashed }); } // 0.125.0-alpha.1 : mise à la corbeille
-    if (m && req.method() === 'GET') { const f = G.fichiers[m[1]]; return vu(f) && !f.trashed ? json(route, 200, { id: f.id, name: f.name, webViewLink: `https://drive.test/${f.id}` }) : json(route, 404, { error: { code: 404, message: 'File not found' } }); }
-    if (p === '/upload/drive/v3/files' && req.method() === 'POST') { const x = gMulti(req.postDataBuffer(), req.headers()['content-type']); if (reduit && (x.meta.parents || []).some((y) => !vu(G.fichiers[y]))) return json(route, 404, { error: { code: 404, message: 'File not found' } }); const f = gNouv({ name: x.meta.name, parents: x.meta.parents, contenu: x.contenu, app: true }); return json(route, 200, { id: f.id, version: String(f.version) }); }
+    if (m && req.method() === 'GET') { const f = G.fichiers[m[1]]; return vu(f) && !f.trashed ? json(route, 200, { id: f.id, name: f.name, version: String(f.version), trashed: false, ...(f.headRevisionId ? { headRevisionId: f.headRevisionId } : {}), webViewLink: `https://drive.test/${f.id}` }) : json(route, 404, { error: { code: 404, message: 'File not found' } }); }
+    if (p === '/upload/drive/v3/files' && req.method() === 'POST') { const x = gMulti(req.postDataBuffer(), req.headers()['content-type']); if (reduit && (x.meta.parents || []).some((y) => !vu(G.fichiers[y]))) return json(route, 404, { error: { code: 404, message: 'File not found' } }); const f = gNouv({ name: x.meta.name, parents: x.meta.parents, contenu: x.contenu, app: true }); return json(route, 200, { id: f.id, version: String(f.version), headRevisionId: f.headRevisionId }); }
     m = /^\/upload\/drive\/v3\/files\/([^/]+)$/.exec(p);
-    if (m && req.method() === 'PATCH') { const f = G.fichiers[m[1]]; f.contenu = req.postDataBuffer(); f.version += 1; return json(route, 200, { id: f.id, version: String(f.version) }); }
+    if (m && req.method() === 'PATCH') { const f = G.fichiers[m[1]]; if (G.avantEcriture) { const fn = G.avantEcriture; G.avantEcriture = null; await fn(f); } f.contenu = req.postDataBuffer(); f.version += 1; gReviser(f); return json(route, 200, { id: f.id, version: String(f.version), headRevisionId: f.headRevisionId }); }
     return json(route, 400, { error: `non simulé ${req.method()} ${p}` });
   }
   // ---------- Microsoft (connexion + Graph) ----------
@@ -116,7 +124,7 @@ export function services() {
   S.msBase = () => Object.values(M.items).find((x) => x.name === 'oenotrack-base.json');
   S.msModifier = (fn) => { const x = S.msBase(); const j = JSON.parse(x.contenu.toString('utf8')); const anc = [j.sync.id, ...(j.sync.ancetres || [])]; fn(j.db); j.db.meta.modifLe = '2099-01-01T00:00:00.000Z'; j.sync = { ...j.sync, id: `sAUTRE${x.v}`, ancetres: anc, appareilNom: 'Tablette du chai', ecritLe: new Date().toISOString() }; x.contenu = Buffer.from(JSON.stringify(j)); x.v += 1; x.eTag = `"e${x.id}.${x.v}"`; };
   S.gBase = () => Object.values(G.fichiers).find((x) => x.name === 'oenotrack-base.json');
-  S.gModifier = (fn) => { const x = S.gBase(); const j = JSON.parse(x.contenu.toString('utf8')); const anc = [j.sync.id, ...(j.sync.ancetres || [])]; fn(j.db); j.db.meta.modifLe = '2099-01-01T00:00:00.000Z'; j.sync = { ...j.sync, id: `sAUTRE${x.version}`, ancetres: anc, appareilNom: 'Tablette du chai', ecritLe: new Date().toISOString() }; x.contenu = Buffer.from(JSON.stringify(j)); x.version += 1; };
+  S.gModifier = (fn) => { const x = S.gBase(); const j = JSON.parse(x.contenu.toString('utf8')); const anc = [j.sync.id, ...(j.sync.ancetres || [])]; fn(j.db); j.db.meta.modifLe = '2099-01-01T00:00:00.000Z'; j.sync = { ...j.sync, id: `sAUTRE${x.version}`, ancetres: anc, appareilNom: 'Tablette du chai', ecritLe: new Date().toISOString() }; x.contenu = Buffer.from(JSON.stringify(j)); x.version += 1; gReviser(x); };
   S.routes = async (route, u) => { const req = route.request(); for (const f of [google, microsoft, dropbox]) { const r = await f(route, u, req); if (r !== false) return true; } return false; };
   return S;
 }

@@ -180,12 +180,12 @@ function RappelSauvegarde() {
   if (secu && !peut(db, uid, 'sauvegarde')) return null;
   let reporte = ''; try { reporte = window.localStorage.getItem(RAPPEL_REPORT_KEY) || ''; } catch (e) { reporte = ''; }
   const lie = !!((cloud && cloud.lie) || (sync && sync.etat && sync.etat.fichierNom && !sync.etat.suspendu && sync.etat.derniereSync && joursEntre(sync.etat.derniereSync, todayISO()) <= 2));
-  const e = rappelSauvegardeEtat({ derniere: derniereSauvegarde(db), depuis: (db.meta || {}).creeLe, jours: db.settings.rappelSauvegardeJours, lie, vide: baseVide(db), aujourdhui: todayISO(), reporte });
+  const e = rappelSauvegardeEtat({ derniere: derniereSauvegarde(db), depuis: (db.meta || {}).creeLe, jours: db.settings.rappelSauvegardeJours, lie, vide: baseVide(db), aujourdhui: todayISO(), reporte, ...syncPanneRappel(cloud) }); // 0.203.0-alpha.1 (audit L2-03) : dossier relié mais synchronisation arrêtée depuis plusieurs jours
   if (!e.montrer) return null;
   const plusTard = () => { try { window.localStorage.setItem(RAPPEL_REPORT_KEY, addDays(todayISO(), 1)); } catch (er) { /* ignoré */ } setN((x) => x + 1); };
   return (
     <div className="wrap pb-3" data-rappel-sauvegarde=""><div className="rappel-sauv">
-      <span aria-hidden="true">💾</span><span className="min-w-0 flex-1 text-sm">{e.jamais ? <span>Vos données ne sont enregistrées que dans ce navigateur et n’ont encore jamais été sauvegardées.</span> : <><span>Vos données ne sont enregistrées que dans ce navigateur ; dernière sauvegarde il y a </span><b className="num">{e.jours}</b><span> jour(s).</span></>}</span>
+      <span aria-hidden="true">💾</span><span className="min-w-0 flex-1 text-sm">{e.synchro ? <><span>La synchronisation est arrêtée et vos saisies ne sont que dans ce navigateur ; dernière copie il y a </span><b className="num">{e.jours}</b><span> jour(s).</span></> : e.jamais ? <span>Vos données ne sont enregistrées que dans ce navigateur et n’ont encore jamais été sauvegardées.</span> : <><span>Vos données ne sont enregistrées que dans ce navigateur ; dernière sauvegarde il y a </span><b className="num">{e.jours}</b><span> jour(s).</span></>}</span>
       <Btn size="sm" kind="primary" disabled={busy} onClick={() => exporter()}>{busy ? 'Préparation…' : '⬇ Sauvegarder maintenant'}</Btn><Btn size="sm" onClick={() => setTab('params', 'sauvegarde')}>Drive…</Btn><Btn size="sm" kind="ghost" onClick={plusTard}>Plus tard</Btn>
     </div></div>
   );
