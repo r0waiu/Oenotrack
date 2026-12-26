@@ -134,7 +134,6 @@ function lotTitre(db, R, lotId, k, date, profondeur) {
   const V = S.map((s) => { const t = lotTitre(db, R, s.lotId, k, date && date < op.date ? date : op.date, num(profondeur) + 1); if (!t) return null; const fin = R && R.sortieFerm && R.sortieFerm[s.lotId]; return k === 'sucres' && fin && t.date < fin ? null : { ...t, vol: num(s.volL) }; });
   if (V.some((x) => !x)) return null; const tot = sum(V, (x) => x.vol); return { v: Math.round(sum(V, (x) => x.v * x.vol) / tot * 100) / 100, date: V.map((x) => x.date).sort()[V.length - 1], source: 'origine' };
 }
-const lotTitreTexte = (db, t, unite) => (t ? (t.source === 'operation' ? `${fmt(t.v, 1)} ${unite} (${(opDef(db, t.sousType) || {}).label || t.sousType} du ${fmtDate(t.date)})` : `${fmt(t.v, 1)} ${unite} (analyse du ${fmtDate(t.date)})`) : '');
 
 /* ---------- élevage sous voile : durée du cahier des charges (alerte, jamais un refus) ---------- */
 // texte du cahier : « sans ouillage jusqu'au 15 décembre de la 6e année…, dont 60 mois au moins sous voile » → { mois, jusqu: { jour, mois, annee } }
@@ -171,7 +170,7 @@ function catAlertes(db, R, type, f) {
   // l'opération change la catégorie : tout le lot doit la recevoir
   const effet = catEffet(db, { sousType: st, champs: [] });
   if (p && effet && effet.plus.length && st !== 'elevage_voile') { const autres = Object.values(R.portions).filter((x) => x.lotId === p.lotId && x.id !== p.id && x.vol > 0.5);
-    if (autres.length) add('partiel', `Le lot ${lot ? lot.code : ''} est aussi dans ${autres.slice(0, 3).map((x) => contName(db, x.contenantId)).join(', ')}${autres.length > 3 ? '…' : ''} : cette opération ne change que cette cuve. Donnez-lui d’abord son propre n° de lot (transfert, « Créer un sous-lot »), sinon les deux vins restent confondus dans vos registres.`); }
+    if (autres.length) add('partiel', `Le lot ${lot ? lot.code : ''} est aussi dans ${autres.slice(0, 3).map((x) => contName(db, x.contenantId)).concat(autres.length > 3 ? ['…'] : []).join(', ')} : cette opération ne change que cette cuve. Donnez-lui d’abord son propre n° de lot (transfert, « Créer un sous-lot »), sinon les deux vins restent confondus dans vos registres.`); }
   if (st === 'desalcoolisation' && p) {
     const av = V('otavav'); const ap = V('otavap'); const av0 = av !== null ? av : (lotTitre(db, R, p.lotId, 'tav', f.date) || {}).v;
     if (ap === null) add('tav', 'Indiquez le TAV après : il décide de la catégorie du vin (désalcoolisé, partiellement désalcoolisé, ou vin).');

@@ -9,7 +9,7 @@ function LotCategorieLigne({ lotId, finiId }) {
   return (<div className="mb-2 flex flex-wrap items-center gap-2 text-sm" data-lot-categorie={c.id} data-lot-mentions={c.mentions.join(' ')}>
     {c.prouvee || c.id === 'cuve_close' ? <Chip tone="info">{catCourt(c.id)}</Chip> : null}{c.mentions.map((m) => <Chip key={m} tone="info">{catCourt(m)}</Chip>)}
     {c.prouvee && c.part < 0.995 ? <span className="text-ink2">{`${fmt(c.part * 100, 0)} % du lot`}</span> : null}
-    {c.melange ? <span className="text-warn" data-lot-categorie-melange={c.melange}>{`Une partie de ce lot est d’une autre catégorie : ${catCourt(c.melange)}.`}</span> : null}
+    {c.melange ? <span className="text-warn" data-lot-categorie-melange={c.melange}><span>Une partie de ce lot est d’une autre catégorie :</span>{' '}<span>{catCourt(c.melange)}</span></span> : null}
     {t.map(({ k, l, u, x }) => <span key={k} data-lot-titre={k}><span className="text-ink2">{l}</span> <b className="num">{`${fmt(x.v, k === 'av' || k === 'tav' ? 2 : 1)}${u ? ` ${u}` : ''}`}</b> <span className="text-ink2">{`après l’opération du ${fmtDate(x.date)}`}</span></span>)}
   </div>);
 }
