@@ -690,10 +690,7 @@ const guideTheme = (id) => GUIDES_THEMES.find((t) => t.id === id) || { id, label
 // recherche sans accents ni casse, dans le texte d'origine et sa traduction (`t`, fonction de traduction de l'interface)
 // 0.198.0-alpha.1 (audit E-M11) : classés — mots dans le titre, puis dans les mots-clés et le résumé, puis dans le texte des étapes ;
 // `rangMax` 1 : titre et mots-clés seulement (recherche de l'en-tête)
-function guidesChercher(L, q, t, rangMax) {
-  const mots = norm(q || '').split(/\s+/).filter(Boolean); if (!mots.length) return L;
-  return L.map((g, i) => ({ g, i, k: rechercheRang([g.titre, [g.mots, g.resume], g.etapes.flatMap((e) => [e.titre, e.texte])], mots, t, false, rangMax) })).filter((x) => x.k >= 0).sort((a, b) => a.k - b.k || a.i - b.i).map((x) => x.g);
-}
+function guidesChercher(L, q, t, rangMax) { return norm(q || '').trim() ? guidesRecherche(L, q, t, rangMax) : L; } // 0.203.0-alpha.1 : mots simples, synonymes, pluriels et fautes légères (16zazj)
 // « Me montrer » : étapes qui ont une cible et un écran ouvrable → chapitres de la visite guidée (un chapitre par étape), à partir de `depuis`
 function guideParcours(g, depuis) {
   const d = Math.max(0, depuis || 0);
