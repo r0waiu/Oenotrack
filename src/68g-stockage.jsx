@@ -99,7 +99,7 @@ function useCloud({ db, dbRef, applyDb, toast, uidRef }) {
       if (r && (r.clairDocs || r.clairHistorique)) toast(`Copies en clair retirées du dossier relié : ${r.clairDocs + r.clairHistorique} fichier(s).`);
       if (r && r.clairEchecs) toast(clairBilanPhrases({ echecs: r.clairEchecs }).join(' '), 'warn');
       if (r && r.desarmes) toast(`🛡 Dossier relié : ${pl(r.desarmes, 'PDF remplacé', 'PDF remplacés')} par la copie désarmée.`); // 0.184.0-alpha.1
-      if (r && r.histoRetirees) toast(`${pl(r.histoRetirees, 'ancienne copie de la base retirée', 'anciennes copies de la base retirées')} du dossier.`); // 0.203.0-alpha.1 (audit L2-04)
+      if (r && r.histoRetirees) toast(r.histoRetirees === 1 ? 'Une ancienne copie de la base retirée du dossier.' : `${r.histoRetirees} anciennes copies de la base retirées du dossier.`); // 0.203.0-alpha.1 (audit L2-04)
       { const hx = cloudHorlogeTexte(cloudHorlogeEcart()); if (hx && !cloudHorlogeDite.fait) { cloudHorlogeDite.fait = true; toast(hx, 'bad'); } } // 0.203.0-alpha.1 (audit L2-05)
       if (r && r.rechiffres) toast(`${pl(r.rechiffres, 'document du dossier rechiffré', 'documents du dossier rechiffrés')} avec le nouveau mot de passe de l’équipe.`);
       if (r && (r.docsAutreCle || []).length) toast(r.docsAutreCle.length === 1 ? 'Un document du dossier n’est pas encore rechiffré avec le nouveau mot de passe : il arrivera après son rechiffrement par un autre appareil.' : `${r.docsAutreCle.length} documents du dossier ne sont pas encore rechiffrés avec le nouveau mot de passe : ils arriveront après leur rechiffrement par un autre appareil.`, 'warn');
@@ -458,6 +458,7 @@ function CloudAttenteBandeau() {
   return (<div className="wrap pb-3 no-print" data-cloud-attente={a.motif}>
     <Notice tone="warn" title={t.titre}>
       <span className="block">{t.texte}</span>
+      {t.quoi && t.quoi.length ? <span className="block" data-cloud-attente-quoi=""><span>Déjà réglé sur cet appareil :</span> {t.quoi.map((x, i) => <span key={x}>{i ? ', ' : ''}<span>{x}</span></span>)}</span> : null}{/* 0.203.0-alpha.1 (audit L1-01) */}
       {seul ? null : a.motif === 'exempleDossier' ? <span className="block text-xs text-ink2">{syncRemplacerPermis(db, uid) ? 'La synchronisation attend votre choix : rien n’est envoyé ni reçu. Si vous remplacez le contenu du dossier, l’ancien contenu est gardé dans son sous-dossier « historique ».' : 'La synchronisation attend : rien n’est envoyé ni reçu. Remplacer le contenu du dossier est réservé aux administrateurs.'}</span>
         : a.motif === 'exempleSeul' ? <span className="block text-xs text-ink2">La synchronisation attend : rien n’est envoyé ni reçu.</span>
           : <span className="block text-xs text-ink2">La synchronisation attend votre choix : rien n’est envoyé ni reçu. Avant de reprendre les données du dossier, Œnotrack garde un point de restauration de cet appareil.</span>}

@@ -129,7 +129,7 @@ function syncRemplacementTexte(a, nomDossier) {
   if (a.motif === 'exempleSeul') return { titre: 'Le jeu d’exemple n’est pas envoyé dans le dossier', texte: `Cet appareil contient le jeu d’exemple d’Œnotrack (des données fictives) : il n’est jamais enregistré dans le dossier « ${nomDossier || ''} ». Réinitialisez à vide ou importez vos données, puis reliez le dossier de nouveau.` };
   if (a.motif === 'exemple') return { titre: 'Cet appareil contient le jeu d’exemple', texte: `Le dossier « ${nomDossier || ''} » contient vos données : rien n’a été réuni. Reprenez les données du dossier pour remplacer le jeu d’exemple de cet appareil.` };
   // 0.203.0-alpha.1 (audit L1-01) : appareil déjà réglé, sans donnée de cave
-  if (a.motif === 'regle') return { titre: 'Cet appareil a déjà des réglages', texte: `Le dossier « ${nomDossier || ''} » contient une base, et cet appareil a déjà des réglages : rien n’a été reçu ni envoyé. Reprenez les données du dossier (les réglages de cet appareil sont remplacés), ou réunissez les deux.`, quoi: (Array.isArray(a.quoi) ? a.quoi : []).map((x) => String(x)) };
+  if (a.motif === 'regle') return { titre: 'Cet appareil a déjà des réglages', texte: `Le dossier « ${nomDossier || ''} » contient déjà des données. Les reprendre remplace les réglages de cet appareil ; réunir garde les deux.`, quoi: (Array.isArray(a.quoi) ? a.quoi : []).map((x) => String(x)) };
   const nom = nomDossier || ''; const reste = 'Cet appareil garde les données d’avant : rien n’a été réuni.';
   // 0.124.0-alpha.1 : souche du dossier plus ancienne que celle de cet appareil ; contenu remplacé exprès depuis un autre appareil
   if (a.ancienne) {
