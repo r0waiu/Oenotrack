@@ -26,6 +26,7 @@ function AccesGoogleAide() {
         <p>Par prudence, Œnotrack demande à Google la plus petite autorisation possible : il ne voit que les dossiers et fichiers qu’il a créés lui-même avec ce compte. Le reste de votre Drive lui reste invisible.</p>
         <p><b>Quand il suffit</b></p>
         <p>Vous utilisez un seul compte Google, sur un ou plusieurs appareils : créez le dossier depuis Œnotrack avec « ＋ Créer ici ».</p>
+        <p data-acces-google-equipe="">À plusieurs, le plus simple est un compte Google de l’exploitation, commun à tous les appareils : l’accès réduit suffit alors, sans avertissement de Google. Dans Œnotrack, chacun garde son propre identifiant.</p>
         <p><b>Quand l’étendre</b></p>
         <ul className="list-disc pl-5"><li>Le dossier est partagé entre plusieurs comptes Google.</li><li>Le dossier a été créé directement dans Google Drive.</li><li>Le dossier que vous cherchez n’apparaît pas dans la liste.</li></ul>
         <p><b>Comment l’étendre</b></p>

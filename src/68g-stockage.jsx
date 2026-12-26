@@ -585,6 +585,7 @@ function GuidePartage() {
   return (
     <div className="cloud-guides">
       <details><summary>Partager le dossier avec vos collaborateurs</summary><ol className="sauv-steps text-sm">
+        <li>Avec Google Drive, le plus simple est un compte Google de l’exploitation, commun à tous les appareils : il n’y a alors rien à partager. Avec des comptes différents, chacun doit prendre l’accès étendu.</li>
         <li>Dans votre Drive, partagez le dossier choisi en <b>modification</b> avec chaque personne.</li>
         <li>Chacune ouvre Œnotrack en ligne, se connecte avec son propre compte, puis choisit ce dossier (Google Drive, OneDrive : « Partagés avec moi » ; Dropbox : ajoutez d’abord le dossier partagé à votre Dropbox).</li>
         <li>Google Drive : un dossier partagé entre plusieurs comptes demande l’accès étendu pour chaque personne (« Dossier partagé avec d’autres comptes ? »). Avec l’accès réduit, Œnotrack ne voit que ce qu’il a créé avec votre compte.</li>
