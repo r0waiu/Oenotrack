@@ -26,9 +26,12 @@ const remuerLot = (d, lotId, date) => L.opSave(d, { type: 'etape', sousType: 're
 const OPS_095_CHAMPS = ['label', 'aide', 'groupe', 'motif', 'interne'];
 // 0.131.0-alpha.1 : opérations fusionnées — doublons devenus internes, libellés et aides des opérations gardées mis à jour une fois (settings.ops131)
 const OPS_131_T = ['stab_proteique', 'ajustement_co2', 'assemblage_millesimes', 'vinaigrerie'];
-const sans131 = (b) => { if (!b || typeof b !== 'object') return b; const x = JSON.parse(JSON.stringify(b)); if (x.settings) delete x.settings.ops131; if (x.lists && Array.isArray(x.lists.operations)) x.lists.operations = x.lists.operations.map((o) => { if (!o) return o; const y = { ...o }; if (OPS_131_T.includes(o.id)) delete y.interne; if (o.id === 'inertage' || o.id === 'distillerie') { delete y.label; delete y.aide; } if (o.id === 'collage' || o.id === 'assemblage') delete y.aide; return y; }); return x; };
+// 0.204.0-alpha.1 : aide et couleurs de la saignée, phases de quelques opérations mises à jour une fois (settings.catalogue204) — comparées à part (bloc 270c)
+const OPS_204_T = { saignee: ['aide', 'couleurs'], eraflage: ['phases'], mpf_froid: ['phases'], thermovinification: ['phases'], flash_detente: ['phases'], tri_vendange: ['phases', 'masque'], elevage_bois: ['phases'], refroidissement: ['masque'], arret_fermentation: ['masque'], elevage_voile: ['masque'] };
+const sans204 = (b) => { if (!b || typeof b !== 'object') return b; const x = JSON.parse(JSON.stringify(b)); if (x.settings) { delete x.settings.catalogue204; const pv = x.settings.profilViticole; if (pv && Array.isArray(pv.ops)) { pv.ops = pv.ops.filter((id) => !['tri_vendange', 'refroidissement', 'arret_fermentation', 'elevage_voile'].includes(id)); } } if (x.lists && Array.isArray(x.lists.operations)) x.lists.operations.forEach((o) => { if (o && OPS_204_T[o.id]) OPS_204_T[o.id].forEach((k) => delete o[k]); }); return x; };
+const sans131 = (b) => { if (!b || typeof b !== 'object') return b; const x = sans204(b); if (x.settings) delete x.settings.ops131; if (x.lists && Array.isArray(x.lists.operations)) x.lists.operations = x.lists.operations.map((o) => { if (!o) return o; const y = { ...o }; if (OPS_131_T.includes(o.id)) delete y.interne; if (o.id === 'inertage' || o.id === 'distillerie') { delete y.label; delete y.aide; } if (o.id === 'collage' || o.id === 'assemblage') delete y.aide; return y; }); return x; };
 const J131 = (y) => JSON.stringify(sans131(y));
-const sansOp095 = (L, touchees) => sansOp088(L).filter((x) => x.id !== 'desacidification').map((x) => { const y = { ...x }; delete y.phases; if (x.id === 'debourbage_froid') delete y.masque; /* 0.117.0-alpha.1 */ if (OPS_131_T.includes(x.id)) delete y.interne; /* 0.131.0-alpha.1 */ if (!touchees || touchees.includes(x.id)) OPS_095_CHAMPS.forEach((k) => delete y[k]); return y; });
+const sansOp095 = (L, touchees) => sansOp088(L).filter((x) => x.id !== 'desacidification').map((x) => { const y = { ...x }; delete y.phases; if (x.id === 'saignee') { delete y.couleurs; delete y.aide; } /* 0.204.0-alpha.1 */ if (x.id === 'debourbage_froid') delete y.masque; /* 0.117.0-alpha.1 */ if (OPS_131_T.includes(x.id)) delete y.interne; /* 0.131.0-alpha.1 */ if (!touchees || touchees.includes(x.id)) OPS_095_CHAMPS.forEach((k) => delete y[k]); return y; });
 // 0.126.0-alpha.2 : le jeu d'exemple ne va jamais dans un dossier — une base de test synchronisée est une base « réelle » (sans la marque)
 const reelle = (d) => { if (d && d.meta) d.meta.exemple = false; return d; };
 const sansF077 = (L) => (L || []).map((e) => { if (!e || typeof e !== 'object') return e; const { frequences, quandSig, ...r } = e; return r; });
@@ -498,7 +501,7 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
     const tr = (d, from, to, reunion, vol, type) => ({ type: type || 'transfert', date: dt, portionId: port(d, from).id, volL: vol || port(d, from).vol, destId: to, pertes: [], lignes: [], ...(reunion !== undefined ? { reunion } : {}) });
     // 1. couleurs du catalogue
     { const d = base(); const ids = L.opList(d).map((x) => x.id); const c = (id) => L.opCouleursDe(d, id);
-      t('107. 1 : couleurs d’origine — pigeage, délestage, MFC : rouge ; macération, écoulage : rouge et rosé ; saignée : rosé ; débourbage, flottation : blanc et rosé ; sulfitage, transfert, filtration : communes', ['pigeage', 'delestage', 'mfc'].every((x) => !ids.includes(x) || canonJ(c(x)) === canonJ(['rouge'])) && canonJ(c('maceration')) === canonJ(['rose', 'rouge']) && canonJ(c('ecoulage')) === canonJ(['rose', 'rouge']) && canonJ(c('saignee')) === canonJ(['rose']) && canonJ(c('debourbage')) === canonJ(['blanc', 'rose']) && ['sulfitage', 'transfert', 'filtration'].filter((x) => ids.includes(x)).every((x) => L.opEstCommune(d, x)), ids.filter((x) => c(x).length).map((x) => [x, c(x)]));
+      t('107. 1 : couleurs d’origine — pigeage, délestage, MFC : rouge ; macération, écoulage, saignée : rouge et rosé ; débourbage, flottation : blanc et rosé ; sulfitage, transfert, filtration : communes', ['pigeage', 'delestage', 'mfc'].every((x) => !ids.includes(x) || canonJ(c(x)) === canonJ(['rouge'])) && canonJ(c('maceration')) === canonJ(['rose', 'rouge']) && canonJ(c('ecoulage')) === canonJ(['rose', 'rouge']) && canonJ(c('saignee')) === canonJ(['rose', 'rouge']) /* 0.204.0-alpha.1 : elle se fait sur une cuve de rouge */ && canonJ(c('debourbage')) === canonJ(['blanc', 'rose']) && ['sulfitage', 'transfert', 'filtration'].filter((x) => ids.includes(x)).every((x) => L.opEstCommune(d, x)), ids.filter((x) => c(x).length).map((x) => [x, c(x)]));
       t('107. 1 : normalisation — ids inconnus et doublons écartés, ordre blanc · rosé · rouge, les trois couleurs = commune', canonJ(L.opCouleursNorm(['rouge', 'x', 'blanc', 'rouge'])) === canonJ(['blanc', 'rouge']) && canonJ(L.opCouleursNorm(['rouge', 'rose', 'blanc'])) === '[]' && canonJ(L.opCouleursNorm(null)) === '[]');
       t('107. 1 : filtre — un rouge voit pigeage et sulfitage, jamais le débourbage ; couleur inconnue ou vide : tout ; comptes des pastilles', L.opPourCouleur(d, 'pigeage', 'rouge') && L.opPourCouleur(d, 'sulfitage', 'rouge') && !L.opPourCouleur(d, 'debourbage', 'rouge') && L.opPourCouleur(d, 'debourbage', '') && L.opPourCouleur(d, 'debourbage', 'orange') && (() => { const k = L.opsCouleursComptes(d, ids); return k.tous === ids.length && k.rouge < k.tous && k.blanc < k.tous && k.rouge === L.opsPourCouleur(d, ids, 'rouge').length; })());
       t('107. 1 : texte court (« Rouge · Rosé » traduit, « Toutes couleurs »)', L.opCouleursTexte(d, 'maceration') === 'Rosé · Rouge' && L.opCouleursTexte(d, 'sulfitage') === 'Toutes couleurs' && L.traduire('Rosé · Rouge', 'en') !== 'Rosé · Rouge');
@@ -575,15 +578,15 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
     const dirO = path.join(__dirname, 'anciennes', '0.69.0-alpha.1');
     const O = new Function('React', files.filter((f) => fs.existsSync(path.join(dirO, f))).map((f) => fs.readFileSync(path.join(dirO, f), 'utf8')).join('\n').replace(/const \{ useState[^\n]*\n/, '') + '\n;return { APP_VERSION, APP_NUM, normalizeDb, clone, syncConfig, syncFusion, replay, opSave, opCatSave, opDef };')({});
     t('107. 0.69.0-alpha.1 gelée chargée, plus ancienne', O.APP_VERSION === '0.69.0-alpha.1' && L.APP_NUM > O.APP_NUM);
-    const x = O.normalizeDb(O.clone(f107)); O.syncConfig(x);
+    const x = O.normalizeDb(O.clone(n107)); O.syncConfig(x); // 0.204.0-alpha.1 : même base des deux côtés (couleurs de la saignée corrigées une fois)
     t('107. … la 0.69.0-alpha.1 ouvre la base 0.70.0-alpha.1 sans rien perdre (choix de réunion, mélanges, couleurs du catalogue)', canonJ(reu(x)) === canonJ(reu(f107)) && mel(x).length === 2 && canonJ(x.lists.operations.find((o) => o.id === 'pigeage').couleurs) === canonJ(['rose', 'rouge']));
     const R1 = O.replay(x); const R2 = L.replay(n107);
     t('107. … elle rejoue les mêmes volumes (les réunions sont des assemblages pour elle)', Object.keys(R2.lotVol).every((k) => Math.abs((R2.lotVol[k] || 0) - (R1.lotVol[k] || 0)) < 0.01));
     const tx = reu(x)[0]; const ro = O.opSave(x, { ...tx, notes: 'corrigé en 0.69' }, tx.id); const pg = O.opDef(x, 'pigeage'); O.opCatSave(x, { ...pg, aide: 'Aide corrigée (0.69)' }); x.meta.modifLe = '2027-04-02T12:00:00Z';
     t('107. … un transfert corrigé par la 0.69.0-alpha.1 garde son choix de réunion ; une opération du catalogue corrigée garde ses couleurs', ro.ok && canonJ(x.ops.find((o) => o.id === tx.id).reunion) === canonJ(tx.reunion) && canonJ(O.opDef(x, 'pigeage').couleurs) === canonJ(['rose', 'rouge']));
-    const NN = L.clone(n107); L.opCatSave(NN, { ...L.opDef(NN, 'saignee'), couleurs: ['rose', 'rouge'] }); NN.meta.modifLe = '2027-04-02T11:00:00Z';
+    const NN = L.clone(n107); L.opCatSave(NN, { ...L.opDef(NN, 'saignee'), couleurs: ['blanc', 'rose'] }); NN.meta.modifLe = '2027-04-02T11:00:00Z';
     const FX = L.syncFusion(n107, NN, x, { maintenant: '2027-04-03T00:00:00Z' }); const FX2 = O.syncFusion(n107, x, NN);
-    t('107. … synchronisation 0.70.0-alpha.1 ↔ 0.69.0-alpha.1 : couleurs changées ici, transfert annoté là-bas, les deux gardés', [FX.db, FX2.db].every((y) => canonJ(y.lists.operations.find((o) => o.id === 'saignee').couleurs) === canonJ(['rose', 'rouge']) && y.ops.find((o) => o.id === tx.id).notes === 'corrigé en 0.69' && y.ops.find((o) => o.id === tx.id).reunion));
+    t('107. … synchronisation 0.70.0-alpha.1 ↔ 0.69.0-alpha.1 : couleurs changées ici, transfert annoté là-bas, les deux gardés', [FX.db, FX2.db].every((y) => canonJ(y.lists.operations.find((o) => o.id === 'saignee').couleurs) === canonJ(['blanc', 'rose']) && y.ops.find((o) => o.id === tx.id).notes === 'corrigé en 0.69' && y.ops.find((o) => o.id === tx.id).reunion));
   }
   // ================= 108. 0.71.0-alpha.1 : parcelles en complantation (pesée en complantation, parts égales signalées, traçabilité) ; fenêtre de confirmation =================
   {
@@ -8669,7 +8672,7 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
     const V = new Function('React', files.filter((x) => fs.existsSync(path.join(dirV, x))).map((x) => fs.readFileSync(path.join(dirV, x), 'utf8')).join('\n').replace(/const \{ useState[^\n]*\n/, '') + '\n;return {normalizeDb, clone, syncFusion, securiteReglages, APP_VERSION, APP_NUM};')({});
     const o = V.normalizeDb(V.clone(fx));
     t('217. la 0.154.0-alpha.1 gelée ouvre la base de test comme ici (rien de nouveau dans la base, délai de verrouillage gardé)',
-      L.APP_NUM > V.APP_NUM && V.APP_VERSION === '0.154.0-alpha.1' && J({ ...o, meta: {} }) === J({ ...d0, meta: {} }) && V.securiteReglages(o).verrouMin === 15 && L.securiteReglages(d0).verrouMin === 15);
+      L.APP_NUM > V.APP_NUM && V.APP_VERSION === '0.154.0-alpha.1' && J(sans204({ ...o, meta: {} })) === J(sans204({ ...d0, meta: {} })) && V.securiteReglages(o).verrouMin === 15 && L.securiteReglages(d0).verrouMin === 15);
     { const F = L.syncFusion(C(fx), d0, C(o), { maintenant: '2026-12-21T00:00:00Z' });
       t('217. … synchronisation avec la 0.154.0-alpha.1 : aucun conflit', F && F.db && !(F.conflits || []).length && L.securiteReglages(F.db).verrouMin === 15, F && F.conflits); }
   }
@@ -8815,7 +8818,7 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
     const fx = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'base-0.152.0-alpha.1-retour.json'), 'utf8')); delete fx.meta.version;
     const dirV = path.join(__dirname, 'anciennes', '0.151.0-alpha.1');
     const V = new Function('React', files.filter((x) => fs.existsSync(path.join(dirV, x))).map((x) => fs.readFileSync(path.join(dirV, x), 'utf8')).join('\n').replace(/const \{ useState[^\n]*\n/, '') + '\n;return {normalizeDb, syncConfig, clone, syncFusion, operateurSave, APP_VERSION, APP_NUM};')({});
-    const o = V.normalizeDb(V.clone(fx)); V.syncConfig(o); const sansV = (y) => { const x = C(y); delete x.meta.versions; delete x.meta.appVersion; return J(x); };
+    const o = V.normalizeDb(V.clone(fx)); V.syncConfig(o); const sansV = (y) => { const x = sans204(y); delete x.meta.versions; delete x.meta.appVersion; return J(x); };
     t('214. la 0.151.0-alpha.1 gelée ouvre la base de test sans rien perdre (charte, opérateur, fiche de marque) ; rouverte ici : identique ; rien du retour arrière dans la base',
       L.APP_NUM > V.APP_NUM && V.APP_VERSION === '0.151.0-alpha.1' && o.settings.charte === 'terroirs' && o.operateurs.some((x) => x.id === 'op-retour') && J(o.fournisseurs) === J(fx.fournisseurs)
       && sansV(L.normalizeDb(C(o))) === sansV(L.normalizeDb(C(fx))) && !/"oe":1|retour(Pile|Etat)/.test(J(fx)));
@@ -8861,7 +8864,7 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
     // ---------- compatibilité : la 0.150.0-alpha.1 gelée
     const dirV = path.join(__dirname, 'anciennes', '0.150.0-alpha.1');
     const V = new Function('React', files.filter((x) => fs.existsSync(path.join(dirV, x))).map((x) => fs.readFileSync(path.join(dirV, x), 'utf8')).join('\n').replace(/const \{ useState[^\n]*\n/, '') + '\n;return {normalizeDb, syncConfig, clone, syncFusion, fournisseurSave, fdBioEtat, APP_VERSION, APP_NUM};')({});
-    const o = V.normalizeDb(V.clone(fx)); V.syncConfig(o); const sansV = (y) => { const x = C(y); delete x.meta.versions; delete x.meta.appVersion; return J(x); };
+    const o = V.normalizeDb(V.clone(fx)); V.syncConfig(o); const sansV = (y) => { const x = sans204(y); delete x.meta.versions; delete x.meta.appVersion; return J(x); };
     t('213. la 0.150.0-alpha.1 gelée ouvre la base de test sans rien perdre (fiche de marque, liens) et compte déjà le certificat de la marque (marque reliée) ; rouverte ici : identique',
       L.APP_NUM > V.APP_NUM && V.APP_VERSION === '0.150.0-alpha.1' && J(o.fournisseurs) === J(fx.fournisseurs) && V.fdBioEtat(o, 'pr51', T).ok && sansV(L.normalizeDb(C(o))) === sansV(L.normalizeDb(C(fx))));
     { const g = V.clone(o); const r = V.fournisseurSave(g, { nom: M, contact: 'corrigé là-bas' }, fm.id); const n = L.normalizeDb(C(g)); const x = n.fournisseurs.find((y) => y.id === fm.id);
@@ -8943,7 +8946,7 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
     // ---------- compatibilité : la 0.149.0-alpha.1 gelée
     const dirV = path.join(__dirname, 'anciennes', '0.149.0-alpha.1');
     const V = new Function('React', files.filter((x) => fs.existsSync(path.join(dirV, x))).map((x) => fs.readFileSync(path.join(dirV, x), 'utf8')).join('\n').replace(/const \{ useState[^\n]*\n/, '') + '\n;return {normalizeDb, syncConfig, clone, syncFusion, fournisseurSave, fdDocSave, APP_VERSION, APP_NUM};')({});
-    const o = V.normalizeDb(V.clone(fx)); const sansV = (y) => { const x = C(y); delete x.meta.versions; delete x.meta.appVersion; delete x.meta.seq; return J(x); };
+    const o = V.normalizeDb(V.clone(fx)); const sansV = (y) => { const x = sans204(y); delete x.meta.versions; delete x.meta.appVersion; delete x.meta.seq; return J(x); };
     t('212. la 0.149.0-alpha.1 gelée ouvre la base de test sans rien perdre (marques, type saisi) ; rouverte ici : identique (hors compteur, relevé là-bas par « iso22000 »)',
       L.APP_NUM > V.APP_NUM && V.APP_VERSION === '0.149.0-alpha.1' && J(o.fournisseurs) === J(fx.fournisseurs) && J(o.lists.fdTypes) === J(fx.lists.fdTypes) && sansV(L.normalizeDb(C(o))) === sansV(L.normalizeDb(C(fx))), [o.meta.seq]);
     { const g = V.clone(o); V.syncConfig(g); const r = V.fournisseurSave(g, { nom: 'Csgv', contact: 'corrigé là-bas' }, 'fo18'); const n = L.normalizeDb(C(g));
@@ -9006,7 +9009,7 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
     // ---------- compatibilité : la 0.148.0-alpha.1 gelée
     const dirV = path.join(__dirname, 'anciennes', '0.148.0-alpha.1');
     const V = new Function('React', files.filter((x) => fs.existsSync(path.join(dirV, x))).map((x) => fs.readFileSync(path.join(dirV, x), 'utf8')).join('\n').replace(/const \{ useState[^\n]*\n/, '') + '\n;return {normalizeDb, syncConfig, clone, syncFusion, docMetaAdd, docCategorieSet, APP_VERSION, APP_NUM};')({});
-    const o = V.normalizeDb(V.clone(fx)); const sansV = (y) => { const x = C(y); delete x.meta.versions; delete x.meta.appVersion; return J(x); };
+    const o = V.normalizeDb(V.clone(fx)); const sansV = (y) => { const x = sans204(y); delete x.meta.versions; delete x.meta.appVersion; return J(x); };
     t('211. la 0.148.0-alpha.1 gelée ouvre la base de test sans rien perdre (noms choisis gardés) ; rouverte ici : identique',
       L.APP_NUM > V.APP_NUM && V.APP_VERSION === '0.148.0-alpha.1' && J(o.docs) === J(fx.docs) && sansV(L.normalizeDb(C(o))) === sansV(fx));
     { const g = V.clone(o); V.docCategorieSet(g, 'doc149b', 'ft'); const n = L.normalizeDb(C(g));
@@ -9100,7 +9103,7 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
     const dirV = path.join(__dirname, 'anciennes', '0.147.0-alpha.1');
     const V = new Function('React', files.filter((x) => fs.existsSync(path.join(dirV, x))).map((x) => fs.readFileSync(path.join(dirV, x), 'utf8')).join('\n').replace(/const \{ useState[^\n]*\n/, '') + '\n;return {normalizeDb, syncConfig, clone, syncFusion, replay, opSave, lotConformite, APP_VERSION, APP_NUM};')({});
     const o = V.normalizeDb(V.clone(fx8)); V.syncConfig(o); const Ro = V.replay(V.clone(o));
-    const sansV = (y) => { const x = C(y); delete x.meta.versions; delete x.meta.appVersion; return J(x); };
+    const sansV = (y) => { const x = sans204(y); delete x.meta.versions; delete x.meta.appVersion; return J(x); };
     t('210. la 0.147.0-alpha.1 gelée ouvre la base de test sans rien perdre (rangement d’origine, lignes de réception, inventaire) ; mêmes flacons en tout ; rouverte ici : identique',
       L.APP_NUM > V.APP_NUM && V.APP_VERSION === '0.147.0-alpha.1' && J(o.ops) === J(fx8.ops) && Ro.tir.lot183.nb === L.getR(L.normalizeDb(C(fx8))).tir.lot183.nb && sansV(L.normalizeDb(C(o))) === sansV(fx8));
     { const g = V.clone(o); const op = g.ops.find((x) => x.deRef === 'cai343'); const r1 = V.opSave(g, { ...op, notes: 'corrigé là-bas' }, op.id); const n = L.normalizeDb(C(g)); const op2 = n.ops.find((x) => x.id === op.id);
@@ -9197,7 +9200,7 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
     const dirV = path.join(__dirname, 'anciennes', '0.146.0-alpha.1');
     const V = new Function('React', files.filter((x) => fs.existsSync(path.join(dirV, x))).map((x) => fs.readFileSync(path.join(dirV, x), 'utf8')).join('\n').replace(/const \{ useState[^\n]*\n/, '') + '\n;return {normalizeDb, syncConfig, clone, syncFusion, hygProduitSave, APP_VERSION, APP_NUM};')({});
     const o = V.normalizeDb(V.clone(fx)); V.syncConfig(o);
-    const sansV = (y) => { const x = C(y); delete x.meta.versions; delete x.meta.appVersion; return J(x); };
+    const sansV = (y) => { const x = sans204(y); delete x.meta.versions; delete x.meta.appVersion; return J(x); };
     t('209. la 0.146.0-alpha.1 gelée ouvre la base de test sans rien perdre (documents, listes, fournisseurs reliés) ; rouverte ici : identique',
       L.APP_NUM > V.APP_NUM && V.APP_VERSION === '0.146.0-alpha.1' && J(o.fournisseursDocs) === J(fx.fournisseursDocs) && J(o.fournisseursHygiene) === J(fx.fournisseursHygiene) && J(o.fournisseursMaintenance) === J(fx.fournisseursMaintenance) && sansV(L.normalizeDb(C(o))) === sansV(fx));
     { const g = V.clone(o); const soude = g.produitsHygiene.find((p) => p.fournisseurId); const r1 = V.hygProduitSave(g, { ...soude, notes: 'modifié là-bas' }, soude.id); const p1 = g.produitsHygiene.find((p) => p.id === soude.id);
@@ -9286,7 +9289,7 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
     const dirV = path.join(__dirname, 'anciennes', '0.145.0-alpha.1');
     const V = new Function('React', files.filter((x) => fs.existsSync(path.join(dirV, x))).map((x) => fs.readFileSync(path.join(dirV, x), 'utf8')).join('\n').replace(/const \{ useState[^\n]*\n/, '') + '\n;return {normalizeDb, syncConfig, clone, getR, syncFusion, opSave, APP_VERSION, APP_NUM};')({});
     const o = V.normalizeDb(V.clone(fx)); V.syncConfig(o); const RV = V.getR(V.clone(o));
-    const sansV = (y) => { const x = C(y); delete x.meta.versions; delete x.meta.appVersion; return J(x); };
+    const sansV = (y) => { const x = sans204(y); delete x.meta.versions; delete x.meta.appVersion; return J(x); };
     t('208. la 0.145.0-alpha.1 gelée ouvre la base de test sans rien perdre (références, mouvements, rangements gardés) ; mêmes flacons ; rouverte ici : identique',
       L.APP_NUM > V.APP_NUM && V.APP_VERSION === '0.145.0-alpha.1' && J(o.caissesRefs) === J(fx.caissesRefs) && J(o.caissesMouvements) === J(fx.caissesMouvements) && o.ops.filter((x) => x.rangement).length === 3 && RV.tir[T26].nb === 6900 && sansV(L.normalizeDb(C(o))) === sansV(fx));
     { const g = V.clone(o); const op = g.ops.find((x) => x.sousType === 'mise_caisse'); const rv = V.opSave(g, { ...op, notes: 'modifié là-bas' }, op.id); const op2 = g.ops.find((x) => x.id === op.id);
@@ -9351,7 +9354,7 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
     const dirV = path.join(__dirname, 'anciennes', '0.144.0-alpha.1');
     const V = new Function('React', files.filter((x) => fs.existsSync(path.join(dirV, x))).map((x) => fs.readFileSync(path.join(dirV, x), 'utf8')).join('\n').replace(/const \{ useState[^\n]*\n/, '') + '\n;return {normalizeDb, syncConfig, clone, getR, syncFusion, contSave, APP_VERSION, APP_NUM};')({});
     const o = V.normalizeDb(V.clone(fx)); V.syncConfig(o);
-    const sansV = (y) => { const x = C(y); delete x.meta.versions; delete x.meta.appVersion; return J(x); };
+    const sansV = (y) => { const x = sans204(y); delete x.meta.versions; delete x.meta.appVersion; return J(x); };
     t('207. la 0.144.0-alpha.1 gelée ouvre la base de test sans rien perdre (réglages des tableaux gardés) ; rouverte ici : identique',
       L.APP_NUM > V.APP_NUM && V.APP_VERSION === '0.144.0-alpha.1' && J(o.tableauxReglages) === J(fx.tableauxReglages) && sansV(L.normalizeDb(C(o))) === sansV(fx));
     { const g = V.clone(o); const k = g.contenants.find((c) => c.nom === 'Étage haut'); const rv = V.contSave(g, { ...k, notes: 'modifié là-bas' }, k.id);
@@ -9432,7 +9435,7 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
     const dirV = path.join(__dirname, 'anciennes', '0.143.0-alpha.1');
     const V = new Function('React', files.filter((x) => fs.existsSync(path.join(dirV, x))).map((x) => fs.readFileSync(path.join(dirV, x), 'utf8')).join('\n').replace(/const \{ useState[^\n]*\n/, '') + '\n;return {normalizeDb, syncConfig, clone, getR, syncFusion, contSave, planAuto, APP_VERSION, APP_NUM};')({});
     const o = V.normalizeDb(V.clone(fx)); V.syncConfig(o);
-    const sansV = (y) => { const x = C(y); delete x.meta.versions; delete x.meta.appVersion; x.contenants.forEach((c) => { if (c.compDe) { c.x = null; c.y = null; } }); return J(x); }; // elle place les compartiments sur son plan
+    const sansV = (y) => { const x = sans204(y); delete x.meta.versions; delete x.meta.appVersion; x.contenants.forEach((c) => { if (c.compDe) { c.x = null; c.y = null; } }); return J(x); }; // elle place les compartiments sur son plan
     t('206. la 0.143.0-alpha.1 gelée ouvre la base de test sans rien perdre (compartiments placés sur son plan) ; rouverte ici : identique',
       L.APP_NUM > V.APP_NUM && V.APP_VERSION === '0.143.0-alpha.1' && o.contenants.filter((c) => c.compDe).length === 7 && sansV(L.normalizeDb(C(o))) === sansV(fx));
     { const g = V.clone(o); const k = g.contenants.find((c) => c.nom === 'Étage haut'); const rv = V.contSave(g, { ...k, notes: 'modifié là-bas' }, k.id); V.planAuto(g, g.sites[0].id, true); const n = L.normalizeDb(C(g)); const kn = n.contenants.find((c) => c.id === k.id);
@@ -9513,7 +9516,7 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
     const dirV = path.join(__dirname, 'anciennes', '0.142.0-alpha.1');
     const V = new Function('React', files.filter((x) => fs.existsSync(path.join(dirV, x))).map((x) => fs.readFileSync(path.join(dirV, x), 'utf8')).join('\n').replace(/const \{ useState[^\n]*\n/, '') + '\n;return {normalizeDb, syncConfig, clone, getR, syncFusion, APP_VERSION, APP_NUM};')({});
     const o = V.normalizeDb(V.clone(fx)); V.syncConfig(o);
-    const sansV = (y) => { const x = C(y); delete x.meta.versions; delete x.meta.appVersion; return J(x); };
+    const sansV = (y) => { const x = sans204(y); delete x.meta.versions; delete x.meta.appVersion; return J(x); };
     t('205. la 0.142.0-alpha.1 gelée ouvre la base de test sans rien perdre ; rouverte ici : identique',
       L.APP_NUM > V.APP_NUM && V.APP_VERSION === '0.142.0-alpha.1' && o.analyses.length === fx.analyses.length && o.campagnes.length === 3 && sansV(L.normalizeDb(C(o))) === sansV(fx));
     { const a = reelle(C(fx)); const b = reelle(V.clone(o)); const base = reelle(C(fx));
@@ -9576,7 +9579,7 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
     const dirV = path.join(__dirname, 'anciennes', '0.141.0-alpha.1');
     const V = new Function('React', files.filter((x) => fs.existsSync(path.join(dirV, x))).map((x) => fs.readFileSync(path.join(dirV, x), 'utf8')).join('\n').replace(/const \{ useState[^\n]*\n/, '') + '\n;return {normalizeDb, syncConfig, clone, getR, lotsNonConformes, syncFusion, APP_VERSION, APP_NUM};')({});
     const o = V.normalizeDb(V.clone(fx)); V.syncConfig(o); const Ro = V.getR(V.clone(o));
-    const sansV = (y) => { const x = C(y); delete x.meta.versions; delete x.meta.appVersion; return J(x); };
+    const sansV = (y) => { const x = sans204(y); delete x.meta.versions; delete x.meta.appVersion; return J(x); };
     t('204. la 0.141.0-alpha.1 gelée ouvre la base de test sans rien perdre (écarts gardés) ; elle compte encore 3 lots en alerte (cumul de charbon, SO₂ estimé, lysozyme) ; rouverte ici : identique',
       L.APP_NUM > V.APP_NUM && V.APP_VERSION === '0.141.0-alpha.1' && J(o.conformiteEcarts) === J(fx.conformiteEcarts) && V.lotsNonConformes(o, Ro).length === 3 && sansV(L.normalizeDb(C(o))) === sansV(fx), V.lotsNonConformes(o, Ro).length);
     { const a = C(fx); a.meta.exemple = false; const b = V.clone(o); b.meta.exemple = false; const base = C(fx); base.meta.exemple = false;
@@ -9619,7 +9622,7 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
     const dirV = path.join(__dirname, 'anciennes', '0.140.0-alpha.1');
     const V = new Function('React', files.filter((x) => fs.existsSync(path.join(dirV, x))).map((x) => fs.readFileSync(path.join(dirV, x), 'utf8')).join('\n').replace(/const \{ useState[^\n]*\n/, '') + '\n;return {normalizeDb, syncConfig, clone, replay, syncFusion, APP_VERSION, APP_NUM};')({});
     const o = V.normalizeDb(V.clone(fx)); V.syncConfig(o); const Ro = V.replay(o);
-    const sansV = (y) => { const x = C(y); delete x.meta.versions; delete x.meta.appVersion; return J(x); };
+    const sansV = (y) => { const x = sans204(y); delete x.meta.versions; delete x.meta.appVersion; return J(x); };
     t('203. la 0.140.0-alpha.1 gelée ouvre la base de test sans rien perdre : mêmes lots et mêmes flacons sur lattes ; rouverte ici : identique',
       L.APP_NUM > V.APP_NUM && V.APP_VERSION === '0.140.0-alpha.1' && J(Object.keys(Ro.lots).sort()) === J(Object.keys(R.lots).sort()) && tires.every((l) => J(Ro.tir[l.id] && Ro.tir[l.id].nb) === J(R.tir[l.id].nb)) && sansV(L.normalizeDb(C(o))) === sansV(fx));
     { const a = C(fx); a.meta.exemple = false; const b = V.clone(o); b.meta.exemple = false; const base = C(fx); base.meta.exemple = false;
@@ -9664,7 +9667,7 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
     const dirV = path.join(__dirname, 'anciennes', '0.139.0-alpha.1');
     const V = new Function('React', files.filter((x) => fs.existsSync(path.join(dirV, x))).map((x) => fs.readFileSync(path.join(dirV, x), 'utf8')).join('\n').replace(/const \{ useState[^\n]*\n/, '') + '\n;return {normalizeDb, syncConfig, clone, planTaches, syncFusion, APP_VERSION, APP_NUM};')({});
     const o = V.normalizeDb(V.clone(fx)); V.syncConfig(o);
-    const sansV = (y) => { const x = C(y); delete x.meta.versions; delete x.meta.appVersion; return J(x); };
+    const sansV = (y) => { const x = sans204(y); delete x.meta.versions; delete x.meta.appVersion; return J(x); };
     const sans = fx.planNettoyage.filter((e) => e.enregistrer === false).map((e) => e.id);
     t('202. la 0.139.0-alpha.1 gelée ouvre la base de test sans rien perdre : mêmes lignes, mêmes réglages, aucune tâche des lignes sans alerte ; rouverte ici : identique',
       L.APP_NUM > V.APP_NUM && V.APP_VERSION === '0.139.0-alpha.1' && J(o.planNettoyage) === J(fx.planNettoyage) && !V.planTaches(o, today).some((x) => sans.includes(x.entreeId)) && sansV(L.normalizeDb(C(o))) === sansV(fx));
@@ -9770,7 +9773,7 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
     // ---------- compatibilité avec la 0.138.0-alpha.1 gelée
     const dirV = path.join(__dirname, 'anciennes', '0.138.0-alpha.1');
     const V = new Function('React', files.filter((x) => fs.existsSync(path.join(dirV, x))).map((x) => fs.readFileSync(path.join(dirV, x), 'utf8')).join('\n').replace(/const \{ useState[^\n]*\n/, '') + '\n;return {normalizeDb, syncConfig, clone, getR, syncFusion, drDeclCampagne, drDeclValeur, APP_VERSION, APP_NUM};')({});
-    const sansV = (y) => { const x = C(y); delete x.meta.versions; delete x.meta.appVersion; return J(x); };
+    const sansV = (y) => { const x = sans204(y); delete x.meta.versions; delete x.meta.appVersion; return J(x); };
     const o = V.normalizeDb(V.clone(fx)); V.syncConfig(o);
     t('201. la 0.138.0-alpha.1 gelée ouvre la base de test sans rien perdre : déclaration de production, achats de la récolte ; rouverte ici : identique',
       L.APP_NUM > V.APP_NUM && V.APP_VERSION === '0.138.0-alpha.1' && J(o.declarationsProduction) === J(fx.declarationsProduction) && J(o.declarationsRecolte) === J(fx.declarationsRecolte) && sansV(L.normalizeDb(C(o))) === sansV(fx));
@@ -9884,7 +9887,7 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
     // ---------- compatibilité avec la 0.137.0-alpha.1 gelée
     const dirV = path.join(__dirname, 'anciennes', '0.137.0-alpha.1');
     const V = new Function('React', files.filter((x) => fs.existsSync(path.join(dirV, x))).map((x) => fs.readFileSync(path.join(dirV, x), 'utf8')).join('\n').replace(/const \{ useState[^\n]*\n/, '') + '\n;return {normalizeDb, syncConfig, clone, getR, syncFusion, opSave, pcControle, APP_VERSION, APP_NUM};')({});
-    const sansV = (y) => { const x = C(y); delete x.meta.versions; delete x.meta.appVersion; return J(x); };
+    const sansV = (y) => { const x = sans204(y); delete x.meta.versions; delete x.meta.appVersion; return J(x); };
     const vols = (y, Y) => { const Rr = Y.getR(y); return J(Object.keys(Rr.portions || {}).sort().map((key) => [key, Math.round((Rr.portions[key].vol || 0) * 100)])); };
     const o = V.normalizeDb(V.clone(fx)); V.syncConfig(o);
     t('200. la 0.137.0-alpha.1 gelée ouvre la base de test sans rien perdre : opérations (avec `compte`), mouvements reliés et transferts, parts, mêmes volumes ; contrôle calculé ; rouverte ici : identique',
@@ -9957,7 +9960,7 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
     // ---------- compatibilité avec la 0.136.0-alpha.1 gelée
     const dirV = path.join(__dirname, 'anciennes', '0.136.0-alpha.1');
     const V = new Function('React', files.filter((x) => fs.existsSync(path.join(dirV, x))).map((x) => fs.readFileSync(path.join(dirV, x), 'utf8')).join('\n').replace(/const \{ useState[^\n]*\n/, '') + '\n;return {normalizeDb, syncConfig, clone, getR, syncFusion, opSave, baseVierge, APP_VERSION, APP_NUM};')({});
-    const sansV = (y) => { const x = C(y); delete x.meta.versions; delete x.meta.appVersion; return J(x); };
+    const sansV = (y) => { const x = sans204(y); delete x.meta.versions; delete x.meta.appVersion; return J(x); };
     const vols = (y, Y) => { const Rr = Y.getR(y); return J(Object.keys(Rr.portions || {}).sort().map((key) => [key, Math.round((Rr.portions[key].vol || 0) * 100)])); };
     const o = V.normalizeDb(V.clone(fx)); V.syncConfig(o);
     t('199. la 0.136.0-alpha.1 gelée ouvre la base de test sans rien perdre : mêmes opérations, mêmes collections, mêmes volumes, documents, contrats et déclaration gardés ; rouverte ici : identique',
@@ -10210,7 +10213,7 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
     const dirV = path.join(__dirname, 'anciennes', '0.134.0-alpha.1');
     const V = new Function('React', files.filter((x) => fs.existsSync(path.join(dirV, x))).map((x) => fs.readFileSync(path.join(dirV, x), 'utf8')).join('\n').replace(/const \{ useState[^\n]*\n/, '') + '\n;return {normalizeDb, syncConfig, clone, getR, syncFusion, apporteurSave, APP_VERSION, APP_NUM};')({});
     const o = V.normalizeDb(V.clone(fb)); V.syncConfig(o);
-    const sansV = (y) => { const x = C(y); delete x.meta.versions; delete x.meta.appVersion; return J(x); };
+    const sansV = (y) => { const x = sans204(y); delete x.meta.versions; delete x.meta.appVersion; return J(x); };
     const vols = (y, Y) => { const Rr = Y.getR(y); return J(Object.keys(Rr.portions || {}).sort().map((k) => [k, Math.round((Rr.portions[k].vol || 0) * 100)])); };
     t('197. la 0.134.0-alpha.1 gelée ouvre la base 0.135.0-alpha.1 sans rien perdre (contrats, avenants, échéances, option, fiche associé ; mêmes volumes)', V.APP_VERSION === '0.134.0-alpha.1' && L.APP_NUM > V.APP_NUM && vols(o, V) === vols(fx, L) && J(o.contratsAchat) === J(fx.contratsAchat) && o.settings.contratsAchat.cooperative === true && J(o.apporteurs.find((x) => x.id === GA.id).associe) === J(GA.associe) && sansV(L.normalizeDb(C(o))) === sansV(fx));
     { const b = V.clone(o); const p = b.apporteurs.find((x) => x.id === GA.id); const r = V.apporteurSave(b, { ...p, notes: 'Corrigé par la 0.134.0-alpha.1' }, GA.id); b.meta.modifLe = '2027-03-02T00:00:00Z';
@@ -10324,7 +10327,7 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
     const dirV = path.join(__dirname, 'anciennes', '0.133.0-alpha.2');
     const V = new Function('React', files.filter((x) => fs.existsSync(path.join(dirV, x))).map((x) => fs.readFileSync(path.join(dirV, x), 'utf8')).join('\n').replace(/const \{ useState[^\n]*\n/, '') + '\n;return {normalizeDb, syncConfig, clone, getR, syncFusion, apporteurSave, APP_VERSION, APP_NUM};')({});
     const o = V.normalizeDb(V.clone(fb)); V.syncConfig(o);
-    const sansV = (y) => { const x = C(y); delete x.meta.versions; delete x.meta.appVersion; return J(x); };
+    const sansV = (y) => { const x = sans204(y); delete x.meta.versions; delete x.meta.appVersion; return J(x); };
     const vols = (y, Y) => { const Rr = Y.getR(y); return J(Object.keys(Rr.portions || {}).sort().map((k) => [k, Math.round((Rr.portions[k].vol || 0) * 100)])); };
     t('196. la 0.133.0-alpha.2 gelée ouvre la base 0.134.0-alpha.1 sans rien perdre (comptes, attributions, option, fiche des clients ; mêmes volumes)', V.APP_VERSION === '0.133.0-alpha.2' && L.APP_NUM > V.APP_NUM && vols(o, V) === vols(fx, L) && J(o.comptesMouvements) === J(fx.comptesMouvements) && J(o.comptesAttributions) === J(fx.comptesAttributions) && o.settings.partenairesComptes.actif === true && sansV(L.normalizeDb(C(o))) === sansV(fx));
     { const b = V.clone(o); const p = b.apporteurs.find((x) => x.id === A.id); const r = V.apporteurSave(b, { ...p, notes: 'Corrigé par la 0.133.0-alpha.2' }, A.id); b.meta.modifLe = '2027-03-02T00:00:00Z';
@@ -10351,7 +10354,7 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
     const dirV = path.join(__dirname, 'anciennes', '0.133.0-alpha.1');
     const V = new Function('React', files.filter((x) => fs.existsSync(path.join(dirV, x))).map((x) => fs.readFileSync(path.join(dirV, x), 'utf8')).join('\n').replace(/const \{ useState[^\n]*\n/, '') + '\n;return {normalizeDb, syncConfig, clone, getR, syncFusion, APP_VERSION, APP_NUM};')({});
     const o = V.normalizeDb(V.clone(fb)); V.syncConfig(o);
-    const sansV = (y) => { const x = C(y); delete x.meta.versions; delete x.meta.appVersion; return J(x); };
+    const sansV = (y) => { const x = sans204(y); delete x.meta.versions; delete x.meta.appVersion; return J(x); };
     const vols = (y, Y) => { const Rr = Y.getR(y); return J(Object.keys(Rr.portions || {}).sort().map((k) => [k, Math.round((Rr.portions[k].vol || 0) * 100)])); };
     t('195. base 0.133.0-alpha.2 de test : rien du menu dans la base (affichage)', !J(fb).includes('menu-lat') && fx.settings.charte === 'inox' && fx.contenants.some((c) => c.nom === 'Cuve fictive 133-2'));
     t('195. la 0.133.0-alpha.1 gelée ouvre la base 0.133.0-alpha.2 sans rien perdre (mêmes volumes)', V.APP_VERSION === '0.133.0-alpha.1' && L.APP_NUM > V.APP_NUM && vols(o, V) === vols(fx, L) && J(o.ops) === J(fx.ops) && o.contenants.length === fx.contenants.length && sansV(L.normalizeDb(C(o))) === sansV(fx));
@@ -10399,7 +10402,7 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
     // ---------- compatibilité avec la 0.132.0-alpha.1 gelée
     const dirV = path.join(__dirname, 'anciennes', '0.132.0-alpha.1');
     const V = new Function('React', files.filter((x) => fs.existsSync(path.join(dirV, x))).map((x) => fs.readFileSync(path.join(dirV, x), 'utf8')).join('\n').replace(/const \{ useState[^\n]*\n/, '') + '\n;return {normalizeDb, syncConfig, clone, getR, syncFusion, opSave, planTaches, APP_VERSION, APP_NUM};')({});
-    const sansV = (y) => { const x = C(y); delete x.meta.versions; delete x.meta.appVersion; return J(x); };
+    const sansV = (y) => { const x = sans204(y); delete x.meta.versions; delete x.meta.appVersion; return J(x); };
     const o = V.normalizeDb(V.clone(fx)); V.syncConfig(o); const TV = V.planTaches(V.clone(o), '2026-12-11');
     t('194. la 0.132.0-alpha.1 gelée ouvre la base de test sans rien perdre (mêmes opérations, mêmes lignes du plan, mêmes titres) ; chez elle, ni la tâche après le collage ni celle du bâtonnage ; rouverte ici : identique',
       L.APP_NUM > V.APP_NUM && J(o.ops) === J(fx.ops) && J(o.planNettoyage) === J(fx.planNettoyage) && J(o.titresMouvement) === J(fx.titresMouvement) && !de(TV, lc).length && !de(TV, lm).length && sansV(L.normalizeDb(C(o))) === sansV(fx));
@@ -10423,12 +10426,12 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
     // ---------- le jeu d'origine ne change pas (comparé à la 0.131.0-alpha.1 gelée, hors numéro de version)
     const dirV = path.join(__dirname, 'anciennes', '0.131.0-alpha.1');
     const V = new Function('React', files.filter((x) => fs.existsSync(path.join(dirV, x))).map((x) => fs.readFileSync(path.join(dirV, x), 'utf8')).join('\n').replace(/const \{ useState[^\n]*\n/, '') + '\n;return {normalizeDb, syncConfig, clone, getR, replay, syncFusion, opSave, sampleDb, baseVierge, APP_VERSION, APP_NUM};')({});
-    const sansVer = (y) => { const x = C(y); ['creeAvec', 'appVersion', 'versions'].forEach((k) => delete x.meta[k]); (x.ops || []).forEach((o) => { delete o.av; }); return J(x); };
+    const sansVer = (y) => { const x = sans204(y); ['creeAvec', 'appVersion', 'versions'].forEach((k) => delete x.meta[k]); (x.ops || []).forEach((o) => { delete o.av; }); return J(x); };
     // moteur d'aujourd'hui relu à neuf pour construire les jeux : les blocs d'avant ont réglé les listes en mémoire (syncConfig), dont le
     // début de la construction se sert — l'application, elle, construit toujours sur un moteur neuf
     const N = typeof bodyGenere !== 'undefined' ? new Function('React', bodyGenere)({}) : L;
     { const a = N.sampleDb(); const b = V.sampleDb(); const ec = []; const cmp = (x, y, p) => { if (ec.length > 8 || x === y) return; if (typeof x !== typeof y || x === null || y === null || typeof x !== 'object') { ec.push(p); return; } new Set([...Object.keys(x), ...Object.keys(y)]).forEach((k) => cmp(x[k], y[k], `${p}.${k}`)); };
-      const s146 = (x) => { const y = JSON.parse(sansVer(x)); if (y.lists && Array.isArray(y.lists.operations)) y.lists.operations = y.lists.operations.filter((o) => !(o && OPS_146.includes(o.id))); return y; }; // 0.146.0-alpha.1 : trois opérations d’origine en plus au catalogue
+      const s146 = (x) => { const y = sans204(JSON.parse(sansVer(x))); if (y.lists && Array.isArray(y.lists.operations)) y.lists.operations = y.lists.operations.filter((o) => !(o && OPS_146.includes(o.id))); return y; }; // 0.146.0-alpha.1 : trois opérations d’origine en plus au catalogue
       // 0.201.0-alpha.1 : la fonction et la note de l'opératrice extérieure ne citent plus « œnologue » (seul écart admis)
       const s201 = (x) => { const y = s146(x); (y.campagnes || []).forEach((c) => { if (c) delete c.ouverture; }); /* 0.204.0-alpha.1 (L5-17) : photo d’ouverture prise la veille */ (y.operateurs || []).forEach((o) => { if (o && o.prenom === 'Claire' && o.nom === 'Vasseur') { delete o.fonction; delete o.notes; } }); return y; };
       cmp(s201(a), s201(b), '');
@@ -10483,7 +10486,7 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
         /function jeuExemple\(\) \{ try \{ if \(window\.__oenotrackTests && window\.__jeuHistorique\) return sampleDb\(\); \}[^\n]*return exempleDonnees\(\); \}/.test(app) && (app.match(/normalizeDb\(jeuExemple\(\)\)/g) || []).length === 2 && !/normalizeDb\(sampleDb\(\)\)/.test(app)
         && /if \(opts\.jeu !== 'complet'\) await page\.addInitScript\(\(\) => \{ window\.__jeuHistorique = true; \}\);/.test(ui)); }
     // ---------- compatibilité avec la 0.131.0-alpha.1 gelée
-    const sansV = (y) => { const x = C(y); delete x.meta.versions; delete x.meta.appVersion; return J(x); }; // 0.133.0-alpha.1 : version d'écriture comparée à part
+    const sansV = (y) => { const x = sans204(y); delete x.meta.versions; delete x.meta.appVersion; return J(x); }; // 0.133.0-alpha.1 : version d'écriture comparée à part
     const vols = (y, Y) => { const Rr = Y.getR(y); return J(Object.keys(Rr.portions || {}).sort().map((key) => [key, Math.round((Rr.portions[key].vol || 0) * 100)])); };
     const o = V.normalizeDb(V.clone(fx)); V.syncConfig(o);
     t('193. la 0.131.0-alpha.1 gelée ouvre la base de test sans rien perdre : mêmes opérations, mêmes collections, mêmes volumes, jeu toujours marqué comme exemple ; rouverte ici : identique',
@@ -10536,7 +10539,7 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
         DOUBLES.every((id) => lop(fx, id).interne === true) && lop(fx0, 'stab_proteique').interne === undefined && lop(fx, 'inertage').label === 'Inertage et gaz dissous (azote, CO₂)' && /carbonication/.test(lop(fx, 'inertage').aide) && /stabilisation protéique/.test(lop(fx, 'collage').aide)
         && lop(fx, 'distillerie').label === 'Distillerie de la coopérative' && /vinaigrerie/.test(lop(fx, 'distillerie').aide) && cles === 'lists.operations.collage.aide,lists.operations.distillerie.aide,lists.operations.inertage.aide,lists.operations.inertage.label'
         && tr.version === '0.131.0-alpha.1' && !tr.le && JSON.stringify(fx0) === brut && /millésimes/.test(lop(fx, 'assemblage').aide), [cles, lop(fx, 'distillerie').label]);
-      const f2 = L.normalizeDb(C(fx)); const sansV = (y) => { const x = C(y); delete x.meta.versions; return JSON.stringify(x); };
+      const f2 = L.normalizeDb(C(fx)); const sansV = (y) => { const x = sans204(y); delete x.meta.versions; return JSON.stringify(x); };
       t('192. … rouverte : identique (rien n’est refait) ; une aide retouchée ensuite par l’exploitation n’est plus changée',
         sansV(f2) === sansV(fx) && (() => { const b = C(fx); const k = b.lists.operations.findIndex((x) => x.id === 'collage'); b.lists.operations[k] = { ...b.lists.operations[k], aide: 'Aide de la maison' }; return lop(L.normalizeDb(b), 'collage').aide === 'Aide de la maison'; })()); }
     t('192. … opérations déjà saisies : rien n’est modifié — même sous-type, mêmes champs, même nom dans le journal ; l’opération à réaliser est gardée',
@@ -10581,7 +10584,7 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
     // ---------- compatibilité avec la 0.130.0-alpha.1 gelée (elle a écrit la base de test)
     const dirV = path.join(__dirname, 'anciennes', '0.130.0-alpha.1');
     const V = new Function('React', files.filter((x) => fs.existsSync(path.join(dirV, x))).map((x) => fs.readFileSync(path.join(dirV, x), 'utf8')).join('\n').replace(/const \{ useState[^\n]*\n/, '') + '\n;return {normalizeDb, syncConfig, clone, getR, replay, syncFusion, opSave, opSurPortion, opNom, APP_VERSION, APP_NUM};')({});
-    const sansV = (y) => { const x = C(y); delete x.meta.versions; return JSON.stringify(x); };
+    const sansV = (y) => { const x = sans204(y); delete x.meta.versions; return JSON.stringify(x); };
     const vols = (y, Y) => { const Rr = Y.getR(y); return JSON.stringify(Object.keys(Rr.portions || {}).sort().map((key) => [key, Math.round((Rr.portions[key].vol || 0) * 100)])); };
     const o = V.normalizeDb(V.clone(fx)); V.syncConfig(o);
     t('192. la 0.130.0-alpha.1 gelée a écrit la base de test ; elle rouvre la base enregistrée ici sans rien perdre : opérations, trace, libellés et documents gardés, mêmes volumes ; rouverte ici : identique',
@@ -12311,7 +12314,7 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
       const av = C(b); av.lists.operations = av.lists.operations.filter((x) => !L.OPS_113.includes(x.id)).concat([{ id: 'perso_lies', label: 'Élevage sur lies', base: 'suivi', groupe: 'Élevage & stabilisation', custom: true }]); delete av.settings.ops113; av.settings.profilViticole = { ...av.settings.profilViticole, forces: { 'op:refroidissement': 'masque' } };
       const m = L.normalizeDb(C(av)); const tr = m.settings.ops113;
       t('172. base d’avant au Vignoble réglé en direct : opérations utiles proposées une seule fois à l’ouverture (tracées) ; jamais celle dont l’exploitation a déjà le nom, ni un élément forcé', ['mac_pelliculaire', 'stabulation', 'hyperoxygenation', 'reprise_fermentation'].every((id) => !op(m, id).masque) && op(m, 'elevage_lies').masque && op(m, 'refroidissement').masque
-        && JSON.stringify(tr.proposees) === '["mac_pelliculaire","stabulation","hyperoxygenation","reprise_fermentation"]' && L.normalizeDb(C(m)).lists.operations.filter((x) => !x.masque).length === m.lists.operations.filter((x) => !x.masque).length, tr);
+        && JSON.stringify(tr.proposees.filter((x) => x !== 'tri_vendange')) === '["mac_pelliculaire","stabulation","hyperoxygenation","reprise_fermentation"]' /* 0.204.0-alpha.1 : tri de la vendange aussi */ && L.normalizeDb(C(m)).lists.operations.filter((x) => !x.masque).length === m.lists.operations.filter((x) => !x.masque).length, tr);
       const nd = L.sampleDb(); const nd2 = C(nd); nd2.lists.operations = nd2.lists.operations.filter((x) => !L.OPS_113.includes(x.id)); delete nd2.settings.ops113; const nd3 = L.normalizeDb(nd2);
       t('172. base d’avant sans Vignoble réglé en direct : rien n’est proposé (les opérations arrivent masquées)', L.OPS_113.every((id) => op(nd3, id).masque) && JSON.stringify(nd3.settings.ops113.proposees) === '[]'); }
     // ---------- formulaires, interface, guide
@@ -15030,7 +15033,7 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
     t('intégrité : ligne du journal modifiée hors d’Œnotrack repérée (empreinte), saisie validée modifiée hors registre repérée', L.journalAlteres(w).length === 1 && !L.journalAlteres(d).length && L.bilanPressoir(w, 2025).alertes.some((a) => a.niveau === 'bloquant' && /empreinte/.test(a.msg)) && L.bilanPressoir(w2, 2026).alertes.some((a) => /sans passer par le registre/.test(a.msg)));
     // bilan, relevés, exports
     const b = L.bilanPressoir(d, 2026, '2026-10-01');
-    t('bilan de campagne : marcs, poids, volumes, rebêches avant le 15/12 de l’année suivante, bourbes avant le 31/01', b.nbMarcs === 5 && b.kgPresses === 20000 && b.pressoirs.length === 1 && b.pressoirs[0].max24 >= 1 && b.limiteRebeches === '2027-12-15' && b.limiteBourbes === '2027-01-31' && b.nonValides.pesees === 0 && b.nonValides.marcs === 0 && !b.alertes.length, b);
+    t('bilan de campagne : marcs, poids, volumes, rebêches avant le 15/12 de l’année suivante, bourbes avant le 31/01', b.nbMarcs === 5 && b.kgPresses === 20000 && b.pressoirs.length === 1 && b.pressoirs[0].max24 >= 1 && b.limiteRebeches === '2027-12-15' && b.limiteBourbes === '2027-01-31' && b.nonValides.pesees === 0 && b.nonValides.marcs === 0 && !b.alertes.filter((a) => a.code !== 'rebeches_annee' /* 0.204.0-alpha.1 : taux 2026 non renseigné */).length, b);
     const rl = L.releveApporteurs(d, 2026); const totM = L.marcsDe(d, 2026).reduce((x, o) => x + L.marcVolumes(d, o).total, 0);
     t('relevé par apporteur : volumes au prorata du poids de chaque marc (total conservé)', rl.length >= 3 && Math.abs(rl.reduce((x, r) => x + r.total, 0) - totM) < 0.1 && rl.every((r) => r.marcs.length >= 1));
     const csvP = L.registrePeseesCsv(d, 2026); const csvC = L.carnetPressoirCsv(d, 2026);
@@ -16343,7 +16346,7 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
     t('aperçu Champagne sur le jeu d’exemple : seulement les 3 appellations à ajouter (tout le reste est déjà réglé)', ids(L.profilPlan(d0, 'champagne', ['effervescent', 'blanc'])).join() === 'appellation:Champagne,appellation:Coteaux champenois,appellation:Rosé des Riceys');
     const pB = L.profilPlan(d0, 'bordeaux', ['rouge', 'blanc']); const g = (gr) => pB.filter((x) => x.groupe === gr);
     t('aperçu Bordeaux (rouges, blancs) : onglets Tirages, Cave, Dégorgement masqués ; macération, délestage, écoulage et opérations de vinification en rouge (0.46.0-alpha.1) proposés, remuage masqué ; stade « En macération » ; 8 cépages, 6 appellations ; goutte et presse ; tailles et rebêche hors pressurage ; pressoir sans plafond ; spécificités champenoises désactivées ; villages masqués ; enrichissement +1,5 % vol à vérifier',
-      ids(g('onglets')).join() === 'module:tirage,module:cave,module:degorgement' && g('onglets').every((x) => x.apres === 'masqué') && ids(g('operations')).join() === 'op:maceration,op:delestage,op:ecoulage,op:eraflage,op:mpf_froid,op:mac_carbonique,op:mac_semi_carbonique,op:thermovinification,op:flash_detente,op:pigeage,op:mfc,op:pressurage_marcs,op:micro_oxygenation,op:remuage,op:mac_pelliculaire,op:stabulation,op:hyperoxygenation,op:refroidissement,op:reprise_fermentation,op:elevage_lies' && pB.find((x) => x.id === 'op:remuage').apres === 'masquée'
+      ids(g('onglets')).join() === 'module:tirage,module:cave,module:degorgement' && g('onglets').every((x) => x.apres === 'masqué') && ids(g('operations')).join() === 'op:maceration,op:delestage,op:ecoulage,op:eraflage,op:mpf_froid,op:mac_carbonique,op:mac_semi_carbonique,op:thermovinification,op:flash_detente,op:pigeage,op:mfc,op:pressurage_marcs,op:micro_oxygenation,op:remuage,op:mac_pelliculaire,op:stabulation,op:hyperoxygenation,op:refroidissement,op:reprise_fermentation,op:elevage_lies,op:tri_vendange' /* 0.204.0-alpha.1 : tri de la vendange */ && pB.find((x) => x.id === 'op:remuage').apres === 'masquée'
       && ids(g('stades')).join() === 'stade:maceration' && g('cepages').length === 8 && g('appellations').length === 6 && ids(g('fractions')).join() === 'fraction:goutte,fraction:presse,pressfrac:taille1,pressfrac:rebeche'
       && pB.some((x) => x.id === 'pressoir' && x.apres === 'Sans plafond (autres vins)') && pB.some((x) => x.id === 'region' && x.apres === 'désactivées') && pB.some((x) => x.id === 'crus') && pB.some((x) => x.id === 'chaptal' && x.aVerifier && x.apres === '+1,5 % vol') && !pB.some((x) => x.id === 'echelle'), ids(pB));
     const dB = L.clone(d0); const rB = L.profilAppliquer(dB, 'bordeaux', ['rouge', 'blanc'], null, adU.id);
