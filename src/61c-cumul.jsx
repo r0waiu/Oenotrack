@@ -25,7 +25,7 @@ function So2EstimeBloc({ lotId, court }) {
   return (
     <div className="space-y-1 text-sm" data-so2-estime={lotId}>
       {e.estime != null ? (
-        <div className="flex flex-wrap items-center gap-2"><span>SO₂ total estimé :</span> <b className={cx(e.depasse && 'text-bad')}>{mg(e.estime)}</b>
+        <div className="flex flex-wrap items-center gap-2"><span>SO₂ total estimé :</span> {e.sansAnalyse ? <span data-so2-au-moins="">au moins</span> : null} <b className={cx(e.depasse && 'text-bad')}>{mg(e.estime)}</b>
           {e.analyse ? <span className="text-ink2">(<span>analyse du</span> <span translate="no">{fmtDate(e.analyse.date)}</span> : {mg(e.base)} + <span>ajouts depuis</span> : {mg(e.depuis)})</span> : <span className="text-ink2">(<span>sans analyse : ajouts cumulés depuis l’origine, lots d’origine compris</span>)</span>}
           {e.depasse ? <Chip tone="bad">au-delà du plafond</Chip> : null}</div>
       ) : <div className="text-ink2">{e.analyse ? <><span>SO₂ total :</span> {mg(e.base)} (<span>analyse du</span> <span translate="no">{fmtDate(e.analyse.date)}</span>)</> : 'Aucune analyse de SO₂ total ni ajout de SO₂ connu pour ce lot.'}</div>}

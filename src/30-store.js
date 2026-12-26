@@ -194,6 +194,7 @@ function normalizeDb(d) {
   if (typeof ops113Migrer === 'function') ops113Migrer(out); // 0.113.0-alpha.1 : pertes « Eau retirée », « Alcool retiré » et opérations du lot 5 utiles d'après le Vignoble (une fois, settings.ops113)
   if (typeof opsFusionMigrer131 === 'function') opsFusionMigrer131(out); // 0.131.0-alpha.1 : opérations fusionnées — libellés et aides des opérations gardées (une fois, settings.ops131)
   if (typeof ops117Migrer === 'function') ops117Migrer(out); // 0.117.0-alpha.1 : « Débourbage à froid » masqué une fois s'il n'a jamais servi (settings.ops117)
+  if (typeof opsMigrer204 === 'function') opsMigrer204(out); // 0.204.0-alpha.1 : aide et couleurs de la saignée, phases de quelques opérations, opérations du Vignoble (une fois, settings.catalogue204)
   if (typeof fdListesAssurer === 'function') fdListesAssurer(out);
   if (typeof elemSuivre === 'function') elemSuivre(out); // 0.164.0-alpha.1 : éléments suivis par endroit
   if (typeof hygLocauxSuivre === 'function') hygLocauxSuivre(out); // 0.162.0-alpha.1 : nom des locaux créés depuis un site, une zone ou un emplacement

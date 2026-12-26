@@ -22,7 +22,8 @@ function opPhaseLot(db, R, lotId) {
 }
 // alerte non bloquante : l'opération n'est pas prévue pour la phase d'un des lots visés (null sinon)
 function opPhaseAlerte(db, R, catId, s) {
-  const c = opPhasesDe(db, catId); if (!c.length) return null;
+  // 0.204.0-alpha.1 (audit L6c-11) : méthode ancestrale — le vin est tiré pendant sa fermentation
+  const c0 = opPhasesDe(db, catId); if (!c0.length) return null; const c = s && s.mode === 'ancestrale' && !c0.includes('ferm') ? opPhasesNorm([...c0, 'ferm']) : c0;
   const hors = opLotsVises(R, s).map((id) => ({ id, ph: opPhaseLot(db, R, id) })).filter((x) => x.ph && !c.includes(x.ph));
   if (!hors.length) return null;
   const d = opDef(db, catId) || {}; const l = (R && R.lots && R.lots[hors[0].id]) || {}; const st = stadeDef(db, l.stade) || {};

@@ -50,6 +50,7 @@ function MutageForm({ editId, preset, onClose, reprise }) {
             {c.sucresApres !== null ? <Kpi label="Sucres après mutage" value={`${fmt(c.sucresApres, 1)} g/L`} /> : null}{c.tavTotal !== null ? <Kpi label="TAV total" value={`${fmt(c.tavTotal, 2)} % vol`} /> : null}
           </div><p className="help mt-2">{`Calcul par simple addition des volumes. En réalité l’eau et l’alcool se resserrent : jusqu’à ${fmtL(mutageContraction(c))} de moins et un TAV un peu plus haut (jusqu’à ${fmt(mutageTavContracte(c), 2)} % vol). Jaugez la cuve pour recaler le volume.`}</p></div>
           : c && f.portionId ? <p className={cx('help', c.champ === 'tav' && 'text-warn')} data-mutage-manque={c.champ || 'dose'}>{c.msg}</p> : null}
+        {(() => { const al = mutageVraisemblance(c); return al ? <div data-mutage-vraisemblance=""><Notice tone="warn">{al.msg}</Notice></div> : null; })()}{/* 0.204.0-alpha.1 (audit L4-11) */}
         {alertes.length ? <div data-mutage-alertes=""><Notice tone="warn" title="Cahier des charges">{alertes.map((a, i) => <div key={i}>{a.msg}</div>)}<div className="help mt-1">Alerte seulement : le mutage peut être enregistré.</div></Notice></div> : null}
         {FP.fin}
         <CF k="notes" label="Notes"><TA value={f.notes} onChange={(v) => set('notes', v)} /></CF>

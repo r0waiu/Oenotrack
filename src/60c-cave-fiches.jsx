@@ -160,6 +160,7 @@ function CalculsSheet({ contId, lotId, onglet, onClose }) {
   const [tab, setTab] = useState(onglet || 'so2');
   const val = (pid) => { const x = derniereValeur(db, lots, pid); return x ? String(x.v).replace('.', ',') : ''; };
   const [s, setS] = useState(() => { let cible = '0,6'; try { cible = window.localStorage.getItem(SO2_CIBLE_KEY) || cible; } catch (e) { /* ignoré */ } return { libre: val('so2l'), ph: val('ph'), temp: val('temp') || '20', tav: (() => { const v = so2TavDe(db, lots); return v != null ? String(v).replace('.', ',') : '11'; })(), cible }; });
+  const tavSuppose = useMemo(() => so2TavDe(db, lots) == null, [db, lots.join()]); // 0.204.0-alpha.1 (audit L4-17) : 11 % vol pris faute d'analyse, dit à l'écran
   const so2 = so2Moleculaire({ libre: s.libre, ph: s.ph, tav: s.tav, temp: s.temp }); const besoin = so2LibrePour({ cible: s.cible, ph: s.ph, tav: s.tav, temp: s.temp });
   useEffect(() => { try { window.localStorage.setItem(SO2_CIBLE_KEY, s.cible); } catch (e) { /* ignoré */ } }, [s.cible]);
   const g = chaptalReglages(db);
@@ -187,9 +188,10 @@ function CalculsSheet({ contId, lotId, onglet, onClose }) {
           <Field label="SO₂ libre (mg/L)"><NI value={s.libre} onChange={(v) => setS({ ...s, libre: v })} placeholder="ex. 25" /></Field>
           <Field label="pH"><NI value={s.ph} onChange={(v) => setS({ ...s, ph: v })} placeholder="ex. 3,15" /></Field>
           <Field label="Température (°C)"><NI value={s.temp} onChange={(v) => setS({ ...s, temp: v })} /></Field>
-          <Field label="TAV acquis (% vol)"><NI value={s.tav} onChange={(v) => setS({ ...s, tav: v })} /></Field>
+          <Field label="TAV acquis (% vol)" help={tavSuppose ? 'Aucune analyse : 11 % vol pris par défaut, à corriger.' : undefined}><NI value={s.tav} onChange={(v) => setS({ ...s, tav: v })} /></Field>
         </div>
-        {so2 ? <div className="card p-3" data-so2-resultat=""><div className="lbl mb-0">SO₂ moléculaire (actif)</div><div className="disp text-2xl"><span className="num">{fmt(so2.moleculaire, 2)}</span> <span>mg/L</span></div><div className="text-sm text-ink2"><span>soit </span><span className="num">{fmt(so2.part * 100, 1)} %</span><span> du SO₂ libre · pKa estimé </span><span className="num">{fmt(so2.pka, 2)}</span></div></div> : <Empty>Indiquez le SO₂ libre et le pH.</Empty>}
+        {so2 ? <div className="card p-3" data-so2-resultat=""><div className="lbl mb-0">SO₂ moléculaire (actif)</div><div className="disp text-2xl"><span className="num">{fmt(so2.moleculaire, 2)}</span> <span>mg/L</span></div><div className="text-sm text-ink2"><span>soit </span><span className="num">{fmt(so2.part * 100, 1)} %</span><span> du SO₂ libre · pKa estimé </span><span className="num">{fmt(so2.pka, 2)}</span></div>
+          <div className="text-sm text-ink2" data-so2-sans-alcool="">{`Avec les tables sans correction d’alcool (pKa 1,81) : ${fmt(so2.sansAlcool, 2)} mg/L.`}</div></div> : <Empty>Indiquez le SO₂ libre et le pH.</Empty>}
         <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(200px,1fr))' }}>
           <Field label="SO₂ moléculaire visé (mg/L)" help="Repère courant : 0,5 à 0,8 mg/L selon le vin."><NI value={s.cible} onChange={(v) => setS({ ...s, cible: v })} /></Field>
           {besoin != null ? <div className="card p-3" data-so2-besoin=""><div className="lbl mb-0">SO₂ libre nécessaire</div><div className="disp text-xl"><span className="num">{fmt(besoin, 0)}</span> <span>mg/L</span></div>{hasNum(s.libre) ? <div className="text-sm text-ink2">{besoin > num(s.libre) ? <><span>soit + </span><span className="num">{fmt(besoin - num(s.libre), 0)}</span><span> mg/L de SO₂ libre (une partie de l’ajout se combine)</span></> : <span>le SO₂ libre mesuré suffit</span>}</div> : null}</div> : null}
